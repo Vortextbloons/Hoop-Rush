@@ -1,8 +1,8 @@
-import type { HotSeatDraftAsset, HotSeatState } from '@hoop-rush/data-contracts';
+import type { UniverseDraftAsset, UniverseState } from '@hoop-rush/data-contracts';
 import type { TradeShopTarget } from '../trade/finder.ts';
 import { rosterSlotOf } from './roster.ts';
 
-export function _standardSlotCounts(state: HotSeatState): Map<string, number> {
+export function _standardSlotCounts(state: UniverseState): Map<string, number> {
   const counts = new Map<string, number>();
   for (const team of state.teams) counts.set(team.teamId, 0);
   for (const player of state.players) {
@@ -12,7 +12,7 @@ export function _standardSlotCounts(state: HotSeatState): Map<string, number> {
   return counts;
 }
 
-export function _twoWayCounts(state: HotSeatState): Map<string, number> {
+export function _twoWayCounts(state: UniverseState): Map<string, number> {
   const counts = new Map<string, number>();
   for (const team of state.teams) counts.set(team.teamId, 0);
   for (const player of state.players) {
@@ -22,7 +22,7 @@ export function _twoWayCounts(state: HotSeatState): Map<string, number> {
   return counts;
 }
 
-export function _assetShortLabel(asset: HotSeatDraftAsset): string {
+export function _assetShortLabel(asset: UniverseDraftAsset): string {
   const round = asset.round === 1 ? '1st' : '2nd';
   if (asset.kind === 'swap') {
     return `${String(asset.draftYear)} ${round}-round swap (${asset.protection})`;

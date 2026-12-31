@@ -1,11 +1,11 @@
 <script lang="ts">
   import type {
     FranchiseId,
-    HotSeatOffseasonFreeAgentView,
-    HotSeatOffseasonOfferResult,
-    HotSeatOffseasonOptionPrompt,
-    HotSeatRoleExpectation,
-    HotSeatState,
+    UniverseOffseasonFreeAgentView,
+    UniverseOffseasonOfferResult,
+    UniverseOffseasonOptionPrompt,
+    UniverseRoleExpectation,
+    UniverseState,
     OffseasonContractOption,
     OffseasonContractType,
     PlayerId,
@@ -23,7 +23,7 @@
     TrendingUp,
     XCircle,
   } from '@lucide/svelte';
-  import { OFFSEASON_HARD_CAP_LABELS, hotSeatAutomationSettingsOf } from '@hoop-rush/engine';
+  import { OFFSEASON_HARD_CAP_LABELS, universeAutomationSettingsOf } from '@hoop-rush/engine';
   import CapBar from '#lib/components/CapBar.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
@@ -46,14 +46,14 @@
   import TextField from '#lib/components/ui/TextField.svelte';
   import { formatFixed } from '#lib/format.js';
   import { formatPositions } from '#lib/player-positions.js';
-  import HotSeatDraftPickCard from './FranchiseUniverseDraftPickCard.svelte';
-  import HotSeatDraftRoom from './FranchiseUniverseDraftRoom.svelte';
-  import HotSeatProgressionPanel from './FranchiseUniverseProgressionPanel.svelte';
+  import FranchiseUniverseDraftPickCard from './FranchiseUniverseDraftPickCard.svelte';
+  import FranchiseUniverseDraftRoom from './FranchiseUniverseDraftRoom.svelte';
+  import FranchiseUniverseProgressionPanel from './FranchiseUniverseProgressionPanel.svelte';
   import RatingRing from '#lib/components/basketball/RatingRing.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
-  import HotSeatTradeRoom from './FranchiseUniverseTradeRoom.svelte';
-  import HotSeatFrontOfficeAssets from './FranchiseUniverseFrontOfficeAssets.svelte';
-  import { useHotSeatController } from './universe-context.js';
+  import FranchiseUniverseTradeRoom from './FranchiseUniverseTradeRoom.svelte';
+  import FranchiseUniverseFrontOfficeAssets from './FranchiseUniverseFrontOfficeAssets.svelte';
+  import { useUniverseController } from './universe-context.js';
   import {
     capPresentationForState,
     capTierLabel,
@@ -80,17 +80,17 @@
     userTeamOf,
     variantOfRun,
     waveLabel,
-    type HotSeatFrontOfficeSection,
+    type UniverseFrontOfficeSection,
   } from './universe-presentation.js';
   import { ownerAbbrOf } from './universe-presentation-teams.ts';
 
   let {
     run,
   }: {
-    run: HotSeatState;
+    run: UniverseState;
   } = $props();
 
-  const controller = useHotSeatController();
+  const controller = useUniverseController();
 
   const team = $derived(userTeamOf(run));
   const scenarioId = $derived(run.header.scenarioId);
@@ -125,7 +125,7 @@
   // Offseason state
   const offseason = $derived(controller.offseasonBoard);
   const staffDuties = $derived.by(() => {
-    const settings = hotSeatAutomationSettingsOf(run);
+    const settings = universeAutomationSettingsOf(run);
     const items: string[] = [];
     if (settings.offseasonOptions) items.push('team options');
     if (settings.offseasonExtensions) items.push('extensions');
@@ -148,7 +148,7 @@
   // it down the page. Keyed by run + season so next year's desk starts clean.
   // The board view's prompt type omits teamId; the card only needs these.
   type OptionPromptLike = Pick<
-    HotSeatOffseasonOptionPrompt,
+    UniverseOffseasonOptionPrompt,
     'playerId' | 'displayName' | 'optionType' | 'salaryDollars' | 'recommendation'
   >;
   interface DecidedOption {
@@ -184,7 +184,7 @@
   let bidSalaryM = $state('6.0');
   let bidYears = $state('2');
   let bidOption = $state<OffseasonContractOption>('none');
-  let promiseRole = $state<'none' | HotSeatRoleExpectation>('none');
+  let promiseRole = $state<'none' | UniverseRoleExpectation>('none');
   let promiseMinutes = $state('');
   let bidRaisePct = $state('');
   let bidNoTrade = $state(false);
@@ -192,7 +192,7 @@
   let sntYears = $state('3');
   let sntOutPlayerIds = $state<string[]>([]);
   let sntOutAssetIds = $state<string[]>([]);
-  let offerPreview = $state.raw<HotSeatOffseasonOfferResult | null>(null);
+  let offerPreview = $state.raw<UniverseOffseasonOfferResult | null>(null);
   let previewError = $state<string | null>(null);
   let previewBusy = $state(false);
 
@@ -342,7 +342,7 @@
     );
   }
 
-  function selectFreeAgent(fa: HotSeatOffseasonFreeAgentView): void {
+  function selectFreeAgent(fa: UniverseOffseasonFreeAgentView): void {
     activeFaId = fa.playerId;
     offerPreview = null;
     previewError = null;
@@ -397,7 +397,7 @@
     readonly firstYearSalaryDollars: number;
     readonly years: number;
     readonly option: OffseasonContractOption;
-    readonly role?: HotSeatRoleExpectation;
+    readonly role?: UniverseRoleExpectation;
     readonly minutes?: number;
     readonly raisePercent?: number;
     readonly noTradeClause?: boolean;
@@ -502,7 +502,7 @@
   }
 
   const sectionOptions: readonly {
-    readonly value: HotSeatFrontOfficeSection;
+    readonly value: UniverseFrontOfficeSection;
     readonly label: string;
   }[] = [
     { value: 'trade', label: 'Trade' },
@@ -526,7 +526,7 @@
   {#key section}
     <div class="hs-enter min-w-0">
       {#if section === 'trade'}
-        <HotSeatTradeRoom {run} />
+        <FranchiseUniverseTradeRoom {run} />
       {:else if section === 'transition'}
         <div class="grid min-w-0 gap-4">
           <Panel as="section" padding="roomy" class="hs-glass hs-glass-rim grid gap-3">
@@ -574,7 +574,7 @@
           </Panel>
 
           {#if run.phase === 'lottery-and-draft'}
-            <HotSeatDraftRoom {run} />
+            <FranchiseUniverseDraftRoom {run} />
           {:else if run.phase === 'options-extensions-fa'}
             <section
               class="hs-offseason-desk grid min-w-0 gap-4"
@@ -1333,7 +1333,7 @@
                                           value={promiseRole}
                                           onchange={(event) => {
                                             promiseRole = (event.currentTarget as HTMLSelectElement)
-                                              .value as 'none' | HotSeatRoleExpectation;
+                                              .value as 'none' | UniverseRoleExpectation;
                                             offerPreview = null;
                                           }}
                                         >
@@ -1726,7 +1726,7 @@
                 <ArrowRight size={16} aria-hidden="true" />
               </Button>
             </Card>
-            <HotSeatProgressionPanel {run} />
+            <FranchiseUniverseProgressionPanel {run} />
           {:else if run.phase === 'next-season-setup'}
             <Card as="section" padding="none" class="hs-oc-card hs-phase-bar">
               <SectionHeading
@@ -1753,7 +1753,7 @@
                 <ArrowRight size={16} aria-hidden="true" />
               </Button>
             </Card>
-            <HotSeatProgressionPanel {run} />
+            <FranchiseUniverseProgressionPanel {run} />
           {:else}
             <Panel as="section" padding="roomy" class="hs-glass grid gap-3">
               <SectionHeading
@@ -1783,7 +1783,7 @@
           {/if}
         </div>
       {:else}
-        <HotSeatFrontOfficeAssets {run} />
+        <FranchiseUniverseFrontOfficeAssets {run} />
       {/if}
     </div>
   {/key}

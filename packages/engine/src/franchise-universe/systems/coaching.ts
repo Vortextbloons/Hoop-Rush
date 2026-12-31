@@ -4,15 +4,15 @@ import {
   type FranchiseSchemeId,
   type FranchiseStaffMember,
   type FranchiseTimeline,
-  type HotSeatPlayer,
-  type HotSeatState,
+  type UniversePlayer,
+  type UniverseState,
   type Seed,
 } from '@hoop-rush/data-contracts';
 import type { FullCourtCoachContext, FullCourtCoachDecision } from '../../league-game/game.ts';
 import type { EffectsHook } from '../../game/effects.ts';
 import type {
-  HotSeatRuntimeGameExperiment,
-  HotSeatRuntimeTeamPlan,
+  UniverseRuntimeGameExperiment,
+  UniverseRuntimeTeamPlan,
 } from '../runtime-hooks.ts';
 import { createRng as createEngineRng } from '../../sim/rng.ts';
 import { franchiseSeed, clamp, compareIds, projectMinutes, round1 } from './util.ts';
@@ -97,7 +97,7 @@ export function prepDescription(prepId: FranchisePrepId): string {
   }
 }
 
-export function opponentTendencyProfile(roster: readonly HotSeatPlayer[]): OpponentTendencyProfile {
+export function opponentTendencyProfile(roster: readonly UniversePlayer[]): OpponentTendencyProfile {
   if (roster.length === 0) {
     return { alpha: 0.3, shooting: 0.3, paint: 0.3, weakLink: 0.3, primaryThreat: 'weak-link' };
   }
@@ -111,7 +111,7 @@ export function opponentTendencyProfile(roster: readonly HotSeatPlayer[]): Oppon
     .slice(0, 9);
   const weights = rotation.map((player) => Math.max(1, projectMinutes(player)));
   const total = weights.reduce((sum, value) => sum + value, 0);
-  const weighted = (fn: (player: HotSeatPlayer) => number): number =>
+  const weighted = (fn: (player: UniversePlayer) => number): number =>
     rotation.reduce((sum, player, index) => sum + fn(player) * (weights[index] ?? 0), 0) /
     Math.max(1, total);
   const topUsage = Math.max(...rotation.map((player) => player.tendencies.usageRate), 0);
@@ -379,7 +379,7 @@ export function chooseCoachingIdentity(input: {
 }
 
 export function chooseSchemeForTeam(input: {
-  readonly roster: readonly HotSeatPlayer[];
+  readonly roster: readonly UniversePlayer[];
   readonly identity: CoachingIdentity;
   readonly fitOverrides?: Readonly<Record<string, number>>;
   readonly coachSchemeLevel?: number;
@@ -421,7 +421,7 @@ export function chooseSchemeForTeam(input: {
 }
 
 export interface CoachingGameInput {
-  readonly state: HotSeatState;
+  readonly state: UniverseState;
   readonly descriptor: {
     readonly gameId: string;
     readonly slot: number;
@@ -480,7 +480,7 @@ function closingStyleLabel(style: ClosingStyle): string {
   }
 }
 
-function offensiveScore(player: HotSeatPlayer): number {
+function offensiveScore(player: UniversePlayer): number {
   return (
     player.summaryRatings.offenseRating * 0.55 +
     player.detailedRatings.threePoint * 0.15 +
@@ -490,7 +490,7 @@ function offensiveScore(player: HotSeatPlayer): number {
   );
 }
 
-function defensiveScore(player: HotSeatPlayer): number {
+function defensiveScore(player: UniversePlayer): number {
   return (
     player.summaryRatings.defenseRating * 0.6 +
     player.detailedRatings.perimeterDefense * 0.14 +
@@ -500,7 +500,7 @@ function defensiveScore(player: HotSeatPlayer): number {
   );
 }
 
-function smallBallScore(player: HotSeatPlayer): number {
+function smallBallScore(player: UniversePlayer): number {
   const big = player.positions.playable.includes('C') || player.positions.playable.includes('PF');
   return (
     player.detailedRatings.speed * 0.3 +
@@ -512,7 +512,7 @@ function smallBallScore(player: HotSeatPlayer): number {
   );
 }
 
-export function pickClosingFive(roster: readonly HotSeatPlayer[], style: ClosingStyle): string[] {
+export function pickClosingFive(roster: readonly UniversePlayer[], style: ClosingStyle): string[] {
   if (roster.length < 5) return roster.map((player) => player.playerId);
   const scoreOf =
     style === 'offense-first'
@@ -528,7 +528,7 @@ export function pickClosingFive(roster: readonly HotSeatPlayer[], style: Closing
   );
   if (style !== 'small-ball') return sorted.slice(0, 5).map((player) => player.playerId);
   // Keep at most one traditional big in the small-ball unit when possible.
-  const picked: HotSeatPlayer[] = [];
+  const picked: UniversePlayer[] = [];
   let bigs = 0;
   for (const player of sorted) {
     if (picked.length >= 5) break;
@@ -557,7 +557,7 @@ export function pickClosingFive(roster: readonly HotSeatPlayer[], style: Closing
 
 export function createCoachingGameExperiment(
   input: CoachingGameInput,
-): HotSeatRuntimeGameExperiment {
+): UniverseRuntimeGameExperiment {
   const homeRoster = input.state.players
     .filter((player) => player.teamId === input.homeTeamId)
     .sort((left, right) => compareIds(left.playerId, right.playerId));
@@ -622,7 +622,7 @@ export function createCoachingGameExperiment(
     side === 0 ? input.homeCoaching : input.awayCoaching;
   const teamIdOf = (side: 0 | 1): string => (side === 0 ? input.homeTeamId : input.awayTeamId);
   const teamNameOf = (side: 0 | 1): string => (side === 0 ? homeTeamName : awayTeamName);
-  const rosterOf = (side: 0 | 1): HotSeatPlayer[] => (side === 0 ? homeRoster : awayRoster);
+  const rosterOf = (side: 0 | 1): UniversePlayer[] => (side === 0 ? homeRoster : awayRoster);
   const profileOf = (side: 0 | 1): OpponentTendencyProfile =>
     side === 0 ? homeProfile : awayProfile;
 
@@ -786,12 +786,12 @@ export function createCoachingGameExperiment(
     return 'small-ball';
   };
 
-  const rosterForContext = (context: FullCourtCoachContext, side: 0 | 1): HotSeatPlayer[] => {
+  const rosterForContext = (context: FullCourtCoachContext, side: 0 | 1): UniversePlayer[] => {
     const entries = side === 0 ? context.homeRoster : context.awayRoster;
-    const statePlayers = new Map<string, HotSeatPlayer>(
+    const statePlayers = new Map<string, UniversePlayer>(
       input.state.players.map((player) => [player.playerId, player]),
     );
-    const result: HotSeatPlayer[] = [];
+    const result: UniversePlayer[] = [];
     const fouls = side === 0 ? context.homeFouls : context.awayFouls;
     for (const entry of entries) {
       const player = statePlayers.get(entry.playerId);
@@ -803,8 +803,8 @@ export function createCoachingGameExperiment(
   };
 
   const teamPlan = (
-    request: Parameters<NonNullable<HotSeatRuntimeGameExperiment['teamPlan']>>[0],
-  ): HotSeatRuntimeTeamPlan => {
+    request: Parameters<NonNullable<UniverseRuntimeGameExperiment['teamPlan']>>[0],
+  ): UniverseRuntimeTeamPlan => {
     const side: 0 | 1 = request.side === 'home' ? 0 : 1;
     const coaching = coachingOf(side);
     const definition = SCHEME_DEFINITIONS[coaching.schemeId];
@@ -989,7 +989,7 @@ export function createCoachingGameExperiment(
     return Object.keys(decision).length === 0 ? undefined : decision;
   };
 
-  const labGame: HotSeatRuntimeGameExperiment = {
+  const labGame: UniverseRuntimeGameExperiment = {
     effects,
     teamPlan,
     coach,

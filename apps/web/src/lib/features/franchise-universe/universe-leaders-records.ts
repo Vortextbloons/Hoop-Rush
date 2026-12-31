@@ -1,4 +1,4 @@
-import type { HotSeatState } from '@hoop-rush/data-contracts';
+import type { UniverseState } from '@hoop-rush/data-contracts';
 import {
   LEADER_BOARD_LIMIT,
   fallbackAbbreviation,
@@ -11,14 +11,14 @@ import type {
   LeaderCategory,
   LeaderCategoryMeta,
 } from './universe-leaders-meta.ts';
-import { buildHotSeatRecordBookView } from './universe-record-book.ts';
+import { buildUniverseRecordBookView } from './universe-record-book.ts';
 
 export function buildRecordLeaderBoard(
-  state: HotSeatState,
+  state: UniverseState,
   category: LeaderCategory,
   meta: LeaderCategoryMeta,
 ): LeaderBoardView {
-  const view = buildHotSeatRecordBookView(state);
+  const view = buildUniverseRecordBookView(state);
   const { playerById, teamById } = teamMaps(state);
   const drafts: LeaderDraft[] = [];
 

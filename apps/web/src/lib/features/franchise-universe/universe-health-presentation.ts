@@ -1,13 +1,13 @@
 import type {
-  HotSeatInjurySeverity,
-  HotSeatPlayerHealth,
-  HotSeatTrainingStaffQuality,
+  UniverseInjurySeverity,
+  UniversePlayerHealth,
+  UniverseTrainingStaffQuality,
 } from '@hoop-rush/data-contracts';
-import { hotSeatInjurySeverityOf, hotSeatRestingForDay } from '@hoop-rush/engine';
+import { universeInjurySeverityOf, universeRestingForDay } from '@hoop-rush/engine';
 
 export type HealthStatus = 'out' | 'resting' | 'returning' | 'load-watch' | 'available';
 
-export function staffQualityLabel(quality: HotSeatTrainingStaffQuality): string {
+export function staffQualityLabel(quality: UniverseTrainingStaffQuality): string {
   switch (quality) {
     case 'basic':
       return 'Basic';
@@ -20,7 +20,7 @@ export function staffQualityLabel(quality: HotSeatTrainingStaffQuality): string 
   }
 }
 
-export function staffQualityHint(quality: HotSeatTrainingStaffQuality): string {
+export function staffQualityHint(quality: UniverseTrainingStaffQuality): string {
   switch (quality) {
     case 'basic':
       return 'Higher injury risk, slower recovery, longer returns.';
@@ -33,7 +33,7 @@ export function staffQualityHint(quality: HotSeatTrainingStaffQuality): string {
   }
 }
 
-export function injurySeverityLabel(severity: HotSeatInjurySeverity): string {
+export function injurySeverityLabel(severity: UniverseInjurySeverity): string {
   switch (severity) {
     case 'day-to-day':
       return 'Day-to-day';
@@ -47,7 +47,7 @@ export function injurySeverityLabel(severity: HotSeatInjurySeverity): string {
 }
 
 export function injurySeverityTone(
-  severity: HotSeatInjurySeverity | null | undefined,
+  severity: UniverseInjurySeverity | null | undefined,
 ): 'neutral' | 'accent' | 'negative' {
   if (severity === 'long-term' || severity === 'season-ending') return 'negative';
   if (severity === 'day-to-day' || severity === 'short-term') return 'accent';
@@ -71,17 +71,17 @@ export function durabilityHistoryLabel(tier: string): string {
   }
 }
 
-export function injuryGamesLabel(health: HotSeatPlayerHealth): string {
+export function injuryGamesLabel(health: UniversePlayerHealth): string {
   if (health.careerEnding === true) return 'Career-ending';
-  const severity = hotSeatInjurySeverityOf(health);
+  const severity = universeInjurySeverityOf(health);
   if (severity === 'season-ending') return 'Season-ending';
   const games = Math.max(0, health.injuryGamesRemaining);
   return `Out ${String(games)} ${games === 1 ? 'game' : 'games'}`;
 }
 
-export function healthStatusOf(health: HotSeatPlayerHealth | null | undefined): HealthStatus {
+export function healthStatusOf(health: UniversePlayerHealth | null | undefined): HealthStatus {
   if ((health?.injuryGamesRemaining ?? 0) > 0) return 'out';
-  if (hotSeatRestingForDay(health ?? undefined)) return 'resting';
+  if (universeRestingForDay(health ?? undefined)) return 'resting';
   if ((health?.returnGamesRemaining ?? 0) > 0) return 'returning';
   if ((health?.fatigue ?? 0) >= 60) return 'load-watch';
   return 'available';

@@ -2,17 +2,17 @@ import { z } from 'zod';
 
 /**
  * Run-level staff delegation policy for MyNBA / Hot Seat. Absent on older
- * saves: readers merge the missing field over HOT_SEAT_DEFAULT_AUTOMATION_SETTINGS.
+ * saves: readers merge the missing field over UNIVERSE_DEFAULT_AUTOMATION_SETTINGS.
  */
-export const HOT_SEAT_INCOMING_OFFER_POLICIES = [
+export const UNIVERSE_INCOMING_OFFER_POLICIES = [
   'review',
   'decline-unneeded',
   'decline-all',
 ] as const;
-export const hotSeatIncomingOfferPolicySchema = z.enum(HOT_SEAT_INCOMING_OFFER_POLICIES);
-export type HotSeatIncomingOfferPolicy = z.infer<typeof hotSeatIncomingOfferPolicySchema>;
+export const universeIncomingOfferPolicySchema = z.enum(UNIVERSE_INCOMING_OFFER_POLICIES);
+export type UniverseIncomingOfferPolicy = z.infer<typeof universeIncomingOfferPolicySchema>;
 
-export const hotSeatAutomationSettingsSchema = z.object({
+export const universeAutomationSettingsSchema = z.object({
   /** Staff decides your pending team options when the offseason desk opens. */
   offseasonOptions: z.boolean().default(false),
   /** Staff handles early-extension decisions for eligible players on your roster. */
@@ -26,7 +26,7 @@ export const hotSeatAutomationSettingsSchema = z.object({
   /** Staff rolls into the next season automatically after progression. */
   autoNextSeason: z.boolean().default(false),
   /** Incoming trade offers policy: always review, filter by need, or decline all. */
-  incomingOffers: hotSeatIncomingOfferPolicySchema.default('review'),
+  incomingOffers: universeIncomingOfferPolicySchema.default('review'),
   /** Whether live rival offers stop interactive sim batches (default: pause). */
   pauseOnLiveOffer: z.boolean().default(true),
   /** Staff reveals the lottery and runs the rookie draft, including your picks. */
@@ -36,9 +36,9 @@ export const hotSeatAutomationSettingsSchema = z.object({
   /** Staff manages training load and rests heavily fatigued players before games. */
   autoHealth: z.boolean().default(false),
 });
-export type HotSeatAutomationSettings = z.infer<typeof hotSeatAutomationSettingsSchema>;
+export type UniverseAutomationSettings = z.infer<typeof universeAutomationSettingsSchema>;
 
-export const HOT_SEAT_DEFAULT_AUTOMATION_SETTINGS: HotSeatAutomationSettings = {
+export const UNIVERSE_DEFAULT_AUTOMATION_SETTINGS: UniverseAutomationSettings = {
   offseasonOptions: false,
   offseasonExtensions: false,
   offseasonFreeAgency: false,

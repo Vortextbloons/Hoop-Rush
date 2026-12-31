@@ -1,9 +1,9 @@
-import { hotSeatLotteryResultSchema } from '@hoop-rush/data-contracts';
-import type { FranchiseId, HotSeatLotteryResult, HotSeatState } from '@hoop-rush/data-contracts';
+import { universeLotteryResultSchema } from '@hoop-rush/data-contracts';
+import type { FranchiseId, UniverseLotteryResult, UniverseState } from '@hoop-rush/data-contracts';
 import { createRng } from '../../sim/rng.ts';
 import { lotteryOddsPctForSlot, pickProtectionTriggered } from '../../draft-lab/index.ts';
-import { computeHotSeatStandings, playoffTeamsPerConferenceFor } from '../projections.ts';
-import { hotSeatLotterySeed } from '../seeds.ts';
+import { computeUniverseStandings, playoffTeamsPerConferenceFor } from '../projections.ts';
+import { universeLotterySeed } from '../seeds.ts';
 import { compareIds } from '../util.ts';
 import { _weightedDraw } from './draft-support.ts';
 
@@ -16,7 +16,7 @@ interface ResolvedFirstRoundSlot {
 interface FirstRoundResolution {
   readonly slots: ResolvedFirstRoundSlot[];
   readonly ownersByOriginal: ReadonlyMap<string, FranchiseId>;
-  readonly conveyances: HotSeatLotteryResult['conveyances'];
+  readonly conveyances: UniverseLotteryResult['conveyances'];
 }
 
 /**
@@ -30,7 +30,7 @@ interface FirstRoundResolution {
  * promised to a swap holder.
  */
 function resolveFirstRoundOwners(
-  state: HotSeatState,
+  state: UniverseState,
   fullOrder: readonly FranchiseId[],
   draftYear: number,
 ): FirstRoundResolution {
@@ -44,7 +44,7 @@ function resolveFirstRoundOwners(
   const slotByOriginal = new Map<string, ResolvedFirstRoundSlot>(
     slots.map((slot) => [slot.originalTeamId as string, slot]),
   );
-  const conveyances: HotSeatLotteryResult['conveyances'] = [];
+  const conveyances: UniverseLotteryResult['conveyances'] = [];
   const consumedPickIds = new Set<string>();
   for (const slot of slots) {
     const asset = state.draftAssets.find(
@@ -120,16 +120,16 @@ function resolveFirstRoundOwners(
 }
 
 export interface _LotteryBuild {
-  readonly lottery: HotSeatLotteryResult;
+  readonly lottery: UniverseLotteryResult;
   readonly fullOrder: FranchiseId[];
   /** Round 2 runs in pre-lottery inverse-standings order, not the drawn top-4 order. */
   readonly roundTwoOrder: FranchiseId[];
   readonly ownersByOriginal: ReadonlyMap<string, FranchiseId>;
 }
 
-export function _buildLottery(state: HotSeatState): _LotteryBuild {
+export function _buildLottery(state: UniverseState): _LotteryBuild {
   const qualifiedPerConference = playoffTeamsPerConferenceFor(state.teams);
-  const standings = computeHotSeatStandings(state, qualifiedPerConference);
+  const standings = computeUniverseStandings(state, qualifiedPerConference);
   const allRows = [...standings.east, ...standings.west];
   const lotteryRows = allRows
     .filter((row) => !row.qualified)
@@ -151,7 +151,7 @@ export function _buildLottery(state: HotSeatState): _LotteryBuild {
     oddsPct: lotteryOddsPctForSlot(Math.min(index + 1, 14)),
     movement: 0,
   }));
-  const rng = createRng(hotSeatLotterySeed(state.runSeed, state.seasonYear + 1));
+  const rng = createRng(universeLotterySeed(state.runSeed, state.seasonYear + 1));
   const remaining = [...entries].sort((left, right) => left.preLotterySlot - right.preLotterySlot);
   const top: typeof entries = [];
   const drawCount = Math.min(4, remaining.length);
@@ -201,7 +201,7 @@ export function _buildLottery(state: HotSeatState): _LotteryBuild {
     throw new Error('hot seat draft: draft order does not cover every team');
   }
   const resolution = resolveFirstRoundOwners(state, fullOrder, draftYear);
-  const resolved: HotSeatLotteryResult['resolvedPicks'] = resolution.slots
+  const resolved: UniverseLotteryResult['resolvedPicks'] = resolution.slots
     .filter((slot) => lotterySet.has(slot.originalTeamId))
     .map((slot) => ({
       finalPick: slot.finalPick,
@@ -210,7 +210,7 @@ export function _buildLottery(state: HotSeatState): _LotteryBuild {
     }))
     .sort((left, right) => left.finalPick - right.finalPick);
   const conveyances = resolution.conveyances.filter((entry) => entry.finalPick <= 14);
-  const lottery = hotSeatLotteryResultSchema.parse({
+  const lottery = universeLotteryResultSchema.parse({
     reveal,
     conveyances,
     resolvedPicks: resolved,

@@ -1,6 +1,6 @@
 import type {
   HotSeatGrade,
-  HotSeatTrainingIntensity,
+  UniverseTrainingIntensity,
   LeaguePlayoffFinish,
   StarPatienceBand,
   TradeGmPersonality,
@@ -92,7 +92,7 @@ export function moodDotColor(patience: number): string {
   return 'var(--hs-bad)';
 }
 
-export function trainingIntensityLabel(intensity: HotSeatTrainingIntensity): string {
+export function trainingIntensityLabel(intensity: UniverseTrainingIntensity): string {
   switch (intensity) {
     case 'light':
       return 'Light';
@@ -103,7 +103,7 @@ export function trainingIntensityLabel(intensity: HotSeatTrainingIntensity): str
   }
 }
 
-export function trainingIntensityHint(intensity: HotSeatTrainingIntensity): string {
+export function trainingIntensityHint(intensity: UniverseTrainingIntensity): string {
   switch (intensity) {
     case 'light':
       return 'Lowers fatigue and injury risk; slower young-player growth.';

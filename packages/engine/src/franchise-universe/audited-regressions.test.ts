@@ -1,15 +1,15 @@
 import { describe, expect, test } from 'bun:test';
 import {
   franchiseIdSchema,
-  hotSeatStateSchema,
+  universeStateSchema,
   playerIdSchema,
   playerVersionId,
   seasonKeySchema,
   seedFromString,
   seedSchema,
-  type HotSeatDraftAsset,
-  type HotSeatPlayer,
-  type HotSeatState,
+  type UniverseDraftAsset,
+  type UniversePlayer,
+  type UniverseState,
   type Seed,
 } from '@hoop-rush/data-contracts';
 import { buildSeasonDraftCandidate, DEFAULT_ERA_SIM_PROFILE } from '@hoop-rush/test-fixtures';
@@ -20,14 +20,14 @@ import {
 } from '../league/rotation.ts';
 import { simulatePlayerProgression } from '../progression/index.ts';
 import { createEngineContext } from '../sim/kernel.ts';
-import { createHotSeatProspect, createSyntheticHotSeatPlayer } from './player-factory.ts';
-import { runHotSeatDraft, startHotSeatDraft } from './phases/draft.ts';
-import { simulateHotSeatGame } from './phases/game-sim.ts';
-import { createHotSeatState, type HotSeatInitialTeam } from './state.ts';
+import { createUniverseProspect, createSyntheticUniversePlayer } from './player-factory.ts';
+import { runUniverseDraft, startUniverseDraft } from './phases/draft.ts';
+import { simulateUniverseGame } from './phases/game-sim.ts';
+import { createUniverseBaseState, type UniverseInitialTeam } from './state.ts';
 import { buildHistoricalDraftClass } from './variants/hot-seat/scenarios/draft-class.ts';
 import type {
-  HotSeatHistoricalCatalog,
-  HotSeatHistoricalPlayer,
+  UniverseHistoricalCatalog,
+  UniverseHistoricalPlayer,
 } from './variants/hot-seat/scenarios/types.ts';
 import { seasonKeyForYear } from './util.ts';
 
@@ -131,11 +131,11 @@ function syntheticPlayer(
   teamId: string,
   seasonYear: number,
   input: { overall?: number; mpg?: number; index?: number } = {},
-): HotSeatPlayer {
+): UniversePlayer {
   const franchise = franchiseIdSchema.parse(teamId);
   const pid = playerIdSchema.parse(playerId);
   const overall = input.overall ?? 70;
-  const player = createSyntheticHotSeatPlayer({
+  const player = createSyntheticUniversePlayer({
     playerId: pid,
     playerVersionId: playerVersionId(pid, franchise, 'hot-seat', seasonKeyForYear(seasonYear)),
     displayName: `Player ${playerId}`,
@@ -183,8 +183,8 @@ function buildLeague30(options: {
   readonly strongestFirst: readonly string[];
   readonly userTeamId?: string;
   readonly seed?: Seed;
-}): HotSeatState {
-  const teams: HotSeatInitialTeam[] = [
+}): UniverseState {
+  const teams: UniverseInitialTeam[] = [
     ...EAST_IDS.map((teamId) => ({
       teamId: franchiseIdSchema.parse(teamId),
       displayName: teamId,
@@ -198,7 +198,7 @@ function buildLeague30(options: {
       conference: 'west' as const,
     })),
   ];
-  const players: HotSeatPlayer[] = [];
+  const players: UniversePlayer[] = [];
   for (const team of teams) {
     for (let index = 0; index < 8; index += 1) {
       players.push(
@@ -209,7 +209,7 @@ function buildLeague30(options: {
       );
     }
   }
-  const state = createHotSeatState({
+  const state = createUniverseBaseState({
     runId: 'audited-regressions-30',
     runSeed: options.seed ?? RUN_SEED,
     nowIso: NOW,
@@ -219,7 +219,7 @@ function buildLeague30(options: {
     players,
   });
   // Pairwise results: the stronger team always wins, points 110-100.
-  const games: HotSeatState['season']['games'] = [];
+  const games: UniverseState['season']['games'] = [];
   let gameIndex = 0;
   for (let i = 0; i < options.strongestFirst.length; i += 1) {
     for (let j = i + 1; j < options.strongestFirst.length; j += 1) {
@@ -247,7 +247,7 @@ function buildLeague30(options: {
 }
 
 function setPickAsset(
-  state: HotSeatState,
+  state: UniverseState,
   originalTeamId: string,
   draftYear: number,
   ownerTeamId: string,
@@ -266,12 +266,12 @@ function setPickAsset(
 }
 
 function addSwapAsset(
-  state: HotSeatState,
+  state: UniverseState,
   holder: string,
   counterparty: string,
   draftYear: number,
 ): void {
-  const asset: HotSeatDraftAsset = {
+  const asset: UniverseDraftAsset = {
     pickId: `swap-${holder}-${counterparty}-${String(draftYear)}`,
     kind: 'swap',
     counterpartyTeamId: franchiseIdSchema.parse(counterparty),
@@ -283,7 +283,7 @@ function addSwapAsset(
   state.draftAssets.push(asset);
 }
 
-function roundOneSlot(state: HotSeatState, originalTeamId: string) {
+function roundOneSlot(state: UniverseState, originalTeamId: string) {
   const draft = state.draft;
   if (draft === null) throw new Error('missing draft');
   const slot = draft.order.find(
@@ -299,11 +299,11 @@ function roundOneSlot(state: HotSeatState, originalTeamId: string) {
 // ---------------------------------------------------------------------------
 
 describe('hot seat game simulation with zero-MPG eligible players', () => {
-  test('simulateHotSeatGame stays legal, plays the zero-MPG pair, and never recalls the injured', () => {
+  test('simulateUniverseGame stays legal, plays the zero-MPG pair, and never recalls the injured', () => {
     const seasonYear = 2016;
     const userTeamId = 'audited-sixers';
     const oppTeamId = 'audited-opp';
-    const teams: HotSeatInitialTeam[] = [
+    const teams: UniverseInitialTeam[] = [
       {
         teamId: franchiseIdSchema.parse(userTeamId),
         displayName: 'Audited Sixers',
@@ -337,7 +337,7 @@ describe('hot seat game simulation with zero-MPG eligible players', () => {
         }),
       ),
     ];
-    const state = createHotSeatState({
+    const state = createUniverseBaseState({
       runId: 'audited-game-sim',
       runSeed: RUN_SEED,
       nowIso: NOW,
@@ -355,7 +355,7 @@ describe('hot seat game simulation with zero-MPG eligible players', () => {
         entry.injuryLabel = 'test injury';
       }
     }
-    const { result } = simulateHotSeatGame(
+    const { result } = simulateUniverseGame(
       state,
       {
         gameId: 'audited-slot49',
@@ -384,7 +384,7 @@ describe('hot seat game simulation with zero-MPG eligible players', () => {
       expect(playedIds.has(`p-${id}`)).toBe(false);
       expect(health.players[`p-${id}`]?.injuryGamesRemaining).toBe(3);
     }
-    expect(hotSeatStateSchema.parse(state)).toEqual(state);
+    expect(universeStateSchema.parse(state)).toEqual(state);
   });
 });
 
@@ -408,7 +408,7 @@ describe('hot seat draft swap resolution', () => {
     setPickAsset(state, 'nets', 2017, 'nets');
     setPickAsset(state, 'celtics', 2017, 'celtics');
     addSwapAsset(state, 'celtics', 'nets', 2017);
-    const draft = startHotSeatDraft(state);
+    const draft = startUniverseDraft(state);
     expect(roundOneSlot(state, 'nets').teamId).toBe(franchiseIdSchema.parse('celtics'));
     expect(roundOneSlot(state, 'celtics').teamId).toBe(franchiseIdSchema.parse('nets'));
     expect(roundOneSlot(state, 'nets').pickNumber).toBeLessThanOrEqual(14);
@@ -425,7 +425,7 @@ describe('hot seat draft swap resolution', () => {
     const roundOne = draft.order.filter((slot) => slot.round === 1);
     expect(new Set(roundOne.map((slot) => slot.originalTeamId as string)).size).toBe(30);
     expect(new Set(draft.order.map((slot) => slot.pickId)).size).toBe(draft.order.length);
-    expect(hotSeatStateSchema.parse(state)).toEqual(state);
+    expect(universeStateSchema.parse(state)).toEqual(state);
   });
 
   test('lottery-versus-lottery swaps follow the drawn final picks across seeds', () => {
@@ -438,7 +438,7 @@ describe('hot seat draft swap resolution', () => {
       setPickAsset(state, 'nets', 2017, 'nets');
       setPickAsset(state, 'hawks', 2017, 'hawks');
       addSwapAsset(state, 'hawks', 'nets', 2017);
-      const draft = startHotSeatDraft(state);
+      const draft = startUniverseDraft(state);
       const netsFinal = draft.lottery.resolvedPicks.find(
         (pick) => pick.originalTeamId === franchiseIdSchema.parse('nets'),
       )?.finalPick;
@@ -471,7 +471,7 @@ function histPlayer(input: {
   readonly mpg?: number;
   readonly games?: number;
   readonly threePoint?: number;
-}): HotSeatHistoricalPlayer {
+}): UniverseHistoricalPlayer {
   const base = buildSeasonDraftCandidate({
     franchiseId: 'sixers',
     eraId: '2010s',
@@ -521,8 +521,8 @@ function histPlayer(input: {
 }
 
 function histCatalog(
-  seasons: readonly { seasonKey: string; seasonYear: number; roster: HotSeatHistoricalPlayer[] }[],
-): HotSeatHistoricalCatalog {
+  seasons: readonly { seasonKey: string; seasonYear: number; roster: UniverseHistoricalPlayer[] }[],
+): UniverseHistoricalCatalog {
   return {
     schemaVersion: 1,
     catalogVersion: 'audited-fixture',
@@ -542,7 +542,7 @@ function histCatalog(
   };
 }
 
-function class2013Catalog(): HotSeatHistoricalCatalog {
+function class2013Catalog(): UniverseHistoricalCatalog {
   return histCatalog([
     {
       seasonKey: '2013-14',
@@ -764,7 +764,7 @@ describe('historical prospect estimation', () => {
 
   test('synthetic prospects correlate with class position and carry real headroom', () => {
     const prospects = Array.from({ length: 60 }, (_, index) =>
-      createHotSeatProspect({
+      createUniverseProspect({
         draftYear: 2027,
         index,
         classSeed: RUN_SEED,
@@ -794,8 +794,8 @@ describe('historical prospect estimation', () => {
       seasonYear: 2016,
       strongestFirst: ['celtics', 'spurs', ...EAST_FILLERS, ...WEST_FILLERS, 'hawks', 'nets'],
     });
-    startHotSeatDraft(state);
-    const outcome = runHotSeatDraft(state);
+    startUniverseDraft(state);
+    const outcome = runUniverseDraft(state);
     expect(outcome.completed).toBe(true);
     const firstPick = state.draft?.picks[0];
     if (firstPick === undefined) throw new Error('missing first pick');
@@ -804,6 +804,6 @@ describe('historical prospect estimation', () => {
     expect(rookie.peakOverall).toBe(rookie.summaryRatings.overallRating);
     expect(rookie.potentialOverall).toBeGreaterThanOrEqual(rookie.summaryRatings.overallRating + 5);
     expect(rookie.potentialOverall).toBeLessThanOrEqual(99);
-    expect(hotSeatStateSchema.parse(state)).toEqual(state);
+    expect(universeStateSchema.parse(state)).toEqual(state);
   });
 });

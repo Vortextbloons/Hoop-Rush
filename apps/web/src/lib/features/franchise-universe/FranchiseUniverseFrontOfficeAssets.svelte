@@ -1,6 +1,6 @@
 <script lang="ts">
-  import type { FranchiseId, HotSeatState } from '@hoop-rush/data-contracts';
-  import { hotSeatContractLedger } from '@hoop-rush/engine';
+  import type { FranchiseId, UniverseState } from '@hoop-rush/data-contracts';
+  import { universeContractLedger } from '@hoop-rush/engine';
   import { AlertTriangle, Lock } from '@lucide/svelte';
   import { OFFSEASON_HARD_CAP_LABELS } from '@hoop-rush/engine';
   import CapBar from '#lib/components/CapBar.svelte';
@@ -10,11 +10,11 @@
   import Panel from '#lib/components/ui/Panel.svelte';
   import StatGrid from '#lib/components/ui/StatGrid.svelte';
   import StatTile from '#lib/components/ui/StatTile.svelte';
-  import HotSeatDraftPickCard from './FranchiseUniverseDraftPickCard.svelte';
+  import FranchiseUniverseDraftPickCard from './FranchiseUniverseDraftPickCard.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import { formatMillions } from '#lib/format.js';
   import { formatPositions } from '#lib/player-positions.js';
-  import { useHotSeatController } from './universe-context.js';
+  import { useUniverseController } from './universe-context.js';
   import {
     capPresentationForState,
     capTierLabel,
@@ -30,9 +30,9 @@
     userTeamOf,
   } from './universe-presentation.js';
 
-  let { run }: { run: HotSeatState } = $props();
+  let { run }: { run: UniverseState } = $props();
 
-  const controller = useHotSeatController();
+  const controller = useUniverseController();
   const team = $derived(userTeamOf(run));
   const scenarioId = $derived(run.header.scenarioId);
   const teamById = $derived(new Map(run.teams.map((entry) => [entry.teamId, entry])));
@@ -83,7 +83,7 @@
   );
   const luxuryTaxSim = $derived(cap?.luxuryTaxDollars ?? null);
   const payrollDisplay = $derived(displayDollarsOf(payrollSim, scenarioId));
-  const contractLedger = $derived.by(() => hotSeatContractLedger(run, cap));
+  const contractLedger = $derived.by(() => universeContractLedger(run, cap));
 
   function moneyOf(simulationDollars: number | null | undefined): string {
     return simulationDollars === null || simulationDollars === undefined
@@ -385,7 +385,7 @@
             <ul class="pick-cupboard-grid m-0 list-none p-0">
               {#each group.assets as asset (asset.pickId)}
                 <li class="min-w-0">
-                  <HotSeatDraftPickCard
+                  <FranchiseUniverseDraftPickCard
                     {asset}
                     originTeam={originTeamOf(asset)}
                     seasonKey={run.seasonKey}

@@ -1,35 +1,35 @@
 import {
-  hotSeatCommandResultSchema,
-  type HotSeatCommand,
-  type HotSeatCommandRejection,
-  type HotSeatCommandResult,
-  type HotSeatGamePlayback,
-  type HotSeatState,
+  universeCommandResultSchema,
+  type UniverseCommand,
+  type UniverseCommandRejection,
+  type UniverseCommandResult,
+  type UniverseGamePlayback,
+  type UniverseState,
 } from '@hoop-rush/data-contracts';
 import type { EraSimulationProfile } from '@hoop-rush/data-contracts';
 import type { EngineContext } from '../sim/kernel.ts';
-import type { HotSeatRuntimeHooks } from './runtime-hooks.ts';
-import type { HotSeatHistoricalCatalog } from './variants/hot-seat/scenarios/types.ts';
+import type { UniverseRuntimeHooks } from './runtime-hooks.ts';
+import type { UniverseHistoricalCatalog } from './variants/hot-seat/scenarios/types.ts';
 
-export interface HotSeatCommandEnvironment {
+export interface UniverseCommandEnvironment {
   readonly nowIso: string;
   readonly profile: EraSimulationProfile;
   readonly context: EngineContext;
-  readonly historicalCatalog?: HotSeatHistoricalCatalog;
-  readonly experiment?: HotSeatRuntimeHooks;
+  readonly historicalCatalog?: UniverseHistoricalCatalog;
+  readonly experiment?: UniverseRuntimeHooks;
 }
 
-export interface HotSeatCommandOutcome {
-  readonly state: HotSeatState;
-  readonly result: HotSeatCommandResult;
+export interface UniverseCommandOutcome {
+  readonly state: UniverseState;
+  readonly result: UniverseCommandResult;
 }
 
 export function rejectionResult(
-  state: HotSeatState,
-  command: HotSeatCommand,
-  rejection: HotSeatCommandRejection,
-): HotSeatCommandResult {
-  return hotSeatCommandResultSchema.parse({
+  state: UniverseState,
+  command: UniverseCommand,
+  rejection: UniverseCommandRejection,
+): UniverseCommandResult {
+  return universeCommandResultSchema.parse({
     schemaVersion: 1,
     commandId: command.commandId,
     runId: command.runId,
@@ -47,14 +47,14 @@ export function rejectionResult(
 }
 
 export function acceptedResult(
-  stateBefore: HotSeatState,
-  next: HotSeatState,
-  command: HotSeatCommand,
+  stateBefore: UniverseState,
+  next: UniverseState,
+  command: UniverseCommand,
   summary: string,
   notes: string[],
-  playback?: HotSeatGamePlayback | null,
-): HotSeatCommandResult {
-  return hotSeatCommandResultSchema.parse({
+  playback?: UniverseGamePlayback | null,
+): UniverseCommandResult {
+  return universeCommandResultSchema.parse({
     schemaVersion: 1,
     commandId: command.commandId,
     runId: command.runId,

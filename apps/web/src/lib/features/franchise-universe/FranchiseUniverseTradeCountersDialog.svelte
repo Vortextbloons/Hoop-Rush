@@ -1,8 +1,8 @@
 <script lang="ts">
   import type {
     FranchiseId,
-    HotSeatState,
-    HotSeatTradeCounter,
+    UniverseState,
+    UniverseTradeCounter,
     PlayerId,
     TradeProposal,
   } from '@hoop-rush/data-contracts';
@@ -11,9 +11,9 @@
   import Button from '#lib/components/ui/Button.svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import LoadingState from '#lib/components/ui/LoadingState.svelte';
-  import HotSeatOfferDeckDialog from './FranchiseUniverseOfferDeckDialog.svelte';
-  import HotSeatTradeCapLines from './FranchiseUniverseTradeCapLines.svelte';
-  import HotSeatTradePackage from './FranchiseUniverseTradePackage.svelte';
+  import FranchiseUniverseOfferDeckDialog from './FranchiseUniverseOfferDeckDialog.svelte';
+  import FranchiseUniverseTradeCapLines from './FranchiseUniverseTradeCapLines.svelte';
+  import FranchiseUniverseTradePackage from './FranchiseUniverseTradePackage.svelte';
   import { ownerAbbrOf } from './universe-presentation-teams.ts';
   import { teamPayrollDollarsOf } from './universe-presentation.js';
   import {
@@ -36,17 +36,17 @@
     onLoad,
     onRetry,
   }: {
-    run: HotSeatState;
+    run: UniverseState;
     open: boolean;
     onOpenChange: (open: boolean) => void;
     busy: boolean;
     error: string | null;
-    counters: readonly HotSeatTradeCounter[];
+    counters: readonly UniverseTradeCounter[];
     /** Optional pricing/stat context so package lines match the builder rows. */
     playerValueById?: ReadonlyMap<string, number> | undefined;
     assetValueById?: ReadonlyMap<string, number> | undefined;
     statLineByPlayerId?: ReadonlyMap<string, string> | undefined;
-    onLoad: (counter: HotSeatTradeCounter) => void;
+    onLoad: (counter: UniverseTradeCounter) => void;
     onRetry: () => void;
   } = $props();
 
@@ -67,7 +67,7 @@
     ).map((line) => ({ label: abbrOf(line.teamId), ...line }));
   }
 
-  function kindLabel(kind: HotSeatTradeCounter['kind']): string {
+  function kindLabel(kind: UniverseTradeCounter['kind']): string {
     if (kind === 'add-sweetener') return 'Add sweetener';
     if (kind === 'three-team-package') return 'Three-team package';
     return 'Partner package';
@@ -89,7 +89,7 @@
   }
 </script>
 
-<HotSeatOfferDeckDialog
+<FranchiseUniverseOfferDeckDialog
   {open}
   {onOpenChange}
   {scenarioId}
@@ -162,7 +162,7 @@
         </div>
       </div>
       <strong class="trade-counter-summary">{counter.summary}</strong>
-      <HotSeatTradePackage
+      <FranchiseUniverseTradePackage
         sent={lines.sent}
         received={lines.received}
         compact
@@ -172,13 +172,13 @@
           : null}
         seasonKey={run.seasonKey}
       />
-      <HotSeatTradeCapLines lines={capLinesOf(counter.proposal)} {scenarioId} />
+      <FranchiseUniverseTradeCapLines lines={capLinesOf(counter.proposal)} {scenarioId} />
       <div class="trade-counter-actions">
         <Button size="sm" tone="primary" onclick={() => onLoad(counter)}>Load into builder</Button>
       </div>
     </article>
   {/snippet}
-</HotSeatOfferDeckDialog>
+</FranchiseUniverseOfferDeckDialog>
 
 <style>
   :global(.trade-counter-card) {

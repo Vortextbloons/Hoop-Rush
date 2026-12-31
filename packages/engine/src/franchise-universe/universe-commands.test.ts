@@ -2,28 +2,28 @@ import { describe, expect, test } from 'bun:test';
 import {
   commandIdSchema,
   franchiseIdSchema,
-  hotSeatStateSchema,
+  universeStateSchema,
   playerIdSchema,
   playerVersionId,
   seedFromString,
   seedSchema,
-  type HotSeatCommand,
-  type HotSeatPlayer,
-  type HotSeatState,
+  type UniverseCommand,
+  type UniversePlayer,
+  type UniverseState,
   type Seed,
 } from '@hoop-rush/data-contracts';
 import { DEFAULT_ERA_SIM_PROFILE } from '@hoop-rush/test-fixtures';
 import { createEngineContext } from '../sim/kernel.ts';
 import { playoffSeriesFields } from '../league/playoffs.ts';
 import {
-  applyHotSeatCommand,
-  createHotSeatState,
-  createSyntheticHotSeatPlayer,
-  startHotSeatDraft,
-  type HotSeatCommandEnvironment,
-  type HotSeatInitialTeam,
+  applyUniverseCommand,
+  createUniverseBaseState,
+  createSyntheticUniversePlayer,
+  startUniverseDraft,
+  type UniverseCommandEnvironment,
+  type UniverseInitialTeam,
 } from './index.ts';
-import { runHotSeatDraft } from './phases/draft.ts';
+import { runUniverseDraft } from './phases/draft.ts';
 import { seasonKeyForYear } from './util.ts';
 
 const RUN_SEED: Seed = seedSchema.parse('0123456789abcdef0123456789abcdef');
@@ -35,16 +35,16 @@ function testSeed(label: string): Seed {
   return seedSchema.parse(seedFromString(`hot-seat-commands-test:${label}`));
 }
 
-function buildLeague(userOverall = 84): HotSeatState {
+function buildLeague(userOverall = 84): UniverseState {
   const seasonYear = 2026;
   const seasonKey = seasonKeyForYear(seasonYear);
-  const teams: HotSeatInitialTeam[] = Array.from({ length: TEAM_COUNT }, (_, teamIndex) => ({
+  const teams: UniverseInitialTeam[] = Array.from({ length: TEAM_COUNT }, (_, teamIndex) => ({
     teamId: franchiseIdSchema.parse(`team-0${String(teamIndex)}`),
     displayName: `Team ${String(teamIndex)}`,
     abbreviation: `T${String(teamIndex)}`,
     conference: teamIndex < TEAM_COUNT / 2 ? 'east' : 'west',
   }));
-  const players: HotSeatPlayer[] = [];
+  const players: UniversePlayer[] = [];
   for (const team of teams) {
     for (let playerIndex = 0; playerIndex < ROSTER_SIZE; playerIndex += 1) {
       const playerId = playerIdSchema.parse(`player-${team.teamId}-${String(playerIndex)}`);
@@ -55,7 +55,7 @@ function buildLeague(userOverall = 84): HotSeatState {
         ? userOverall
         : 82 + ((playerIndex + Number(team.teamId.slice(-1))) % 10);
       players.push(
-        createSyntheticHotSeatPlayer({
+        createSyntheticUniversePlayer({
           playerId,
           playerVersionId: playerVersionId(playerId, team.teamId, 'hot-seat', seasonKey),
           displayName: `Team ${team.teamId.slice(-1)} Player ${String(playerIndex)}`,
@@ -80,7 +80,7 @@ function buildLeague(userOverall = 84): HotSeatState {
       );
     }
   }
-  return createHotSeatState({
+  return createUniverseBaseState({
     runId: 'hot-seat-commands-test',
     runSeed: RUN_SEED,
     nowIso: NOW,
@@ -91,15 +91,15 @@ function buildLeague(userOverall = 84): HotSeatState {
   });
 }
 
-const ENV: HotSeatCommandEnvironment = {
+const ENV: UniverseCommandEnvironment = {
   nowIso: NOW,
   profile: DEFAULT_ERA_SIM_PROFILE,
   context: createEngineContext(),
 };
 
-type CommandPayload = { readonly type: HotSeatCommand['type'] } & Record<string, unknown>;
+type CommandPayload = { readonly type: UniverseCommand['type'] } & Record<string, unknown>;
 
-function apply(state: HotSeatState, payload: CommandPayload) {
+function apply(state: UniverseState, payload: CommandPayload) {
   const command = {
     ...payload,
     commandId: commandIdSchema.parse(
@@ -107,8 +107,8 @@ function apply(state: HotSeatState, payload: CommandPayload) {
     ),
     runId: state.runId,
     expectedRevision: state.revision,
-  } as unknown as HotSeatCommand;
-  return applyHotSeatCommand(state, command, ENV);
+  } as unknown as UniverseCommand;
+  return applyUniverseCommand(state, command, ENV);
 }
 
 /**
@@ -118,13 +118,13 @@ function apply(state: HotSeatState, payload: CommandPayload) {
 function draftStateWithOwners(picksMade: number, remainingOwners: readonly string[]) {
   const state = buildLeague();
   state.phase = 'lottery-and-draft';
-  startHotSeatDraft(state);
+  startUniverseDraft(state);
   const draft = state.draft;
   if (draft === null) throw new Error('missing draft');
   draft.lotteryRevealCount = draft.lottery.reveal.length;
 
   const full = structuredClone(state);
-  runHotSeatDraft(full);
+  runUniverseDraft(full);
   const template = full.draft?.picks ?? [];
   if (template.length !== draft.order.length) throw new Error('template draft incomplete');
   draft.picks = structuredClone(template.slice(0, picksMade));
@@ -156,7 +156,7 @@ describe('hot seat draft completion transitions', () => {
     expect(outcome.state.phase).toBe('options-extensions-fa');
     expect(outcome.result.phaseAfter).toBe('options-extensions-fa');
     expect(outcome.result.notes).toContain('Draft complete; phase is now options-extensions-fa.');
-    expect(hotSeatStateSchema.parse(outcome.state)).toEqual(outcome.state);
+    expect(universeStateSchema.parse(outcome.state)).toEqual(outcome.state);
   });
 
   test('manual stop is preserved when CPU picks end at the user', () => {
@@ -175,12 +175,12 @@ describe('hot seat draft completion transitions', () => {
     expect(outcome.result.notes).not.toContain(
       'Draft complete; phase is now options-extensions-fa.',
     );
-    expect(hotSeatStateSchema.parse(outcome.state)).toEqual(outcome.state);
+    expect(universeStateSchema.parse(outcome.state)).toEqual(outcome.state);
   });
 
   test('legacy already-completed draft stuck in phase resumes on a draft command', () => {
     const { state } = draftStateWithOwners(0, []);
-    runHotSeatDraft(state);
+    runUniverseDraft(state);
     expect(state.draft?.completed).toBe(true);
     expect(state.phase).toBe('lottery-and-draft');
 
@@ -195,11 +195,11 @@ describe('hot seat draft completion transitions', () => {
     const viaSimulate = apply(state, { type: 'simulate-hot-seat-draft-picks' });
     expect(viaSimulate.result.status).toBe('accepted');
     expect(viaSimulate.state.phase).toBe('options-extensions-fa');
-    expect(hotSeatStateSchema.parse(viaSimulate.state)).toEqual(viaSimulate.state);
+    expect(universeStateSchema.parse(viaSimulate.state)).toEqual(viaSimulate.state);
   });
 });
 
-function playoffState(): HotSeatState {
+function playoffState(): UniverseState {
   const state = buildLeague(45);
   state.season.completedRegularSlots = 82;
   state.phase = 'playoffs';
@@ -275,7 +275,7 @@ describe('hot seat playoff finish in one dispatch', () => {
       expect(entry.games.length).toBeGreaterThanOrEqual(4);
       expect(entry.games.length).toBeLessThanOrEqual(7);
     }
-    expect(hotSeatStateSchema.parse(finished.state)).toEqual(finished.state);
+    expect(universeStateSchema.parse(finished.state)).toEqual(finished.state);
   });
 
   test('command summaries use natural plurals and user-team games', () => {

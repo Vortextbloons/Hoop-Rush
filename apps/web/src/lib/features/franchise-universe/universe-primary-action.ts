@@ -1,22 +1,22 @@
-import type { HotSeatState } from '@hoop-rush/data-contracts';
+import type { UniverseState } from '@hoop-rush/data-contracts';
 import {
-  hotSeatAutomationSettingsOf,
-  hotSeatPhaseDescriptor,
+  universeAutomationSettingsOf,
+  universePhaseDescriptor,
   offseasonPrimaryActionOf,
   regularSeasonPacingOf,
 } from '@hoop-rush/engine';
-import type { HotSeatController } from './universe-controller.svelte.js';
+import type { UniverseController } from './universe-controller.svelte.js';
 
-export interface HotSeatPrimaryAction {
+export interface UniversePrimaryAction {
   readonly label: string;
   readonly run: () => void;
 }
 
 export function primaryActionFor(
-  controller: HotSeatController,
-  run: HotSeatState,
-): HotSeatPrimaryAction | null {
-  const descriptor = hotSeatPhaseDescriptor(run.phase);
+  controller: UniverseController,
+  run: UniverseState,
+): UniversePrimaryAction | null {
+  const descriptor = universePhaseDescriptor(run.phase);
   switch (descriptor.primaryAction) {
     case 'regular-season': {
       const pacing = regularSeasonPacingOf(run);
@@ -118,7 +118,7 @@ export function primaryActionFor(
               ),
           };
         case 'auto-complete': {
-          const automation = hotSeatAutomationSettingsOf(run);
+          const automation = universeAutomationSettingsOf(run);
           const hasOffseasonPolicy =
             automation.offseasonOptions ||
             automation.offseasonExtensions ||

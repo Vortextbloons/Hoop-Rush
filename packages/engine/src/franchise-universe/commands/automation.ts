@@ -1,7 +1,7 @@
-import type { HotSeatCommand, HotSeatAutomationSettings } from '@hoop-rush/data-contracts';
+import type { UniverseCommand, UniverseAutomationSettings } from '@hoop-rush/data-contracts';
 import { ok, type CommandContext, type CommandHandlerResult } from './command-support.ts';
 
-function activeDutyLabels(settings: HotSeatAutomationSettings): string[] {
+function activeDutyLabels(settings: UniverseAutomationSettings): string[] {
   const active: string[] = [];
   if (settings.offseasonOptions) active.push('team options');
   if (settings.offseasonExtensions) active.push('extensions');
@@ -20,14 +20,14 @@ function activeDutyLabels(settings: HotSeatAutomationSettings): string[] {
 
 /**
  * Run-level staff/trade policy update. The command itself only stores the
- * policy; applyHotSeatCommand then runs any newly enabled duties through the
+ * policy; applyUniverseCommand then runs any newly enabled duties through the
  * normal engine automation path.
  */
 export function handleSetAutomationSettings(
-  ctx: CommandContext<Extract<HotSeatCommand, { type: 'set-hot-seat-automation-settings' }>>,
+  ctx: CommandContext<Extract<UniverseCommand, { type: 'set-hot-seat-automation-settings' }>>,
 ): CommandHandlerResult {
   const { next, command } = ctx;
-  const settings: HotSeatAutomationSettings = { ...command.settings };
+  const settings: UniverseAutomationSettings = { ...command.settings };
   next.automation = settings;
   if (next.offseason !== null && next.offseason.delegated) {
     // The run-level policy supersedes the legacy mid-session delegation flag.

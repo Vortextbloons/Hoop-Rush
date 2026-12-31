@@ -20,10 +20,10 @@ export {
   historicalOpeningCapDollarsForYear,
   hotSeatDisplayDollars,
   hotSeatScenarioDollarsScale,
-  hotSeatSimulationDollars,
-  hotSeatSimulationDollarsForSeasonYear,
+  universeSimulationDollars,
+  universeSimulationDollarsForSeasonYear,
 } from './economics.ts';
-export { parseHotSeatHistoricalCatalog } from './parser.ts';
+export { parseUniverseHistoricalCatalog } from './parser.ts';
 export {
   applyScenarioPickObligations,
   createHotSeatScenarioState,
@@ -41,15 +41,15 @@ export {
   contractSpecFor,
   historicalContractFor,
   historicalSalaryDollarsFor,
-  toHotSeatHistoricalPlayer,
+  toUniverseHistoricalPlayer,
 } from './players.ts';
 export {
   HOT_SEAT_SCENARIO_IDS,
   type CreateHotSeatScenarioStateInput,
-  type HotSeatHistoricalCatalog,
-  type HotSeatHistoricalPlayer,
-  type HotSeatHistoricalSeason,
-  type HotSeatHistoricalTeam,
+  type UniverseHistoricalCatalog,
+  type UniverseHistoricalPlayer,
+  type UniverseHistoricalSeason,
+  type UniverseHistoricalTeam,
   type HotSeatScenarioContractSpec,
   type HotSeatScenarioCustomRosterSpec,
   type HotSeatScenarioDefinition,

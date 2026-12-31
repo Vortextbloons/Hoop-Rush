@@ -1,11 +1,11 @@
 <script lang="ts">
-  import type { HotSeatPlayer, HotSeatState } from '@hoop-rush/data-contracts';
+  import type { UniversePlayer, UniverseState } from '@hoop-rush/data-contracts';
   import {
-    HOT_SEAT_MAX_ROSTER_SIZE,
-    HOT_SEAT_MIN_ROSTER_SIZE,
-    HOT_SEAT_TEN_DAY_MAX_CONSECUTIVE_STINTS,
-    HOT_SEAT_TWO_WAY_GAME_LIMIT,
-    HOT_SEAT_TWO_WAY_MAX,
+    UNIVERSE_MAX_ROSTER_SIZE,
+    UNIVERSE_MIN_ROSTER_SIZE,
+    UNIVERSE_TEN_DAY_MAX_CONSECUTIVE_STINTS,
+    UNIVERSE_TWO_WAY_GAME_LIMIT,
+    UNIVERSE_TWO_WAY_MAX,
   } from '@hoop-rush/data-contracts';
   import {
     buyoutTermsFor,
@@ -20,7 +20,7 @@
   import Panel from '#lib/components/ui/Panel.svelte';
   import TextField from '#lib/components/ui/TextField.svelte';
   import { formatPositions } from '#lib/player-positions.js';
-  import { useHotSeatController } from './universe-context.js';
+  import { useUniverseController } from './universe-context.js';
   import {
     deadMoneyDollarsOf,
     formatMoneyForScenario,
@@ -33,10 +33,10 @@
   let {
     run,
   }: {
-    run: HotSeatState;
+    run: UniverseState;
   } = $props();
 
-  const controller = useHotSeatController();
+  const controller = useUniverseController();
 
   const scenarioId = $derived(run.header.scenarioId);
   const counts = $derived(rosterCountsForTeam(run, run.userTeamId));
@@ -55,18 +55,18 @@
     ),
   );
   const deadMoneyDue = $derived(deadMoneyDollarsOf(run, run.userTeamId));
-  const pipIndexes = Array.from({ length: HOT_SEAT_MAX_ROSTER_SIZE }, (_, index) => index);
-  const spotsOpen = $derived(Math.max(0, HOT_SEAT_MAX_ROSTER_SIZE - counts.standardSlotsUsed));
+  const pipIndexes = Array.from({ length: UNIVERSE_MAX_ROSTER_SIZE }, (_, index) => index);
+  const spotsOpen = $derived(Math.max(0, UNIVERSE_MAX_ROSTER_SIZE - counts.standardSlotsUsed));
   const slotState = $derived(
-    counts.standardSlotsUsed < HOT_SEAT_MIN_ROSTER_SIZE
+    counts.standardSlotsUsed < UNIVERSE_MIN_ROSTER_SIZE
       ? 'below-minimum'
-      : counts.standardSlotsUsed >= HOT_SEAT_MAX_ROSTER_SIZE
+      : counts.standardSlotsUsed >= UNIVERSE_MAX_ROSTER_SIZE
         ? 'full'
         : 'open',
   );
   const slotHeadline = $derived(
     slotState === 'below-minimum'
-      ? `Need ${String(HOT_SEAT_MIN_ROSTER_SIZE - counts.standardSlotsUsed)} more to reach the ${String(HOT_SEAT_MIN_ROSTER_SIZE)} minimum`
+      ? `Need ${String(UNIVERSE_MIN_ROSTER_SIZE - counts.standardSlotsUsed)} more to reach the ${String(UNIVERSE_MIN_ROSTER_SIZE)} minimum`
       : slotState === 'full'
         ? 'Roster full — waive or trade to open a spot'
         : `${String(spotsOpen)} spot${spotsOpen === 1 ? '' : 's'} open`,
@@ -84,7 +84,7 @@
     );
   });
 
-  let confirmWaive = $state<{ playerId: HotSeatPlayer['playerId']; negotiated: boolean } | null>(
+  let confirmWaive = $state<{ playerId: UniversePlayer['playerId']; negotiated: boolean } | null>(
     null,
   );
   const confirmPlayer = $derived.by(() => {
@@ -102,34 +102,34 @@
     return run.teams.find((team) => team.teamId === teamId)?.displayName ?? teamId;
   }
 
-  function twoWayGamesOf(player: HotSeatPlayer): number {
+  function twoWayGamesOf(player: UniversePlayer): number {
     return healthPlayers[player.playerId]?.gamesPlayed ?? 0;
   }
 
-  function tenDayStintsUsed(player: HotSeatPlayer): number {
+  function tenDayStintsUsed(player: UniversePlayer): number {
     return player.tenDayTeamId === run.userTeamId ? (player.consecutiveTenDayStints ?? 0) : 0;
   }
 
   function standardSignReason(): string | null {
-    if (counts.standardSlotsUsed >= HOT_SEAT_MAX_ROSTER_SIZE) {
-      return `Standard slots full (${counts.standardSlotsUsed}/${HOT_SEAT_MAX_ROSTER_SIZE})`;
+    if (counts.standardSlotsUsed >= UNIVERSE_MAX_ROSTER_SIZE) {
+      return `Standard slots full (${counts.standardSlotsUsed}/${UNIVERSE_MAX_ROSTER_SIZE})`;
     }
     return null;
   }
 
-  function tenDaySignReason(player: HotSeatPlayer): string | null {
+  function tenDaySignReason(player: UniversePlayer): string | null {
     if (run.phase !== 'regular-season') return '10-day deals are regular-season only';
     const standard = standardSignReason();
     if (standard !== null) return standard;
-    if (tenDayStintsUsed(player) >= HOT_SEAT_TEN_DAY_MAX_CONSECUTIVE_STINTS) {
+    if (tenDayStintsUsed(player) >= UNIVERSE_TEN_DAY_MAX_CONSECUTIVE_STINTS) {
       return 'Already used both 10-day deals with your team this season';
     }
     return null;
   }
 
-  function twoWaySignReason(player: HotSeatPlayer): string | null {
-    if (counts.twoWay >= HOT_SEAT_TWO_WAY_MAX) {
-      return `Two-way slots full (${counts.twoWay}/${HOT_SEAT_TWO_WAY_MAX})`;
+  function twoWaySignReason(player: UniversePlayer): string | null {
+    if (counts.twoWay >= UNIVERSE_TWO_WAY_MAX) {
+      return `Two-way slots full (${counts.twoWay}/${UNIVERSE_TWO_WAY_MAX})`;
     }
     return twoWayEligibilityReason(player);
   }
@@ -139,7 +139,7 @@
   }
 
   async function signPlayer(
-    player: HotSeatPlayer,
+    player: UniversePlayer,
     contractKind: 'standard-minimum' | 'ten-day' | 'two-way',
   ): Promise<void> {
     await controller.dispatch({
@@ -151,7 +151,7 @@
   }
 
   async function convertPlayer(
-    player: HotSeatPlayer,
+    player: UniversePlayer,
     toSlot: 'standard' | 'two-way',
   ): Promise<void> {
     await controller.dispatch({
@@ -205,17 +205,17 @@
     <div class="hs-slot-hero" data-state={slotState}>
       <div class="hs-slot-hero-count flex items-baseline gap-2 min-w-0">
         <strong>{counts.standardSlotsUsed}</strong>
-        <span>/ {HOT_SEAT_MAX_ROSTER_SIZE} standard slots</span>
+        <span>/ {UNIVERSE_MAX_ROSTER_SIZE} standard slots</span>
       </div>
       <div
         class="hs-slot-pips"
         role="img"
-        aria-label={`${counts.standardSlotsUsed} of ${HOT_SEAT_MAX_ROSTER_SIZE} standard slots used. ${slotHeadline}.`}
+        aria-label={`${counts.standardSlotsUsed} of ${UNIVERSE_MAX_ROSTER_SIZE} standard slots used. ${slotHeadline}.`}
       >
         {#each pipIndexes as pip (pip)}
           <i
             data-filled={pip < counts.standardSlotsUsed ? 'true' : undefined}
-            data-minimum={pip === HOT_SEAT_MIN_ROSTER_SIZE - 1 ? 'true' : undefined}
+            data-minimum={pip === UNIVERSE_MIN_ROSTER_SIZE - 1 ? 'true' : undefined}
             aria-hidden="true"
           ></i>
         {/each}
@@ -237,11 +237,11 @@
         <p
           class="hs-slot-count font-display font-extrabold leading-none text-[var(--hs-ink)] tabular-nums"
         >
-          {counts.twoWay}<small>/{HOT_SEAT_TWO_WAY_MAX}</small>
+          {counts.twoWay}<small>/{UNIVERSE_TWO_WAY_MAX}</small>
         </p>
         {#if counts.twoWay === 0}
           <p class="hs-slot-note hs-type-ui text-[var(--hs-muted)]">
-            Both open · max {HOT_SEAT_TWO_WAY_GAME_LIMIT} games each · age 27 or under.
+            Both open · max {UNIVERSE_TWO_WAY_GAME_LIMIT} games each · age 27 or under.
           </p>
         {:else}
           <ul class="m-0 grid list-none gap-1.5 p-0">
@@ -251,11 +251,11 @@
               >
                 <span>{player.displayName}</span>
                 <Badge
-                  tone={twoWayGamesOf(player) >= HOT_SEAT_TWO_WAY_GAME_LIMIT
+                  tone={twoWayGamesOf(player) >= UNIVERSE_TWO_WAY_GAME_LIMIT
                     ? 'negative'
                     : 'neutral'}
                 >
-                  {twoWayGamesOf(player)}/{HOT_SEAT_TWO_WAY_GAME_LIMIT} GP
+                  {twoWayGamesOf(player)}/{UNIVERSE_TWO_WAY_GAME_LIMIT} GP
                 </Badge>
               </li>
             {/each}
@@ -476,12 +476,12 @@
       {#each roster as player (player.playerId)}
         {@const slot = rosterSlotOf(player)}
         {@const twoWayReason =
-          counts.twoWay >= HOT_SEAT_TWO_WAY_MAX
-            ? `Two-way slots full (${counts.twoWay}/${HOT_SEAT_TWO_WAY_MAX})`
+          counts.twoWay >= UNIVERSE_TWO_WAY_MAX
+            ? `Two-way slots full (${counts.twoWay}/${UNIVERSE_TWO_WAY_MAX})`
             : twoWayEligibilityReason(player)}
         {@const standardReason =
-          slot === 'two-way' && counts.standardSlotsUsed >= HOT_SEAT_MAX_ROSTER_SIZE
-            ? `Standard slots full (${counts.standardSlotsUsed}/${HOT_SEAT_MAX_ROSTER_SIZE})`
+          slot === 'two-way' && counts.standardSlotsUsed >= UNIVERSE_MAX_ROSTER_SIZE
+            ? `Standard slots full (${counts.standardSlotsUsed}/${UNIVERSE_MAX_ROSTER_SIZE})`
             : null}
         <li class="hs-agent-card">
           <div class="hs-agent-head">
@@ -507,7 +507,7 @@
                   tone={slot === 'two-way' ? 'accent' : slot === 'ten-day' ? 'accent' : 'neutral'}
                 >
                   {rosterSlotLabelOf(player)}{slot === 'two-way'
-                    ? ` · ${twoWayGamesOf(player)}/${HOT_SEAT_TWO_WAY_GAME_LIMIT} GP`
+                    ? ` · ${twoWayGamesOf(player)}/${UNIVERSE_TWO_WAY_GAME_LIMIT} GP`
                     : ''}
                 </Badge>
               </span>

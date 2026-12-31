@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick } from 'svelte';
-  import type { HotSeatState } from '@hoop-rush/data-contracts';
+  import type { UniverseState } from '@hoop-rush/data-contracts';
   import { Trophy } from '@lucide/svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
@@ -10,18 +10,18 @@
   import StatGrid from '#lib/components/ui/StatGrid.svelte';
   import StatTile from '#lib/components/ui/StatTile.svelte';
   import Tabs from '#lib/components/ui/Tabs.svelte';
-  import HotSeatAwardWinnerCard from './FranchiseUniverseAwardWinnerCard.svelte';
-  import HotSeatBracket from './FranchiseUniverseBracket.svelte';
-  import HotSeatDraftRecap from './FranchiseUniverseDraftRecap.svelte';
-  import HotSeatRecordBook from './FranchiseUniverseRecordBook.svelte';
-  import HotSeatSectionPanel from './FranchiseUniverseSectionPanel.svelte';
-  import HotSeatTimeline from './FranchiseUniverseTimeline.svelte';
-  import { useHotSeatController } from './universe-context.js';
+  import FranchiseUniverseAwardWinnerCard from './FranchiseUniverseAwardWinnerCard.svelte';
+  import FranchiseUniverseBracket from './FranchiseUniverseBracket.svelte';
+  import FranchiseUniverseDraftRecap from './FranchiseUniverseDraftRecap.svelte';
+  import FranchiseUniverseRecordBook from './FranchiseUniverseRecordBook.svelte';
+  import FranchiseUniverseSectionPanel from './FranchiseUniverseSectionPanel.svelte';
+  import FranchiseUniverseTimeline from './FranchiseUniverseTimeline.svelte';
+  import { useUniverseController } from './universe-context.js';
   import { archiveLeaderGroups } from './universe-leaders.ts';
   import { revealTabPanel } from './universe-motion.js';
   import {
     archiveResultOf,
-    buildHotSeatLegacyModel,
+    buildUniverseLegacyModel,
     recordPctText,
     winPctText,
   } from './universe-legacy-model.ts';
@@ -36,10 +36,10 @@
   let {
     run,
   }: {
-    run: HotSeatState;
+    run: UniverseState;
   } = $props();
 
-  const controller = useHotSeatController();
+  const controller = useUniverseController();
 
   type LegacySection = 'archive' | 'honors' | 'moves' | 'records';
   let section = $state<LegacySection>('archive');
@@ -71,7 +71,7 @@
     bestReview,
     draftPicks,
     userAwardWinners,
-  } = $derived(buildHotSeatLegacyModel(run));
+  } = $derived(buildUniverseLegacyModel(run));
 </script>
 
 <div class="hs-grid-safe grid w-full min-w-0 max-w-full gap-4">
@@ -219,7 +219,7 @@
                     {:else}
                       <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
                         {#each archive.awards as award, idx (award.awardId)}
-                          <HotSeatAwardWinnerCard
+                          <FranchiseUniverseAwardWinnerCard
                             {award}
                             seasonKey={archive.seasonKey}
                             userHighlight={award.teamId === run.userTeamId}
@@ -241,7 +241,7 @@
 
                   {#if archive.playoffs !== null && archive.playoffs.series.length > 0}
                     <Disclosure summary="Playoff bracket" meta={`${archive.seasonKey} postseason`}>
-                      <HotSeatBracket
+                      <FranchiseUniverseBracket
                         teams={run.teams}
                         seasonKey={archive.seasonKey}
                         userTeamId={run.userTeamId}
@@ -256,7 +256,7 @@
           </div>
         {:else if section === 'honors'}
           <div class="grid gap-4">
-            <HotSeatSectionPanel
+            <FranchiseUniverseSectionPanel
               class="hs-glass grid gap-3"
               eyebrow="Championship banners"
               title="Raised to the rafters"
@@ -335,9 +335,9 @@
                   </div>
                 {/if}
               </div>
-            </HotSeatSectionPanel>
+            </FranchiseUniverseSectionPanel>
 
-            <HotSeatSectionPanel
+            <FranchiseUniverseSectionPanel
               class="hs-glass grid gap-3"
               eyebrow="Dynasty markers"
               title="Stretch badges"
@@ -374,10 +374,10 @@
                   {/each}
                 </div>
               {/if}
-            </HotSeatSectionPanel>
+            </FranchiseUniverseSectionPanel>
 
             {#if ownerPressure}
-              <HotSeatSectionPanel
+              <FranchiseUniverseSectionPanel
                 class="hs-glass grid gap-3"
                 eyebrow="Ownership file"
                 title="Annual ownership reviews"
@@ -451,10 +451,10 @@
                     {/each}
                   </div>
                 {/if}
-              </HotSeatSectionPanel>
+              </FranchiseUniverseSectionPanel>
             {/if}
 
-            <HotSeatSectionPanel
+            <FranchiseUniverseSectionPanel
               class="hs-glass grid gap-3"
               eyebrow="Individual honors"
               title="Your award winners"
@@ -474,7 +474,7 @@
               {:else}
                 <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                   {#each userAwardWinners as row, idx (row.key)}
-                    <HotSeatAwardWinnerCard
+                    <FranchiseUniverseAwardWinnerCard
                       award={row.award}
                       seasonKey={row.seasonKey}
                       subtitle={`${row.seasonKey} · ${row.award.teamName}`}
@@ -485,10 +485,10 @@
                   {/each}
                 </div>
               {/if}
-            </HotSeatSectionPanel>
+            </FranchiseUniverseSectionPanel>
 
             {#if ownerPressure}
-              <HotSeatSectionPanel
+              <FranchiseUniverseSectionPanel
                 class="hs-glass grid gap-3"
                 eyebrow="Pressure wall ledger"
                 title="Scenario records"
@@ -580,14 +580,14 @@
                     {/each}
                   </div>
                 {/if}
-              </HotSeatSectionPanel>
+              </FranchiseUniverseSectionPanel>
             {/if}
           </div>
         {:else if section === 'moves'}
-          <HotSeatTimeline {run} />
+          <FranchiseUniverseTimeline {run} />
         {:else}
           <div class="grid gap-4">
-            <HotSeatSectionPanel
+            <FranchiseUniverseSectionPanel
               class="hs-glass hs-resume-panel grid gap-3"
               eyebrow="Record book"
               title="Franchise résumé"
@@ -664,10 +664,10 @@
                   />
                 {/if}
               </StatGrid>
-            </HotSeatSectionPanel>
+            </FranchiseUniverseSectionPanel>
 
-            <HotSeatRecordBook {run} />
-            <HotSeatDraftRecap {run} />
+            <FranchiseUniverseRecordBook {run} />
+            <FranchiseUniverseDraftRecap {run} />
           </div>
         {/if}
       </div>

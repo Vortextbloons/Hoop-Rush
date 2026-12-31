@@ -1,7 +1,7 @@
-import type { HotSeatState } from '@hoop-rush/data-contracts';
-import { buildHotSeatLeagueImpact } from '@hoop-rush/engine';
+import type { UniverseState } from '@hoop-rush/data-contracts';
+import { buildUniverseLeagueImpact } from '@hoop-rush/engine';
 
-type LeagueImpact = ReturnType<typeof buildHotSeatLeagueImpact>;
+type LeagueImpact = ReturnType<typeof buildUniverseLeagueImpact>;
 
 interface ImpactCacheEntry {
   readonly revision: number;
@@ -9,10 +9,10 @@ interface ImpactCacheEntry {
   readonly impact: LeagueImpact;
 }
 
-const leagueImpactCache = new WeakMap<HotSeatState, ImpactCacheEntry>();
+const leagueImpactCache = new WeakMap<UniverseState, ImpactCacheEntry>();
 
 /** Memoizes the league-wide impact pass for one immutable UI state snapshot. */
-export function leagueImpactOf(state: HotSeatState): LeagueImpact {
+export function leagueImpactOf(state: UniverseState): LeagueImpact {
   const cached = leagueImpactCache.get(state);
   if (
     cached !== undefined &&
@@ -21,7 +21,7 @@ export function leagueImpactOf(state: HotSeatState): LeagueImpact {
   ) {
     return cached.impact;
   }
-  const impact = buildHotSeatLeagueImpact(state);
+  const impact = buildUniverseLeagueImpact(state);
   leagueImpactCache.set(state, { revision: state.revision, seasonKey: state.seasonKey, impact });
   return impact;
 }

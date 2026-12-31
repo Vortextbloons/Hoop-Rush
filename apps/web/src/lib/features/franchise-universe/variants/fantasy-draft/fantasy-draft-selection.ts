@@ -1,11 +1,11 @@
 import {
-  HOT_SEAT_MIN_ROSTER_SIZE,
+  UNIVERSE_MIN_ROSTER_SIZE,
   LINEUP_STRUCTURE,
   positionSchema,
   type Position,
 } from '@hoop-rush/data-contracts';
 import { fantasyDraftCanFieldStartingFive } from '@hoop-rush/engine';
-import type { MyNbaSeasonPlayer } from '../../entry/universe-types.js';
+import type { UniverseSeasonPlayer } from '../../entry/universe-types.js';
 
 /**
  * Pure selection logic for FantasyDraftSetup. Legality uses the exact
@@ -21,10 +21,10 @@ import type { MyNbaSeasonPlayer } from '../../entry/universe-types.js';
 export const FANTASY_DRAFT_SLOTS: readonly Position[] = LINEUP_STRUCTURE;
 export type FantasyDraftPositionFilter = Position | 'all';
 
-export const FANTASY_DRAFT_REQUIRED_PICKS: number = HOT_SEAT_MIN_ROSTER_SIZE;
+export const FANTASY_DRAFT_REQUIRED_PICKS: number = UNIVERSE_MIN_ROSTER_SIZE;
 
 export interface FantasySelectionSummary {
-  readonly picked: readonly MyNbaSeasonPlayer[];
+  readonly picked: readonly UniverseSeasonPlayer[];
   /** Picks playable at each slot (a player counts once per playable slot). */
   readonly coverage: Readonly<Record<Position, number>>;
   /** Slots no picked player can play. Informational; legality is the matcher. */
@@ -33,11 +33,11 @@ export interface FantasySelectionSummary {
   readonly canFieldFive: boolean;
   readonly averageOverall: number | null;
   /** The matched starting five in slot order (empty when no legal five). */
-  readonly previewStarters: readonly MyNbaSeasonPlayer[];
+  readonly previewStarters: readonly UniverseSeasonPlayer[];
   readonly complete: boolean;
 }
 
-function byOverallDesc(a: MyNbaSeasonPlayer, b: MyNbaSeasonPlayer): number {
+function byOverallDesc(a: UniverseSeasonPlayer, b: UniverseSeasonPlayer): number {
   return (
     b.overall - a.overall ||
     a.displayName.localeCompare(b.displayName) ||
@@ -53,10 +53,10 @@ function byOverallDesc(a: MyNbaSeasonPlayer, b: MyNbaSeasonPlayer): number {
  * best-first assignment.
  */
 export function fantasyDraftStartingFive(
-  picked: readonly MyNbaSeasonPlayer[],
-): readonly MyNbaSeasonPlayer[] {
+  picked: readonly UniverseSeasonPlayer[],
+): readonly UniverseSeasonPlayer[] {
   const assigned = new Array<boolean>(picked.length).fill(false);
-  const bySlot = new Array<MyNbaSeasonPlayer | undefined>(FANTASY_DRAFT_SLOTS.length);
+  const bySlot = new Array<UniverseSeasonPlayer | undefined>(FANTASY_DRAFT_SLOTS.length);
   const place = (slotIndex: number): boolean => {
     if (slotIndex >= FANTASY_DRAFT_SLOTS.length) return true;
     const slot = FANTASY_DRAFT_SLOTS[slotIndex];
@@ -74,11 +74,11 @@ export function fantasyDraftStartingFive(
     return false;
   };
   if (!place(0)) return [];
-  return bySlot.filter((player): player is MyNbaSeasonPlayer => player !== undefined);
+  return bySlot.filter((player): player is UniverseSeasonPlayer => player !== undefined);
 }
 
 export function summarizeFantasySelection(
-  pool: readonly MyNbaSeasonPlayer[],
+  pool: readonly UniverseSeasonPlayer[],
   pickedIds: readonly string[],
 ): FantasySelectionSummary {
   const pickedSet = new Set(pickedIds);
@@ -128,7 +128,7 @@ export function toggleFantasyPick(
 }
 
 export function fantasySlotPoolCounts(
-  pool: readonly MyNbaSeasonPlayer[],
+  pool: readonly UniverseSeasonPlayer[],
 ): Readonly<Record<Position, number>> {
   const counts: Record<Position, number> = { PG: 0, SG: 0, SF: 0, PF: 0, C: 0 };
   for (const player of pool) {
@@ -141,10 +141,10 @@ export function fantasySlotPoolCounts(
 
 /** Search + playable-position filter, best players first. */
 export function filterFantasyPool(
-  pool: readonly MyNbaSeasonPlayer[],
+  pool: readonly UniverseSeasonPlayer[],
   query: string,
   positionFilter: FantasyDraftPositionFilter,
-): readonly MyNbaSeasonPlayer[] {
+): readonly UniverseSeasonPlayer[] {
   const term = query.trim().toLowerCase();
   return pool
     .filter((player) => {

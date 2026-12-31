@@ -1,34 +1,34 @@
-import type { HotSeatState } from '@hoop-rush/data-contracts';
+import type { UniverseState } from '@hoop-rush/data-contracts';
 import { isEarlyExtensionEligible } from '../offseason/index.ts';
-import { applyHotSeatAutoHealth, applyHotSeatAutoRotation } from './automation-duties.ts';
-import { hotSeatAutomationSettingsOf } from './automation-settings.ts';
+import { applyUniverseAutoHealth, applyUniverseAutoRotation } from './automation-duties.ts';
+import { universeAutomationSettingsOf } from './automation-settings.ts';
 import {
-  advanceHotSeatOffseasonStep,
-  autoHandleHotSeatExtensions,
-  autoResolveHotSeatTeamOptions,
-  startHotSeatOffseason,
+  advanceUniverseOffseasonStep,
+  autoHandleUniverseExtensions,
+  autoResolveUniverseTeamOptions,
+  startUniverseOffseason,
 } from './offseason-session.ts';
 import { _toTradePlayer } from './offseason-session-support.ts';
 import {
-  ensureHotSeatDraftStarted,
-  revealHotSeatLottery,
-  runHotSeatDraft,
+  ensureUniverseDraftStarted,
+  revealUniverseLottery,
+  runUniverseDraft,
 } from './phases/draft.ts';
-import { advanceHotSeatProgression } from './phases/progression.ts';
-import { advanceHotSeatNextSeason } from './phases/next-season.ts';
-import type { HotSeatHistoricalCatalog } from './variants/hot-seat/scenarios/types.ts';
+import { advanceUniverseProgression } from './phases/progression.ts';
+import { advanceUniverseNextSeason } from './phases/next-season.ts';
+import type { UniverseHistoricalCatalog } from './variants/hot-seat/scenarios/types.ts';
 import { autoDeclineIncomingOffers } from './trade-desk.ts';
-import { hotSeatPendingIncomingOffers } from './trade-offers.ts';
+import { universePendingIncomingOffers } from './trade-offers.ts';
 import { compareIds } from './util.ts';
 import { counted } from './commands/command-support.ts';
 
-export interface HotSeatStaffAutomationOutcome {
+export interface UniverseStaffAutomationOutcome {
   readonly notes: readonly string[];
   readonly declinedOffers: number;
 }
 
-export interface HotSeatStaffAutomationOptions {
-  readonly historicalCatalog?: HotSeatHistoricalCatalog;
+export interface UniverseStaffAutomationOptions {
+  readonly historicalCatalog?: UniverseHistoricalCatalog;
 }
 
 const WAVE_LABELS: Readonly<Record<string, string>> = {
@@ -37,8 +37,8 @@ const WAVE_LABELS: Readonly<Record<string, string>> = {
   'wave-3-roster-fill': 'roster-fill wave',
 };
 
-function hasLiveOffseasonOffer(state: HotSeatState): boolean {
-  return hotSeatPendingIncomingOffers(state).some((offer) => offer.marketWindow === 'offseason');
+function hasLiveOffseasonOffer(state: UniverseState): boolean {
+  return universePendingIncomingOffers(state).some((offer) => offer.marketWindow === 'offseason');
 }
 
 /**
@@ -46,9 +46,9 @@ function hasLiveOffseasonOffer(state: HotSeatState): boolean {
  * the options-and-extensions stage. Used so auto-complete stops instead of
  * silently skipping extensions the player chose to keep manual.
  */
-export function hotSeatHasUndecidedExtensionCandidates(
-  state: HotSeatState,
-  offseason: NonNullable<HotSeatState['offseason']>,
+export function universeHasUndecidedExtensionCandidates(
+  state: UniverseState,
+  offseason: NonNullable<UniverseState['offseason']>,
 ): boolean {
   if (offseason.stage !== 'options-and-extensions') return false;
   const decided = new Set(offseason.extensions.map((entry) => String(entry.playerId)));
@@ -67,10 +67,10 @@ export function hotSeatHasUndecidedExtensionCandidates(
  * season steps. Stops whenever a retained manual duty blocks progress, and
  * never auto-rolls a historical run past its graded season.
  */
-export function applyHotSeatStaffAutomation(
-  state: HotSeatState,
-  options?: HotSeatStaffAutomationOptions,
-): HotSeatStaffAutomationOutcome {
+export function applyUniverseStaffAutomation(
+  state: UniverseState,
+  options?: UniverseStaffAutomationOptions,
+): UniverseStaffAutomationOutcome {
   const notes: string[] = [];
   let declinedOffers = 0;
   let progressed = true;
@@ -79,23 +79,23 @@ export function applyHotSeatStaffAutomation(
     if (state.status !== 'active' && state.status !== 'continued') break;
     guard += 1;
     progressed = false;
-    const settings = hotSeatAutomationSettingsOf(state);
+    const settings = universeAutomationSettingsOf(state);
 
     const declined = autoDeclineIncomingOffers(state);
     if (declined.count > 0) declinedOffers += declined.count;
 
     if (state.phase === 'lottery-and-draft') {
       if (!settings.autoDraft) continue;
-      ensureHotSeatDraftStarted(state);
+      ensureUniverseDraftStarted(state);
       let picksMade = 0;
       if (state.draft !== null && !state.draft.completed) {
         if (state.draft.lotteryRevealCount < state.draft.lottery.reveal.length) {
-          revealHotSeatLottery(
+          revealUniverseLottery(
             state,
             state.draft.lottery.reveal.length - state.draft.lotteryRevealCount,
           );
         }
-        picksMade = runHotSeatDraft(state, options?.historicalCatalog).picksMade;
+        picksMade = runUniverseDraft(state, options?.historicalCatalog).picksMade;
       }
       if (state.draft?.completed === true) {
         state.phase = 'options-extensions-fa';
@@ -121,7 +121,7 @@ export function applyHotSeatStaffAutomation(
         settings.autoNextSeason;
       if (state.offseason === null) {
         if (!wantsOffseasonStart) continue;
-        startHotSeatOffseason(state);
+        startUniverseOffseason(state);
         notes.push('Staff opened the offseason desk.');
         progressed = true;
         continue;
@@ -142,7 +142,7 @@ export function applyHotSeatStaffAutomation(
       const freeAgencyAuto = legacyDelegated || settings.offseasonFreeAgency;
       if (session.stage === 'options-and-extensions') {
         if (optionsAuto && session.pendingOptions.length > 0) {
-          const resolved = autoResolveHotSeatTeamOptions(state);
+          const resolved = autoResolveUniverseTeamOptions(state);
           if (resolved.decided > 0) {
             notes.push(`Staff decided ${counted(resolved.decided, 'team option')}.`);
           }
@@ -150,7 +150,7 @@ export function applyHotSeatStaffAutomation(
           continue;
         }
         if (extensionsAuto) {
-          const handled = autoHandleHotSeatExtensions(state);
+          const handled = autoHandleUniverseExtensions(state);
           if (handled.extensions > 0) {
             notes.push(`Staff handled ${counted(handled.extensions, 'extension decision')}.`);
             progressed = true;
@@ -160,9 +160,9 @@ export function applyHotSeatStaffAutomation(
         if (settings.autoCompleteOffseason) {
           const blockedByOptions = session.pendingOptions.length > 0;
           const blockedByExtensions =
-            !extensionsAuto && hotSeatHasUndecidedExtensionCandidates(state, session);
+            !extensionsAuto && universeHasUndecidedExtensionCandidates(state, session);
           if (!blockedByOptions && !blockedByExtensions) {
-            const result = advanceHotSeatOffseasonStep(state);
+            const result = advanceUniverseOffseasonStep(state);
             if (result.step === 'free-agency-opened') notes.push('Staff opened free agency.');
             else if (result.completed) notes.push('Staff completed the offseason.');
             progressed = true;
@@ -171,7 +171,7 @@ export function applyHotSeatStaffAutomation(
         }
       } else if (session.stage === 'free-agency') {
         if (settings.autoCompleteOffseason && freeAgencyAuto) {
-          const result = advanceHotSeatOffseasonStep(state);
+          const result = advanceUniverseOffseasonStep(state);
           if (result.completed) {
             notes.push('Staff completed the offseason.');
             const holdForOffer = settings.pauseOnLiveOffer && hasLiveOffseasonOffer(state);
@@ -189,7 +189,7 @@ export function applyHotSeatStaffAutomation(
       }
     } else if (state.phase === 'progression-and-retirements') {
       if (settings.autoProgression) {
-        const result = advanceHotSeatProgression(state);
+        const result = advanceUniverseProgression(state);
         state.phase = 'next-season-setup';
         notes.push(
           `Staff ran progression (${counted(result.progressed, 'player')}, ${counted(result.retirements.length, 'retirement')}).`,
@@ -199,7 +199,7 @@ export function applyHotSeatStaffAutomation(
       }
     } else if (state.phase === 'next-season-setup') {
       if (settings.autoNextSeason) {
-        const result = advanceHotSeatNextSeason(state);
+        const result = advanceUniverseNextSeason(state);
         notes.push(
           result.completed
             ? 'Staff closed the clock and froze the scored outcome.'
@@ -211,12 +211,12 @@ export function applyHotSeatStaffAutomation(
     }
   }
   if (state.status === 'active' || state.status === 'continued') {
-    const settings = hotSeatAutomationSettingsOf(state);
+    const settings = universeAutomationSettingsOf(state);
     if (settings.autoHealth) {
-      notes.push(...applyHotSeatAutoHealth(state).notes);
+      notes.push(...applyUniverseAutoHealth(state).notes);
     }
     if (settings.autoRotation) {
-      const rotationNote = applyHotSeatAutoRotation(state);
+      const rotationNote = applyUniverseAutoRotation(state);
       if (rotationNote !== null) notes.push(rotationNote);
     }
   }

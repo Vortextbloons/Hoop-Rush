@@ -9,7 +9,7 @@
   },
   "scripts": {
     "check": "bun check --no-script --incremental --no-pretty",
-    "gen-hot-seat-catalog": "bun src/hot-seat/catalog.ts",
+    "gen-franchise-universe-catalog": "bun src/franchise-universe/catalog.ts",
     "lint": "eslint --quiet --cache .",
     "lint:type": "ESLINT_TYPE_CHECK=1 eslint --quiet --cache --cache-location .eslintcache.typecheck .",
     "lint:fix": "eslint --fix ."

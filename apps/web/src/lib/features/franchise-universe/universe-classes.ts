@@ -1,9 +1,9 @@
 import type {
-  HotSeatPlayer,
-  HotSeatPlayerSeasonStats,
-  HotSeatState,
+  UniversePlayer,
+  UniversePlayerSeasonStats,
+  UniverseState,
 } from '@hoop-rush/data-contracts';
-import { hotSeatRegularStatsRows } from '@hoop-rush/engine';
+import { universeRegularStatsRows } from '@hoop-rush/engine';
 
 export interface ClassBoardEntry {
   readonly playerId: string;
@@ -26,21 +26,21 @@ export interface ClassBoardEntry {
   readonly leap: number | null;
 }
 
-export interface HotSeatClassBoards {
+export interface UniverseClassBoards {
   readonly rookies: readonly ClassBoardEntry[];
   readonly sophomores: readonly ClassBoardEntry[];
   readonly sophomoreBaselineAvailable: boolean;
 }
 
-export function isRookiePlayer(player: HotSeatPlayer): boolean {
+export function isRookiePlayer(player: UniversePlayer): boolean {
   return player.isRookie;
 }
 
-export function isSophomorePlayer(player: HotSeatPlayer, seasonYear: number): boolean {
+export function isSophomorePlayer(player: UniversePlayer, seasonYear: number): boolean {
   return !player.isRookie && player.draftYear === seasonYear - 1;
 }
 
-function efficiencyPerGameOf(row: HotSeatPlayerSeasonStats): number {
+function efficiencyPerGameOf(row: UniversePlayerSeasonStats): number {
   if (row.gamesPlayed <= 0) return 0;
   const total =
     row.points +
@@ -54,16 +54,16 @@ function efficiencyPerGameOf(row: HotSeatPlayerSeasonStats): number {
   return total / row.gamesPlayed;
 }
 
-export function buildHotSeatClassBoards(state: HotSeatState): HotSeatClassBoards {
+export function buildUniverseClassBoards(state: UniverseState): UniverseClassBoards {
   const statsByPlayer = new Map(
-    hotSeatRegularStatsRows(state).map((row) => [row.playerId, row] as const),
+    universeRegularStatsRows(state).map((row) => [row.playerId, row] as const),
   );
   const priorByPlayer = new Map(
     (state.season.priorRegularStats ?? []).map((row) => [row.playerId, row] as const),
   );
   const teamById = new Map(state.teams.map((team) => [team.teamId, team] as const));
 
-  const buildEntry = (player: HotSeatPlayer): ClassBoardEntry | null => {
+  const buildEntry = (player: UniversePlayer): ClassBoardEntry | null => {
     const row = statsByPlayer.get(player.playerId);
     if (row === undefined || row.gamesPlayed <= 0) return null;
     const games = row.gamesPlayed;

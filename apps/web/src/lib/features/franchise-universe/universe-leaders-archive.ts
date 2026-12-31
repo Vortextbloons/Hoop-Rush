@@ -1,4 +1,4 @@
-import type { HotSeatPlayerLeader } from '@hoop-rush/data-contracts';
+import type { UniversePlayerLeader } from '@hoop-rush/data-contracts';
 import type { ArchiveLeaderGroup } from './universe-leaders-meta.ts';
 
 const ARCHIVE_LEADER_ORDER = [
@@ -8,7 +8,7 @@ const ARCHIVE_LEADER_ORDER = [
 ];
 
 export function archiveLeaderGroups(
-  leaders: readonly HotSeatPlayerLeader[],
+  leaders: readonly UniversePlayerLeader[],
 ): readonly ArchiveLeaderGroup[] {
   const groups: ArchiveLeaderGroup[] = [];
   for (const spec of ARCHIVE_LEADER_ORDER) {

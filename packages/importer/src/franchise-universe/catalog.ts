@@ -12,7 +12,7 @@ import {
   type JsonRecord,
 } from '../shared/catalog-records.ts';
 
-export const HOT_SEAT_HISTORICAL_SEASONS = [
+export const UNIVERSE_HISTORICAL_SEASONS = [
   '2012-13',
   '2013-14',
   '2014-15',
@@ -30,12 +30,12 @@ export const HOT_SEAT_HISTORICAL_SEASONS = [
   '2026-27',
 ] as const;
 
-export interface HotSeatHistoricalCatalogOptions {
+export interface UniverseHistoricalCatalogOptions {
   readonly publicDataDir?: string;
   readonly nbaRoot?: string;
 }
 
-export interface HotSeatHistoricalSeasonProvenance {
+export interface UniverseHistoricalSeasonProvenance {
   readonly seasonKey: string;
   readonly priorSeasonKey: string;
   readonly rosterSha256: string;
@@ -43,14 +43,14 @@ export interface HotSeatHistoricalSeasonProvenance {
   readonly priorRosterSha256: string;
 }
 
-export interface HotSeatHistoricalProvenance {
+export interface UniverseHistoricalProvenance {
   readonly dataVersion: string;
   readonly manifestSha256: string;
   readonly draftCatalogSha256: string;
-  readonly seasons: readonly HotSeatHistoricalSeasonProvenance[];
+  readonly seasons: readonly UniverseHistoricalSeasonProvenance[];
 }
 
-export interface HotSeatHistoricalSeasonSourcePaths {
+export interface UniverseHistoricalSeasonSourcePaths {
   readonly seasonKey: string;
   readonly priorSeasonKey: string;
   readonly rosterPath: string;
@@ -58,10 +58,10 @@ export interface HotSeatHistoricalSeasonSourcePaths {
   readonly priorRosterPath: string;
 }
 
-export interface HotSeatHistoricalSourcePaths {
+export interface UniverseHistoricalSourcePaths {
   readonly manifestPath: string;
   readonly draftCatalogPath: string;
-  readonly seasons: readonly HotSeatHistoricalSeasonSourcePaths[];
+  readonly seasons: readonly UniverseHistoricalSeasonSourcePaths[];
 }
 
 export function priorSeasonKeyOf(seasonKey: string): string {
@@ -69,15 +69,15 @@ export function priorSeasonKeyOf(seasonKey: string): string {
   return `${String(startYear - 1)}-${String(startYear % 100).padStart(2, '0')}`;
 }
 
-export function hotSeatHistoricalSourcePaths(
-  options: HotSeatHistoricalCatalogOptions = {},
-): HotSeatHistoricalSourcePaths {
+export function universeHistoricalSourcePaths(
+  options: UniverseHistoricalCatalogOptions = {},
+): UniverseHistoricalSourcePaths {
   const publicDataDir = options.publicDataDir ?? PUBLIC_DATA;
   const nbaRoot = options.nbaRoot ?? NBA_ROOT;
   return {
     manifestPath: join(publicDataDir, 'manifest.json'),
     draftCatalogPath: join(publicDataDir, 'draft-catalog.json'),
-    seasons: HOT_SEAT_HISTORICAL_SEASONS.map((seasonKey) => {
+    seasons: UNIVERSE_HISTORICAL_SEASONS.map((seasonKey) => {
       const priorSeasonKey = priorSeasonKeyOf(seasonKey);
       return {
         seasonKey,
@@ -90,10 +90,10 @@ export function hotSeatHistoricalSourcePaths(
   };
 }
 
-export function missingHotSeatHistoricalSources(
-  options: HotSeatHistoricalCatalogOptions = {},
+export function missingUniverseHistoricalSources(
+  options: UniverseHistoricalCatalogOptions = {},
 ): string[] {
-  const paths = hotSeatHistoricalSourcePaths(options);
+  const paths = universeHistoricalSourcePaths(options);
   const required = [
     paths.manifestPath,
     paths.draftCatalogPath,
@@ -202,18 +202,18 @@ function playerCandidateOf(input: {
     contractOption: input.player.contractOption,
   };
 }
-export interface HotSeatHistoricalCatalogBuildResult {
+export interface UniverseHistoricalCatalogBuildResult {
   readonly catalog: JsonRecord;
   readonly seasonCount: number;
   readonly playerCount: number;
-  readonly provenance: HotSeatHistoricalProvenance;
+  readonly provenance: UniverseHistoricalProvenance;
 }
 
-export function buildHotSeatHistoricalCatalog(
-  options: HotSeatHistoricalCatalogOptions = {},
-): HotSeatHistoricalCatalogBuildResult {
-  const sourcePaths = hotSeatHistoricalSourcePaths(options);
-  const missing = missingHotSeatHistoricalSources(options);
+export function buildUniverseHistoricalCatalog(
+  options: UniverseHistoricalCatalogOptions = {},
+): UniverseHistoricalCatalogBuildResult {
+  const sourcePaths = universeHistoricalSourcePaths(options);
+  const missing = missingUniverseHistoricalSources(options);
   if (missing.length > 0) {
     throw new Error(
       `Hot Seat historical catalog regeneration needs every source file; missing ${String(missing.length)}: ${missing.join(', ')}. ` +
@@ -330,7 +330,7 @@ export function buildHotSeatHistoricalCatalog(
   const seasons = builtSeasons.map((built) => built.season);
   const catalog = {
     schemaVersion: 1,
-    catalogVersion: 'hot-seat-historical-v1',
+    catalogVersion: 'franchise-universe-historical-v1',
     dataVersion,
     seasons,
   };
@@ -347,22 +347,22 @@ export function buildHotSeatHistoricalCatalog(
   };
 }
 
-export interface WriteHotSeatHistoricalCatalogResult {
+export interface WriteUniverseHistoricalCatalogResult {
   readonly path: string;
   readonly seasonCount: number;
   readonly playerCount: number;
   readonly contentHash: string;
   readonly bytes: number;
   readonly changed: boolean;
-  readonly provenance: HotSeatHistoricalProvenance;
+  readonly provenance: UniverseHistoricalProvenance;
 }
 
-export function writeHotSeatHistoricalCatalog(
-  options: HotSeatHistoricalCatalogOptions & { readonly outputPath?: string } = {},
-): WriteHotSeatHistoricalCatalogResult {
-  const { catalog, seasonCount, playerCount, provenance } = buildHotSeatHistoricalCatalog(options);
+export function writeUniverseHistoricalCatalog(
+  options: UniverseHistoricalCatalogOptions & { readonly outputPath?: string } = {},
+): WriteUniverseHistoricalCatalogResult {
+  const { catalog, seasonCount, playerCount, provenance } = buildUniverseHistoricalCatalog(options);
   const path =
-    options.outputPath ?? join(options.publicDataDir ?? PUBLIC_DATA, 'hot-seat', 'catalog.json');
+    options.outputPath ?? join(options.publicDataDir ?? PUBLIC_DATA, 'franchise-universe', 'catalog.json');
   const text = `${JSON.stringify(catalog)}\n`;
   const changed = !fileExists(path) || readFileSync(path, 'utf8') !== text;
   if (changed) writeJsonCompact(path, catalog);
@@ -378,9 +378,9 @@ export function writeHotSeatHistoricalCatalog(
 }
 
 if (import.meta.main) {
-  const result = writeHotSeatHistoricalCatalog();
+  const result = writeUniverseHistoricalCatalog();
   console.log(
-    `Hot Seat historical catalog: ${result.changed ? 'wrote' : 'unchanged'} ${result.path}`,
+    `Franchise Universe historical catalog: ${result.changed ? 'wrote' : 'unchanged'} ${result.path}`,
   );
   console.log(
     `${String(result.seasonCount)} seasons, ${String(result.playerCount)} players, ${String(result.bytes)} bytes, sha256 ${result.contentHash}`,

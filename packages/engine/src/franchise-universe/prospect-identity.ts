@@ -1,14 +1,14 @@
 import {
   REQUIRED_RATING_KEYS,
-  type HotSeatBodyType,
-  type HotSeatCharacterTier,
-  type HotSeatCombineMeasurables,
-  type HotSeatInjuryHistoryTier,
-  type HotSeatPlayer,
-  type HotSeatPlayerIdentity,
-  type HotSeatProspectTrait,
-  type HotSeatScoutReport,
-  type HotSeatWorkEthicTier,
+  type UniverseBodyType,
+  type UniverseCharacterTier,
+  type UniverseCombineMeasurables,
+  type UniverseInjuryHistoryTier,
+  type UniversePlayer,
+  type UniversePlayerIdentity,
+  type UniverseProspectTrait,
+  type UniverseScoutReport,
+  type UniverseWorkEthicTier,
   type Position,
   type ProspectSkillRatings,
   type ScoutingLevel,
@@ -120,7 +120,7 @@ export function bodyTypeFor(
   weightLbs: number,
   wingspanInches: number,
   strength: number,
-): HotSeatBodyType {
+): UniverseBodyType {
   const wingspanHd = wingspanInches - heightInches;
   const heightLowForSpot =
     (primary === 'C' && heightInches <= 80) ||
@@ -134,7 +134,7 @@ export function bodyTypeFor(
   return 'balanced';
 }
 
-function bodyDescriptor(bodyType: HotSeatBodyType): string {
+function bodyDescriptor(bodyType: UniverseBodyType): string {
   switch (bodyType) {
     case 'long':
       return 'Long, springy frame';
@@ -183,7 +183,7 @@ const ARCHETYPE_WORDS: Readonly<Record<string, string>> = {
   'Interior Big': 'interior big',
 };
 
-export function buildProspectIdentity(input: ProspectIdentityInput): HotSeatPlayerIdentity {
+export function buildProspectIdentity(input: ProspectIdentityInput): UniversePlayerIdentity {
   const rng = createRng(`${input.seed}:identity`);
   const ratings = input.detailedRatings;
   const sorted = [...REQUIRED_RATING_KEYS].sort((a, b) => ratings[b] - ratings[a]);
@@ -219,7 +219,7 @@ export function buildProspectIdentity(input: ProspectIdentityInput): HotSeatPlay
   const benchPressReps = Math.round(
     clamp(ratings.strength * 0.22 - 4 + (rng.next() * 6 - 3), 0, 32),
   );
-  const combine: HotSeatCombineMeasurables = {
+  const combine: UniverseCombineMeasurables = {
     verticalInches,
     laneAgilitySeconds,
     threeQuarterSprintSeconds,
@@ -243,7 +243,7 @@ export function buildProspectIdentity(input: ProspectIdentityInput): HotSeatPlay
     ),
   );
 
-  const workEthicTier: HotSeatWorkEthicTier =
+  const workEthicTier: UniverseWorkEthicTier =
     workEthicScore >= 85
       ? 'relentless'
       : workEthicScore >= 70
@@ -253,7 +253,7 @@ export function buildProspectIdentity(input: ProspectIdentityInput): HotSeatPlay
           : workEthicScore >= 36
             ? 'inconsistent'
             : 'low';
-  const characterTier: HotSeatCharacterTier =
+  const characterTier: UniverseCharacterTier =
     characterScore >= 84
       ? 'leader'
       : characterScore >= 68
@@ -269,7 +269,7 @@ export function buildProspectIdentity(input: ProspectIdentityInput): HotSeatPlay
   // Injury history is anchored to durability so the report and the sim
   // agree: fragile frames carry real medical flags.
   const durability = input.durabilityRating;
-  let injuryHistoryTier: HotSeatInjuryHistoryTier;
+  let injuryHistoryTier: UniverseInjuryHistoryTier;
   let injuryGamesMissed: number;
   let injuryHistoryNote: string;
   const durabilityRoll = rng.next();
@@ -306,7 +306,7 @@ export function buildProspectIdentity(input: ProspectIdentityInput): HotSeatPlay
     injuryHistoryNote = 'Minor niggles; conditioning questioned';
   }
 
-  const traits: HotSeatProspectTrait[] = [];
+  const traits: UniverseProspectTrait[] = [];
   if (workEthicTier === 'relentless' || workEthicTier === 'driven') traits.push('gym-rat');
   if (ratings.defensiveIq >= 70 && ratings.steal >= 64) traits.push('two-way-motor');
   if (coachabilityScore >= 72) traits.push('coach-favorite');
@@ -379,7 +379,7 @@ export function buildProspectIdentity(input: ProspectIdentityInput): HotSeatPlay
 }
 
 /** Development multiplier implied by work ethic: relentless gym work grows, low doesn't. */
-export function workEthicGrowthMultiplier(identity: HotSeatPlayerIdentity | undefined): number {
+export function workEthicGrowthMultiplier(identity: UniversePlayerIdentity | undefined): number {
   if (identity === undefined) return 1;
   const score = identity.workEthicScore;
   if (score >= 85) return 1.28;
@@ -389,11 +389,11 @@ export function workEthicGrowthMultiplier(identity: HotSeatPlayerIdentity | unde
   return 0.64;
 }
 
-export function coachabilityFor(identity: HotSeatPlayerIdentity | undefined): number {
+export function coachabilityFor(identity: UniversePlayerIdentity | undefined): number {
   return identity?.coachabilityScore ?? 60;
 }
 
-export function injuryRiskMultiplier(identity: HotSeatPlayerIdentity | undefined): number {
+export function injuryRiskMultiplier(identity: UniversePlayerIdentity | undefined): number {
   if (identity === undefined) return 1;
   switch (identity.injuryHistoryTier) {
     case 'clean':
@@ -417,10 +417,10 @@ export function injuryRiskMultiplier(identity: HotSeatPlayerIdentity | undefined
  */
 export function scoutReportFor(
   prospectId: string,
-  identity: HotSeatPlayerIdentity,
+  identity: UniversePlayerIdentity,
   scoutingLevel: ScoutingLevel,
   seed: Seed,
-): HotSeatScoutReport {
+): UniverseScoutReport {
   const rng = createRng(`${seed}:report:${prospectId}:${scoutingLevel}`);
   const fuzz = (value: number, range: number): number =>
     Math.round(clamp(value + (rng.next() * 2 - 1) * range, 0, 100));
@@ -716,7 +716,7 @@ export function historicalGrowthCurveLabel(curve: HistoricalGrowthCurve): string
  * without inventing precision.
  */
 export function deriveHistoricalIdentity(
-  player: HotSeatPlayer,
+  player: UniversePlayer,
   facts: HistoricalCareerFacts = FALLBACK_FACTS,
   seed: Seed,
 ): HistoricalIdentityProfile {
@@ -844,7 +844,7 @@ export function deriveHistoricalIdentity(
   };
 }
 
-function historicalWorkEthicTierFor(score: number): HotSeatPlayerIdentity['workEthicTier'] {
+function historicalWorkEthicTierFor(score: number): UniversePlayerIdentity['workEthicTier'] {
   if (score >= 85) return 'relentless';
   if (score >= 70) return 'driven';
   if (score >= 52) return 'steady';
@@ -852,7 +852,7 @@ function historicalWorkEthicTierFor(score: number): HotSeatPlayerIdentity['workE
   return 'low';
 }
 
-function historicalCharacterTierFor(score: number): HotSeatPlayerIdentity['characterTier'] {
+function historicalCharacterTierFor(score: number): UniversePlayerIdentity['characterTier'] {
   if (score >= 84) return 'leader';
   if (score >= 68) return 'professional';
   if (score >= 56) return 'competitive';
@@ -863,7 +863,7 @@ function historicalCharacterTierFor(score: number): HotSeatPlayerIdentity['chara
 
 function historicalInjuryTierFor(
   injuryPronenessScore: number,
-): HotSeatPlayerIdentity['injuryHistoryTier'] {
+): UniversePlayerIdentity['injuryHistoryTier'] {
   if (injuryPronenessScore <= 15) return 'clean';
   if (injuryPronenessScore <= 32) return 'minor';
   if (injuryPronenessScore <= 52) return 'recurrent';
@@ -879,12 +879,12 @@ function historicalInjuryTierFor(
  */
 export function historicalSchemaIdentityFor(
   profile: HistoricalIdentityProfile,
-  player: HotSeatPlayer,
-): HotSeatPlayerIdentity {
+  player: UniversePlayer,
+): UniversePlayerIdentity {
   const sorted = [...REQUIRED_RATING_KEYS].sort(
     (left, right) => player.detailedRatings[right] - player.detailedRatings[left],
   );
-  const traits: HotSeatPlayerIdentity['traits'] = [];
+  const traits: UniversePlayerIdentity['traits'] = [];
   if (profile.workEthicScore >= 70) traits.push('gym-rat');
   if (profile.mentorAuraScore >= 68) traits.push('locker-room-glue');
   if (profile.egoScore >= 70) traits.push('alpha-mentality');

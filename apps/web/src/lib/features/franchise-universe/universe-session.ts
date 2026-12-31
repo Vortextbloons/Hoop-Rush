@@ -1,10 +1,10 @@
 import {
-  HotSeatSession,
-  type HotSeatClockPort,
-  type HotSeatIdPort,
-  type HotSeatRepositoryPort,
-  type HotSeatRngPort,
-} from '@hoop-rush/application/hot-seat';
+  UniverseSession,
+  type UniverseClockPort,
+  type UniverseIdPort,
+  type UniverseRepositoryPort,
+  type UniverseRngPort,
+} from '@hoop-rush/application/franchise-universe';
 import { randomBytes, randomUUID } from '#lib/ids.js';
 import {
   isPerfEnabled,
@@ -14,27 +14,27 @@ import {
 } from '#lib/perf/franchise-perf.js';
 import { getPersistence } from '#lib/persistence.js';
 import {
-  HotSeatWorkerTransport,
-  type HotSeatWorkerLike,
-  type HotSeatWorkerTransportOptions,
+  UniverseWorkerTransport,
+  type UniverseWorkerLike,
+  type UniverseWorkerTransportOptions,
 } from './universe-worker-transport.js';
 
-export interface BrowserHotSeatSessionOptions {
+export interface BrowserUniverseSessionOptions {
   /** Defaults to the hot-seat repository on the app's shared Dexie database. */
-  readonly repository?: HotSeatRepositoryPort;
+  readonly repository?: UniverseRepositoryPort;
   /** Prebuilt transport (tests, shared worker). Takes precedence over createWorker. */
-  readonly transport?: HotSeatWorkerTransport;
-  readonly createWorker?: () => HotSeatWorkerLike;
+  readonly transport?: UniverseWorkerTransport;
+  readonly createWorker?: () => UniverseWorkerLike;
   readonly catalogUrl?: string;
   readonly manifestUrl?: string;
-  readonly clock?: HotSeatClockPort;
-  readonly ids?: HotSeatIdPort;
-  readonly rng?: HotSeatRngPort;
+  readonly clock?: UniverseClockPort;
+  readonly ids?: UniverseIdPort;
+  readonly rng?: UniverseRngPort;
 }
 
-export interface BrowserHotSeatSession {
-  readonly session: HotSeatSession;
-  readonly transport: HotSeatWorkerTransport;
+export interface BrowserUniverseSession {
+  readonly session: UniverseSession;
+  readonly transport: UniverseWorkerTransport;
   /** Terminates the worker and rejects pending calls. Safe to call once. */
   dispose(): void;
 }
@@ -49,22 +49,22 @@ function cryptoRngFromBytes(): number {
 /**
  * Browser composition for Hot Seat: the application session in front of
  * the worker transport, persisted through the shared app repository
- * (`getPersistence().hotSeatRepository`). The route
+ * (`getPersistence().universeRepository`). The route
  * owns this value, calls `loadActive()` on open, dispatches typed command
  * drafts, runs heavy read queries through `transport`, and calls
  * `dispose()` on teardown.
  */
-export function createBrowserHotSeatSession(
-  options: BrowserHotSeatSessionOptions = {},
-): BrowserHotSeatSession {
+export function createBrowserUniverseSession(
+  options: BrowserUniverseSessionOptions = {},
+): BrowserUniverseSession {
   const transport =
     options.transport ??
-    new HotSeatWorkerTransport({
+    new UniverseWorkerTransport({
       ...(options.createWorker === undefined ? {} : { createWorker: options.createWorker }),
       ...(options.catalogUrl === undefined ? {} : { catalogUrl: options.catalogUrl }),
       ...(options.manifestUrl === undefined ? {} : { manifestUrl: options.manifestUrl }),
-    } satisfies HotSeatWorkerTransportOptions);
-  const repository = options.repository ?? getPersistence().hotSeatRepository;
+    } satisfies UniverseWorkerTransportOptions);
+  const repository = options.repository ?? getPersistence().universeRepository;
   const perfEnabled = isPerfEnabled();
   let detachPersistenceObserver: (() => void) | null = null;
   if (perfEnabled) {
@@ -105,7 +105,7 @@ export function createBrowserHotSeatSession(
         },
       }
     : undefined;
-  const session = new HotSeatSession({
+  const session = new UniverseSession({
     repository,
     worker: transport,
     clock: options.clock ?? {

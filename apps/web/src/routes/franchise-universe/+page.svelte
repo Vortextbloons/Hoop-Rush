@@ -1,10 +1,10 @@
 <script lang="ts">
   import { page } from '$app/state';
   import { FRANCHISE_UNIVERSE_NAME } from '#lib/branding.js';
-  import HotSeatMode from '#lib/features/franchise-universe/FranchiseUniverseMode.svelte';
-  import { parseMyNbaVariant } from '#lib/features/franchise-universe/entry/universe-setup.js';
+  import FranchiseUniverseMode from '#lib/features/franchise-universe/FranchiseUniverseMode.svelte';
+  import { parseUniverseVariant } from '#lib/features/franchise-universe/entry/universe-setup.js';
 
-  const initialVariant = $derived(parseMyNbaVariant(page.url.searchParams.get('variant')));
+  const initialVariant = $derived(parseUniverseVariant(page.url.searchParams.get('variant')));
 </script>
 
 <svelte:head>
@@ -15,4 +15,4 @@
   />
 </svelte:head>
 
-<HotSeatMode surface="mynba" {initialVariant} />
+<FranchiseUniverseMode {initialVariant} />

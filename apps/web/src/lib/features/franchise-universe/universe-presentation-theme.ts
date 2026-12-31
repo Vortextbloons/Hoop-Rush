@@ -1,4 +1,4 @@
-import type { HotSeatScenarioId, HotSeatState, HotSeatTeam } from '@hoop-rush/data-contracts';
+import type { HotSeatScenarioId, UniverseState, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
 import {
   BKN_2013_SCENARIO,
   DET_2023_SCENARIO,
@@ -8,9 +8,9 @@ import {
 } from '@hoop-rush/engine';
 import { themeVarsForTeamColors } from './entry/universe-shell.js';
 
-export type HotSeatHubTab = 'home' | 'team' | 'office' | 'around' | 'league' | 'awards' | 'legacy';
-export type HotSeatTeamSection = 'roster' | 'rotation' | 'locker-room' | 'staff';
-export type HotSeatFrontOfficeSection = 'trade' | 'transition' | 'assets';
+export type UniverseHubTab = 'home' | 'team' | 'office' | 'around' | 'league' | 'awards' | 'legacy';
+export type UniverseTeamSection = 'roster' | 'rotation' | 'locker-room' | 'staff';
+export type UniverseFrontOfficeSection = 'trade' | 'transition' | 'assets';
 
 export interface HotSeatScenarioUiMeta {
   readonly id: HotSeatScenarioId;
@@ -191,7 +191,7 @@ export function scenarioMetaOf(scenarioId: string | undefined): HotSeatScenarioU
   throw new Error(`Unknown Hot Seat scenario: ${scenarioId ?? '(none)'}`);
 }
 
-export const HOT_SEAT_TEAM_COLORS: Readonly<
+export const UNIVERSE_TEAM_COLORS: Readonly<
   Record<string, { readonly primary: string; readonly secondary: string }>
 > = {
   thunder: { primary: '#007ac1', secondary: '#ef3b24' },
@@ -230,7 +230,7 @@ export function teamColorsOf(teamId: string): {
   readonly primary: string;
   readonly secondary: string;
 } {
-  return HOT_SEAT_TEAM_COLORS[teamId] ?? { primary: '#4c7ea8', secondary: '#737b8a' };
+  return UNIVERSE_TEAM_COLORS[teamId] ?? { primary: '#4c7ea8', secondary: '#737b8a' };
 }
 
 export function themeVarsForScenario(scenarioId: string | null | undefined): string {
@@ -244,11 +244,11 @@ export function themeVarsForScenario(scenarioId: string | null | undefined): str
 }
 
 /** Rim theme vars from the run's actual user team — the shared-shell default. */
-export function themeVarsForRun(run: HotSeatState): string {
+export function themeVarsForRun(run: UniverseState): string {
   return themeVarsForTeamColors(teamColorsOf(run.userTeamId));
 }
 
-export function teamIdentityOf(team: Pick<HotSeatTeam, 'teamId' | 'abbreviation'>) {
+export function teamIdentityOf(team: Pick<FranchiseUniverseTeam, 'teamId' | 'abbreviation'>) {
   return {
     teamId: team.teamId,
     abbreviation: team.abbreviation,

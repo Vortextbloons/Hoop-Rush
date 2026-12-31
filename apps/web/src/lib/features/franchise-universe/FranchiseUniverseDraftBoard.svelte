@@ -1,9 +1,9 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import type { HotSeatDraftBoardView, HotSeatState } from '@hoop-rush/data-contracts';
+  import type { UniverseDraftBoardView, UniverseState } from '@hoop-rush/data-contracts';
   import { BellRing, Check, Eye, Sparkles, Sun } from '@lucide/svelte';
   import { flip } from 'svelte/animate';
-  import HotSeatDraftTradeBuilder from './FranchiseUniverseDraftTradeBuilder.svelte';
+  import FranchiseUniverseDraftTradeBuilder from './FranchiseUniverseDraftTradeBuilder.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import RatingRing from '#lib/components/basketball/RatingRing.svelte';
   import DraftProspectRow from '#lib/components/basketball/draft/DraftProspectRow.svelte';
@@ -12,7 +12,7 @@
   import Disclosure from '#lib/components/ui/Disclosure.svelte';
   import FilterBar from '#lib/components/ui/FilterBar.svelte';
   import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
-  import { useHotSeatController } from './universe-context.js';
+  import { useUniverseController } from './universe-context.js';
   import { userTeamOf } from './universe-presentation.js';
   import { gradeToneOf, upsideLabelOf } from './universe-presentation-teams.ts';
   import {
@@ -55,13 +55,13 @@
     initialView = 'board',
     onViewChange = null,
   }: {
-    run: HotSeatState;
-    draftBoard: HotSeatDraftBoardView;
+    run: UniverseState;
+    draftBoard: UniverseDraftBoardView;
     initialView?: 'board' | 'trades';
     onViewChange?: ((view: 'board' | 'trades') => void) | null;
   } = $props();
 
-  const controller = useHotSeatController();
+  const controller = useUniverseController();
 
   type DraftBoardView = 'board' | 'trades';
 
@@ -372,7 +372,7 @@
     </div>
 
     {#if view === 'trades'}
-      <HotSeatDraftTradeBuilder {run} {draftBoard} />
+      <FranchiseUniverseDraftTradeBuilder {run} {draftBoard} />
     {:else}
       <div class="hs-draft-status" data-clock={draftBoard.onClock ? 'user' : 'league'}>
         <div class="hs-draft-status-main">

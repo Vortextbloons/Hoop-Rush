@@ -1,6 +1,6 @@
 import {
-  HOT_SEAT_DEFAULT_AUTOMATION_SETTINGS,
-  type HotSeatAutomationSettings,
+  UNIVERSE_DEFAULT_AUTOMATION_SETTINGS,
+  type UniverseAutomationSettings,
 } from '@hoop-rush/data-contracts';
 
 /**
@@ -9,23 +9,23 @@ import {
  * legacy mid-offseason save with the old session delegation flag reads as the
  * three delegated offseason duties so the settings dialog can turn them off.
  */
-export function hotSeatAutomationSettingsOf(state: {
-  readonly automation?: Partial<HotSeatAutomationSettings>;
+export function universeAutomationSettingsOf(state: {
+  readonly automation?: Partial<UniverseAutomationSettings>;
   readonly offseason?: { readonly delegated?: boolean } | null;
-}): HotSeatAutomationSettings {
+}): UniverseAutomationSettings {
   if (state.automation !== undefined) {
     return {
-      ...HOT_SEAT_DEFAULT_AUTOMATION_SETTINGS,
+      ...UNIVERSE_DEFAULT_AUTOMATION_SETTINGS,
       ...state.automation,
     };
   }
   if (state.offseason?.delegated === true) {
     return {
-      ...HOT_SEAT_DEFAULT_AUTOMATION_SETTINGS,
+      ...UNIVERSE_DEFAULT_AUTOMATION_SETTINGS,
       offseasonOptions: true,
       offseasonExtensions: true,
       offseasonFreeAgency: true,
     };
   }
-  return { ...HOT_SEAT_DEFAULT_AUTOMATION_SETTINGS };
+  return { ...UNIVERSE_DEFAULT_AUTOMATION_SETTINGS };
 }

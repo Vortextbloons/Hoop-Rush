@@ -1,22 +1,22 @@
 <script lang="ts">
-  import type { HotSeatState } from '@hoop-rush/data-contracts';
+  import type { UniverseState } from '@hoop-rush/data-contracts';
   import TabPanelHost from '#lib/components/ui/TabPanelHost.svelte';
-  import { useHotSeatController } from './universe-context.js';
-  import HotSeatCoaching from './FranchiseUniverseCoaching.svelte';
-  import HotSeatLockerRoom from './FranchiseUniverseLockerRoom.svelte';
-  import HotSeatRoster from './FranchiseUniverseRoster.svelte';
-  import HotSeatStaff from './FranchiseUniverseStaff.svelte';
-  import type { HotSeatTeamSection } from './universe-presentation.js';
+  import { useUniverseController } from './universe-context.js';
+  import FranchiseUniverseCoaching from './FranchiseUniverseCoaching.svelte';
+  import FranchiseUniverseLockerRoom from './FranchiseUniverseLockerRoom.svelte';
+  import FranchiseUniverseRoster from './FranchiseUniverseRoster.svelte';
+  import FranchiseUniverseStaff from './FranchiseUniverseStaff.svelte';
+  import type { UniverseTeamSection } from './universe-presentation.js';
 
   let {
     run,
   }: {
-    run: HotSeatState;
+    run: UniverseState;
   } = $props();
 
-  const controller = useHotSeatController();
+  const controller = useUniverseController();
   const section = $derived(controller.teamSection);
-  const sectionTabs: readonly { readonly value: HotSeatTeamSection; readonly label: string }[] = [
+  const sectionTabs: readonly { readonly value: UniverseTeamSection; readonly label: string }[] = [
     { value: 'roster', label: 'Roster' },
     { value: 'rotation', label: 'Coaching & War Room' },
     { value: 'locker-room', label: 'Locker Room' },
@@ -40,13 +40,13 @@
     revealWideMinWidth={1080}
   >
     {#if section === 'roster'}
-      <HotSeatRoster {run} />
+      <FranchiseUniverseRoster {run} />
     {:else if section === 'rotation'}
-      <HotSeatCoaching {run} />
+      <FranchiseUniverseCoaching {run} />
     {:else if section === 'staff'}
-      <HotSeatStaff {run} />
+      <FranchiseUniverseStaff {run} />
     {:else}
-      <HotSeatLockerRoom {run} />
+      <FranchiseUniverseLockerRoom {run} />
     {/if}
   </TabPanelHost>
 </div>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { HotSeatLotteryRevealedPick, HotSeatState } from '@hoop-rush/data-contracts';
+  import type { UniverseLotteryRevealedPick, UniverseState } from '@hoop-rush/data-contracts';
   import { ArrowDownRight, ArrowUpRight, Minus } from '@lucide/svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import {
@@ -14,8 +14,8 @@
     picks,
     label = 'Final lottery order',
   }: {
-    run: HotSeatState;
-    picks: readonly HotSeatLotteryRevealedPick[];
+    run: UniverseState;
+    picks: readonly UniverseLotteryRevealedPick[];
     label?: string;
   } = $props();
 

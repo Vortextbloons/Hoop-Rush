@@ -1,48 +1,48 @@
 import {
   franchiseIdSchema,
-  hotSeatCommandResultSchema,
-  hotSeatCommandSchema,
-  hotSeatPhaseSchema,
+  universeCommandResultSchema,
+  universeCommandSchema,
+  universePhaseSchema,
   hotSeatScenarioIdSchema,
-  hotSeatStatusSchema,
+  universeStatusSchema,
   idSchema,
-  myNbaRunVariantSchema,
-  myNbaSetupSchema,
+  universeRunVariantSchema,
+  universeSetupSchema,
   seasonKeySchema,
   seedSchema,
-  type HotSeatCommand,
+  type UniverseCommand,
   type HotSeatScenarioId,
-  type HotSeatState,
-  type MyNbaSetup,
+  type UniverseState,
+  type UniverseSetup,
   type Seed,
 } from '@hoop-rush/data-contracts';
 import {
-  HotSeatServiceError,
-  type HotSeatCommandDraft,
-  type HotSeatDispatchOutcome,
+  UniverseServiceError,
+  type UniverseCommandDraft,
+  type UniverseDispatchOutcome,
   type HotSeatScenarioRecord,
-  type HotSeatSnapshot,
-  type MyNbaDraftPlayer,
-  type MyNbaSaveSummary,
-  type MyNbaStartingSeason,
+  type UniverseSnapshot,
+  type UniverseDraftPlayer,
+  type UniverseSaveSummary,
+  type UniverseStartingSeason,
 } from './contract.ts';
 import type {
-  HotSeatClockPort,
-  HotSeatIdPort,
-  HotSeatRepositoryPort,
-  HotSeatRngPort,
-  HotSeatWorkerPort,
+  UniverseClockPort,
+  UniverseIdPort,
+  UniverseRepositoryPort,
+  UniverseRngPort,
+  UniverseWorkerPort,
 } from './ports.ts';
 import { errorMessage } from '../runtime/index.ts';
 
-export interface HotSeatSessionTimingEntry {
+export interface UniverseSessionTimingEntry {
   readonly phase: string;
   readonly durationMs: number;
   readonly seasonKey?: string;
   readonly commandType?: string;
 }
 
-export interface HotSeatSessionSavedStateEntry {
+export interface UniverseSessionSavedStateEntry {
   readonly seasonKey: string;
   readonly seasonYear: number;
   readonly revision: number;
@@ -51,18 +51,18 @@ export interface HotSeatSessionSavedStateEntry {
 }
 
 /** Optional diagnostics sink; never affects session behavior or stored data. */
-export interface HotSeatSessionTelemetry {
-  timing(entry: HotSeatSessionTimingEntry): void;
-  savedState?(entry: HotSeatSessionSavedStateEntry): void;
+export interface UniverseSessionTelemetry {
+  timing(entry: UniverseSessionTimingEntry): void;
+  savedState?(entry: UniverseSessionSavedStateEntry): void;
 }
 
-export interface HotSeatSessionOptions {
-  readonly repository: HotSeatRepositoryPort;
-  readonly worker: HotSeatWorkerPort;
-  readonly clock: HotSeatClockPort;
-  readonly ids: HotSeatIdPort;
-  readonly rng: HotSeatRngPort;
-  readonly telemetry?: HotSeatSessionTelemetry;
+export interface UniverseSessionOptions {
+  readonly repository: UniverseRepositoryPort;
+  readonly worker: UniverseWorkerPort;
+  readonly clock: UniverseClockPort;
+  readonly ids: UniverseIdPort;
+  readonly rng: UniverseRngPort;
+  readonly telemetry?: UniverseSessionTelemetry;
 }
 
 const OUTDATED_SAVE_MESSAGE =
@@ -79,38 +79,38 @@ function isSaveConflict(error: unknown): boolean {
   return error instanceof Error && error.name === 'SaveConflictError';
 }
 
-function storageError(error: unknown, fallback: string): HotSeatServiceError {
-  if (error instanceof HotSeatServiceError) return error;
+function storageError(error: unknown, fallback: string): UniverseServiceError {
+  if (error instanceof UniverseServiceError) return error;
   const kind = saveLoadKind(error);
   if (kind === 'unsupported')
-    return new HotSeatServiceError('unsupported-version', OUTDATED_SAVE_MESSAGE);
-  if (kind === 'corrupt') return new HotSeatServiceError('corrupt-save', CORRUPT_SAVE_MESSAGE);
+    return new UniverseServiceError('unsupported-version', OUTDATED_SAVE_MESSAGE);
+  if (kind === 'corrupt') return new UniverseServiceError('corrupt-save', CORRUPT_SAVE_MESSAGE);
   if (isSaveConflict(error)) {
-    return new HotSeatServiceError('active-exists', errorMessage(error, fallback));
+    return new UniverseServiceError('active-exists', errorMessage(error, fallback));
   }
-  return new HotSeatServiceError('storage', errorMessage(error, fallback));
+  return new UniverseServiceError('storage', errorMessage(error, fallback));
 }
 
-function workerError(error: unknown, fallback: string): HotSeatServiceError {
-  if (error instanceof HotSeatServiceError) return error;
-  return new HotSeatServiceError('worker', errorMessage(error, fallback));
+function workerError(error: unknown, fallback: string): UniverseServiceError {
+  if (error instanceof UniverseServiceError) return error;
+  return new UniverseServiceError('worker', errorMessage(error, fallback));
 }
 
 /** Slot-operation storage failures stay `storage` (never `active-exists`). */
-function slotStorageError(error: unknown, fallback: string): HotSeatServiceError {
-  if (error instanceof HotSeatServiceError) return error;
+function slotStorageError(error: unknown, fallback: string): UniverseServiceError {
+  if (error instanceof UniverseServiceError) return error;
   const kind = saveLoadKind(error);
   if (kind === 'unsupported')
-    return new HotSeatServiceError('unsupported-version', OUTDATED_SAVE_MESSAGE);
-  if (kind === 'corrupt') return new HotSeatServiceError('corrupt-save', CORRUPT_SAVE_MESSAGE);
-  return new HotSeatServiceError('storage', errorMessage(error, fallback));
+    return new UniverseServiceError('unsupported-version', OUTDATED_SAVE_MESSAGE);
+  if (kind === 'corrupt') return new UniverseServiceError('corrupt-save', CORRUPT_SAVE_MESSAGE);
+  return new UniverseServiceError('storage', errorMessage(error, fallback));
 }
 
 /** Trims/collapses a save name; rejects empty or over-long names locally. */
 function slotName(name: string): string {
   const trimmed = typeof name === 'string' ? name.trim().replace(/\s+/g, ' ') : '';
   if (trimmed.length === 0 || trimmed.length > 64) {
-    throw new HotSeatServiceError(
+    throw new UniverseServiceError(
       'invalid-command',
       'give this save a name between 1 and 64 characters',
     );
@@ -121,7 +121,7 @@ function slotName(name: string): string {
 function slotRunId(runId: string): string {
   const parsed = idSchema.safeParse(runId);
   if (!parsed.success) {
-    throw new HotSeatServiceError('invalid-command', 'that save slot could not be found');
+    throw new UniverseServiceError('invalid-command', 'that save slot could not be found');
   }
   return parsed.data;
 }
@@ -130,14 +130,14 @@ function slotRunId(runId: string): string {
  * The run variant a state declares: top-level `state.variant` (the engine
  * agreement). Legacy states without it fall back to `'hot-seat'`.
  */
-function variantOf(state: HotSeatState): string {
+function variantOf(state: UniverseState): string {
   const top = (state as { readonly variant?: unknown }).variant;
   return typeof top === 'string' && top.length > 0 ? top : 'hot-seat';
 }
 
-function assertCreatedMyNbaState(state: HotSeatState, setup: MyNbaSetup, runId: string): void {
-  const mismatch = (): HotSeatServiceError =>
-    new HotSeatServiceError(
+function assertCreatedUniverseState(state: UniverseState, setup: UniverseSetup, runId: string): void {
+  const mismatch = (): UniverseServiceError =>
+    new UniverseServiceError(
       'worker',
       'hot seat worker returned a state that does not match the requested MyNBA setup',
     );
@@ -186,17 +186,17 @@ function assertCreatedMyNbaState(state: HotSeatState, setup: MyNbaSetup, runId: 
  * - Starting a MyNBA run always creates a new independent slot; it never
  *   overwrites or deletes an existing save.
  */
-export class HotSeatSession {
-  private readonly repository: HotSeatRepositoryPort;
-  private readonly worker: HotSeatWorkerPort;
-  private readonly clock: HotSeatClockPort;
-  private readonly ids: HotSeatIdPort;
-  private readonly rng: HotSeatRngPort;
-  private readonly telemetry: HotSeatSessionTelemetry | undefined;
-  private state: HotSeatState | null = null;
+export class UniverseSession {
+  private readonly repository: UniverseRepositoryPort;
+  private readonly worker: UniverseWorkerPort;
+  private readonly clock: UniverseClockPort;
+  private readonly ids: UniverseIdPort;
+  private readonly rng: UniverseRngPort;
+  private readonly telemetry: UniverseSessionTelemetry | undefined;
+  private state: UniverseState | null = null;
   private tail: Promise<void> = Promise.resolve();
 
-  constructor(options: HotSeatSessionOptions) {
+  constructor(options: UniverseSessionOptions) {
     this.repository = options.repository;
     this.worker = options.worker;
     this.clock = options.clock;
@@ -224,7 +224,7 @@ export class HotSeatSession {
     return durationMs;
   }
 
-  private serializedBytes(state: HotSeatState): number {
+  private serializedBytes(state: UniverseState): number {
     try {
       const json = JSON.stringify(state);
       if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(json).byteLength;
@@ -234,7 +234,7 @@ export class HotSeatSession {
     }
   }
 
-  private recordSavedState(state: HotSeatState, writeMs: number): void {
+  private recordSavedState(state: UniverseState, writeMs: number): void {
     if (this.telemetry?.savedState === undefined) return;
     this.telemetry.savedState({
       seasonKey: state.seasonKey,
@@ -245,14 +245,14 @@ export class HotSeatSession {
     });
   }
 
-  getSnapshot(): HotSeatSnapshot {
+  getSnapshot(): UniverseSnapshot {
     return { state: this.state };
   }
 
-  async loadActive(): Promise<HotSeatSnapshot> {
+  async loadActive(): Promise<UniverseSnapshot> {
     return this.enqueue(async () => {
       const loadStart = this.startTiming();
-      let loaded: HotSeatState | null;
+      let loaded: UniverseState | null;
       try {
         loaded = await this.repository.loadActiveRun();
       } catch (error) {
@@ -269,13 +269,13 @@ export class HotSeatSession {
    * active run, and adopts its state. Independent of every other slot:
    * starting here never overwrites or deletes an existing save.
    */
-  async startMyNba(setup: MyNbaSetup, name: string): Promise<HotSeatState> {
+  async startUniverse(setup: UniverseSetup, name: string): Promise<UniverseState> {
     return this.enqueue(async () => {
-      let requested: MyNbaSetup;
+      let requested: UniverseSetup;
       try {
-        requested = myNbaSetupSchema.parse(setup);
+        requested = universeSetupSchema.parse(setup);
       } catch (error) {
-        throw new HotSeatServiceError(
+        throw new UniverseServiceError(
           'invalid-command',
           errorMessage(error, 'invalid MyNBA setup'),
         );
@@ -287,21 +287,21 @@ export class HotSeatSession {
       let created: unknown;
       const createWorkerStart = this.startTiming();
       try {
-        created = await this.worker.createMyNbaRun({ setup: requested, runId, runSeed, nowIso });
+        created = await this.worker.createUniverseRun({ setup: requested, runId, runSeed, nowIso });
       } catch (error) {
         throw workerError(error, 'hot seat worker failed to create the MyNBA run');
       }
       this.recordTiming('session-create-worker', createWorkerStart);
-      let state: HotSeatState;
+      let state: UniverseState;
       try {
         if (typeof created !== 'object' || created === null) {
           throw new Error('hot seat worker returned a non-object state');
         }
-        state = created as HotSeatState;
+        state = created as UniverseState;
       } catch (error) {
         throw workerError(error, 'hot seat worker returned an invalid state');
       }
-      assertCreatedMyNbaState(state, requested, runId);
+      assertCreatedUniverseState(state, requested, runId);
       const createSlotStart = this.startTiming();
       try {
         await this.repository.createSlot(state, label);
@@ -315,8 +315,8 @@ export class HotSeatSession {
     });
   }
 
-  async listSlots(): Promise<MyNbaSaveSummary[]> {
-    let raw: MyNbaSaveSummary[];
+  async listSlots(): Promise<UniverseSaveSummary[]> {
+    let raw: UniverseSaveSummary[];
     const listStart = this.startTiming();
     try {
       raw = await this.repository.listSlots();
@@ -325,9 +325,9 @@ export class HotSeatSession {
     }
     this.recordTiming('session-slot-list', listStart);
     if (!Array.isArray(raw)) {
-      throw new HotSeatServiceError('storage', 'the saved games list was damaged');
+      throw new UniverseServiceError('storage', 'the saved games list was damaged');
     }
-    const summaries: MyNbaSaveSummary[] = [];
+    const summaries: UniverseSaveSummary[] = [];
     for (const rawEntry of raw) {
       const entry: unknown = rawEntry;
       if (typeof entry !== 'object' || entry === null) {
@@ -347,12 +347,12 @@ export class HotSeatSession {
       }
       const seasonKey = seasonKeySchema.safeParse(record.seasonKey);
       const userTeamId = franchiseIdSchema.safeParse(record.userTeamId);
-      const kind = myNbaRunVariantSchema.safeParse(record.kind);
+      const kind = universeRunVariantSchema.safeParse(record.kind);
       if (!seasonKey.success || !userTeamId.success || !kind.success) {
         continue;
       }
-      const phase = hotSeatPhaseSchema.safeParse(record.phase);
-      const status = hotSeatStatusSchema.safeParse(record.status);
+      const phase = universePhaseSchema.safeParse(record.phase);
+      const status = universeStatusSchema.safeParse(record.status);
       const wins =
         typeof record.wins === 'number' && Number.isInteger(record.wins) && record.wins >= 0
           ? record.wins
@@ -398,7 +398,7 @@ export class HotSeatSession {
     return summaries;
   }
 
-  async selectSlot(runId: string): Promise<HotSeatState> {
+  async selectSlot(runId: string): Promise<UniverseState> {
     return this.enqueue(async () => {
       const requestedId = slotRunId(runId);
       const current = this.state;
@@ -410,7 +410,7 @@ export class HotSeatSession {
         throw slotStorageError(error, 'that save slot could not be opened');
       }
       this.recordTiming('session-select-slot', selectStart);
-      let loaded: HotSeatState | null;
+      let loaded: UniverseState | null;
       const loadStart = this.startTiming();
       try {
         loaded = await this.repository.loadRun(requestedId);
@@ -419,10 +419,10 @@ export class HotSeatSession {
       }
       this.recordTiming('session-load-run', loadStart);
       if (loaded === null) {
-        throw new HotSeatServiceError('storage', 'that save slot could not be found');
+        throw new UniverseServiceError('storage', 'that save slot could not be found');
       }
       if (loaded.runId !== requestedId) {
-        throw new HotSeatServiceError('storage', 'that save slot could not be opened');
+        throw new UniverseServiceError('storage', 'that save slot could not be opened');
       }
       this.state = loaded;
       return loaded;
@@ -461,17 +461,17 @@ export class HotSeatSession {
     });
   }
 
-  async branchSlot(runId: string): Promise<MyNbaSaveSummary> {
+  async branchSlot(runId: string): Promise<UniverseSaveSummary> {
     return this.enqueue(async () => {
       const requestedId = slotRunId(runId);
-      let source: HotSeatState | null;
+      let source: UniverseState | null;
       try {
         source = await this.repository.loadRun(requestedId);
       } catch (error) {
         throw slotStorageError(error, 'unknown hot seat storage failure');
       }
       if (source === null) {
-        throw new HotSeatServiceError('storage', 'that save slot could not be found');
+        throw new UniverseServiceError('storage', 'that save slot could not be found');
       }
       const summaries = await this.listSlots();
       const sourceSummary = summaries.find((slot) => slot.runId === requestedId);
@@ -489,13 +489,13 @@ export class HotSeatSession {
       }
       const branched = (await this.listSlots()).find((slot) => slot.runId === branchRunId);
       if (branched === undefined) {
-        throw new HotSeatServiceError('storage', 'that save slot could not be branched');
+        throw new UniverseServiceError('storage', 'that save slot could not be branched');
       }
       return branched;
     });
   }
 
-  async listStartingSeasons(): Promise<MyNbaStartingSeason[]> {
+  async listStartingSeasons(): Promise<UniverseStartingSeason[]> {
     try {
       const seasons = await this.worker.listStartingSeasons();
       if (!Array.isArray(seasons)) throw new Error('worker returned a non-list season catalog');
@@ -505,9 +505,9 @@ export class HotSeatSession {
     }
   }
 
-  async listDraftPlayers(seasonKey: string): Promise<MyNbaDraftPlayer[]> {
+  async listDraftPlayers(seasonKey: string): Promise<UniverseDraftPlayer[]> {
     if (typeof seasonKey !== 'string' || seasonKey.trim().length === 0) {
-      throw new HotSeatServiceError('invalid-command', 'pick a season to list its players');
+      throw new UniverseServiceError('invalid-command', 'pick a season to list its players');
     }
     try {
       const players = await this.worker.listDraftPlayers(seasonKey.trim());
@@ -518,23 +518,23 @@ export class HotSeatSession {
     }
   }
 
-  async dispatch(draft: HotSeatCommandDraft): Promise<HotSeatDispatchOutcome> {
+  async dispatch(draft: UniverseCommandDraft): Promise<UniverseDispatchOutcome> {
     return this.enqueue(async () => {
       const current = this.state;
       if (current === null) {
-        throw new HotSeatServiceError('no-active-run', 'there is no active hot seat run');
+        throw new UniverseServiceError('no-active-run', 'there is no active hot seat run');
       }
       const dispatchStart = this.startTiming();
-      let command: HotSeatCommand;
+      let command: UniverseCommand;
       try {
-        command = hotSeatCommandSchema.parse({
+        command = universeCommandSchema.parse({
           ...draft,
           commandId: this.ids.newCommandId(),
           runId: current.runId,
           expectedRevision: current.revision,
         });
       } catch (error) {
-        throw new HotSeatServiceError(
+        throw new UniverseServiceError(
           'invalid-command',
           errorMessage(error, 'invalid hot seat command'),
         );
@@ -553,8 +553,8 @@ export class HotSeatSession {
         throw workerError(error, 'hot seat worker failed to run the command');
       }
       this.recordTiming('session-dispatch-worker', workerStart, timingExtra);
-      let nextState: HotSeatState;
-      let result: HotSeatDispatchOutcome['result'];
+      let nextState: UniverseState;
+      let result: UniverseDispatchOutcome['result'];
       const resultParseStart = this.startTiming();
       try {
         const parsed = outcome as { state: unknown; result: unknown };
@@ -564,8 +564,8 @@ export class HotSeatSession {
         // The worker port validates the wire state schema at the transport
         // boundary; keeping its object identity lets the transport reuse the
         // worker's cached state token on the next query/dispatch.
-        nextState = parsed.state as HotSeatState;
-        result = hotSeatCommandResultSchema.parse(parsed.result);
+        nextState = parsed.state as UniverseState;
+        result = universeCommandResultSchema.parse(parsed.result);
       } catch (error) {
         throw workerError(error, 'hot seat worker returned an invalid outcome');
       }
@@ -575,14 +575,14 @@ export class HotSeatSession {
         result.runId !== current.runId ||
         result.revisionBefore !== current.revision
       ) {
-        throw new HotSeatServiceError(
+        throw new UniverseServiceError(
           'worker',
           'hot seat worker outcome does not match the dispatched command',
         );
       }
       if (result.status === 'rejected') {
         if (result.revisionAfter !== result.revisionBefore) {
-          throw new HotSeatServiceError(
+          throw new UniverseServiceError(
             'worker',
             'hot seat worker rejected the command but advanced the revision',
           );
@@ -597,7 +597,7 @@ export class HotSeatSession {
         nextState.runId !== current.runId ||
         nextState.updatedAtIso !== nowIso
       ) {
-        throw new HotSeatServiceError(
+        throw new UniverseServiceError(
           'worker',
           'hot seat worker accepted the command but returned a mismatched state',
         );
@@ -622,7 +622,7 @@ export class HotSeatSession {
   async loadScenarioRecord(scenarioId: HotSeatScenarioId): Promise<HotSeatScenarioRecord | null> {
     const requested = hotSeatScenarioIdSchema.safeParse(scenarioId);
     if (!requested.success) {
-      throw new HotSeatServiceError('invalid-command', `unknown hot seat scenario ${scenarioId}`);
+      throw new UniverseServiceError('invalid-command', `unknown hot seat scenario ${scenarioId}`);
     }
     try {
       return await this.repository.loadScenarioRecord(requested.data);
@@ -651,7 +651,7 @@ export class HotSeatSession {
   private nowIso(): string {
     const nowIso = this.clock.nowIso();
     if (typeof nowIso !== 'string' || nowIso.length === 0 || nowIso.length > 64) {
-      throw new HotSeatServiceError(
+      throw new UniverseServiceError(
         'configuration',
         'hot seat clock port must return a non-empty ISO timestamp',
       );
@@ -663,7 +663,7 @@ export class HotSeatSession {
     try {
       return idSchema.parse(this.ids.newRunId());
     } catch (error) {
-      throw new HotSeatServiceError(
+      throw new UniverseServiceError(
         'configuration',
         `hot seat id port returned an invalid run id: ${errorMessage(error, 'invalid id')}`,
       );
@@ -675,7 +675,7 @@ export class HotSeatSession {
     for (let index = 0; index < 4; index += 1) {
       const value = this.rng.next();
       if (!Number.isFinite(value) || value < 0 || value >= 1) {
-        throw new HotSeatServiceError(
+        throw new UniverseServiceError(
           'configuration',
           'hot seat rng port must return finite floats in [0, 1)',
         );
@@ -687,7 +687,7 @@ export class HotSeatSession {
     try {
       return seedSchema.parse(seed);
     } catch (error) {
-      throw new HotSeatServiceError(
+      throw new UniverseServiceError(
         'configuration',
         `hot seat rng port produced an invalid seed: ${errorMessage(error, 'invalid seed')}`,
       );

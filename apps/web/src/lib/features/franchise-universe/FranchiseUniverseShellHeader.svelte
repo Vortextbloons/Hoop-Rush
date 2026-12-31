@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { resolve } from '$app/paths';
-  import type { HotSeatState } from '@hoop-rush/data-contracts';
+  import type { UniverseState } from '@hoop-rush/data-contracts';
   import {
     ArrowLeft,
     CheckCircle2,
@@ -25,8 +25,8 @@
   import StepIndicator from '#lib/components/ui/StepIndicator.svelte';
   import Tabs from '#lib/components/ui/Tabs.svelte';
   import HotSeatSeatGauge from './variants/hot-seat/HotSeatSeatGauge.svelte';
-  import { useHotSeatController } from './universe-context.js';
-  import { liveHotSeatIncomingOffers } from './universe-trade.js';
+  import { useUniverseController } from './universe-context.js';
+  import { liveUniverseIncomingOffers } from './universe-trade.js';
   import {
     brandOfRun,
     canOpenFrozenReport,
@@ -50,18 +50,18 @@
     userRecordOf,
     userTeamOf,
     variantOfRun,
-    type MyNbaShellTab,
+    type UniverseShellTab,
   } from './universe-presentation.js';
 
   let {
     run,
     primaryAction = null,
   }: {
-    run: HotSeatState;
+    run: UniverseState;
     primaryAction?: { readonly label: string; readonly run: () => void } | null;
   } = $props();
 
-  const controller = useHotSeatController();
+  const controller = useUniverseController();
 
   const capPresentation = $derived(capPresentationForState(run, controller.capSummary));
   const capLines = $derived(capPresentation.lines);
@@ -108,7 +108,7 @@
       (player) => player.injuryGamesRemaining > 0,
     ).length,
   );
-  const liveOfferCount = $derived(liveHotSeatIncomingOffers(run).length);
+  const liveOfferCount = $derived(liveUniverseIncomingOffers(run).length);
   const primaryBusyLabel = $derived(
     controller.busy && controller.busyIsPrimaryAction ? controller.busyLabel : null,
   );
@@ -146,7 +146,7 @@
     },
     { value: 'league' as const, label: 'League', badge: null },
     { value: 'history' as const, label: 'History', badge: null },
-  ] satisfies readonly { value: MyNbaShellTab; label: string; badge: string | null }[]);
+  ] satisfies readonly { value: UniverseShellTab; label: string; badge: string | null }[]);
 </script>
 
 <header class="hs-shell-header hs-glass" aria-label="Franchise scorebar">

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { HotSeatPlayer, PlayerId } from '@hoop-rush/data-contracts';
+  import type { UniversePlayer, PlayerId } from '@hoop-rush/data-contracts';
   import LineupSlots from '#lib/components/basketball/LineupSlots.svelte';
   import type { LineupSlotPlayer } from '#lib/ui/player-view.js';
   import { formatPositions } from '#lib/player-positions.js';
@@ -12,7 +12,7 @@
     disabled = false,
     onSwapSlot,
   }: {
-    roster: readonly HotSeatPlayer[];
+    roster: readonly UniversePlayer[];
     startingFive: readonly PlayerId[];
     minutes: Readonly<Record<string, number>>;
     injuredIds: ReadonlySet<string>;

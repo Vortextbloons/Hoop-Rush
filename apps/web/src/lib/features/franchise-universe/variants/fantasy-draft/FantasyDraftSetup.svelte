@@ -33,22 +33,22 @@
     type FantasyDraftPositionFilter,
   } from './fantasy-draft-selection.js';
   import type {
-    MyNbaSeasonPlayer,
-    MyNbaSetupComponentProps,
-    MyNbaSetupTeam,
-    MyNbaStartingSeason,
+    UniverseSeasonPlayer,
+    UniverseSetupComponentProps,
+    UniverseSetupTeam,
+    UniverseStartingSeason,
   } from '../../entry/universe-types.js';
 
   const VISIBLE_LIMIT = 80;
 
-  let { controller, onstart, onteamchange }: MyNbaSetupComponentProps = $props();
+  let { controller, onstart, onteamchange }: UniverseSetupComponentProps = $props();
 
-  let seasons = $state<readonly MyNbaStartingSeason[]>([]);
+  let seasons = $state<readonly UniverseStartingSeason[]>([]);
   let loading = $state(true);
   let loadError = $state<string | null>(null);
   let seasonKey = $state('');
   let userTeamId = $state('');
-  let players = $state<readonly MyNbaSeasonPlayer[]>([]);
+  let players = $state<readonly UniverseSeasonPlayer[]>([]);
   let playersLoading = $state(false);
   let playersError = $state<string | null>(null);
   let pickedIds = $state<readonly string[]>([]);
@@ -58,7 +58,7 @@
   let clearOpen = $state(false);
 
   const teams = $derived(seasons.find((s) => s.seasonKey === seasonKey)?.teams ?? []);
-  const selectedTeam = $derived.by((): MyNbaSetupTeam | null => {
+  const selectedTeam = $derived.by((): UniverseSetupTeam | null => {
     const team = teams.find((entry) => entry.teamId === userTeamId);
     return team !== undefined && seasonKey.length > 0
       ? { teamId: team.teamId, name: team.name, seasonKey }
@@ -101,7 +101,7 @@
   }
 
   /** Primary position plus any other playable slots, e.g. "SG (PG)". */
-  function slotLabel(player: MyNbaSeasonPlayer): string {
+  function slotLabel(player: UniverseSeasonPlayer): string {
     const extra = player.playable.filter((slot) => slot !== player.position);
     return extra.length > 0 ? `${player.position} (${extra.join('/')})` : player.position;
   }
@@ -154,7 +154,7 @@
     };
   }
 
-  function teamSnapshot(season: string, teamId: string): MyNbaSetupTeam | null {
+  function teamSnapshot(season: string, teamId: string): UniverseSetupTeam | null {
     const team = seasons
       .find((entry) => entry.seasonKey === season)
       ?.teams.find((entry) => entry.teamId === teamId);

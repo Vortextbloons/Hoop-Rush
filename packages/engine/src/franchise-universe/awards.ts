@@ -1,20 +1,20 @@
 import type {
   FranchiseId,
-  HotSeatAwardRace,
-  HotSeatAwardWinner,
-  HotSeatHonorTeam,
-  HotSeatPlayer,
-  HotSeatPlayerSeasonStats,
-  HotSeatState,
-  HotSeatTeam,
+  UniverseAwardRace,
+  UniverseAwardWinner,
+  UniverseHonorTeam,
+  UniversePlayer,
+  UniversePlayerSeasonStats,
+  UniverseState,
+  FranchiseUniverseTeam,
   PlayerId,
 } from '@hoop-rush/data-contracts';
-import { computeHotSeatStandings } from './projections.ts';
+import { computeUniverseStandings } from './projections.ts';
 import { formatStatLine } from './phases/game-sim.ts';
 import { compareIds } from './util.ts';
 import { createRng } from '../sim/rng.ts';
 
-export const HOT_SEAT_ALL_STAR_SLOT = 41;
+export const UNIVERSE_ALL_STAR_SLOT = 41;
 
 const FINALS_MVP_ID = 'finals-mvp';
 const FINALS_MVP_TITLE = 'Finals MVP';
@@ -27,30 +27,30 @@ const AWARD_TITLES = {
   mip: 'Most Improved Player',
 } as const;
 
-export interface HotSeatAwardRaceView {
+export interface UniverseAwardRaceView {
   awardId: string;
   title: string;
-  candidates: HotSeatAwardWinner[];
+  candidates: UniverseAwardWinner[];
   reason?: string;
 }
 
-export interface HotSeatHonorTeamView {
+export interface UniverseHonorTeamView {
   id: string;
   title: string;
-  players: HotSeatAwardWinner[];
+  players: UniverseAwardWinner[];
 }
 
-export interface HotSeatAwardsView {
-  races: HotSeatAwardRaceView[];
-  teams: HotSeatHonorTeamView[];
+export interface UniverseAwardsView {
+  races: UniverseAwardRaceView[];
+  teams: UniverseHonorTeamView[];
   regularFinal: boolean;
   allStarsFinal: boolean;
-  winners: HotSeatAwardWinner[];
+  winners: UniverseAwardWinner[];
 }
 
 interface AwardRow {
-  readonly stats: HotSeatPlayerSeasonStats;
-  readonly player: HotSeatPlayer | undefined;
+  readonly stats: UniversePlayerSeasonStats;
+  readonly player: UniversePlayer | undefined;
   readonly playerId: PlayerId;
   readonly displayName: string;
   readonly teamId: FranchiseId;
@@ -62,10 +62,10 @@ interface AwardRow {
 }
 
 interface AwardProjection {
-  readonly races: HotSeatAwardRaceView[];
-  readonly winners: HotSeatAwardWinner[];
-  readonly regularTeams: HotSeatHonorTeam[];
-  readonly allStarTeams: HotSeatHonorTeam[];
+  readonly races: UniverseAwardRaceView[];
+  readonly winners: UniverseAwardWinner[];
+  readonly regularTeams: UniverseHonorTeam[];
+  readonly allStarTeams: UniverseHonorTeam[];
 }
 
 const STAT_FIELDS = [
@@ -88,8 +88,8 @@ const STAT_FIELDS = [
   'fta',
 ] as const;
 
-function mergeStatsRows(rows: readonly HotSeatPlayerSeasonStats[]): HotSeatPlayerSeasonStats[] {
-  const merged = new Map<string, HotSeatPlayerSeasonStats>();
+function mergeStatsRows(rows: readonly UniversePlayerSeasonStats[]): UniversePlayerSeasonStats[] {
+  const merged = new Map<string, UniversePlayerSeasonStats>();
   for (const row of rows) {
     const existing = merged.get(row.playerId);
     if (existing === undefined) {
@@ -102,18 +102,18 @@ function mergeStatsRows(rows: readonly HotSeatPlayerSeasonStats[]): HotSeatPlaye
   return [...merged.values()].sort((left, right) => compareIds(left.playerId, right.playerId));
 }
 
-export function hotSeatRegularStatsRows(state: HotSeatState): HotSeatPlayerSeasonStats[] {
+export function universeRegularStatsRows(state: UniverseState): UniversePlayerSeasonStats[] {
   if (state.season.regularPlayerStats !== undefined) {
     return mergeStatsRows(state.season.regularPlayerStats);
   }
   return mergeStatsRows(state.season.playerStats);
 }
 
-function perGame(row: HotSeatPlayerSeasonStats, value: number): number {
+function perGame(row: UniversePlayerSeasonStats, value: number): number {
   return row.gamesPlayed > 0 ? value / row.gamesPlayed : 0;
 }
 
-function gameScorePg(row: HotSeatPlayerSeasonStats): number {
+function gameScorePg(row: UniversePlayerSeasonStats): number {
   if (row.gamesPlayed <= 0) return 0;
   const defRebounds = Math.max(0, row.rebounds - row.offRebounds);
   const total =
@@ -131,7 +131,7 @@ function gameScorePg(row: HotSeatPlayerSeasonStats): number {
   return total / row.gamesPlayed;
 }
 
-function trueShooting(row: HotSeatPlayerSeasonStats): number {
+function trueShooting(row: UniversePlayerSeasonStats): number {
   const denominator = 2 * (row.fga + 0.44 * row.fta);
   return denominator > 0 ? row.points / denominator : 0.54;
 }
@@ -190,7 +190,7 @@ function sixthManScore(candidate: AwardRow): number {
   );
 }
 
-function awardWinnerOf(candidate: AwardRow, awardId: string, title: string): HotSeatAwardWinner {
+function awardWinnerOf(candidate: AwardRow, awardId: string, title: string): UniverseAwardWinner {
   return {
     awardId,
     title,
@@ -217,7 +217,7 @@ function buildRace(input: {
   pool: readonly AwardRow[];
   scoreOf: (candidate: AwardRow) => number;
   emptyReason: string;
-}): HotSeatAwardRaceView {
+}): UniverseAwardRaceView {
   const candidates = rankedRows(input.pool, input.scoreOf)
     .slice(0, 5)
     .map((candidate) => awardWinnerOf(candidate, input.awardId, input.title));
@@ -287,9 +287,9 @@ const REGULAR_TEAM_SPECS: readonly RegularTeamSpec[] = [
 ];
 
 function buildRegularTeams(
-  state: HotSeatState,
+  state: UniverseState,
   qualified: readonly AwardRow[],
-): HotSeatHonorTeam[] {
+): UniverseHonorTeam[] {
   const pools: Record<RegularTeamSpec['group'], AwardRow[]> = {
     'all-nba': [...qualified],
     'all-defense': [...qualified],
@@ -337,9 +337,9 @@ const ALL_STAR_TEAM_SPECS = [
 ] as const;
 
 function buildAllStarTeams(
-  state: HotSeatState,
+  state: UniverseState,
   qualified: readonly AwardRow[],
-): HotSeatHonorTeam[] {
+): UniverseHonorTeam[] {
   const mvpOf = (candidate: AwardRow) =>
     jitteredScore('mvp', state.seasonYear, state.runSeed, candidate, mvpScore(candidate));
   const used = new Set<string>();
@@ -371,8 +371,8 @@ function buildAllStarTeams(
 
 function priorBaselineFor(
   candidate: AwardRow,
-  state: HotSeatState,
-  priorByPlayer: ReadonlyMap<string, HotSeatPlayerSeasonStats>,
+  state: UniverseState,
+  priorByPlayer: ReadonlyMap<string, UniversePlayerSeasonStats>,
   hasPriorSeasonData: boolean,
 ): {
   pointsPerGame: number;
@@ -404,7 +404,7 @@ function priorBaselineFor(
   return null;
 }
 
-function buildMipRace(state: HotSeatState, qualified: readonly AwardRow[]): HotSeatAwardRaceView {
+function buildMipRace(state: UniverseState, qualified: readonly AwardRow[]): UniverseAwardRaceView {
   const priorRows = state.season.priorRegularStats ?? [];
   const priorByPlayer = new Map(
     mergeStatsRows(priorRows).map((row) => [row.playerId as string, row]),
@@ -460,14 +460,14 @@ function buildMipRace(state: HotSeatState, qualified: readonly AwardRow[]): HotS
 }
 
 function awardContext(
-  state: HotSeatState,
-  statsRows: readonly HotSeatPlayerSeasonStats[],
+  state: UniverseState,
+  statsRows: readonly UniversePlayerSeasonStats[],
 ): { qualified: AwardRow[]; qualification: number } {
-  const playersById = new Map<string, HotSeatPlayer>(
+  const playersById = new Map<string, UniversePlayer>(
     state.players.map((player) => [player.playerId, player]),
   );
-  const teamsById = new Map<string, HotSeatTeam>(state.teams.map((team) => [team.teamId, team]));
-  const standings = computeHotSeatStandings(state);
+  const teamsById = new Map<string, FranchiseUniverseTeam>(state.teams.map((team) => [team.teamId, team]));
+  const standings = computeUniverseStandings(state);
   const standingsByTeam = new Map(
     [...standings.east, ...standings.west].map((row) => [row.teamId, row]),
   );
@@ -504,8 +504,8 @@ function awardContext(
 }
 
 function computeAwardsProjection(
-  state: HotSeatState,
-  statsRows: readonly HotSeatPlayerSeasonStats[],
+  state: UniverseState,
+  statsRows: readonly UniversePlayerSeasonStats[],
 ): AwardProjection {
   const { qualified } = awardContext(state, statsRows);
   const mvpOf = (candidate: AwardRow) =>
@@ -559,11 +559,11 @@ function computeAwardsProjection(
   };
 }
 
-function cloneWinner(winner: HotSeatAwardWinner): HotSeatAwardWinner {
+function cloneWinner(winner: UniverseAwardWinner): UniverseAwardWinner {
   return { ...winner };
 }
 
-function cloneRace(race: HotSeatAwardRace): HotSeatAwardRaceView {
+function cloneRace(race: UniverseAwardRace): UniverseAwardRaceView {
   return {
     awardId: race.awardId,
     title: race.title,
@@ -572,7 +572,7 @@ function cloneRace(race: HotSeatAwardRace): HotSeatAwardRaceView {
   };
 }
 
-function cloneHonorTeam(team: HotSeatHonorTeam): HotSeatHonorTeamView {
+function cloneHonorTeam(team: UniverseHonorTeam): UniverseHonorTeamView {
   return {
     id: team.id,
     title: team.title,
@@ -581,8 +581,8 @@ function cloneHonorTeam(team: HotSeatHonorTeam): HotSeatHonorTeamView {
 }
 
 function addBoxScoreLine(
-  rows: HotSeatPlayerSeasonStats[],
-  line: NonNullable<HotSeatState['season']['games'][number]['boxScore']>[number],
+  rows: UniversePlayerSeasonStats[],
+  line: NonNullable<UniverseState['season']['games'][number]['boxScore']>[number],
 ): void {
   let entry = rows.find((row) => row.playerId === line.playerId);
   if (entry === undefined) {
@@ -626,14 +626,14 @@ function addBoxScoreLine(
   entry.fta += line.fta;
 }
 
-function finalsStatsRows(state: HotSeatState): HotSeatPlayerSeasonStats[] {
+function finalsStatsRows(state: UniverseState): UniversePlayerSeasonStats[] {
   if (state.season.finalsPlayerStats !== undefined && state.season.finalsPlayerStats.length > 0) {
     return mergeStatsRows(state.season.finalsPlayerStats);
   }
   const playoffs = state.playoffs;
   if (playoffs === null) return [];
   const totalRounds = playoffs.totalRounds;
-  const rows: HotSeatPlayerSeasonStats[] = [];
+  const rows: UniversePlayerSeasonStats[] = [];
   for (const game of state.season.games) {
     if (game.phase !== 'playoff' || game.round !== totalRounds || game.boxScore === undefined) {
       continue;
@@ -646,18 +646,18 @@ function finalsStatsRows(state: HotSeatState): HotSeatPlayerSeasonStats[] {
   return mergeStatsRows(rows);
 }
 
-function finalsMvpScore(row: HotSeatPlayerSeasonStats): number {
+function finalsMvpScore(row: UniversePlayerSeasonStats): number {
   return gameScorePg(row) * 1.5 + perGame(row, row.points) * 0.35;
 }
 
 function computeFinalsMvp(
-  state: HotSeatState,
+  state: UniverseState,
   championTeamId: FranchiseId,
-  rows: readonly HotSeatPlayerSeasonStats[],
-): HotSeatAwardWinner | null {
+  rows: readonly UniversePlayerSeasonStats[],
+): UniverseAwardWinner | null {
   const pool = rows.filter((row) => row.teamId === championTeamId && row.gamesPlayed > 0);
   if (pool.length === 0) return null;
-  const finalsOf = (row: HotSeatPlayerSeasonStats) => {
+  const finalsOf = (row: UniversePlayerSeasonStats) => {
     const jitter = voterJitter('finals-mvp', state.seasonYear, state.runSeed, row.playerId);
     return finalsMvpScore(row) * (1 + (jitter - 0.5) * 0.03);
   };
@@ -680,14 +680,14 @@ function computeFinalsMvp(
   };
 }
 
-function finalsMvpForState(state: HotSeatState): HotSeatAwardWinner | null {
+function finalsMvpForState(state: UniverseState): UniverseAwardWinner | null {
   if (state.season.finalsMvp !== undefined) return state.season.finalsMvp;
   const champion = state.playoffs?.championTeamId ?? null;
   if (champion === null) return null;
   return computeFinalsMvp(state, champion, finalsStatsRows(state));
 }
 
-export function lockHotSeatFinalsMvp(state: HotSeatState): void {
+export function lockUniverseFinalsMvp(state: UniverseState): void {
   if (state.season.finalsMvp !== undefined) return;
   const champion = state.playoffs?.championTeamId ?? null;
   if (champion === null) return;
@@ -695,7 +695,7 @@ export function lockHotSeatFinalsMvp(state: HotSeatState): void {
   if (winner !== null) state.season.finalsMvp = winner;
 }
 
-export function ensureHotSeatAwardsLocks(state: HotSeatState): void {
+export function ensureUniverseAwardsLocks(state: UniverseState): void {
   if (
     state.season.completedRegularSlots >= 82 &&
     state.season.regularPlayerStats === undefined &&
@@ -704,12 +704,12 @@ export function ensureHotSeatAwardsLocks(state: HotSeatState): void {
     state.season.regularPlayerStats = state.season.playerStats.map((row) => ({ ...row }));
   }
   const needsAllStar =
-    state.season.completedRegularSlots >= HOT_SEAT_ALL_STAR_SLOT &&
+    state.season.completedRegularSlots >= UNIVERSE_ALL_STAR_SLOT &&
     state.season.allStarTeams === undefined;
   const needsRegularAwards =
     state.season.completedRegularSlots >= 82 && state.season.regularAwards === undefined;
   if (needsAllStar || needsRegularAwards) {
-    const statsRows = hotSeatRegularStatsRows(state);
+    const statsRows = universeRegularStatsRows(state);
     if (needsAllStar) {
       const projection = computeAwardsProjection(state, statsRows);
       state.season.allStarTeams = projection.allStarTeams;
@@ -727,12 +727,12 @@ export function ensureHotSeatAwardsLocks(state: HotSeatState): void {
     }
   }
   if (state.playoffs?.championTeamId != null) {
-    lockHotSeatFinalsMvp(state);
+    lockUniverseFinalsMvp(state);
   }
 }
 
-export function buildHotSeatAwardsView(state: HotSeatState): HotSeatAwardsView {
-  const statsRows = hotSeatRegularStatsRows(state);
+export function buildUniverseAwardsView(state: UniverseState): UniverseAwardsView {
+  const statsRows = universeRegularStatsRows(state);
   const needsProjection =
     state.season.regularAwards === undefined || state.season.allStarTeams === undefined;
   const projection = needsProjection ? computeAwardsProjection(state, statsRows) : null;
@@ -740,7 +740,7 @@ export function buildHotSeatAwardsView(state: HotSeatState): HotSeatAwardsView {
     state.season.regularAwards !== undefined || state.season.completedRegularSlots >= 82;
   const allStarsFinal =
     state.season.allStarTeams !== undefined ||
-    state.season.completedRegularSlots >= HOT_SEAT_ALL_STAR_SLOT;
+    state.season.completedRegularSlots >= UNIVERSE_ALL_STAR_SLOT;
   const races = state.season.regularAwards
     ? state.season.regularAwards.races.map(cloneRace)
     : (projection?.races ?? []).map(cloneRace);

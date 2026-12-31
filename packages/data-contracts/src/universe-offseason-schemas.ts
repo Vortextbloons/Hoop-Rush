@@ -13,15 +13,15 @@ import {
   offseasonWaveSummarySchema,
 } from './offseason.ts';
 import { _shortName } from './universe-core.ts';
-import { hotSeatPlayerSchema } from './universe-player.ts';
+import { universePlayerSchema } from './universe-player.ts';
 import {
-  HOT_SEAT_MAX_PLAYER_MINUTES,
-  hotSeatRoleExpectationSchema,
-  hotSeatRolePromiseSchema,
+  UNIVERSE_MAX_PLAYER_MINUTES,
+  universeRoleExpectationSchema,
+  universeRolePromiseSchema,
 } from './universe-coaching.ts';
 
-export const hotSeatOffseasonFreeAgentSchema = z.object({
-  player: hotSeatPlayerSchema,
+export const universeOffseasonFreeAgentSchema = z.object({
+  player: universePlayerSchema,
   incumbentTeamId: franchiseIdSchema,
   incumbentTeamName: _shortName,
   birdRights: z.boolean(),
@@ -30,9 +30,9 @@ export const hotSeatOffseasonFreeAgentSchema = z.object({
   expectedSalaryDollars: z.number().int().positive(),
   franchisePatience: z.number().int().min(0).max(100),
 });
-export type HotSeatOffseasonFreeAgent = z.infer<typeof hotSeatOffseasonFreeAgentSchema>;
+export type UniverseOffseasonFreeAgent = z.infer<typeof universeOffseasonFreeAgentSchema>;
 
-export const hotSeatOffseasonOptionPromptSchema = z.object({
+export const universeOffseasonOptionPromptSchema = z.object({
   playerId: playerIdSchema,
   displayName: _shortName,
   teamId: franchiseIdSchema,
@@ -40,32 +40,32 @@ export const hotSeatOffseasonOptionPromptSchema = z.object({
   salaryDollars: z.number().int().nonnegative(),
   recommendation: z.string().min(1).max(320),
 });
-export type HotSeatOffseasonOptionPrompt = z.infer<typeof hotSeatOffseasonOptionPromptSchema>;
+export type UniverseOffseasonOptionPrompt = z.infer<typeof universeOffseasonOptionPromptSchema>;
 
-export const HOT_SEAT_OFFSEASON_STAGES = [
+export const UNIVERSE_OFFSEASON_STAGES = [
   'options-and-extensions',
   'free-agency',
   'completed',
 ] as const;
-export const hotSeatOffseasonStageSchema = z.enum(HOT_SEAT_OFFSEASON_STAGES);
-export type HotSeatOffseasonStage = z.infer<typeof hotSeatOffseasonStageSchema>;
+export const universeOffseasonStageSchema = z.enum(UNIVERSE_OFFSEASON_STAGES);
+export type UniverseOffseasonStage = z.infer<typeof universeOffseasonStageSchema>;
 
 /**
  * The camp's counter-ask after a bid: the terms the agent says would get
  * the deal done. It is a negotiation position, not a legal contract — the
  * user still has to submit a bid the cap sheet accepts.
  */
-export const hotSeatCounterAskSchema = z.object({
+export const universeCounterAskSchema = z.object({
   salaryDollars: z.number().int().positive(),
   years: z.number().int().min(1).max(5),
   option: offseasonContractOptionSchema,
-  role: hotSeatRoleExpectationSchema.optional(),
-  minutes: z.number().int().min(0).max(HOT_SEAT_MAX_PLAYER_MINUTES).optional(),
+  role: universeRoleExpectationSchema.optional(),
+  minutes: z.number().int().min(0).max(UNIVERSE_MAX_PLAYER_MINUTES).optional(),
   note: z.string().min(1).max(320),
 });
-export type HotSeatCounterAsk = z.infer<typeof hotSeatCounterAskSchema>;
+export type UniverseCounterAsk = z.infer<typeof universeCounterAskSchema>;
 
-export const HOT_SEAT_NEGOTIATION_STATUSES = [
+export const UNIVERSE_NEGOTIATION_STATUSES = [
   'meeting',
   'bid-live',
   'countered',
@@ -76,55 +76,55 @@ export const HOT_SEAT_NEGOTIATION_STATUSES = [
   'lost',
   'closed',
 ] as const;
-export const hotSeatNegotiationStatusSchema = z.enum(HOT_SEAT_NEGOTIATION_STATUSES);
-export type HotSeatNegotiationStatus = z.infer<typeof hotSeatNegotiationStatusSchema>;
+export const universeNegotiationStatusSchema = z.enum(UNIVERSE_NEGOTIATION_STATUSES);
+export type UniverseNegotiationStatus = z.infer<typeof universeNegotiationStatusSchema>;
 
 /**
  * One agent negotiation thread between the user club and a free agent's
  * camp. Persisted on the offseason session (optional there so pre-negotiation
  * saves parse unchanged); the accepted bid's role promise is promoted onto
- * `HotSeatState.rolePromises` when the player actually signs.
+ * `UniverseState.rolePromises` when the player actually signs.
  */
-export const hotSeatNegotiationSchema = z.object({
+export const universeNegotiationSchema = z.object({
   playerId: playerIdSchema,
   teamId: franchiseIdSchema,
-  status: hotSeatNegotiationStatusSchema,
+  status: universeNegotiationStatusSchema,
   meetings: z.number().int().min(0).max(20),
   revisedBids: z.number().int().min(0).max(20),
   lastDay: z.number().int().min(0).max(60),
-  rolePromise: hotSeatRolePromiseSchema.optional(),
-  counterAsk: hotSeatCounterAskSchema.optional(),
+  rolePromise: universeRolePromiseSchema.optional(),
+  counterAsk: universeCounterAskSchema.optional(),
   agentNote: z.string().min(1).max(320),
 });
-export type HotSeatNegotiation = z.infer<typeof hotSeatNegotiationSchema>;
+export type UniverseNegotiation = z.infer<typeof universeNegotiationSchema>;
 
 /** Which free agents each market day has already processed (day-by-day FA). */
-export const hotSeatDailySigningSchema = z.object({
+export const universeDailySigningSchema = z.object({
   playerId: playerIdSchema,
   day: z.number().int().min(0).max(60),
   teamId: franchiseIdSchema.nullable(),
   kind: z.enum(['signing', 'sign-and-trade', 'rfa-match']),
 });
-export type HotSeatDailySigning = z.infer<typeof hotSeatDailySigningSchema>;
+export type UniverseDailySigning = z.infer<typeof universeDailySigningSchema>;
 
 /** Running totals for the wave currently being resolved day by day. */
-export const hotSeatWaveProgressSchema = z.object({
+export const universeWaveProgressSchema = z.object({
   wave: offseasonWaveSchema,
   processedCount: z.number().int().min(0).max(400),
   offerCount: z.number().int().min(0).max(10000),
   signingCount: z.number().int().min(0).max(400),
   totalGuaranteedDollars: z.number().int().min(0),
 });
-export type HotSeatWaveProgress = z.infer<typeof hotSeatWaveProgressSchema>;
+export type UniverseWaveProgress = z.infer<typeof universeWaveProgressSchema>;
 
 /** Season-scoped hard-cap lock acquired outside the payroll tier (e.g. sign-and-trade). */
-export const hotSeatHardCapLockSchema = z.object({
+export const universeHardCapLockSchema = z.object({
   teamId: franchiseIdSchema,
   seasonKey: seasonKeySchema,
   hardCap: offseasonHardCapSchema,
   reason: z.string().min(1).max(240).optional(),
 });
-export type HotSeatHardCapLock = z.infer<typeof hotSeatHardCapLockSchema>;
+export type UniverseHardCapLock = z.infer<typeof universeHardCapLockSchema>;
 
 /**
  * A first-round pick frozen by the second-apron penalty: the original
@@ -138,7 +138,7 @@ export const hotSeatFrozenFirstPickSchema = z.object({
 });
 export type HotSeatFrozenFirstPick = z.infer<typeof hotSeatFrozenFirstPickSchema>;
 
-export const hotSeatOffseasonStateSchema = z.object({
+export const universeOffseasonStateSchema = z.object({
   optionDecisions: z.array(offseasonOptionDecisionSchema),
   extensions: z.array(offseasonExtensionSchema),
   signings: z.array(offseasonSigningSchema),
@@ -146,20 +146,20 @@ export const hotSeatOffseasonStateSchema = z.object({
   expiredPlayerIds: z.array(playerIdSchema),
   unsignedPlayerIds: z.array(playerIdSchema),
   completed: z.boolean(),
-  stage: hotSeatOffseasonStageSchema.default('completed'),
+  stage: universeOffseasonStageSchema.default('completed'),
   delegated: z.boolean().default(false),
-  pendingOptions: z.array(hotSeatOffseasonOptionPromptSchema).max(30).default([]),
-  freeAgents: z.array(hotSeatOffseasonFreeAgentSchema).max(400).default([]),
+  pendingOptions: z.array(universeOffseasonOptionPromptSchema).max(30).default([]),
+  freeAgents: z.array(universeOffseasonFreeAgentSchema).max(400).default([]),
   userOffers: z.array(offseasonContractOfferSchema).max(60).default([]),
   freeAgencyDay: z.number().int().min(0).max(60).optional(),
-  negotiations: z.array(hotSeatNegotiationSchema).max(60).optional(),
-  dailySignings: z.array(hotSeatDailySigningSchema).max(400).optional(),
+  negotiations: z.array(universeNegotiationSchema).max(60).optional(),
+  dailySignings: z.array(universeDailySigningSchema).max(400).optional(),
   dayProcessedPlayerIds: z.array(playerIdSchema).max(400).optional(),
-  waveProgress: hotSeatWaveProgressSchema.optional(),
+  waveProgress: universeWaveProgressSchema.optional(),
 });
-export type HotSeatOffseasonState = z.infer<typeof hotSeatOffseasonStateSchema>;
+export type UniverseOffseasonState = z.infer<typeof universeOffseasonStateSchema>;
 
-export const hotSeatRetirementRecordSchema = z.object({
+export const universeRetirementRecordSchema = z.object({
   playerId: playerIdSchema,
   displayName: _shortName,
   teamId: franchiseIdSchema.nullable(),
@@ -168,10 +168,10 @@ export const hotSeatRetirementRecordSchema = z.object({
   seasonKey: seasonKeySchema,
   reason: z.string().min(1).max(120).optional(),
 });
-export type HotSeatRetirementRecord = z.infer<typeof hotSeatRetirementRecordSchema>;
+export type UniverseRetirementRecord = z.infer<typeof universeRetirementRecordSchema>;
 
-export const hotSeatProgressionStateSchema = z.object({
+export const universeProgressionStateSchema = z.object({
   completed: z.boolean(),
-  retirements: z.array(hotSeatRetirementRecordSchema),
+  retirements: z.array(universeRetirementRecordSchema),
 });
-export type HotSeatProgressionState = z.infer<typeof hotSeatProgressionStateSchema>;
+export type UniverseProgressionState = z.infer<typeof universeProgressionStateSchema>;

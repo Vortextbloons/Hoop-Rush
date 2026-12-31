@@ -1,6 +1,6 @@
 <script lang="ts">
   import Button from '#lib/components/ui/Button.svelte';
-  import type { HotSeatTeam, WireFeedPost, WirePersona } from '@hoop-rush/data-contracts';
+  import type { FranchiseUniverseTeam, WireFeedPost, WirePersona } from '@hoop-rush/data-contracts';
   import {
     BadgeCheck,
     Bookmark,
@@ -13,7 +13,7 @@
     Share2,
   } from '@lucide/svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
-  import HotSeatWireAvatar from './FranchiseUniverseWireAvatar.svelte';
+  import FranchiseUniverseWireAvatar from './FranchiseUniverseWireAvatar.svelte';
   import { cleanWireText, teamIdentityOf, wirePersonaMeta } from './universe-presentation.js';
   import {
     formatSocialCount,
@@ -33,7 +33,7 @@
     /** Wire persona illustration; omitted for custom authors such as the player. */
     readonly persona?: WirePersona | null;
     /** Team crest avatar for front-office posts. */
-    readonly team?: HotSeatTeam | null;
+    readonly team?: FranchiseUniverseTeam | null;
   }
 
   let {
@@ -45,7 +45,7 @@
     timestamp = undefined,
   }: {
     post: WireFeedPost;
-    team?: HotSeatTeam | null;
+    team?: FranchiseUniverseTeam | null;
     seasonKey?: string;
     /** Overrides the persona account (used for the player's own composed posts). */
     author?: WirePostAuthor;
@@ -100,7 +100,7 @@
 
 <article class="hs-wire-post" data-heat={heat}>
   <div class="relative flex flex-none flex-col items-center">
-    <HotSeatWireAvatar
+    <FranchiseUniverseWireAvatar
       persona={account.persona ?? null}
       team={account.team ?? null}
       {seasonKey}
@@ -245,7 +245,7 @@
       <div class="hs-wire-replies">
         {#each replies as reply (`${reply.handle}-${reply.text.slice(0, 12)}`)}
           <div class="hs-wire-reply">
-            <HotSeatWireAvatar
+            <FranchiseUniverseWireAvatar
               persona={reply.persona}
               size="sm"
               initials={reply.initials}

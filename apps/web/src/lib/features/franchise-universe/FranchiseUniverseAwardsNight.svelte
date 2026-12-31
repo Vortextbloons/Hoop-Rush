@@ -1,12 +1,12 @@
 <script lang="ts">
-  import type { HotSeatState } from '@hoop-rush/data-contracts';
+  import type { UniverseState } from '@hoop-rush/data-contracts';
   import { Crown, Sparkles, Star, Trophy } from '@lucide/svelte';
   import DialogShell from '#lib/components/DialogShell.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import CeremonyControls from '#lib/components/screens/CeremonyControls.svelte';
-  import HotSeatAwardTeams from './FranchiseUniverseAwardTeams.svelte';
-  import HotSeatAwardsRecapDialog from './FranchiseUniverseAwardsRecapDialog.svelte';
+  import FranchiseUniverseAwardTeams from './FranchiseUniverseAwardTeams.svelte';
+  import FranchiseUniverseAwardsRecapDialog from './FranchiseUniverseAwardsRecapDialog.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import { useCeremonyDeck } from '#lib/ui/ceremony.svelte.js';
   import {
@@ -16,13 +16,13 @@
     buildAwardsNightSlides,
     markAwardsNightSeen,
     parseStatChips,
-    resolveHotSeatAwardsView,
+    resolveUniverseAwardsView,
     shouldAutoOpenAwardsNight,
     teamLookupOf,
     type AwardsNightSlide,
-    type HotSeatAwardsView,
+    type UniverseAwardsView,
   } from './universe-awards.js';
-  import { hotSeatAwardsNightReplay } from './universe-awards-night.svelte.js';
+  import { universeAwardsNightReplay } from './universe-awards-night.svelte.js';
   import { teamColorsOf, userTeamOf } from './universe-presentation.js';
   import { identityForTeam, teamMetaFromMap } from './universe-presentation-teams.js';
   import {
@@ -33,11 +33,11 @@
     RISING_EMBERS,
   } from './universe-awards-night-fx.js';
 
-  let { run }: { run: HotSeatState } = $props();
+  let { run }: { run: UniverseState } = $props();
 
   interface ActivePresentation {
     readonly seasonKey: string;
-    readonly view: HotSeatAwardsView;
+    readonly view: UniverseAwardsView;
     readonly hasChampion: boolean;
     readonly championTeamId: string | null;
     readonly isReplay: boolean;
@@ -83,7 +83,7 @@
 
   function startPresentation(input: {
     readonly seasonKey: string;
-    readonly view: HotSeatAwardsView;
+    readonly view: UniverseAwardsView;
     readonly hasChampion: boolean;
     readonly championTeamId: string | null;
     readonly isReplay: boolean;
@@ -113,7 +113,7 @@
     const autoKey = `${run.runId}:${run.seasonKey}`;
     if (handledAutoKeys.has(autoKey)) return;
     if (!awardsNightAutoOpenReady(run)) return;
-    const liveView = resolveHotSeatAwardsView(run);
+    const liveView = resolveUniverseAwardsView(run);
     if (!shouldAutoOpenAwardsNight(run, liveView)) return;
     handledAutoKeys.add(autoKey);
     markAwardsNightSeen(run.runId, run.seasonKey);
@@ -127,16 +127,16 @@
     });
   });
 
-  // Listen for manual "Replay Awards Night" triggers from HotSeatAwards.
+  // Listen for manual "Replay Awards Night" triggers from FranchiseUniverseAwards.
   $effect(() => {
-    const req = hotSeatAwardsNightReplay.request;
+    const req = universeAwardsNightReplay.request;
     if (req === null || req.nonce === handledReplayNonce) return;
     if (req.runId !== run.runId) return;
     handledReplayNonce = req.nonce;
-    hotSeatAwardsNightReplay.clear(req.nonce);
+    universeAwardsNightReplay.clear(req.nonce);
 
     if (req.seasonKey === run.seasonKey) {
-      const liveView = resolveHotSeatAwardsView(run);
+      const liveView = resolveUniverseAwardsView(run);
       const hasChamp = run.playoffs?.championTeamId != null;
       startPresentation({
         seasonKey: run.seasonKey,
@@ -447,7 +447,7 @@
                 {currentSlide.allStarsFinal ? 'Official selections' : 'Season rosters'}
               </p>
             </div>
-            <HotSeatAwardTeams
+            <FranchiseUniverseAwardTeams
               allStars={currentSlide.conferences}
               showAllLeague={false}
               {teamById}
@@ -460,7 +460,7 @@
           </div>
         {:else if currentSlide.kind === 'honor-teams'}
           <div class="grid gap-3 hs-ceremony-scroll hs-ceremony-roster">
-            <HotSeatAwardTeams
+            <FranchiseUniverseAwardTeams
               showAllStars={false}
               allLeagueTeams={currentSlide.teams}
               {teamById}
@@ -533,7 +533,7 @@
 </DialogShell>
 
 {#if presentation !== null}
-  <HotSeatAwardsRecapDialog
+  <FranchiseUniverseAwardsRecapDialog
     open={recapOpen}
     {run}
     seasonKey={presentation.seasonKey}

@@ -1,35 +1,35 @@
 import type {
-  HotSeatAwardWinner,
-  HotSeatHonorTeam,
-  HotSeatSeasonArchive,
-  HotSeatState,
-  HotSeatTeam,
+  UniverseAwardWinner,
+  UniverseHonorTeam,
+  UniverseSeasonArchive,
+  UniverseState,
+  FranchiseUniverseTeam,
 } from '@hoop-rush/data-contracts';
 import {
-  buildHotSeatAwardsView,
-  type HotSeatAwardRaceView,
-  type HotSeatAwardsView,
-  type HotSeatHonorTeamView,
+  buildUniverseAwardsView,
+  type UniverseAwardRaceView,
+  type UniverseAwardsView,
+  type UniverseHonorTeamView,
 } from '@hoop-rush/engine';
 import { teamMapOf } from './universe-presentation-teams.ts';
 
-export type { HotSeatAwardRaceView, HotSeatAwardsView, HotSeatHonorTeamView };
+export type { UniverseAwardRaceView, UniverseAwardsView, UniverseHonorTeamView };
 
-export interface HotSeatStatChip {
+export interface UniverseStatChip {
   readonly value: string;
   readonly label: string;
 }
 
-export interface HotSeatAllStarConferenceGroup {
+export interface UniverseAllStarConferenceGroup {
   readonly conference: 'east' | 'west';
   readonly label: string;
-  readonly starters: readonly HotSeatAwardWinner[];
-  readonly reserves: readonly HotSeatAwardWinner[];
+  readonly starters: readonly UniverseAwardWinner[];
+  readonly reserves: readonly UniverseAwardWinner[];
   readonly starterTitle: string;
   readonly reserveTitle: string;
 }
 
-export interface HotSeatUserHighlight {
+export interface UniverseUserHighlight {
   readonly key: string;
   readonly playerId: string | null;
   readonly displayName: string;
@@ -39,16 +39,16 @@ export interface HotSeatUserHighlight {
   readonly statLine: string;
 }
 
-export interface HotSeatCategorizedAwards {
-  readonly postseasonRaces: readonly HotSeatAwardRaceView[];
-  readonly majorRaces: readonly HotSeatAwardRaceView[];
-  readonly allStars: readonly HotSeatAllStarConferenceGroup[];
-  readonly allLeagueTeams: readonly HotSeatHonorTeam[];
-  readonly otherTeams: readonly HotSeatHonorTeam[];
-  readonly finalsMvpWinner: HotSeatAwardWinner | null;
+export interface UniverseCategorizedAwards {
+  readonly postseasonRaces: readonly UniverseAwardRaceView[];
+  readonly majorRaces: readonly UniverseAwardRaceView[];
+  readonly allStars: readonly UniverseAllStarConferenceGroup[];
+  readonly allLeagueTeams: readonly UniverseHonorTeam[];
+  readonly otherTeams: readonly UniverseHonorTeam[];
+  readonly finalsMvpWinner: UniverseAwardWinner | null;
   readonly userWinnerCount: number;
   readonly userTeamSpotCount: number;
-  readonly userHighlights: readonly HotSeatUserHighlight[];
+  readonly userHighlights: readonly UniverseUserHighlight[];
 }
 
 export const AWARDS_NIGHT_STORAGE_PREFIX = 'hoop-rush:hot-seat:awards-night:v1:';
@@ -78,11 +78,11 @@ const ALL_STAR_SPEC_IDS = {
   westReserves: 'all-star-west-reserves',
 } as const;
 
-export function resolveHotSeatAwardsView(run: HotSeatState): HotSeatAwardsView {
-  return buildHotSeatAwardsView(run);
+export function resolveUniverseAwardsView(run: UniverseState): UniverseAwardsView {
+  return buildUniverseAwardsView(run);
 }
 
-export function archiveHonorTeamsOf(archive: HotSeatSeasonArchive): readonly HotSeatHonorTeam[] {
+export function archiveHonorTeamsOf(archive: UniverseSeasonArchive): readonly UniverseHonorTeam[] {
   return archive.honorTeams ?? [];
 }
 
@@ -90,11 +90,11 @@ export function isFinalsMvpAward(awardId: string): boolean {
   return awardId === FINALS_MVP_ID;
 }
 
-export function isAllStarTeam(team: HotSeatHonorTeam): boolean {
+export function isAllStarTeam(team: UniverseHonorTeam): boolean {
   return team.id.startsWith('all-star-');
 }
 
-export function isAllLeagueTeam(team: HotSeatHonorTeam): boolean {
+export function isAllLeagueTeam(team: UniverseHonorTeam): boolean {
   return (
     team.id.startsWith('all-nba-') ||
     team.id.startsWith('all-defense-') ||
@@ -120,8 +120,8 @@ export function shortBadgeForAward(awardId: string): string | null {
 }
 
 export function sortMajorRaces(
-  races: readonly HotSeatAwardRaceView[],
-): readonly HotSeatAwardRaceView[] {
+  races: readonly UniverseAwardRaceView[],
+): readonly UniverseAwardRaceView[] {
   return [...races].sort((left, right) => {
     const lp = RACE_ORDER.get(left.awardId) ?? 99;
     const rp = RACE_ORDER.get(right.awardId) ?? 99;
@@ -130,12 +130,12 @@ export function sortMajorRaces(
 }
 
 export function splitAllStarTeams(
-  teams: readonly HotSeatHonorTeam[],
-): readonly HotSeatAllStarConferenceGroup[] {
+  teams: readonly UniverseHonorTeam[],
+): readonly UniverseAllStarConferenceGroup[] {
   const byId = new Map(teams.filter(isAllStarTeam).map((team) => [team.id, team]));
   if (byId.size === 0) return [];
 
-  const groups: HotSeatAllStarConferenceGroup[] = [];
+  const groups: UniverseAllStarConferenceGroup[] = [];
   for (const conference of ['east', 'west'] as const) {
     const starterTeam = byId.get(
       conference === 'east' ? ALL_STAR_SPEC_IDS.eastStarters : ALL_STAR_SPEC_IDS.westStarters,
@@ -159,11 +159,11 @@ export function splitAllStarTeams(
   return groups;
 }
 
-export function categorizeHotSeatAwards(
-  view: HotSeatAwardsView,
+export function categorizeUniverseAwards(
+  view: UniverseAwardsView,
   userTeamId: string,
   hasChampion: boolean,
-): HotSeatCategorizedAwards {
+): UniverseCategorizedAwards {
   const winnerIds = new Set(view.winners.map((winner) => winner.awardId));
   const postseasonRaces = view.races.filter((race) => isFinalsMvpAward(race.awardId));
   const majorRaces = sortMajorRaces(view.races.filter((race) => !isFinalsMvpAward(race.awardId)));
@@ -175,7 +175,7 @@ export function categorizeHotSeatAwards(
     ? (view.winners.find((winner) => isFinalsMvpAward(winner.awardId)) ?? null)
     : null;
 
-  const userHighlights: HotSeatUserHighlight[] = [];
+  const userHighlights: UniverseUserHighlight[] = [];
   let userWinnerCount = 0;
 
   for (const winner of view.winners) {
@@ -242,7 +242,7 @@ export function categorizeHotSeatAwards(
   };
 }
 
-export function archiveToAwardsView(archive: HotSeatSeasonArchive): HotSeatAwardsView {
+export function archiveToAwardsView(archive: UniverseSeasonArchive): UniverseAwardsView {
   const honorTeams = archiveHonorTeamsOf(archive);
   return {
     races: archive.awards
@@ -263,7 +263,7 @@ export function archiveToAwardsView(archive: HotSeatSeasonArchive): HotSeatAward
   };
 }
 
-export function parseStatChips(statLine: string, maxChips = 5): readonly HotSeatStatChip[] {
+export function parseStatChips(statLine: string, maxChips = 5): readonly UniverseStatChip[] {
   if (!statLine || statLine.trim() === '' || statLine.trim() === '—') return [];
   return statLine
     .split(/[·|/]/)
@@ -292,18 +292,18 @@ export function compactStatLine(statLine: string, maxParts = 3): string {
   return parts.length > 0 ? parts.join(' · ') : statLine.trim();
 }
 
-export function slotLabelForHonorTeam(team: HotSeatHonorTeam, index: number): string {
+export function slotLabelForHonorTeam(team: UniverseHonorTeam, index: number): string {
   if (isAllStarTeam(team)) {
     return team.id.endsWith('-reserves') ? 'R' : (['G', 'G', 'F', 'F', 'C'][index] ?? 'S');
   }
   return ['G', 'G', 'F', 'F', 'C'][index] ?? String(index + 1);
 }
 
-export function teamLookupOf(run: Pick<HotSeatState, 'teams'>): Map<string, HotSeatTeam> {
+export function teamLookupOf(run: Pick<UniverseState, 'teams'>): Map<string, FranchiseUniverseTeam> {
   return teamMapOf(run.teams);
 }
 
-export function playoffGamesPlayedCount(run: HotSeatState): number {
+export function playoffGamesPlayedCount(run: UniverseState): number {
   const fromSeries = (run.playoffs?.series ?? []).reduce(
     (sum, series) => sum + series.games.length,
     0,
@@ -344,7 +344,7 @@ export function markAwardsNightSeen(
 
 /** Cheap guards checked before building the full awards view. */
 export function awardsNightAutoOpenReady(
-  run: HotSeatState,
+  run: UniverseState,
   storage: Pick<Storage, 'getItem'> | null = safeLocalStorage(),
 ): boolean {
   if (run.status === 'fired' || run.status === 'completed') return false;
@@ -356,8 +356,8 @@ export function awardsNightAutoOpenReady(
 }
 
 export function shouldAutoOpenAwardsNight(
-  run: HotSeatState,
-  view: HotSeatAwardsView,
+  run: UniverseState,
+  view: UniverseAwardsView,
   storage: Pick<Storage, 'getItem'> | null = safeLocalStorage(),
 ): boolean {
   if (!awardsNightAutoOpenReady(run, storage)) return false;
@@ -368,7 +368,7 @@ export function shouldAutoOpenAwardsNight(
   return true;
 }
 
-export function isReplayAvailableForRun(run: HotSeatState, view: HotSeatAwardsView): boolean {
+export function isReplayAvailableForRun(run: UniverseState, view: UniverseAwardsView): boolean {
   if (view.winners.length > 0) return true;
   if (view.teams.some((team) => team.players.length > 0)) return true;
   return run.history.some(
@@ -376,17 +376,17 @@ export function isReplayAvailableForRun(run: HotSeatState, view: HotSeatAwardsVi
   );
 }
 
-export interface HotSeatPostseasonHonorRow {
+export interface UniversePostseasonHonorRow {
   readonly seasonKey: string;
   readonly championTeamId: string | null;
   readonly championTeamName: string | null;
   readonly userWonTitle: boolean;
-  readonly finalsMvp: HotSeatAwardWinner | null;
-  readonly regularAwards: readonly HotSeatAwardWinner[];
-  readonly honorTeams: readonly HotSeatHonorTeam[];
+  readonly finalsMvp: UniverseAwardWinner | null;
+  readonly regularAwards: readonly UniverseAwardWinner[];
+  readonly honorTeams: readonly UniverseHonorTeam[];
 }
 
-export function collectPostseasonHonors(run: HotSeatState): readonly HotSeatPostseasonHonorRow[] {
+export function collectPostseasonHonors(run: UniverseState): readonly UniversePostseasonHonorRow[] {
   return run.history.map((archive) => {
     const finalsMvp = archive.awards.find((award) => isFinalsMvpAward(award.awardId)) ?? null;
     const regularAwards = archive.awards.filter((award) => !isFinalsMvpAward(award.awardId));
@@ -417,7 +417,7 @@ export type AwardsNightSlide =
       readonly id: string;
       readonly kind: 'winner';
       readonly label: string;
-      readonly award: HotSeatAwardWinner;
+      readonly award: UniverseAwardWinner;
       readonly isUserTeam: boolean;
       readonly isFinalsMvp: boolean;
     }
@@ -425,14 +425,14 @@ export type AwardsNightSlide =
       readonly id: string;
       readonly kind: 'all-stars';
       readonly label: string;
-      readonly conferences: readonly HotSeatAllStarConferenceGroup[];
+      readonly conferences: readonly UniverseAllStarConferenceGroup[];
       readonly allStarsFinal: boolean;
     }
   | {
       readonly id: string;
       readonly kind: 'honor-teams';
       readonly label: string;
-      readonly teams: readonly HotSeatHonorTeam[];
+      readonly teams: readonly UniverseHonorTeam[];
     }
   | {
       readonly id: string;
@@ -447,14 +447,14 @@ export type AwardsNightSlide =
 
 export function buildAwardsNightSlides(input: {
   readonly seasonKey: string;
-  readonly view: HotSeatAwardsView;
+  readonly view: UniverseAwardsView;
   readonly userTeamId: string;
   readonly hasChampion: boolean;
   readonly isReplay: boolean;
   readonly isArchive: boolean;
 }): readonly AwardsNightSlide[] {
   const { seasonKey, view, userTeamId, hasChampion, isReplay, isArchive } = input;
-  const categorized = categorizeHotSeatAwards(view, userTeamId, hasChampion);
+  const categorized = categorizeUniverseAwards(view, userTeamId, hasChampion);
 
   const lockedWinners = view.winners.filter((winner) => {
     if (!winner.displayName) return false;

@@ -1,20 +1,20 @@
 import type {
-  HotSeatDraftAsset,
-  HotSeatIncomingTradeOffer,
-  HotSeatPlayer,
-  HotSeatState,
-  HotSeatTeam,
-  HotSeatTradeRumor,
+  UniverseDraftAsset,
+  UniverseIncomingTradeOffer,
+  UniversePlayer,
+  UniverseState,
+  FranchiseUniverseTeam,
+  UniverseTradeRumor,
   Position,
   ProspectPortraitDescriptor,
 } from '@hoop-rush/data-contracts';
-import { hotSeatPendingIncomingOffers } from '@hoop-rush/engine';
+import { universePendingIncomingOffers } from '@hoop-rush/engine';
 import type { TradePieceOptionView } from '#lib/components/basketball/trade/trade-view.ts';
 import { formatMoneyForScenario, formatSignedMoneyForScenario } from './universe-presentation.js';
 
 export const TRADE_GOLD = '#ffda46';
 
-export type HotSeatTradeRoomView = 'builder' | 'shop';
+export type UniverseTradeRoomView = 'builder' | 'shop';
 
 export interface TradeSalaryImpact {
   readonly currentSim: number;
@@ -137,10 +137,10 @@ export function incomingOfferExpiryLabel(offer: {
  * shop pitches are not included — those live on the trade block with
  * no clock.
  */
-export function liveHotSeatIncomingOffers(run: HotSeatState): readonly HotSeatIncomingTradeOffer[] {
+export function liveUniverseIncomingOffers(run: UniverseState): readonly UniverseIncomingTradeOffer[] {
   // Legacy saves and partial test fixtures may omit the inbox entirely.
   if (!Array.isArray(run.incomingTradeOffers) || run.incomingTradeOffers.length === 0) return [];
-  return hotSeatPendingIncomingOffers(run);
+  return universePendingIncomingOffers(run);
 }
 
 export const TRADE_BLOCK_TAG_LABELS: Readonly<Record<string, string>> = {
@@ -165,8 +165,8 @@ export function tradeBlockTagLabel(tag: string): string {
 }
 
 export type TradeHeadline =
-  | { readonly kind: 'player'; readonly player: HotSeatPlayer; readonly selected: boolean }
-  | { readonly kind: 'pick'; readonly asset: HotSeatDraftAsset; readonly selected: boolean }
+  | { readonly kind: 'player'; readonly player: UniversePlayer; readonly selected: boolean }
+  | { readonly kind: 'pick'; readonly asset: UniverseDraftAsset; readonly selected: boolean }
   | null;
 
 export function tradeSalaryImpact(
@@ -226,7 +226,7 @@ export function filterTradePieces(
 }
 
 export function playerTradePieceOf(
-  player: HotSeatPlayer,
+  player: UniversePlayer,
   scenarioId: string | undefined,
   tags: readonly string[] = [],
   archetype: string | null = null,
@@ -272,7 +272,7 @@ export interface TeamRecord {
 }
 
 export function teamRecordsMapOf(
-  run: Pick<HotSeatState, 'teams' | 'season'>,
+  run: Pick<UniverseState, 'teams' | 'season'>,
 ): Map<string, TeamRecord> {
   const records = new Map<string, TeamRecord>();
   for (const team of run.teams) records.set(team.teamId, { wins: 0, losses: 0 });
@@ -299,14 +299,14 @@ export function teamRecordLabelOf(record: TeamRecord | undefined): string {
 export type TradeRosterSortKey = 'overall' | 'salary' | 'value' | 'age';
 
 export function sortAndFilterRosterPlayers(
-  roster: readonly HotSeatPlayer[],
+  roster: readonly UniversePlayer[],
   options: {
     readonly search: string;
     readonly position: 'ALL' | Position;
     readonly sort: TradeRosterSortKey;
     readonly valueByPlayerId?: ReadonlyMap<string, number>;
   },
-): HotSeatPlayer[] {
+): UniversePlayer[] {
   const q = options.search.trim().toLowerCase();
   const filtered = roster.filter((player) => {
     if (
@@ -338,8 +338,8 @@ export function sortAndFilterRosterPlayers(
 export type TradeMarketPulse =
   | {
       readonly kind: 'live-offer';
-      readonly offer: HotSeatIncomingTradeOffer;
-      readonly team: HotSeatTeam | null;
+      readonly offer: UniverseIncomingTradeOffer;
+      readonly team: FranchiseUniverseTeam | null;
       readonly kicker: string;
       readonly headline: string;
       readonly detail: string;
@@ -347,8 +347,8 @@ export type TradeMarketPulse =
     }
   | {
       readonly kind: 'rumor';
-      readonly rumor: HotSeatTradeRumor;
-      readonly team: HotSeatTeam | null;
+      readonly rumor: UniverseTradeRumor;
+      readonly team: FranchiseUniverseTeam | null;
       readonly involvesUser: boolean;
       readonly kicker: string;
       readonly headline: string;
@@ -357,8 +357,8 @@ export type TradeMarketPulse =
     }
   | {
       readonly kind: 'partner';
-      readonly team: HotSeatTeam;
-      readonly star: HotSeatPlayer;
+      readonly team: FranchiseUniverseTeam;
+      readonly star: UniversePlayer;
       readonly record: TeamRecord;
       readonly kicker: string;
       readonly headline: string;
@@ -367,9 +367,9 @@ export type TradeMarketPulse =
     };
 
 export function tradeMarketPulseOf(input: {
-  readonly run: HotSeatState;
-  readonly pendingOffers: readonly HotSeatIncomingTradeOffer[];
-  readonly openRumors: readonly HotSeatTradeRumor[];
+  readonly run: UniverseState;
+  readonly pendingOffers: readonly UniverseIncomingTradeOffer[];
+  readonly openRumors: readonly UniverseTradeRumor[];
   readonly records: ReadonlyMap<string, TeamRecord>;
 }): TradeMarketPulse | null {
   const { run, pendingOffers, openRumors, records } = input;

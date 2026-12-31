@@ -1,18 +1,18 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import type {
-    HotSeatPlayer,
-    HotSeatState,
-    HotSeatTrainingStaffQuality,
+    UniversePlayer,
+    UniverseState,
+    UniverseTrainingStaffQuality,
   } from '@hoop-rush/data-contracts';
   import {
-    HOT_SEAT_INJURY_FREQUENCY_DEFAULT,
-    HOT_SEAT_TRAINING_STAFF_QUALITIES,
+    UNIVERSE_INJURY_FREQUENCY_DEFAULT,
+    UNIVERSE_TRAINING_STAFF_QUALITIES,
   } from '@hoop-rush/data-contracts';
   import {
-    hotSeatHealthSettingsOf,
-    hotSeatStaffQualityForTeam,
-    hotSeatTrainingProfileOf,
+    universeHealthSettingsOf,
+    universeStaffQualityForTeam,
+    universeTrainingProfileOf,
   } from '@hoop-rush/engine';
   import { HeartPulse, RotateCcw, Save, ShieldCheck } from '@lucide/svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
@@ -28,7 +28,7 @@
   import StatTile from '#lib/components/ui/StatTile.svelte';
   import { formatPositions } from '#lib/player-positions.js';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
-  import { useHotSeatController } from './universe-context.js';
+  import { useUniverseController } from './universe-context.js';
   import {
     frequencyBandLabel,
     frequencyHint,
@@ -41,7 +41,7 @@
     staffQualityLabel,
   } from './universe-health-presentation.js';
   import {
-    buildHotSeatHealthBoardModel,
+    buildUniverseHealthBoardModel,
     durabilityRecordLabel,
     fatigueTone,
     returningConditionLabel,
@@ -53,10 +53,10 @@
   let {
     run,
   }: {
-    run: HotSeatState;
+    run: UniverseState;
   } = $props();
 
-  const controller = useHotSeatController();
+  const controller = useUniverseController();
 
   const {
     team,
@@ -66,15 +66,15 @@
     rows,
     statusSummary,
     recentInjuries,
-  } = $derived(buildHotSeatHealthBoardModel(run));
+  } = $derived(buildUniverseHealthBoardModel(run));
 
-  let frequency = $state<number>(untrack(() => hotSeatHealthSettingsOf(run).injuryFrequency));
-  let staffQuality = $state<HotSeatTrainingStaffQuality>(
-    untrack(() => hotSeatHealthSettingsOf(run).trainingStaffQuality),
+  let frequency = $state<number>(untrack(() => universeHealthSettingsOf(run).injuryFrequency));
+  let staffQuality = $state<UniverseTrainingStaffQuality>(
+    untrack(() => universeHealthSettingsOf(run).trainingStaffQuality),
   );
-  const effectiveStaffQuality = $derived<HotSeatTrainingStaffQuality>(
+  const effectiveStaffQuality = $derived<UniverseTrainingStaffQuality>(
     staffControlled
-      ? (hotSeatStaffQualityForTeam(run, run.userTeamId) ?? 'standard')
+      ? (universeStaffQualityForTeam(run, run.userTeamId) ?? 'standard')
       : staffQuality,
   );
   let announcement = $state('');
@@ -100,7 +100,7 @@
   );
 
   const previewProfile = $derived(
-    hotSeatTrainingProfileOf({
+    universeTrainingProfileOf({
       coaching: run.coaching,
       healthSettings: { injuryFrequency: frequency, trainingStaffQuality: effectiveStaffQuality },
     }),
@@ -120,7 +120,7 @@
     announcement = `Injury frequency set to ${String(frequency)} percent (${frequencyBandLabel(frequency)}). Save to apply.`;
   }
 
-  function editStaffQuality(next: HotSeatTrainingStaffQuality): void {
+  function editStaffQuality(next: UniverseTrainingStaffQuality): void {
     if (controller.busy) return;
     if (staffControlled) {
       announcement = `Training staff quality is set by your performance staff (${performanceStaff?.displayName ?? 'vacant slot'} · ${staffQualityLabel(effectiveStaffQuality).toLowerCase()} tier). Change it in Staff & Ops.`;
@@ -134,7 +134,7 @@
 
   function restoreArcadeDefaults(): void {
     if (controller.busy) return;
-    frequency = HOT_SEAT_INJURY_FREQUENCY_DEFAULT;
+    frequency = UNIVERSE_INJURY_FREQUENCY_DEFAULT;
     if (!staffControlled) staffQuality = 'standard';
     planError = null;
     planNotice = null;
@@ -163,7 +163,7 @@
     }
   }
 
-  async function setRestDays(player: HotSeatPlayer, restDays: number): Promise<void> {
+  async function setRestDays(player: UniversePlayer, restDays: number): Promise<void> {
     if (controller.busy) return;
     clearFeedback();
     const ok = await controller.dispatch(
@@ -356,7 +356,7 @@
           aria-label="Training staff quality"
           data-controlled={staffControlled ? 'true' : undefined}
         >
-          {#each HOT_SEAT_TRAINING_STAFF_QUALITIES as quality, index (quality)}
+          {#each UNIVERSE_TRAINING_STAFF_QUALITIES as quality, index (quality)}
             {@const selected = effectiveStaffQuality === quality}
             {@const profile = staffCardProfile(quality)}
             <Button

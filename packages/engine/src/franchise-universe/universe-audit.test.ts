@@ -2,49 +2,49 @@ import { describe, expect, test } from 'bun:test';
 import {
   commandIdSchema,
   franchiseIdSchema,
-  hotSeatStateSchema,
+  universeStateSchema,
   playerIdSchema,
   playerVersionId,
   seedFromString,
   seedSchema,
-  type HotSeatCommand,
+  type UniverseCommand,
   type HotSeatMandate,
-  type HotSeatPlayer,
+  type UniversePlayer,
   type HotSeatScenarioId,
-  type HotSeatState,
+  type UniverseState,
   type Seed,
   type TradeProposal,
 } from '@hoop-rush/data-contracts';
 import { DEFAULT_ERA_SIM_PROFILE } from '@hoop-rush/test-fixtures';
 import { createEngineContext } from '../sim/kernel.ts';
 import {
-  applyHotSeatCommand,
+  applyUniverseCommand,
   applyHotSeatMandateGradePolicy,
   applyHotSeatPostseasonAssessment,
-  archiveHotSeatSeason,
+  archiveUniverseSeason,
   buildHotSeatOutcomeView,
-  buildHotSeatReportCard,
+  buildUniverseReportCard,
   buildHotSeatSeatAssessment,
-  createHotSeatState,
-  createSyntheticHotSeatPlayer,
+  createUniverseBaseState,
+  createSyntheticUniversePlayer,
   emptySeasonState,
-  executeHotSeatTrade,
+  executeUniverseTrade,
   hotSeatDisplayDollars,
   hotSeatGradeForScore,
-  hotSeatLegalTradeCounters,
-  hotSeatPartnerTradeAcceptance,
+  universeLegalTradeCounters,
+  universePartnerTradeAcceptance,
   hotSeatScenarioDefinition,
-  hotSeatShopTradePlayer,
-  hotSeatTeamTradeAcceptance,
-  hotSeatTradeOffersForPlayer,
-  hotSeatTradeVerdict,
-  hotSeatTradeOffersForUserBestPlayer,
-  isHotSeatIncomingOfferExpired,
+  universeShopTradePlayer,
+  universeTeamTradeAcceptance,
+  universeTradeOffersForPlayer,
+  universeTradeVerdict,
+  universeTradeOffersForUserBestPlayer,
+  isUniverseIncomingOfferExpired,
   seasonKeyForYear,
-  type HotSeatCommandEnvironment,
-  type HotSeatInitialTeam,
+  type UniverseCommandEnvironment,
+  type UniverseInitialTeam,
 } from './index.ts';
-import { hotSeatPatienceAfterTeamMove } from './patience.ts';
+import { universePatienceAfterTeamMove } from './patience.ts';
 
 const RUN_SEED: Seed = seedSchema.parse('0123456789abcdef0123456789abcdef');
 const NOW = '2026-01-01T00:00:00.000Z';
@@ -59,16 +59,16 @@ function buildLeague(
     readonly seasonYear?: number;
     readonly userNames?: readonly string[];
   } = {},
-): HotSeatState {
+): UniverseState {
   const seasonYear = options.seasonYear ?? 2026;
   const seasonKey = seasonKeyForYear(seasonYear);
-  const teams: HotSeatInitialTeam[] = Array.from({ length: 6 }, (_, teamIndex) => ({
+  const teams: UniverseInitialTeam[] = Array.from({ length: 6 }, (_, teamIndex) => ({
     teamId: franchiseIdSchema.parse(`team-0${String(teamIndex)}`),
     displayName: `Team ${String(teamIndex)}`,
     abbreviation: `T${String(teamIndex)}`,
     conference: teamIndex < 3 ? 'east' : 'west',
   }));
-  const players: HotSeatPlayer[] = [];
+  const players: UniversePlayer[] = [];
   for (const team of teams) {
     for (let playerIndex = 0; playerIndex < 8; playerIndex += 1) {
       const playerId = playerIdSchema.parse(`player-${team.teamId}-${String(playerIndex)}`);
@@ -94,7 +94,7 @@ function buildLeague(
           ? (options.userNames[playerIndex] ?? `Team 0 Player ${String(playerIndex)}`)
           : `Team ${team.teamId.slice(-1)} Player ${String(playerIndex)}`;
       players.push(
-        createSyntheticHotSeatPlayer({
+        createSyntheticUniversePlayer({
           playerId,
           playerVersionId: playerVersionId(playerId, team.teamId, 'hot-seat', seasonKey),
           displayName,
@@ -119,7 +119,7 @@ function buildLeague(
       );
     }
   }
-  return createHotSeatState({
+  return createUniverseBaseState({
     runId: 'hot-seat-audit-test',
     runSeed: RUN_SEED,
     nowIso: NOW,
@@ -131,17 +131,17 @@ function buildLeague(
   });
 }
 
-const ENV: HotSeatCommandEnvironment = {
+const ENV: UniverseCommandEnvironment = {
   nowIso: NOW,
   profile: DEFAULT_ERA_SIM_PROFILE,
   context: createEngineContext(),
 };
 
 function apply(
-  state: HotSeatState,
-  payload: Record<string, unknown> & { type: HotSeatCommand['type'] },
+  state: UniverseState,
+  payload: Record<string, unknown> & { type: UniverseCommand['type'] },
 ) {
-  return applyHotSeatCommand(
+  return applyUniverseCommand(
     state,
     {
       ...payload,
@@ -150,13 +150,13 @@ function apply(
       ),
       runId: state.runId,
       expectedRevision: state.revision,
-    } as unknown as HotSeatCommand,
+    } as unknown as UniverseCommand,
     ENV,
   );
 }
 
 function synthesizeSeason(
-  state: HotSeatState,
+  state: UniverseState,
   input: {
     readonly wins: number;
     readonly userFinish:
@@ -199,8 +199,8 @@ function synthesizeSeason(
   };
 }
 
-function archiveAndRoll(state: HotSeatState): void {
-  archiveHotSeatSeason(state);
+function archiveAndRoll(state: UniverseState): void {
+  archiveUniverseSeason(state);
   state.seasonYear += 1;
   state.seasonKey = seasonKeyForYear(state.seasonYear);
   state.season = emptySeasonState(state.teams, state.players);
@@ -209,7 +209,7 @@ function archiveAndRoll(state: HotSeatState): void {
 }
 
 function configurePlayer(
-  player: HotSeatPlayer,
+  player: UniversePlayer,
   input: {
     readonly age: number;
     readonly overall: number;
@@ -260,13 +260,13 @@ describe('hot seat audit corrections', () => {
       targetPlayoffs: null,
     };
     legacy.header.ownerMandate = legacyMandate;
-    const parsed = hotSeatStateSchema.parse(legacy);
+    const parsed = universeStateSchema.parse(legacy);
     expect(parsed.header.ownerMandate.kind).toBe('win-titles');
     expect(parsed.header.ownerMandate.label).toBe('Win 2 Championships');
     expect(parsed.header.ownerMandate.targetTitles).toBe(2);
     expect(parsed.header.ownerMandate.targetWins).toBeNull();
     expect(parsed.header.ownerMandate.targetPlayoffs).toBeNull();
-    expect(hotSeatStateSchema.parse(parsed)).toEqual(parsed);
+    expect(universeStateSchema.parse(parsed)).toEqual(parsed);
 
     const legacyPhi = buildLeague({ scenarioId: 'phi-2013', seasonYear: 2013 });
     legacyPhi.header.ownerMandate = {
@@ -276,7 +276,7 @@ describe('hot seat audit corrections', () => {
       targetWins: null,
       targetPlayoffs: 2,
     };
-    const parsedPhi = hotSeatStateSchema.parse(legacyPhi);
+    const parsedPhi = universeStateSchema.parse(legacyPhi);
     expect(parsedPhi.header.ownerMandate.kind).toBe('win-playoff-series');
     expect(parsedPhi.header.ownerMandate.targetSeriesWins).toBe(1);
     expect(parsedPhi.header.ownerMandate.targetPlayoffs).toBeNull();
@@ -329,7 +329,7 @@ describe('hot seat audit corrections', () => {
     expect(frozen.finalFinancials?.payrollDollars).toBeGreaterThan(0);
     expect(frozen.finalGrade).toBe(frozen.reportCard.grade);
     expect(completed.frozenOutcome?.finalAssessment?.seasonIndex).toBe(4);
-    expect(hotSeatStateSchema.parse(completed)).toEqual(completed);
+    expect(universeStateSchema.parse(completed)).toEqual(completed);
 
     const blocked = apply(completed, { type: 'run-hot-seat-draft' });
     expect(blocked.result.status).toBe('rejected');
@@ -345,12 +345,12 @@ describe('hot seat audit corrections', () => {
     expect(continued.seasonYear).toBe(completed.seasonYear);
     expect(continued.history).toHaveLength(4);
     expect(continued.frozenOutcome).toEqual(frozen);
-    expect(buildHotSeatReportCard(continued)).toEqual(frozen.reportCard);
-    expect(hotSeatStateSchema.parse(continued)).toEqual(continued);
+    expect(buildUniverseReportCard(continued)).toEqual(frozen.reportCard);
+    expect(universeStateSchema.parse(continued)).toEqual(continued);
 
     const tampered = structuredClone(continued);
     tampered.players = tampered.players.filter((player) => player.displayName !== 'Kevin Durant');
-    expect(buildHotSeatReportCard(tampered)).toEqual(frozen.reportCard);
+    expect(buildUniverseReportCard(tampered)).toEqual(frozen.reportCard);
     const tamperedView = buildHotSeatOutcomeView(tampered);
     expect(tamperedView.frozen).toBe(true);
     expect(tamperedView.graded).toBe(false);
@@ -371,7 +371,7 @@ describe('hot seat audit corrections', () => {
       (offer) =>
         offer.status === 'pending' &&
         offer.marketWindow === 'offseason' &&
-        !isHotSeatIncomingOfferExpired(offseason.state, offer),
+        !isUniverseIncomingOfferExpired(offseason.state, offer),
     );
     if (liveOffer !== undefined) {
       expect(offseason.state.phase).toBe('options-extensions-fa');
@@ -392,7 +392,7 @@ describe('hot seat audit corrections', () => {
         declined.state.incomingTradeOffers.find((offer) => offer.offerId === liveOffer.offerId)
           ?.status,
       ).toBe('declined');
-      const rosterFingerprint = (state: HotSeatState) =>
+      const rosterFingerprint = (state: UniverseState) =>
         state.players.map(
           (player) =>
             `${player.playerId}:${player.teamId}:${String(player.contract.salaryDollars)}`,
@@ -409,7 +409,7 @@ describe('hot seat audit corrections', () => {
       // The step and free-agency-day advances must close that same
       // completed offseason from the same declined state, without
       // re-running free agency or AI trades into duplicate signings
-      // or trades. applyHotSeatCommand clones its input, so each
+      // or trades. applyUniverseCommand clones its input, so each
       // variant starts from the identical saved (declined) state.
       for (const closeType of [
         'advance-hot-seat-offseason-step',
@@ -453,8 +453,8 @@ describe('hot seat audit corrections', () => {
       rolled.state.history.find((entry) => entry.seasonKey === '2015-16')?.retirements,
     ).toEqual([]);
     expect(rolled.state.frozenOutcome).toEqual(frozen);
-    expect(buildHotSeatReportCard(rolled.state)).toEqual(frozen.reportCard);
-    expect(hotSeatStateSchema.parse(rolled.state)).toEqual(rolled.state);
+    expect(buildUniverseReportCard(rolled.state)).toEqual(frozen.reportCard);
+    expect(universeStateSchema.parse(rolled.state)).toEqual(rolled.state);
   }, 30_000);
 
   test('fires early by year three after warnings and sustained severe failure with no recovery path', () => {
@@ -516,7 +516,7 @@ describe('hot seat audit corrections', () => {
       synthesizeSeason(missed, { wins: 68, userFinish: 'conference-finals' });
       archiveAndRoll(missed);
     }
-    const missedCard = buildHotSeatReportCard(missed);
+    const missedCard = buildUniverseReportCard(missed);
     expect(missedCard.mandateMet).toBe(false);
     expect(['A+', 'A', 'A-']).not.toContain(missedCard.grade);
     expect(missedCard.score).toBeLessThanOrEqual(81.9);
@@ -552,7 +552,7 @@ describe('hot seat audit corrections', () => {
       });
       archiveAndRoll(rebuild);
     }
-    const rebuildCard = buildHotSeatReportCard(rebuild);
+    const rebuildCard = buildUniverseReportCard(rebuild);
     expect(rebuildCard.mandateMet).toBe(true);
     expect(['A-', 'A', 'A+']).toContain(rebuildCard.grade);
     expect(rebuildCard.score).toBeGreaterThanOrEqual(82);
@@ -579,7 +579,7 @@ describe('hot seat audit corrections', () => {
       .filter((player) => player.teamId === state.userTeamId)
       .reduce((sum, player) => sum + player.contract.salaryDollars, 0);
     const expected = `$${(hotSeatDisplayDollars(payroll, 'okc-2012') / 1_000_000).toFixed(1)}M`;
-    const card = buildHotSeatReportCard(state);
+    const card = buildUniverseReportCard(state);
     const cardCap = card.receipts.find((receipt) => receipt.id === 'cap-sheet');
     expect(cardCap?.stat).toBe(expected);
     expect(cardCap?.detail).toContain(expected);
@@ -594,7 +594,7 @@ describe('hot seat audit corrections', () => {
       .reduce((sum, player) => sum + player.contract.salaryDollars, 0);
     const legacyExpected = `$${(legacyPayroll / 1_000_000).toFixed(1)}M`;
     expect(
-      buildHotSeatReportCard(legacy).receipts.find((receipt) => receipt.id === 'cap-sheet')?.stat,
+      buildUniverseReportCard(legacy).receipts.find((receipt) => receipt.id === 'cap-sheet')?.stat,
     ).toBe(legacyExpected);
   });
 
@@ -635,20 +635,20 @@ describe('hot seat audit corrections', () => {
         },
       ],
     };
-    const partnerAcceptance = hotSeatPartnerTradeAcceptance(state, proposal);
+    const partnerAcceptance = universePartnerTradeAcceptance(state, proposal);
     expect(partnerAcceptance?.accepted).toBe(true);
     expect(partnerAcceptance?.fleeced).toBe(false);
     expect(partnerAcceptance?.youngCoreBlocked).toBe(false);
-    expect(hotSeatTeamTradeAcceptance(state, proposal, state.userTeamId)?.fleecing).toBe(false);
+    expect(universeTeamTradeAcceptance(state, proposal, state.userTeamId)?.fleecing).toBe(false);
     const executed = apply(state, { type: 'execute-hot-seat-trade', proposal });
     expect(executed.result.status).toBe('accepted');
     expect(
       executed.state.players.find((player) => player.playerId === userOut.playerId)?.starPatience,
-    ).toBe(hotSeatPatienceAfterTeamMove(10));
+    ).toBe(universePatienceAfterTeamMove(10));
     expect(
       executed.state.players.find((player) => player.playerId === partnerOut.playerId)
         ?.starPatience,
-    ).toBe(hotSeatPatienceAfterTeamMove(20));
+    ).toBe(universePatienceAfterTeamMove(20));
     const tradeEntry = executed.state.gmLedger.find((entry) => entry.kind === 'trade');
     if (tradeEntry?.kind !== 'trade') throw new Error('missing trade ledger');
     expect(tradeEntry.note).toContain(userOut.displayName);
@@ -656,7 +656,7 @@ describe('hot seat audit corrections', () => {
     expect(tradeEntry.note).toContain('2nd-round pick');
     expect(tradeEntry.outgoingAssetLabels).toHaveLength(1);
     expect(tradeEntry.outgoingPlayerNames).toEqual([userOut.displayName]);
-    const card = buildHotSeatReportCard(executed.state);
+    const card = buildUniverseReportCard(executed.state);
     const tradeReceipt = card.receipts.find(
       (receipt) =>
         (receipt.id === 'biggest-fleece' || receipt.id === 'worst-trade') &&
@@ -695,14 +695,14 @@ describe('hot seat audit corrections', () => {
       ],
     };
     expect(
-      hotSeatTeamTradeAcceptance(missedTrade, overpayProposal, missedTrade.userTeamId)?.fleecing,
+      universeTeamTradeAcceptance(missedTrade, overpayProposal, missedTrade.userTeamId)?.fleecing,
     ).toBe(false);
     const overpayOutcome = apply(missedTrade, {
       type: 'execute-hot-seat-trade',
       proposal: overpayProposal,
     });
     expect(overpayOutcome.result.status).toBe('accepted');
-    const overpayCard = buildHotSeatReportCard(overpayOutcome.state);
+    const overpayCard = buildUniverseReportCard(overpayOutcome.state);
     expect(overpayCard.receipts.find((receipt) => receipt.id === 'worst-trade')?.detail).toContain(
       'Overpaid',
     );
@@ -744,7 +744,7 @@ describe('hot seat audit corrections', () => {
         note: 'Solid pick.',
       },
     );
-    const positiveCard = buildHotSeatReportCard(positiveOnly);
+    const positiveCard = buildUniverseReportCard(positiveOnly);
     expect(positiveCard.receipts.find((receipt) => receipt.id === 'worst-trade')?.detail).toBe(
       'No overpays on record.',
     );
@@ -777,13 +777,13 @@ describe('hot seat audit corrections', () => {
         { teamId: franchiseIdSchema.parse('team-01'), playerIds: [young.playerId], assetIds: [] },
       ],
     };
-    const partnerBlocked = hotSeatPartnerTradeAcceptance(guardState, blockedProposal);
+    const partnerBlocked = universePartnerTradeAcceptance(guardState, blockedProposal);
     expect(partnerBlocked?.youngCoreBlocked || partnerBlocked?.fleeced).toBe(true);
     const expectedBlockedCode =
       partnerBlocked?.youngCoreBlocked && !partnerBlocked.fleeced
         ? 'trade-young-core-blocked'
         : 'trade-partner-fleeced';
-    const blocked = executeHotSeatTrade(structuredClone(guardState), blockedProposal);
+    const blocked = executeUniverseTrade(structuredClone(guardState), blockedProposal);
     expect(blocked.ok).toBe(false);
     if (!blocked.ok) {
       expect(blocked.rejection.code).toBe(expectedBlockedCode);
@@ -824,11 +824,11 @@ describe('hot seat audit corrections', () => {
         },
       ],
     };
-    const fleeced = executeHotSeatTrade(structuredClone(fleeceState), fleeceProposal);
+    const fleeced = executeUniverseTrade(structuredClone(fleeceState), fleeceProposal);
     expect(fleeced.ok).toBe(false);
     if (!fleeced.ok) expect(fleeced.rejection.code).toBe('trade-partner-fleeced');
 
-    const missingPartner = executeHotSeatTrade(structuredClone(guardState), {
+    const missingPartner = executeUniverseTrade(structuredClone(guardState), {
       sides: [
         { teamId: guardState.userTeamId, playerIds: [prime.playerId], assetIds: [] },
         { teamId: guardState.userTeamId, playerIds: [], assetIds: [] },
@@ -846,33 +846,33 @@ describe('hot seat audit corrections', () => {
           left.playerId.localeCompare(right.playerId),
       )[0];
     if (bestPlayer === undefined) throw new Error('missing best player');
-    const legacyOffers = hotSeatTradeOffersForUserBestPlayer(offerState);
+    const legacyOffers = universeTradeOffersForUserBestPlayer(offerState);
     expect(legacyOffers).toEqual(
-      hotSeatShopTradePlayer(offerState, bestPlayer.playerId, { maxOffers: 5 }),
+      universeShopTradePlayer(offerState, bestPlayer.playerId, { maxOffers: 5 }),
     );
     for (const offer of legacyOffers) {
-      const partner = hotSeatPartnerTradeAcceptance(offerState, offer.proposal);
+      const partner = universePartnerTradeAcceptance(offerState, offer.proposal);
       expect(partner?.accepted).toBe(true);
       expect(partner?.fleeced).toBe(false);
       expect(partner?.youngCoreBlocked).toBe(false);
       expect(
-        hotSeatTeamTradeAcceptance(offerState, offer.proposal, offerState.userTeamId)?.fleecing,
+        universeTeamTradeAcceptance(offerState, offer.proposal, offerState.userTeamId)?.fleecing,
       ).toBe(false);
     }
-    const playerOffers = hotSeatTradeOffersForPlayer(offerState, bestPlayer.playerId);
+    const playerOffers = universeTradeOffersForPlayer(offerState, bestPlayer.playerId);
     expect(playerOffers).toEqual(legacyOffers);
     for (const offer of playerOffers.slice(0, 2)) {
-      const attempt = executeHotSeatTrade(structuredClone(offerState), offer.proposal);
+      const attempt = executeUniverseTrade(structuredClone(offerState), offer.proposal);
       expect(attempt.ok).toBe(true);
     }
   });
 
   test('shared trade verdict is pure and matches execution gates, reasons, and voluntary overpay', () => {
-    const expectParity = (state: HotSeatState, proposal: TradeProposal) => {
+    const expectParity = (state: UniverseState, proposal: TradeProposal) => {
       const before = structuredClone(state);
-      const verdict = hotSeatTradeVerdict(state, proposal);
+      const verdict = universeTradeVerdict(state, proposal);
       expect(state).toEqual(before);
-      const attempt = executeHotSeatTrade(structuredClone(state), proposal);
+      const attempt = executeUniverseTrade(structuredClone(state), proposal);
       if (verdict.executable) {
         expect(attempt.ok).toBe(true);
         expect(verdict.rejection).toBeNull();
@@ -882,7 +882,7 @@ describe('hot seat audit corrections', () => {
       }
       return verdict;
     };
-    const matchedProposal = (state: HotSeatState): TradeProposal => {
+    const matchedProposal = (state: UniverseState): TradeProposal => {
       const userPlayer = state.players.find((player) => player.playerId === 'player-team-00-0');
       const partnerPlayer = state.players.find((player) => player.playerId === 'player-team-01-0');
       if (userPlayer === undefined || partnerPlayer === undefined) {
@@ -1178,17 +1178,17 @@ describe('hot seat audit corrections', () => {
           left.playerId.localeCompare(right.playerId),
       )[0];
     if (bestPlayer === undefined) throw new Error('missing best player');
-    const offers = hotSeatShopTradePlayer(offerState, bestPlayer.playerId, { maxOffers: 5 });
+    const offers = universeShopTradePlayer(offerState, bestPlayer.playerId, { maxOffers: 5 });
     expect(offers.length).toBeGreaterThan(0);
     for (const offer of offers) {
-      expect(hotSeatTradeVerdict(offerState, offer.proposal).executable).toBe(true);
-      const attempt = executeHotSeatTrade(structuredClone(offerState), offer.proposal);
+      expect(universeTradeVerdict(offerState, offer.proposal).executable).toBe(true);
+      const attempt = executeUniverseTrade(structuredClone(offerState), offer.proposal);
       expect(attempt.ok).toBe(true);
     }
 
     const deadlineState = buildLeague();
     deadlineState.season.completedRegularSlots = deadlineState.header.tradeDeadlineSlot;
-    const deadlineOffers = hotSeatShopTradePlayer(deadlineState, bestPlayer.playerId, {
+    const deadlineOffers = universeShopTradePlayer(deadlineState, bestPlayer.playerId, {
       maxOffers: 5,
     });
     expect(deadlineOffers).toEqual([]);
@@ -1221,9 +1221,9 @@ describe('hot seat audit corrections', () => {
         },
       ],
     };
-    const counters = hotSeatLegalTradeCounters(counterState, rejected, { maxCounters: 4 });
+    const counters = universeLegalTradeCounters(counterState, rejected, { maxCounters: 4 });
     for (const counter of counters) {
-      expect(hotSeatTradeVerdict(counterState, counter.proposal).executable).toBe(true);
+      expect(universeTradeVerdict(counterState, counter.proposal).executable).toBe(true);
     }
   });
 });

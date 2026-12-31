@@ -109,14 +109,14 @@ const staffMemberSlotSchema = z.object({
   scout: franchiseStaffMemberSchema.nullable(),
 });
 
-export const hotSeatStaffTeamSnapshotSchema = z.object({
+export const universeStaffTeamSnapshotSchema = z.object({
   teamId: snapshotIdSchema,
   budgetDollars: z.number().int().nonnegative(),
   staff: staffMemberSlotSchema,
 });
-export type HotSeatStaffTeamSnapshot = z.infer<typeof hotSeatStaffTeamSnapshotSchema>;
+export type UniverseStaffTeamSnapshot = z.infer<typeof universeStaffTeamSnapshotSchema>;
 
-export const hotSeatStaffHireLogEntrySchema = z.object({
+export const universeStaffHireLogEntrySchema = z.object({
   teamId: snapshotIdSchema,
   role: franchiseStaffRoleSchema,
   staffId: snapshotIdSchema,
@@ -125,16 +125,16 @@ export const hotSeatStaffHireLogEntrySchema = z.object({
   seasonYear: z.number().int().min(1900).max(2200),
   kind: z.enum(['hire', 'fire']),
 });
-export type HotSeatStaffHireLogEntry = z.infer<typeof hotSeatStaffHireLogEntrySchema>;
+export type UniverseStaffHireLogEntry = z.infer<typeof universeStaffHireLogEntrySchema>;
 
-export const hotSeatStaffSnapshotSchema = z.object({
+export const universeStaffSnapshotSchema = z.object({
   version: z.literal(1),
   baseSeasonYear: z.number().int().min(1900).max(2200),
-  teams: z.array(hotSeatStaffTeamSnapshotSchema).max(64),
+  teams: z.array(universeStaffTeamSnapshotSchema).max(64),
   freeAgents: z.array(franchiseStaffMemberSchema).max(1200),
   takenNames: z.array(z.string().min(1).max(96)).max(4000),
   history: z.array(franchiseStaffBudgetSchema).max(1200),
-  hireLog: z.array(hotSeatStaffHireLogEntrySchema).max(500),
+  hireLog: z.array(universeStaffHireLogEntrySchema).max(500),
   coachCooldowns: z
     .array(
       z.object({
@@ -146,9 +146,9 @@ export const hotSeatStaffSnapshotSchema = z.object({
   nextStaffIndex: z.number().int().nonnegative(),
   lastRolledSeasonYear: z.number().int().min(1900).max(2300).nullable(),
 });
-export type HotSeatStaffSnapshot = z.infer<typeof hotSeatStaffSnapshotSchema>;
+export type UniverseStaffSnapshot = z.infer<typeof universeStaffSnapshotSchema>;
 
-export const hotSeatCrisisTeamSnapshotSchema = z.object({
+export const universeCrisisTeamSnapshotSchema = z.object({
   teamId: snapshotIdSchema,
   level: franchiseCrisisLevelSchema,
   sinceSlot: z.number().int().min(0).max(500).nullable(),
@@ -163,11 +163,11 @@ export const hotSeatCrisisTeamSnapshotSchema = z.object({
   coveredKeys: z.array(z.string().min(1).max(1000)).max(400),
   lastSeasonYear: z.number().int().min(1900).max(2300),
 });
-export type HotSeatCrisisTeamSnapshot = z.infer<typeof hotSeatCrisisTeamSnapshotSchema>;
+export type UniverseCrisisTeamSnapshot = z.infer<typeof universeCrisisTeamSnapshotSchema>;
 
-export const hotSeatCrisisSnapshotSchema = z.object({
+export const universeCrisisSnapshotSchema = z.object({
   version: z.literal(1),
-  teams: z.array(hotSeatCrisisTeamSnapshotSchema).max(64),
+  teams: z.array(universeCrisisTeamSnapshotSchema).max(64),
   takenNames: z.array(z.string().min(1).max(96)).max(5000),
   injuryOwnerByPlayer: z.array(z.tuple([snapshotIdSchema, snapshotIdSchema])).max(500),
   disabledExceptionByPlayer: z
@@ -179,15 +179,15 @@ export const hotSeatCrisisSnapshotSchema = z.object({
   totalLoadManagedGames: z.number().int().nonnegative(),
   totalCrisisEpisodes: z.number().int().nonnegative(),
 });
-export type HotSeatCrisisSnapshot = z.infer<typeof hotSeatCrisisSnapshotSchema>;
+export type UniverseCrisisSnapshot = z.infer<typeof universeCrisisSnapshotSchema>;
 
-export const hotSeatFranchiseSystemsSchema = z.object({
+export const universeFranchiseSystemsSchema = z.object({
   era: z
     .object({
       repriced: z.boolean().default(false),
     })
     .optional(),
-  staff: hotSeatStaffSnapshotSchema.optional(),
-  crisis: hotSeatCrisisSnapshotSchema.optional(),
+  staff: universeStaffSnapshotSchema.optional(),
+  crisis: universeCrisisSnapshotSchema.optional(),
 });
-export type HotSeatFranchiseSystems = z.infer<typeof hotSeatFranchiseSystemsSchema>;
+export type UniverseFranchiseSystems = z.infer<typeof universeFranchiseSystemsSchema>;

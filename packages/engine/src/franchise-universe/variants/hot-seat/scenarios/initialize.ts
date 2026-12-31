@@ -1,12 +1,12 @@
 import {
-  hotSeatStateSchema,
-  type HotSeatDraftAsset,
-  type HotSeatState,
+  universeStateSchema,
+  type UniverseDraftAsset,
+  type UniverseState,
 } from '@hoop-rush/data-contracts';
 import {
-  createHotSeatState,
-  hotSeatHealthSettingsForSetup,
-  type HotSeatInitialTeam,
+  createUniverseBaseState,
+  universeHealthSettingsForSetup,
+  type UniverseInitialTeam,
 } from '../../../state.ts';
 import { compareIds } from '../../../util.ts';
 import { historicalSeasonOf, historicalSeasonKeys } from './catalog.ts';
@@ -15,14 +15,14 @@ import { buildScenarioCustomUserRoster, buildScenarioPlayers } from './players.t
 import type { CreateHotSeatScenarioStateInput, HotSeatScenarioDefinition } from './types.ts';
 
 export function applyScenarioPickObligations(
-  state: HotSeatState,
+  state: UniverseState,
   definition: HotSeatScenarioDefinition,
-): HotSeatState {
+): UniverseState {
   const teamIds = new Set<string>(state.teams.map((team) => team.teamId));
   // Historical scenarios carry no randomized debt: every baseline pick is
   // the original team's own unprotected pick, then modeled obligations
   // (and only modeled obligations) move or protect picks below.
-  const assets: HotSeatDraftAsset[] = state.draftAssets.map((asset) =>
+  const assets: UniverseDraftAsset[] = state.draftAssets.map((asset) =>
     asset.kind === 'pick'
       ? { ...asset, ownerTeamId: asset.originalTeamId, protection: 'unprotected' as const }
       : { ...asset },
@@ -58,7 +58,7 @@ export function applyScenarioPickObligations(
       }
       const pickId = `swap-${obligation.ownerTeamId}-${String(obligation.draftYear)}-r${String(obligation.round)}`;
       const existing = assets.findIndex((asset) => asset.pickId === pickId);
-      const swap: HotSeatDraftAsset = {
+      const swap: UniverseDraftAsset = {
         pickId,
         kind: 'swap',
         counterpartyTeamId: obligation.counterpartyTeamId,
@@ -109,11 +109,11 @@ export function applyScenarioPickObligations(
 }
 
 /** Attach `header.scenarioId`; the state schema carries the optional field. */
-export function withHeaderScenarioId(state: HotSeatState, scenarioId: string): HotSeatState {
+export function withHeaderScenarioId(state: UniverseState, scenarioId: string): UniverseState {
   return { ...state, header: { ...state.header, scenarioId } };
 }
 
-export function createHotSeatScenarioState(input: CreateHotSeatScenarioStateInput): HotSeatState {
+export function createHotSeatScenarioState(input: CreateHotSeatScenarioStateInput): UniverseState {
   const definition = hotSeatScenarioDefinition(input.scenarioId);
   const season = historicalSeasonOf(input.catalog, definition.seasonKey);
   if (season === undefined) {
@@ -131,7 +131,7 @@ export function createHotSeatScenarioState(input: CreateHotSeatScenarioStateInpu
       `hot seat scenario ${definition.id}: user team ${definition.userTeamId} missing from ${definition.seasonKey}`,
     );
   }
-  const teams: HotSeatInitialTeam[] = season.teams.map((team) => ({
+  const teams: UniverseInitialTeam[] = season.teams.map((team) => ({
     teamId: team.teamId,
     displayName: team.displayName,
     abbreviation: team.abbreviation,
@@ -159,7 +159,7 @@ export function createHotSeatScenarioState(input: CreateHotSeatScenarioStateInpu
           (left, right) =>
             compareIds(left.teamId, right.teamId) || compareIds(left.playerId, right.playerId),
         );
-  const base = createHotSeatState({
+  const base = createUniverseBaseState({
     runId: input.runId,
     runSeed: input.runSeed,
     nowIso: input.nowIso,
@@ -169,8 +169,8 @@ export function createHotSeatScenarioState(input: CreateHotSeatScenarioStateInpu
     teams,
     players,
     ownerMandate: definition.mandate,
-    healthSettings: hotSeatHealthSettingsForSetup(input.injuryFrequency),
+    healthSettings: universeHealthSettingsForSetup(input.injuryFrequency),
   });
   const withPicks = applyScenarioPickObligations(base, definition);
-  return hotSeatStateSchema.parse(withHeaderScenarioId(withPicks, definition.id));
+  return universeStateSchema.parse(withHeaderScenarioId(withPicks, definition.id));
 }

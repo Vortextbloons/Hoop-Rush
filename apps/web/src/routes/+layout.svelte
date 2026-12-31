@@ -38,7 +38,7 @@
   // MyNBA / Hot Seat run full-bleed with their own chrome (back-to-modes link
   // and lite toggle live in the mode shell header), so the global app bar
   // steps aside.
-  const isHotSeat = $derived(routeId === '/hot-seat' || routeId === '/franchise-universe');
+  const isUniverseRoute = $derived(routeId === '/hot-seat' || routeId === '/franchise-universe');
   const showBottomNav = $derived(
     routeId === '/' ||
       routeId === '/roster' ||
@@ -79,7 +79,7 @@
   <title>Hoop Rush | make yours never</title>
 </svelte:head>
 
-{#if !isHotSeat}
+{#if !isUniverseRoute}
   <header
     class="app-header sticky top-0 z-30 border-b"
     style="padding-top: env(safe-area-inset-top, 0px)"

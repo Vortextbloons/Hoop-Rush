@@ -1,6 +1,6 @@
 import type {
-  HotSeatOffseasonProgram,
-  HotSeatTrainingFocus,
+  UniverseOffseasonProgram,
+  UniverseTrainingFocus,
   OffseasonContractOption,
   OffseasonContractType,
 } from '@hoop-rush/data-contracts';
@@ -11,7 +11,7 @@ export function moraleTone(morale: number): 'positive' | 'accent' | 'negative' {
   return 'negative';
 }
 
-export function trainingFocusLabel(focus: HotSeatTrainingFocus): string {
+export function trainingFocusLabel(focus: UniverseTrainingFocus): string {
   switch (focus) {
     case 'shooting':
       return 'Shooting';
@@ -28,7 +28,7 @@ export function trainingFocusLabel(focus: HotSeatTrainingFocus): string {
   }
 }
 
-export function trainingFocusHint(focus: HotSeatTrainingFocus): string {
+export function trainingFocusHint(focus: UniverseTrainingFocus): string {
   switch (focus) {
     case 'shooting':
       return 'Extra finishing, midrange and three-point work in every session.';
@@ -45,7 +45,7 @@ export function trainingFocusHint(focus: HotSeatTrainingFocus): string {
   }
 }
 
-export function offseasonProgramLabel(program: HotSeatOffseasonProgram): string {
+export function offseasonProgramLabel(program: UniverseOffseasonProgram): string {
   switch (program) {
     case 'skills':
       return 'Skills';
@@ -58,7 +58,7 @@ export function offseasonProgramLabel(program: HotSeatOffseasonProgram): string 
   }
 }
 
-export function offseasonProgramHint(program: HotSeatOffseasonProgram): string {
+export function offseasonProgramHint(program: UniverseOffseasonProgram): string {
   switch (program) {
     case 'skills':
       return 'Shooting and IQ gains; lighter on the body.';

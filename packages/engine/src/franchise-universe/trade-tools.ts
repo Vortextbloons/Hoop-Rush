@@ -1,8 +1,8 @@
-import { HOT_SEAT_MAX_ROSTER_SIZE, HOT_SEAT_MIN_ROSTER_SIZE } from '@hoop-rush/data-contracts';
-import type { HotSeatState } from '@hoop-rush/data-contracts';
+import { UNIVERSE_MAX_ROSTER_SIZE, UNIVERSE_MIN_ROSTER_SIZE } from '@hoop-rush/data-contracts';
+import type { UniverseState } from '@hoop-rush/data-contracts';
 
-export const HOT_SEAT_TRADE_OFFSEASON_ROSTER_MIN = 5;
-export const HOT_SEAT_TRADE_ROSTER_MAX = HOT_SEAT_MAX_ROSTER_SIZE;
+export const UNIVERSE_TRADE_OFFSEASON_ROSTER_MIN = 5;
+export const UNIVERSE_TRADE_ROSTER_MAX = UNIVERSE_MAX_ROSTER_SIZE;
 
 /**
  * Post-trade roster bounds for the trade window in `phase`, counting
@@ -14,54 +14,54 @@ export const HOT_SEAT_TRADE_ROSTER_MAX = HOT_SEAT_MAX_ROSTER_SIZE;
  * refills every roster to the shared minimum before the next season;
  * the maximum always applies.
  */
-export function hotSeatTradeRosterBoundsForPhase(phase: HotSeatState['phase']): {
+export function universeTradeRosterBoundsForPhase(phase: UniverseState['phase']): {
   readonly min: number;
   readonly max: number;
 } {
   return {
     min:
       phase === 'options-extensions-fa'
-        ? HOT_SEAT_TRADE_OFFSEASON_ROSTER_MIN
-        : HOT_SEAT_MIN_ROSTER_SIZE,
-    max: HOT_SEAT_TRADE_ROSTER_MAX,
+        ? UNIVERSE_TRADE_OFFSEASON_ROSTER_MIN
+        : UNIVERSE_MIN_ROSTER_SIZE,
+    max: UNIVERSE_TRADE_ROSTER_MAX,
   };
 }
-export const HOT_SEAT_TRADE_GAIN_RATIO_LIMIT = 1.6;
-export const HOT_SEAT_YOUNG_CORE_MAX_AGE = 23;
-export const HOT_SEAT_YOUNG_CORE_MIN_OVERALL = 85;
-export const HOT_SEAT_YOUNG_CORE_MIN_RETURN_RATIO = 0.75;
+export const UNIVERSE_TRADE_GAIN_RATIO_LIMIT = 1.6;
+export const UNIVERSE_YOUNG_CORE_MAX_AGE = 23;
+export const UNIVERSE_YOUNG_CORE_MIN_OVERALL = 85;
+export const UNIVERSE_YOUNG_CORE_MIN_RETURN_RATIO = 0.75;
 
 export {
-  HOT_SEAT_AI_TRADE_NEUTRAL_MAX_RATIO,
-  HOT_SEAT_AI_TRADE_NEUTRAL_MIN_RATIO,
+  UNIVERSE_AI_TRADE_NEUTRAL_MAX_RATIO,
+  UNIVERSE_AI_TRADE_NEUTRAL_MIN_RATIO,
   _neutralTradeRatiosForIndex,
   _passesNeutralFairnessForIndex,
-  hotSeatAllTradeAcceptances,
-  hotSeatPartnerTradeAcceptance,
-  hotSeatTeamTradeAcceptance,
-  hotSeatTeamTradeAcceptanceForIndex,
+  universeAllTradeAcceptances,
+  universePartnerTradeAcceptance,
+  universeTeamTradeAcceptance,
+  universeTeamTradeAcceptanceForIndex,
 } from './trade-acceptance.ts';
-export type { HotSeatTeamTradeAcceptance } from './trade-acceptance.ts';
-export { hotSeatTradeVerdict } from './trade-verdict.ts';
+export type { UniverseTeamTradeAcceptance } from './trade-acceptance.ts';
+export { universeTradeVerdict } from './trade-verdict.ts';
 export type {
-  HotSeatRosterCountAfterTrade,
-  HotSeatTradeVerdict,
-  HotSeatTradeViolation,
+  UniverseRosterCountAfterTrade,
+  UniverseTradeVerdict,
+  UniverseTradeViolation,
 } from './trade-verdict.ts';
 export {
-  hotSeatIncomingTradeOffers,
-  hotSeatShopTradeAsset,
-  hotSeatShopTradePlayer,
-  hotSeatShopTradeTarget,
-  hotSeatTradeOffersForDraftAsset,
+  universeIncomingTradeOffers,
+  universeShopTradeAsset,
+  universeShopTradePlayer,
+  universeShopTradeTarget,
+  universeTradeOffersForDraftAsset,
 } from './trade-shop.ts';
-export { hotSeatTradeBlock } from './trade-block.ts';
-export { hotSeatLegalTradeCounters, hotSeatUserTradeEvaluation } from './trade-counters.ts';
+export { universeTradeBlock } from './trade-block.ts';
+export { universeLegalTradeCounters, universeUserTradeEvaluation } from './trade-counters.ts';
 export {
-  expireHotSeatIncomingOffers,
-  fizzleLapsedHotSeatOffseasonRumors,
-  hotSeatHasLiveOffseasonOffer,
-  hotSeatPendingIncomingOffers,
-  hotSeatTradeDirectionFor,
-  isHotSeatIncomingOfferExpired,
+  expireUniverseIncomingOffers,
+  fizzleLapsedUniverseOffseasonRumors,
+  universeHasLiveOffseasonOffer,
+  universePendingIncomingOffers,
+  universeTradeDirectionFor,
+  isUniverseIncomingOfferExpired,
 } from './trade-offers.ts';

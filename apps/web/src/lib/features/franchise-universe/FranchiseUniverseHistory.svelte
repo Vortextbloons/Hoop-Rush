@@ -1,9 +1,9 @@
 <script lang="ts">
   import { tick } from 'svelte';
-  import type { HotSeatState } from '@hoop-rush/data-contracts';
+  import type { UniverseState } from '@hoop-rush/data-contracts';
   import Tabs from '#lib/components/ui/Tabs.svelte';
-  import HotSeatAwards from './FranchiseUniverseAwards.svelte';
-  import HotSeatLegacy from './FranchiseUniverseLegacy.svelte';
+  import FranchiseUniverseAwards from './FranchiseUniverseAwards.svelte';
+  import FranchiseUniverseLegacy from './FranchiseUniverseLegacy.svelte';
   import { revealTabPanel } from './universe-motion.js';
   import { defaultHistorySection, type HistorySection } from './universe-league.ts';
 
@@ -18,7 +18,7 @@
     section: sectionProp = null,
     onSectionChange = null,
   }: {
-    run: HotSeatState;
+    run: UniverseState;
     section?: HistorySection | null;
     onSectionChange?: ((section: HistorySection) => void) | null;
   } = $props();
@@ -71,9 +71,9 @@
     {#key section}
       <div class="hs-enter min-w-0">
         {#if section === 'awards'}
-          <HotSeatAwards {run} />
+          <FranchiseUniverseAwards {run} />
         {:else}
-          <HotSeatLegacy {run} />
+          <FranchiseUniverseLegacy {run} />
         {/if}
       </div>
     {/key}

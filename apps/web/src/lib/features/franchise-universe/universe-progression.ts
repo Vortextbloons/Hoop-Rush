@@ -1,7 +1,7 @@
 import type {
-  HotSeatPlayer,
-  HotSeatRetirementRecord,
-  HotSeatState,
+  UniversePlayer,
+  UniverseRetirementRecord,
+  UniverseState,
 } from '@hoop-rush/data-contracts';
 
 /**
@@ -14,7 +14,7 @@ import type {
  */
 
 type ProgressionRunView = Pick<
-  HotSeatState,
+  UniverseState,
   'players' | 'teams' | 'season' | 'userTeamId' | 'phase' | 'progression'
 >;
 
@@ -43,7 +43,7 @@ function abbreviationOf(run: ProgressionRunView, teamId: string): string {
 
 function entryOf(
   run: ProgressionRunView,
-  player: HotSeatPlayer,
+  player: UniversePlayer,
   reason: string,
   careerEnding: boolean,
 ): ProgressionWatchEntry {
@@ -137,15 +137,15 @@ export interface ProgressionRecap {
   readonly gainers: readonly ProgressionRecapRow[];
   readonly losers: readonly ProgressionRecapRow[];
   readonly leagueMovers: readonly ProgressionRecapRow[];
-  readonly userRetirements: readonly HotSeatRetirementRecord[];
-  readonly leagueRetirements: readonly HotSeatRetirementRecord[];
+  readonly userRetirements: readonly UniverseRetirementRecord[];
+  readonly leagueRetirements: readonly UniverseRetirementRecord[];
 }
 
 const RECAP_SIDE_LIMIT = 5;
 const LEAGUE_MOVER_THRESHOLD = 4;
 const LEAGUE_MOVER_LIMIT = 6;
 
-function recapRowOf(run: ProgressionRunView, player: HotSeatPlayer): ProgressionRecapRow | null {
+function recapRowOf(run: ProgressionRunView, player: UniversePlayer): ProgressionRecapRow | null {
   const last = player.developmentHistory?.at(-1);
   if (last === undefined) return null;
   const overall = Math.round(player.summaryRatings.overallRating);

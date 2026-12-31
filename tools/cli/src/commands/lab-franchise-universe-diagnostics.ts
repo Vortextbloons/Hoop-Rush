@@ -1,26 +1,26 @@
 import { z } from 'zod';
 import {
   franchiseIdSchema,
-  HOT_SEAT_MAX_ROSTER_SIZE,
-  HOT_SEAT_MIN_ROSTER_SIZE,
+  UNIVERSE_MAX_ROSTER_SIZE,
+  UNIVERSE_MIN_ROSTER_SIZE,
   OFFSEASON_CAP_LINE_DOLLARS,
   seasonKeySchema,
-  type HotSeatPlayer,
-  type HotSeatReportCard,
-  type HotSeatState,
+  type UniversePlayer,
+  type UniverseReportCard,
+  type UniverseState,
 } from '@hoop-rush/data-contracts';
 import { offseasonPayrollTierFor, patienceBandFor } from '@hoop-rush/engine';
 import { mean, median, percentile, round1, round2, spread } from '../stats.ts';
 
-export const HOT_SEAT_STAR_OVR_MIN = 80;
-export const HOT_SEAT_DIAGNOSTICS_SCHEMA_VERSION = 1 as const;
+export const UNIVERSE_STAR_OVR_MIN = 80;
+export const UNIVERSE_DIAGNOSTICS_SCHEMA_VERSION = 1 as const;
 
-export type HotSeatDiagnosticCapture = 'season-start' | 'season-end';
+export type UniverseDiagnosticCapture = 'season-start' | 'season-end';
 
 const num = z.number();
 const nullableNum = z.number().nullable();
 
-export const hotSeatTeamDiagnosticSchema = z.object({
+export const universeTeamDiagnosticSchema = z.object({
   teamId: franchiseIdSchema,
   rosterSize: num.int().nonnegative(),
   ovrMean: num,
@@ -38,9 +38,9 @@ export const hotSeatTeamDiagnosticSchema = z.object({
   starPatienceMean: nullableNum,
   starTradeDemandCount: num.int().nonnegative(),
 });
-export type HotSeatTeamDiagnostic = z.infer<typeof hotSeatTeamDiagnosticSchema>;
+export type UniverseTeamDiagnostic = z.infer<typeof universeTeamDiagnosticSchema>;
 
-export const hotSeatSeasonDiagnosticSchema = z.object({
+export const universeSeasonDiagnosticSchema = z.object({
   capture: z.enum(['season-start', 'season-end']),
   seasonKey: seasonKeySchema,
   seasonYear: num.int(),
@@ -116,12 +116,12 @@ export const hotSeatSeasonDiagnosticSchema = z.object({
   tradesCumulative: num.int().nonnegative(),
   draftPicksCumulative: num.int().nonnegative(),
   anomalies: z.array(z.string().min(1).max(64)).max(16),
-  userTeam: hotSeatTeamDiagnosticSchema,
-  teams: z.array(hotSeatTeamDiagnosticSchema),
+  userTeam: universeTeamDiagnosticSchema,
+  teams: z.array(universeTeamDiagnosticSchema),
 });
-export type HotSeatSeasonDiagnostic = z.infer<typeof hotSeatSeasonDiagnosticSchema>;
+export type UniverseSeasonDiagnostic = z.infer<typeof universeSeasonDiagnosticSchema>;
 
-export const hotSeatContractAnomalyKindSchema = z.enum([
+export const universeContractAnomalyKindSchema = z.enum([
   'countdown-stalled',
   'countdown-skipped',
   'countdown-increased',
@@ -129,20 +129,20 @@ export const hotSeatContractAnomalyKindSchema = z.enum([
   'future-signed-contract',
   'rookie-scale-too-long',
 ]);
-export type HotSeatContractAnomalyKind = z.infer<typeof hotSeatContractAnomalyKindSchema>;
+export type UniverseContractAnomalyKind = z.infer<typeof universeContractAnomalyKindSchema>;
 
-export const hotSeatContractAnomalySchema = z.object({
+export const universeContractAnomalySchema = z.object({
   playerId: z.string().min(1).max(80),
   displayName: z.string().min(1).max(96),
   seasonKey: seasonKeySchema,
-  kind: hotSeatContractAnomalyKindSchema,
+  kind: universeContractAnomalyKindSchema,
   detail: z.string().min(1).max(240),
   fromYearsRemaining: num.int().nullable(),
   toYearsRemaining: num.int().nullable(),
 });
-export type HotSeatContractAnomaly = z.infer<typeof hotSeatContractAnomalySchema>;
+export type UniverseContractAnomaly = z.infer<typeof universeContractAnomalySchema>;
 
-export const hotSeatRookieCohortDiagnosticSchema = z.object({
+export const universeRookieCohortDiagnosticSchema = z.object({
   draftYear: num.int(),
   playerCount: num.int().nonnegative(),
   firstSeasonKey: seasonKeySchema,
@@ -152,9 +152,9 @@ export const hotSeatRookieCohortDiagnosticSchema = z.object({
   meanOvrDelta: num,
   meanLatestMinutesPerGame: nullableNum,
 });
-export type HotSeatRookieCohortDiagnostic = z.infer<typeof hotSeatRookieCohortDiagnosticSchema>;
+export type UniverseRookieCohortDiagnostic = z.infer<typeof universeRookieCohortDiagnosticSchema>;
 
-export const hotSeatDiagnosticsTimelineEntrySchema = z.object({
+export const universeDiagnosticsTimelineEntrySchema = z.object({
   seasonKey: seasonKeySchema,
   userWins: num.int().nonnegative(),
   userLosses: num.int().nonnegative(),
@@ -167,18 +167,18 @@ export const hotSeatDiagnosticsTimelineEntrySchema = z.object({
   tradesInSeason: num.int().nonnegative(),
   draftPicksInSeason: num.int().nonnegative(),
 });
-export type HotSeatDiagnosticsTimelineEntry = z.infer<typeof hotSeatDiagnosticsTimelineEntrySchema>;
+export type UniverseDiagnosticsTimelineEntry = z.infer<typeof universeDiagnosticsTimelineEntrySchema>;
 
-export const hotSeatDiagnosticsSchema = z.object({
-  schemaVersion: z.literal(HOT_SEAT_DIAGNOSTICS_SCHEMA_VERSION),
+export const universeDiagnosticsSchema = z.object({
+  schemaVersion: z.literal(UNIVERSE_DIAGNOSTICS_SCHEMA_VERSION),
   seed: z.string().min(1),
   userTeamId: franchiseIdSchema,
   clockYears: num.int().min(1).max(5),
   teamCount: num.int().positive(),
-  seasons: z.array(hotSeatSeasonDiagnosticSchema),
-  rookieCohorts: z.array(hotSeatRookieCohortDiagnosticSchema),
-  contractAnomalies: z.array(hotSeatContractAnomalySchema),
-  timeline: z.array(hotSeatDiagnosticsTimelineEntrySchema),
+  seasons: z.array(universeSeasonDiagnosticSchema),
+  rookieCohorts: z.array(universeRookieCohortDiagnosticSchema),
+  contractAnomalies: z.array(universeContractAnomalySchema),
+  timeline: z.array(universeDiagnosticsTimelineEntrySchema),
   summary: z.object({
     captureCount: num.int().nonnegative(),
     seasonStartCount: num.int().nonnegative(),
@@ -220,13 +220,13 @@ export const hotSeatDiagnosticsSchema = z.object({
       .nullable(),
   }),
 });
-export type HotSeatDiagnostics = z.infer<typeof hotSeatDiagnosticsSchema>;
+export type UniverseDiagnostics = z.infer<typeof universeDiagnosticsSchema>;
 
-function ovrOf(player: HotSeatPlayer): number {
+function ovrOf(player: UniversePlayer): number {
   return player.summaryRatings.overallRating;
 }
 
-function signedSeasonYearOf(player: HotSeatPlayer): number | null {
+function signedSeasonYearOf(player: UniversePlayer): number | null {
   const key = player.contract.signedSeasonKey;
   if (key === undefined) return null;
   const year = Number(key.slice(0, 4));
@@ -234,7 +234,7 @@ function signedSeasonYearOf(player: HotSeatPlayer): number | null {
 }
 
 function minutesPerGameOf(
-  state: HotSeatState,
+  state: UniverseState,
   playerId: string,
 ): { mpg: number | null; played: boolean } {
   const row = state.season.playerStats.find((entry) => entry.playerId === playerId);
@@ -243,14 +243,14 @@ function minutesPerGameOf(
 }
 
 function teamDiagnostic(
-  state: HotSeatState,
-  teamId: HotSeatTeamDiagnostic['teamId'],
-): HotSeatTeamDiagnostic {
+  state: UniverseState,
+  teamId: UniverseTeamDiagnostic['teamId'],
+): UniverseTeamDiagnostic {
   const players = state.players.filter((player) => player.teamId === teamId);
   const ovrsDesc = players.map(ovrOf).sort((a, b) => b - a);
   const payroll = players.reduce((sum, player) => sum + player.contract.salaryDollars, 0);
   const payrollRounded = Math.max(0, Math.round(payroll));
-  const stars = players.filter((player) => ovrOf(player) >= HOT_SEAT_STAR_OVR_MIN);
+  const stars = players.filter((player) => ovrOf(player) >= UNIVERSE_STAR_OVR_MIN);
   return {
     teamId,
     rosterSize: players.length,
@@ -269,15 +269,15 @@ function teamDiagnostic(
   };
 }
 
-export interface HotSeatSeasonDiagnosticOptions {
+export interface UniverseSeasonDiagnosticOptions {
   corePlayerNames?: readonly string[];
 }
 
-export function captureHotSeatSeasonDiagnostic(
-  state: HotSeatState,
-  capture: HotSeatDiagnosticCapture,
-  options: HotSeatSeasonDiagnosticOptions = {},
-): HotSeatSeasonDiagnostic {
+export function captureUniverseSeasonDiagnostic(
+  state: UniverseState,
+  capture: UniverseDiagnosticCapture,
+  options: UniverseSeasonDiagnosticOptions = {},
+): UniverseSeasonDiagnostic {
   const coreNames = [...new Set(options.corePlayerNames ?? [])].sort();
   const coreRetained = coreNames.filter((name) =>
     state.players.some(
@@ -303,12 +303,12 @@ export function captureHotSeatSeasonDiagnostic(
       starCount: 0,
       starPatienceMean: null,
       starTradeDemandCount: 0,
-    } satisfies HotSeatTeamDiagnostic);
+    } satisfies UniverseTeamDiagnostic);
   const ovrs = state.players.map(ovrOf).sort((a, b) => a - b);
   const ovrSpread = spread(ovrs);
   const rosterSizes = teams.map((team) => team.rosterSize);
   const sizeSpread = spread(rosterSizes);
-  const stars = state.players.filter((player) => ovrOf(player) >= HOT_SEAT_STAR_OVR_MIN);
+  const stars = state.players.filter((player) => ovrOf(player) >= UNIVERSE_STAR_OVR_MIN);
   const starBands = { content: 0, restless: 0, extensionRefusal: 0, tradeDemand: 0 };
   for (const star of stars) {
     const band = patienceBandFor(star.starPatience);
@@ -334,9 +334,9 @@ export function captureHotSeatSeasonDiagnostic(
     (player) => player.contract.yearsRemaining < 1 || player.contract.yearsRemaining > 5,
   );
   const anomalies: string[] = [];
-  if (teams.some((team) => team.rosterSize < HOT_SEAT_MIN_ROSTER_SIZE))
+  if (teams.some((team) => team.rosterSize < UNIVERSE_MIN_ROSTER_SIZE))
     anomalies.push('roster-below-min');
-  if (teams.some((team) => team.rosterSize > HOT_SEAT_MAX_ROSTER_SIZE))
+  if (teams.some((team) => team.rosterSize > UNIVERSE_MAX_ROSTER_SIZE))
     anomalies.push('roster-above-max');
   if (capture === 'season-start' && futureSigned.length > 0)
     anomalies.push('contract-future-signed');
@@ -347,9 +347,9 @@ export function captureHotSeatSeasonDiagnostic(
     )
   )
     anomalies.push('rookie-scale-too-long');
-  const countTier = (tier: HotSeatTeamDiagnostic['payrollTier']): number =>
+  const countTier = (tier: UniverseTeamDiagnostic['payrollTier']): number =>
     teams.filter((team) => team.payrollTier === tier).length;
-  return hotSeatSeasonDiagnosticSchema.parse({
+  return universeSeasonDiagnosticSchema.parse({
     capture,
     seasonKey: state.seasonKey,
     seasonYear: state.seasonYear,
@@ -358,8 +358,8 @@ export function captureHotSeatSeasonDiagnostic(
       min: sizeSpread.min,
       max: sizeSpread.max,
       mean: sizeSpread.mean,
-      teamsBelowMin: teams.filter((team) => team.rosterSize < HOT_SEAT_MIN_ROSTER_SIZE).length,
-      teamsAboveMax: teams.filter((team) => team.rosterSize > HOT_SEAT_MAX_ROSTER_SIZE).length,
+      teamsBelowMin: teams.filter((team) => team.rosterSize < UNIVERSE_MIN_ROSTER_SIZE).length,
+      teamsAboveMax: teams.filter((team) => team.rosterSize > UNIVERSE_MAX_ROSTER_SIZE).length,
     },
     ovr: {
       mean: ovrSpread.mean,
@@ -441,34 +441,34 @@ interface CohortPlayerTrack {
 }
 
 interface CohortTrack {
-  firstSeasonKey: HotSeatSeasonDiagnostic['seasonKey'];
-  latestSeasonKey: HotSeatSeasonDiagnostic['seasonKey'];
+  firstSeasonKey: UniverseSeasonDiagnostic['seasonKey'];
+  latestSeasonKey: UniverseSeasonDiagnostic['seasonKey'];
   players: Map<string, CohortPlayerTrack>;
 }
 
-export interface HotSeatDiagnosticsBuildOptions {
+export interface UniverseDiagnosticsBuildOptions {
   goalLabel?: string | null;
 }
 
-export interface HotSeatDiagnosticsCollector {
-  record(state: HotSeatState, capture: HotSeatDiagnosticCapture): HotSeatSeasonDiagnostic;
+export interface UniverseDiagnosticsCollector {
+  record(state: UniverseState, capture: UniverseDiagnosticCapture): UniverseSeasonDiagnostic;
   build(
-    state: HotSeatState,
-    reportCard: HotSeatReportCard,
-    options?: HotSeatDiagnosticsBuildOptions,
-  ): HotSeatDiagnostics;
-  readonly snapshots: readonly HotSeatSeasonDiagnostic[];
-  readonly contractAnomalies: readonly HotSeatContractAnomaly[];
+    state: UniverseState,
+    reportCard: UniverseReportCard,
+    options?: UniverseDiagnosticsBuildOptions,
+  ): UniverseDiagnostics;
+  readonly snapshots: readonly UniverseSeasonDiagnostic[];
+  readonly contractAnomalies: readonly UniverseContractAnomaly[];
 }
 
-export function createHotSeatDiagnosticsCollector(
+export function createUniverseDiagnosticsCollector(
   options: {
     corePlayerNames?: readonly string[];
   } = {},
-): HotSeatDiagnosticsCollector {
-  const snapshots: HotSeatSeasonDiagnostic[] = [];
+): UniverseDiagnosticsCollector {
+  const snapshots: UniverseSeasonDiagnostic[] = [];
   const seenCaptures = new Set<string>();
-  const anomalies: HotSeatContractAnomaly[] = [];
+  const anomalies: UniverseContractAnomaly[] = [];
   const seenAnomalies = new Set<string>();
   const prevStartContracts = new Map<
     string,
@@ -483,7 +483,7 @@ export function createHotSeatDiagnosticsCollector(
   const evaluatedByPhaseYears = new Set<number>();
   const aiTradesBySeasonKey = new Map<string, number>();
 
-  const observeRollingState = (state: HotSeatState): void => {
+  const observeRollingState = (state: UniverseState): void => {
     if (state.phase === 'progression-and-retirements' || state.phase === 'next-season-setup') {
       evaluatedByPhaseYears.add(state.seasonYear);
     }
@@ -510,7 +510,7 @@ export function createHotSeatDiagnosticsCollector(
     }
   };
 
-  const addAnomaly = (anomaly: HotSeatContractAnomaly): void => {
+  const addAnomaly = (anomaly: UniverseContractAnomaly): void => {
     const key = `${anomaly.playerId}:${anomaly.seasonKey}:${anomaly.kind}`;
     if (seenAnomalies.has(key)) return;
     seenAnomalies.add(key);
@@ -518,9 +518,9 @@ export function createHotSeatDiagnosticsCollector(
   };
 
   const record = (
-    state: HotSeatState,
-    capture: HotSeatDiagnosticCapture,
-  ): HotSeatSeasonDiagnostic => {
+    state: UniverseState,
+    capture: UniverseDiagnosticCapture,
+  ): UniverseSeasonDiagnostic => {
     observeRollingState(state);
     const key = `${state.seasonKey}:${capture}`;
     if (seenCaptures.has(key)) {
@@ -530,7 +530,7 @@ export function createHotSeatDiagnosticsCollector(
       if (existing !== undefined) return existing;
     }
     seenCaptures.add(key);
-    const snapshot = captureHotSeatSeasonDiagnostic(state, capture, {
+    const snapshot = captureUniverseSeasonDiagnostic(state, capture, {
       corePlayerNames: options.corePlayerNames ?? [],
     });
     snapshots.push(snapshot);
@@ -634,10 +634,10 @@ export function createHotSeatDiagnosticsCollector(
   };
 
   const build = (
-    state: HotSeatState,
-    reportCard: HotSeatReportCard,
-    buildOptions: HotSeatDiagnosticsBuildOptions = {},
-  ): HotSeatDiagnostics => {
+    state: UniverseState,
+    reportCard: UniverseReportCard,
+    buildOptions: UniverseDiagnosticsBuildOptions = {},
+  ): UniverseDiagnostics => {
     const ordered = [...snapshots].sort(
       (a, b) =>
         a.seasonYear - b.seasonYear ||
@@ -661,7 +661,7 @@ export function createHotSeatDiagnosticsCollector(
       observedEventYears.has(seasonYear) ||
       evaluatedByPhaseYears.has(seasonYear) ||
       ordered.some((snapshot) => snapshot.seasonYear > seasonYear);
-    const enrichedSeasons: HotSeatSeasonDiagnostic[] = ordered.map((snapshot) => {
+    const enrichedSeasons: UniverseSeasonDiagnostic[] = ordered.map((snapshot) => {
       const demandInSeason = demandBySeasonYear.get(snapshot.seasonYear) ?? 0;
       const refusalInSeason = refusalBySeasonYear.get(snapshot.seasonYear) ?? 0;
       const aiInSeason = aiTradesBySeasonKey.get(snapshot.seasonKey) ?? 0;
@@ -701,7 +701,7 @@ export function createHotSeatDiagnosticsCollector(
     let cumulativeFinals = 0;
     let cumulativeTitles = 0;
     let conferenceFinals = 0;
-    const timeline: HotSeatDiagnosticsTimelineEntry[] = state.history.map((archive) => {
+    const timeline: UniverseDiagnosticsTimelineEntry[] = state.history.map((archive) => {
       cumulativeWins += archive.userRegularWins;
       const isBerth = archive.userPlayoffFinish !== 'missed';
       if (isBerth) cumulativeBerths += 1;
@@ -733,7 +733,7 @@ export function createHotSeatDiagnosticsCollector(
       };
     });
 
-    const rookieCohorts: HotSeatRookieCohortDiagnostic[] = [...cohorts.entries()]
+    const rookieCohorts: UniverseRookieCohortDiagnostic[] = [...cohorts.entries()]
       .sort((a, b) => a[0] - b[0])
       .map(([draftYear, cohort]) => {
         const tracks = [...cohort.players.values()];
@@ -753,13 +753,13 @@ export function createHotSeatDiagnosticsCollector(
       });
 
     const tradeEntries = state.gmLedger.filter((entry) => entry.kind === 'trade');
-    return hotSeatDiagnosticsSchema.parse({
-      schemaVersion: HOT_SEAT_DIAGNOSTICS_SCHEMA_VERSION,
+    return universeDiagnosticsSchema.parse({
+      schemaVersion: UNIVERSE_DIAGNOSTICS_SCHEMA_VERSION,
       seed: state.runSeed,
       userTeamId: state.userTeamId,
       clockYears: state.header.clockYears,
       teamCount: state.teams.length,
-      seasons: hotSeatSeasonDiagnosticSchema.array().parse(enrichedSeasons),
+      seasons: universeSeasonDiagnosticSchema.array().parse(enrichedSeasons),
       rookieCohorts,
       contractAnomalies: [...anomalies].sort(
         (a, b) =>

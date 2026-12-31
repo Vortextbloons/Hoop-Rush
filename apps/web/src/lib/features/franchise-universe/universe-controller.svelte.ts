@@ -1,21 +1,21 @@
 import type {
-  HotSeatCommandDraft,
+  UniverseCommandDraft,
   HotSeatScenarioRecord,
-  MyNbaDraftPlayer,
-  MyNbaSaveSummary,
-  MyNbaStartingSeason,
-} from '@hoop-rush/application/hot-seat';
-import type { HotSeatQueryKey, HotSeatQueryResult } from './universe-queries.js';
+  UniverseDraftPlayer,
+  UniverseSaveSummary,
+  UniverseStartingSeason,
+} from '@hoop-rush/application/franchise-universe';
+import type { UniverseQueryKey, UniverseQueryResult } from './universe-queries.js';
 import type {
-  HotSeatDraftTradePreviewView,
-  HotSeatOffseasonOfferResult,
-  HotSeatRoleExpectation,
+  UniverseDraftTradePreviewView,
+  UniverseOffseasonOfferResult,
+  UniverseRoleExpectation,
   HotSeatScenarioId,
-  HotSeatState,
-  MyNbaSetup,
-  HotSeatTradeCounter,
-  HotSeatTradeEvaluationView,
-  HotSeatTradeShopTarget,
+  UniverseState,
+  UniverseSetup,
+  UniverseTradeCounter,
+  UniverseTradeEvaluationView,
+  UniverseTradeShopTarget,
   OffseasonContractOption,
   OffseasonContractType,
   LeaguePlayoffSeries,
@@ -25,13 +25,13 @@ import type {
 import { NBA_PLAYOFF_SERIES_WINS, hotSeatScenarioIdSchema } from '@hoop-rush/data-contracts';
 import {
   defaultFrontOfficeSectionFor,
-  hotSeatAutomationSettingsOf,
+  universeAutomationSettingsOf,
   regularSeasonPacingOf,
   seriesWinnerOf,
 } from '@hoop-rush/engine';
 import { measurePerf, startPerfTimer } from '#lib/perf/franchise-perf.js';
-import { createBrowserHotSeatSession } from './universe-session.js';
-import type { BrowserHotSeatSession } from './universe-session.js';
+import { createBrowserUniverseSession } from './universe-session.js';
+import type { BrowserUniverseSession } from './universe-session.js';
 import {
   assetShortLabel,
   canOpenFrozenReport,
@@ -40,9 +40,9 @@ import {
   scenarioMetaOf,
 } from './universe-presentation.js';
 import type {
-  HotSeatFrontOfficeSection,
-  HotSeatHubTab,
-  HotSeatTeamSection,
+  UniverseFrontOfficeSection,
+  UniverseHubTab,
+  UniverseTeamSection,
 } from './universe-presentation.js';
 import {
   _initialViewModeFor,
@@ -55,23 +55,23 @@ import {
   _saveWireSeenCount,
 } from './universe-controller-storage.ts';
 import type {
-  HotSeatNotice,
-  HotSeatPlaybackRequest,
+  UniverseNotice,
+  UniversePlaybackRequest,
   SaveIndicator,
   _RevisionCache,
 } from './universe-controller-storage.ts';
 
-export class HotSeatController {
-  private readonly browserSession: BrowserHotSeatSession;
+export class UniverseController {
+  private readonly browserSession: BrowserUniverseSession;
   private readonly controllers = new Map<string, AbortController>();
   private readonly queryInFlight = new Map<
-    HotSeatQueryKey,
+    UniverseQueryKey,
     { revision: number; promise: Promise<void> }
   >();
   private disposed = false;
   private noticeTimer: ReturnType<typeof setTimeout> | null = null;
   private batchActive = false;
-  private pendingShopTarget: HotSeatTradeShopTarget | null = null;
+  private pendingShopTarget: UniverseTradeShopTarget | null = null;
   private consumedTradeViewRequest = 0;
   private pendingTradePartnerId: string | null = null;
   private consumedTradePartnerRequest = 0;
@@ -93,11 +93,11 @@ export class HotSeatController {
   simStopRequested = $state(false);
   saveStatus = $state<SaveIndicator>('idle');
   error = $state<string | null>(null);
-  notice = $state<HotSeatNotice | null>(null);
+  notice = $state<UniverseNotice | null>(null);
   viewMode = $state<'shelf' | 'hub' | 'report'>('shelf');
-  activeTab = $state<HotSeatHubTab>('home');
-  teamSection = $state<HotSeatTeamSection>('roster');
-  frontOfficeSection = $state<HotSeatFrontOfficeSection>('trade');
+  activeTab = $state<UniverseHubTab>('home');
+  teamSection = $state<UniverseTeamSection>('roster');
+  frontOfficeSection = $state<UniverseFrontOfficeSection>('trade');
   simPreference = $state<'stepped' | 'quick'>(_loadSimPreference());
   selectedScenarioId = $state<HotSeatScenarioId>('okc-2012');
   wireOpen = $state(false);
@@ -112,7 +112,7 @@ export class HotSeatController {
   /** Monotonic request for the Trade Room to shop a specific player or draft asset. */
   shopTargetRequest = $state(0);
   /**
-   * Offer popups are hub-level (HotSeatTradePopups): clicking Shop/Review
+   * Offer popups are hub-level (FranchiseUniverseTradePopups): clicking Shop/Review
    * anywhere outside the Trade Room opens the deck in place over the
    * current screen instead of teleporting into Front Office > Trade.
    * Only an explicit "edit in builder" navigates (openTradeProposal).
@@ -124,27 +124,27 @@ export class HotSeatController {
   shopBusy = $state(false);
   shopError = $state<string | null>(null);
   shoppedLabel = $state('');
-  shopTarget = $state.raw<HotSeatTradeShopTarget | null>(null);
+  shopTarget = $state.raw<UniverseTradeShopTarget | null>(null);
   /** Monotonic request for the Trade Room to load a proposal into its builder. */
   tradeProposalRequest = $state(0);
-  playback = $state.raw<HotSeatPlaybackRequest | null>(null);
+  playback = $state.raw<UniversePlaybackRequest | null>(null);
 
-  run = $state.raw<HotSeatState | null>(null);
+  run = $state.raw<UniverseState | null>(null);
   records = $state.raw<readonly HotSeatScenarioRecord[]>([]);
-  slots = $state.raw<readonly MyNbaSaveSummary[]>([]);
+  slots = $state.raw<readonly UniverseSaveSummary[]>([]);
   slotsLoading = $state(false);
-  startingSeasons = $state.raw<readonly MyNbaStartingSeason[]>([]);
+  startingSeasons = $state.raw<readonly UniverseStartingSeason[]>([]);
 
   private startingSeasonsLoaded = false;
-  private readonly draftPlayersCache = new Map<string, readonly MyNbaDraftPlayer[]>();
+  private readonly draftPlayersCache = new Map<string, readonly UniverseDraftPlayer[]>();
 
-  queryCache = $state.raw<Partial<Record<HotSeatQueryKey, _RevisionCache<unknown>>>>({});
+  queryCache = $state.raw<Partial<Record<UniverseQueryKey, _RevisionCache<unknown>>>>({});
 
   queryLoading = $state<Readonly<Record<string, boolean>>>({});
   queryErrors = $state<Readonly<Record<string, string | null>>>({});
 
-  constructor(browserSession?: BrowserHotSeatSession) {
-    this.browserSession = browserSession ?? createBrowserHotSeatSession();
+  constructor(browserSession?: BrowserUniverseSession) {
+    this.browserSession = browserSession ?? createBrowserUniverseSession();
   }
 
   recordFor(scenarioId: HotSeatScenarioId): HotSeatScenarioRecord | null {
@@ -170,16 +170,16 @@ export class HotSeatController {
     _saveWireSeenCount(state.runId, total);
   }
 
-  private adoptScenarioSelection(state: HotSeatState): void {
+  private adoptScenarioSelection(state: UniverseState): void {
     const variant = state.variant ?? 'hot-seat';
     if (variant !== 'hot-seat') return;
     const parsed = hotSeatScenarioIdSchema.safeParse(state.header.scenarioId);
     if (parsed.success) this.selectedScenarioId = parsed.data;
   }
 
-  private currentQuery<K extends HotSeatQueryKey>(key: K): HotSeatQueryResult<K> | null {
+  private currentQuery<K extends UniverseQueryKey>(key: K): UniverseQueryResult<K> | null {
     const state = this.run;
-    const cache = this.queryCache[key] as _RevisionCache<HotSeatQueryResult<K>> | undefined;
+    const cache = this.queryCache[key] as _RevisionCache<UniverseQueryResult<K>> | undefined;
     if (state === null || cache === undefined || cache.revision !== state.revision) return null;
     return cache.value;
   }
@@ -265,7 +265,7 @@ export class HotSeatController {
   }
 
   /** Reloads the save-slot summaries into reactive state (never throws). */
-  async refreshSlots(): Promise<MyNbaSaveSummary[]> {
+  async refreshSlots(): Promise<UniverseSaveSummary[]> {
     if (this.isDisposed()) return [...this.slots];
     this.slotsLoading = true;
     try {
@@ -280,12 +280,12 @@ export class HotSeatController {
     }
   }
 
-  async listSlots(): Promise<MyNbaSaveSummary[]> {
+  async listSlots(): Promise<UniverseSaveSummary[]> {
     return this.refreshSlots();
   }
 
   /** Season/team picker rows from the worker catalog (cached after first load). */
-  async listStartingSeasons(): Promise<MyNbaStartingSeason[]> {
+  async listStartingSeasons(): Promise<UniverseStartingSeason[]> {
     if (this.startingSeasonsLoaded || this.isDisposed()) return [...this.startingSeasons];
     const seasons = await this.browserSession.session.listStartingSeasons();
     if (this.isDisposed()) return seasons;
@@ -295,7 +295,7 @@ export class HotSeatController {
   }
 
   /** Fantasy-draft pool rows for a season (cached per season). */
-  async listDraftPlayers(seasonKey: string): Promise<MyNbaDraftPlayer[]> {
+  async listDraftPlayers(seasonKey: string): Promise<UniverseDraftPlayer[]> {
     const cached = this.draftPlayersCache.get(seasonKey);
     if (cached !== undefined) return [...cached];
     const players = await this.browserSession.session.listDraftPlayers(seasonKey);
@@ -312,7 +312,7 @@ export class HotSeatController {
    * `name`), makes it active, and opens it in the hub. Existing slots are
    * untouched. Returns false (with `error` set) when the start fails.
    */
-  async startMyNba(setup: MyNbaSetup, name: string): Promise<boolean> {
+  async startUniverse(setup: UniverseSetup, name: string): Promise<boolean> {
     if (this.isDisposed() || this.busy || this.batchActive) return false;
     this.abortAllQueries();
     this.busy = true;
@@ -328,7 +328,7 @@ export class HotSeatController {
     this.clearNotice();
     try {
       const state = await measurePerf('fu:create-save', () =>
-        this.browserSession.session.startMyNba(setup, name),
+        this.browserSession.session.startUniverse(setup, name),
       );
       if (this.isDisposed()) return false;
       this.clearCaches();
@@ -516,13 +516,13 @@ export class HotSeatController {
     void this.refreshSlots();
   }
 
-  setTab(tab: HotSeatHubTab): void {
+  setTab(tab: UniverseHubTab): void {
     this.activeTab = tab;
     this.error = null;
     void this.loadVisibleQueries();
   }
 
-  openTeam(section?: HotSeatTeamSection): void {
+  openTeam(section?: UniverseTeamSection): void {
     this.activeTab = 'team';
     if (section !== undefined) {
       this.teamSection = section;
@@ -531,7 +531,7 @@ export class HotSeatController {
     void this.loadVisibleQueries();
   }
 
-  setTeamSection(section: HotSeatTeamSection): void {
+  setTeamSection(section: UniverseTeamSection): void {
     this.teamSection = section;
     this.error = null;
     void this.loadVisibleQueries();
@@ -542,7 +542,7 @@ export class HotSeatController {
     _saveSimPreference(next);
   }
 
-  openFrontOffice(section?: HotSeatFrontOfficeSection): void {
+  openFrontOffice(section?: UniverseFrontOfficeSection): void {
     this.activeTab = 'office';
     if (section !== undefined) {
       this.frontOfficeSection = section;
@@ -594,11 +594,11 @@ export class HotSeatController {
 
   /**
    * Shops a player/pick from anywhere (roster, assets): the offers popup
-   * opens in place via HotSeatTradePopups consuming this request — the
+   * opens in place via FranchiseUniverseTradePopups consuming this request — the
    * player is not yanked into the Trade Room, and nothing trades until
    * they accept an offer in the deck (which still asks to confirm).
    */
-  openShopTarget(target: HotSeatTradeShopTarget): void {
+  openShopTarget(target: UniverseTradeShopTarget): void {
     this.pendingShopTarget = target;
     this.shopTargetRequest += 1;
   }
@@ -608,7 +608,7 @@ export class HotSeatController {
   }
 
   /** Opens the shop-offers deck for `target` and fetches rival offers. */
-  async openShopOffersFor(target: HotSeatTradeShopTarget): Promise<void> {
+  async openShopOffersFor(target: UniverseTradeShopTarget): Promise<void> {
     const state = this.run;
     if (state === null || this.isDisposed() || !deadlineStatusOf(state).open) return;
     const token = ++this.shopFetchToken;
@@ -730,7 +730,7 @@ export class HotSeatController {
     return null;
   }
 
-  consumePendingShopTarget(): HotSeatTradeShopTarget | null {
+  consumePendingShopTarget(): UniverseTradeShopTarget | null {
     const target = this.pendingShopTarget;
     this.pendingShopTarget = null;
     return target;
@@ -774,17 +774,17 @@ export class HotSeatController {
     }
   }
 
-  private currentRegularState(): HotSeatState | null {
+  private currentRegularState(): UniverseState | null {
     const state = this.run;
     return state !== null && state.phase === 'regular-season' ? state : null;
   }
 
-  private playoffsRun(): HotSeatState | null {
+  private playoffsRun(): UniverseState | null {
     const state = this.run;
     return state !== null && state.phase === 'playoffs' ? state : null;
   }
 
-  private activeUserPlayoffSeries(state: HotSeatState): LeaguePlayoffSeries | null {
+  private activeUserPlayoffSeries(state: UniverseState): LeaguePlayoffSeries | null {
     const matches = (state.playoffs?.series ?? []).filter(
       (entry) => entry.highTeamId === state.userTeamId || entry.lowTeamId === state.userTeamId,
     );
@@ -840,7 +840,7 @@ export class HotSeatController {
         if (
           after !== null &&
           pacing.beforeDeadline &&
-          hotSeatAutomationSettingsOf(after).pauseOnLiveOffer
+          universeAutomationSettingsOf(after).pauseOnLiveOffer
         ) {
           const freshOffers = _newPendingOffers(offersBefore, after);
           if (freshOffers.length > 0) {
@@ -895,7 +895,7 @@ export class HotSeatController {
         const pauseForOffers =
           options.pauseForNewOffers === true &&
           pacing.beforeDeadline &&
-          hotSeatAutomationSettingsOf(current).pauseOnLiveOffer;
+          universeAutomationSettingsOf(current).pauseOnLiveOffer;
         const step = Math.min(10, remaining);
         const offersBefore = _pendingOfferIdsOf(current);
         const ok = await this.dispatch(
@@ -1087,7 +1087,7 @@ export class HotSeatController {
     }
   }
 
-  setFrontOfficeSection(section: HotSeatFrontOfficeSection): void {
+  setFrontOfficeSection(section: UniverseFrontOfficeSection): void {
     this.frontOfficeSection = section;
     void this.loadVisibleQueries();
   }
@@ -1119,7 +1119,7 @@ export class HotSeatController {
    * hunt for a Dismiss button after every move. A new notice restarts the
    * clock; clearNotice (the toast's close affordance) cancels it.
    */
-  private showNotice(notice: HotSeatNotice, holdMs?: number): void {
+  private showNotice(notice: UniverseNotice, holdMs?: number): void {
     this.cancelNoticeTimer();
     this.notice = notice;
     const ms = holdMs ?? (notice.tone === 'negative' ? 6000 : 3500);
@@ -1141,7 +1141,7 @@ export class HotSeatController {
   }
 
   async dispatch(
-    draft: HotSeatCommandDraft,
+    draft: UniverseCommandDraft,
     options: {
       readonly busyLabel?: string;
       readonly successPrefix?: string;
@@ -1229,18 +1229,18 @@ export class HotSeatController {
   }
 
   async previewOffseasonOffer(
-    playerId: HotSeatState['players'][number]['playerId'],
+    playerId: UniverseState['players'][number]['playerId'],
     offer: {
       readonly contractType: OffseasonContractType;
       readonly firstYearSalaryDollars: number;
       readonly years: number;
       readonly option: OffseasonContractOption;
-      readonly role?: HotSeatRoleExpectation;
+      readonly role?: UniverseRoleExpectation;
       readonly minutes?: number;
       readonly raisePercent?: number;
       readonly noTradeClause?: boolean;
     },
-  ): Promise<HotSeatOffseasonOfferResult | null> {
+  ): Promise<UniverseOffseasonOfferResult | null> {
     const state = this.run;
     if (this.isDisposed() || state === null) return null;
     const controller = this.replaceController('offer-preview');
@@ -1259,7 +1259,7 @@ export class HotSeatController {
     }
   }
 
-  async shopTrade(target: HotSeatTradeShopTarget, maxOffers = 5): Promise<TradeOffer[] | null> {
+  async shopTrade(target: UniverseTradeShopTarget, maxOffers = 5): Promise<TradeOffer[] | null> {
     const state = this.run;
     if (this.isDisposed() || state === null) return null;
     const controller = this.replaceController('shop-trade');
@@ -1278,7 +1278,7 @@ export class HotSeatController {
     }
   }
 
-  async evaluateDraftTrade(proposal: TradeProposal): Promise<HotSeatDraftTradePreviewView | null> {
+  async evaluateDraftTrade(proposal: TradeProposal): Promise<UniverseDraftTradePreviewView | null> {
     const state = this.run;
     if (this.isDisposed() || state === null) return null;
     const controller = this.replaceController('eval-draft-trade');
@@ -1300,7 +1300,7 @@ export class HotSeatController {
     }
   }
 
-  async evaluateTrade(proposal: TradeProposal): Promise<HotSeatTradeEvaluationView | null> {
+  async evaluateTrade(proposal: TradeProposal): Promise<UniverseTradeEvaluationView | null> {
     const state = this.run;
     if (this.isDisposed() || state === null) return null;
     const controller = this.replaceController('eval-trade');
@@ -1325,7 +1325,7 @@ export class HotSeatController {
   async tradeCounters(
     proposal: TradeProposal,
     maxCounters = 5,
-  ): Promise<HotSeatTradeCounter[] | null> {
+  ): Promise<UniverseTradeCounter[] | null> {
     const state = this.run;
     if (this.isDisposed() || state === null) return null;
     const controller = this.replaceController('trade-counters');
@@ -1367,7 +1367,7 @@ export class HotSeatController {
     }
   }
 
-  private async loadTabQueries(state: HotSeatState, force = false): Promise<void> {
+  private async loadTabQueries(state: UniverseState, force = false): Promise<void> {
     const tasks: Promise<void>[] = [this.ensureOutlook(force), this.ensureCap(force)];
     if (this.activeTab === 'home') {
       tasks.push(this.ensurePatience(force));
@@ -1441,7 +1441,7 @@ export class HotSeatController {
     return this.ensureQuery('wireFeed', force);
   }
 
-  private ensureQuery(key: HotSeatQueryKey, force: boolean): Promise<void> {
+  private ensureQuery(key: UniverseQueryKey, force: boolean): Promise<void> {
     const state = this.run;
     if (this.isDisposed() || state === null) return Promise.resolve();
     if (!force && this.queryCache[key]?.revision === state.revision) return Promise.resolve();
@@ -1465,11 +1465,11 @@ export class HotSeatController {
     return promise;
   }
 
-  private clearQueryInFlight(key: HotSeatQueryKey, promise: Promise<void>): void {
+  private clearQueryInFlight(key: UniverseQueryKey, promise: Promise<void>): void {
     if (this.queryInFlight.get(key)?.promise === promise) this.queryInFlight.delete(key);
   }
 
-  private async runQuery(key: HotSeatQueryKey, state: HotSeatState): Promise<void> {
+  private async runQuery(key: UniverseQueryKey, state: UniverseState): Promise<void> {
     const controller = this.replaceController(key);
     this.setQueryLoading(key, true);
     this.setQueryError(key, null);
@@ -1548,7 +1548,7 @@ export class HotSeatController {
 }
 
 export type {
-  HotSeatNotice,
-  HotSeatPlaybackRequest,
+  UniverseNotice,
+  UniversePlaybackRequest,
   SaveIndicator,
 } from './universe-controller-storage.ts';

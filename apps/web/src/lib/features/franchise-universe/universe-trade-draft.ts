@@ -1,7 +1,7 @@
 import type {
-  HotSeatDraftAsset,
-  HotSeatDraftBoardEntry,
-  HotSeatPlayer,
+  UniverseDraftAsset,
+  UniverseDraftBoardEntry,
+  UniversePlayer,
   PlayerId,
   Position,
 } from '@hoop-rush/data-contracts';
@@ -9,12 +9,12 @@ import type {
   TradePieceOptionView,
   TradeVerdictView,
 } from '#lib/components/basketball/trade/trade-view.ts';
-import type { HotSeatPlayerFlavor } from './universe-flavor.js';
+import type { UniversePlayerFlavor } from './universe-flavor.js';
 import { assetShortLabel, formatMoneyForScenario } from './universe-presentation.js';
 import { playerTradePieceOf, type TradeAssetLine } from './universe-trade-pieces.ts';
 
 export function draftAssetTradePieceOf(
-  asset: HotSeatDraftAsset,
+  asset: UniverseDraftAsset,
   abbrOf: (id: string) => string,
   opts: {
     readonly tags?: readonly string[];
@@ -86,7 +86,7 @@ export function draftPickMarketOf(input: {
   readonly userId: string;
   readonly draftYear: number;
   readonly remainingSlots: readonly DraftNightSlot[];
-  readonly draftAssets: readonly HotSeatDraftAsset[];
+  readonly draftAssets: readonly UniverseDraftAsset[];
   readonly frozenAssetIds?: ReadonlySet<string>;
 }): DraftPickMarket {
   const live: DraftPickMarketEntry[] = input.remainingSlots
@@ -142,10 +142,10 @@ export function filterDraftTradePieces(
 
 /** Top available prospects at a position of need, for the draft-night pick market. */
 export function draftProspectTargetsAtPosition(
-  entries: readonly HotSeatDraftBoardEntry[],
+  entries: readonly UniverseDraftBoardEntry[],
   position: DraftTradeQuickFilter,
   limit = 3,
-): HotSeatDraftBoardEntry[] {
+): UniverseDraftBoardEntry[] {
   const matching = entries.filter(
     (entry) =>
       !entry.drafted &&
@@ -164,11 +164,11 @@ export function draftNightPiecesForTeam(input: {
   readonly teamId: string;
   readonly draftYear: number;
   readonly remainingSlots: readonly DraftNightSlot[];
-  readonly draftAssets: readonly HotSeatDraftAsset[];
-  readonly players: readonly HotSeatPlayer[];
+  readonly draftAssets: readonly UniverseDraftAsset[];
+  readonly players: readonly UniversePlayer[];
   readonly abbrOf: (id: string) => string;
   readonly scenarioId: string | undefined;
-  readonly flavorByPlayerId?: ReadonlyMap<string, HotSeatPlayerFlavor>;
+  readonly flavorByPlayerId?: ReadonlyMap<string, UniversePlayerFlavor>;
 }): TradePieceOptionView[] {
   const live: TradePieceOptionView[] = input.remainingSlots
     .filter((slot) => slot.teamId === input.teamId)

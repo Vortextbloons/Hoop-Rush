@@ -1,12 +1,12 @@
 <script lang="ts">
-  import type { HotSeatPlayer, HotSeatPlayerHealth } from '@hoop-rush/data-contracts';
+  import type { UniversePlayer, UniversePlayerHealth } from '@hoop-rush/data-contracts';
   import { ArrowLeftRight, IdCard } from '@lucide/svelte';
   import IconButton from '#lib/components/ui/IconButton.svelte';
   import RosterList from '#lib/components/basketball/RosterList.svelte';
   import type { RosterListBadge, RosterListRow } from '#lib/ui/player-view.js';
   import { formatPositions } from '#lib/player-positions.js';
   import { rosterSlotLabelOf, tenDayGamesRemainingOf } from './universe-roster-presenter.js';
-  import type { HotSeatPlayerFlavor } from './universe-flavor.js';
+  import type { UniversePlayerFlavor } from './universe-flavor.js';
 
   interface RosterProjectionInfo {
     readonly starter: boolean;
@@ -26,10 +26,10 @@
     onOpenProfile,
     onShop,
   }: {
-    players: readonly HotSeatPlayer[];
-    flavorByPlayerId?: ReadonlyMap<string, HotSeatPlayerFlavor>;
+    players: readonly UniversePlayer[];
+    flavorByPlayerId?: ReadonlyMap<string, UniversePlayerFlavor>;
     projectionByPlayerId: ReadonlyMap<string, RosterProjectionInfo>;
-    healthPlayers?: Readonly<Record<string, HotSeatPlayerHealth>>;
+    healthPlayers?: Readonly<Record<string, UniversePlayerHealth>>;
     completedRegularSlots?: number;
     selectedPlayerId: string | null;
     shopEnabled: boolean;

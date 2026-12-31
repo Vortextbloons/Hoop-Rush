@@ -1,4 +1,4 @@
-import type { HotSeatState, TradeProposal } from '@hoop-rush/data-contracts';
+import type { UniverseState, TradeProposal } from '@hoop-rush/data-contracts';
 import { evaluateTeamTradeSide } from '../trade/gm.ts';
 import { tradePredecessorIndex } from '../trade/legality.ts';
 import type { TradeLeagueIndex } from '../trade/valuation.ts';
@@ -9,13 +9,13 @@ import {
 } from '../trade/valuation.ts';
 import { toTradeLeagueIndex } from './projections.ts';
 import {
-  HOT_SEAT_TRADE_GAIN_RATIO_LIMIT,
-  HOT_SEAT_YOUNG_CORE_MAX_AGE,
-  HOT_SEAT_YOUNG_CORE_MIN_OVERALL,
-  HOT_SEAT_YOUNG_CORE_MIN_RETURN_RATIO,
+  UNIVERSE_TRADE_GAIN_RATIO_LIMIT,
+  UNIVERSE_YOUNG_CORE_MAX_AGE,
+  UNIVERSE_YOUNG_CORE_MIN_OVERALL,
+  UNIVERSE_YOUNG_CORE_MIN_RETURN_RATIO,
 } from './trade-tools.ts';
 
-export interface HotSeatTeamTradeAcceptance {
+export interface UniverseTeamTradeAcceptance {
   readonly teamId: string;
   readonly accepted: boolean;
   readonly netGain: number;
@@ -66,7 +66,7 @@ export function _teamTradeAcceptanceWithIndex(
   index: ReturnType<typeof toTradeLeagueIndex>,
   proposal: TradeProposal,
   teamId: string,
-): HotSeatTeamTradeAcceptance | null {
+): UniverseTeamTradeAcceptance | null {
   const sideIndex = proposal.sides.findIndex((side) => side.teamId === teamId);
   if (sideIndex < 0) return null;
   const side = proposal.sides[sideIndex];
@@ -81,20 +81,20 @@ export function _teamTradeAcceptanceWithIndex(
   const incomingRawValue = _rawPackageValueFor(index, teamId, other);
   const outgoingRawValue = _rawPackageValueFor(index, teamId, side);
   const gainRatio = outgoingRawValue > 0 ? incomingRawValue / outgoingRawValue : null;
-  const fleecing = gainRatio !== null && gainRatio > HOT_SEAT_TRADE_GAIN_RATIO_LIMIT;
-  const fleeced = gainRatio !== null && gainRatio < 1 / HOT_SEAT_TRADE_GAIN_RATIO_LIMIT;
+  const fleecing = gainRatio !== null && gainRatio > UNIVERSE_TRADE_GAIN_RATIO_LIMIT;
+  const fleeced = gainRatio !== null && gainRatio < 1 / UNIVERSE_TRADE_GAIN_RATIO_LIMIT;
   let youngCoreBlocked = false;
   for (const playerId of side.playerIds) {
     const player = index.playerById.get(playerId);
     if (player === undefined) continue;
     if (
-      player.age > HOT_SEAT_YOUNG_CORE_MAX_AGE ||
-      player.overall < HOT_SEAT_YOUNG_CORE_MIN_OVERALL
+      player.age > UNIVERSE_YOUNG_CORE_MAX_AGE ||
+      player.overall < UNIVERSE_YOUNG_CORE_MIN_OVERALL
     ) {
       continue;
     }
     const playerValue = playerTradeValue(index, playerId, teamId);
-    if (playerValue > 0 && incomingRawValue < playerValue * HOT_SEAT_YOUNG_CORE_MIN_RETURN_RATIO) {
+    if (playerValue > 0 && incomingRawValue < playerValue * UNIVERSE_YOUNG_CORE_MIN_RETURN_RATIO) {
       youngCoreBlocked = true;
     }
   }
@@ -116,30 +116,30 @@ export function _teamTradeAcceptanceWithIndex(
   };
 }
 
-export function hotSeatTeamTradeAcceptance(
-  state: HotSeatState,
+export function universeTeamTradeAcceptance(
+  state: UniverseState,
   proposal: TradeProposal,
   teamId: string,
-): HotSeatTeamTradeAcceptance | null {
+): UniverseTeamTradeAcceptance | null {
   return _teamTradeAcceptanceWithIndex(toTradeLeagueIndex(state), proposal, teamId);
 }
 
 /** Acceptance for one team against a prebuilt index (AI market searches reuse one index). */
-export function hotSeatTeamTradeAcceptanceForIndex(
+export function universeTeamTradeAcceptanceForIndex(
   index: TradeLeagueIndex,
   proposal: TradeProposal,
   teamId: string,
-): HotSeatTeamTradeAcceptance | null {
+): UniverseTeamTradeAcceptance | null {
   return _teamTradeAcceptanceWithIndex(index, proposal, teamId);
 }
 
 /** Per-team Hot Seat acceptance for every side of a (possibly three-team) proposal. */
-export function hotSeatAllTradeAcceptances(
-  state: HotSeatState,
+export function universeAllTradeAcceptances(
+  state: UniverseState,
   proposal: TradeProposal,
-): HotSeatTeamTradeAcceptance[] {
+): UniverseTeamTradeAcceptance[] {
   const index = toTradeLeagueIndex(state);
-  const acceptances: HotSeatTeamTradeAcceptance[] = [];
+  const acceptances: UniverseTeamTradeAcceptance[] = [];
   for (const side of proposal.sides) {
     const acceptance = _teamTradeAcceptanceWithIndex(index, proposal, side.teamId);
     if (acceptance !== null) acceptances.push(acceptance);
@@ -157,8 +157,8 @@ export function hotSeatAllTradeAcceptances(
  * differently (a win-now GM pricing firsts at 60 cents on the dollar
  * against a tank pricing them at 145).
  */
-export const HOT_SEAT_AI_TRADE_NEUTRAL_MIN_RATIO = 0.78;
-export const HOT_SEAT_AI_TRADE_NEUTRAL_MAX_RATIO = 1.28;
+export const UNIVERSE_AI_TRADE_NEUTRAL_MIN_RATIO = 0.78;
+export const UNIVERSE_AI_TRADE_NEUTRAL_MAX_RATIO = 1.28;
 
 /** Neutral incoming/outgoing ratio per side, or null when outgoing value is not positive. */
 export function _neutralTradeRatiosForIndex(
@@ -184,8 +184,8 @@ export function _neutralTradeRatiosForIndex(
 export function _passesNeutralFairnessForIndex(
   index: ReturnType<typeof toTradeLeagueIndex>,
   proposal: TradeProposal,
-  minRatio: number = HOT_SEAT_AI_TRADE_NEUTRAL_MIN_RATIO,
-  maxRatio: number = HOT_SEAT_AI_TRADE_NEUTRAL_MAX_RATIO,
+  minRatio: number = UNIVERSE_AI_TRADE_NEUTRAL_MIN_RATIO,
+  maxRatio: number = UNIVERSE_AI_TRADE_NEUTRAL_MAX_RATIO,
 ): boolean {
   for (const ratio of _neutralTradeRatiosForIndex(index, proposal)) {
     if (ratio === null) continue;
@@ -194,12 +194,12 @@ export function _passesNeutralFairnessForIndex(
   return true;
 }
 
-export function hotSeatPartnerTradeAcceptance(
-  state: HotSeatState,
+export function universePartnerTradeAcceptance(
+  state: UniverseState,
   proposal: TradeProposal,
-): HotSeatTeamTradeAcceptance | null {
+): UniverseTeamTradeAcceptance | null {
   const userSide = proposal.sides.find((side) => side.teamId === state.userTeamId);
   const partnerSide = proposal.sides.find((side) => side.teamId !== state.userTeamId);
   if (userSide === undefined || partnerSide === undefined) return null;
-  return hotSeatTeamTradeAcceptance(state, proposal, partnerSide.teamId);
+  return universeTeamTradeAcceptance(state, proposal, partnerSide.teamId);
 }

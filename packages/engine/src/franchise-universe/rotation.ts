@@ -1,16 +1,16 @@
 import {
   FULL_COURT_MAX_ROTATION_PLAYERS,
-  HOT_SEAT_MAX_PLAYER_MINUTES,
-  HOT_SEAT_MINUTE_TOTAL,
-  HOT_SEAT_MIN_ROSTER_SIZE,
-  HOT_SEAT_STARTING_FIVE_SIZE,
-  HOT_SEAT_TWO_WAY_GAME_LIMIT,
+  UNIVERSE_MAX_PLAYER_MINUTES,
+  UNIVERSE_MINUTE_TOTAL,
+  UNIVERSE_MIN_ROSTER_SIZE,
+  UNIVERSE_STARTING_FIVE_SIZE,
+  UNIVERSE_TWO_WAY_GAME_LIMIT,
   LINEUP_STRUCTURE,
-  hotSeatRotationProjectionSchema,
-  type HotSeatCoaching,
-  type HotSeatPlayer,
-  type HotSeatRotationProjection,
-  type HotSeatTeamHealth,
+  universeRotationProjectionSchema,
+  type FranchiseUniverseCoaching,
+  type UniversePlayer,
+  type UniverseRotationProjection,
+  type UniverseTeamHealth,
   type PlayerId,
 } from '@hoop-rush/data-contracts';
 import {
@@ -20,20 +20,20 @@ import {
   rotationForPlayers,
 } from '../league/rotation.ts';
 import { canPlay } from '../domain/positions.ts';
-import { hotSeatInjurySeverityOf, hotSeatRestingForDay } from './health.ts';
+import { universeInjurySeverityOf, universeRestingForDay } from './health.ts';
 import { compareIds } from './util.ts';
 
-export interface HotSeatRotationInput {
+export interface UniverseRotationInput {
   readonly startingFive?: readonly PlayerId[] | undefined;
   readonly minuteTargets?: Readonly<Record<string, number>> | undefined;
   readonly developmentPlayerId?: string | null | undefined;
 }
 
-export interface HotSeatRotationResolution {
+export interface UniverseRotationResolution {
   /** Resolved starters in slot order (PG, SG, SF, PF, C), after safe availability fallback. */
   readonly starters: readonly PlayerId[];
   /** Available players with at least one resolved minute, in roster order. */
-  readonly selected: readonly HotSeatPlayer[];
+  readonly selected: readonly UniversePlayer[];
   /** Resolved in-game minute targets for every player on the roster (unavailable players get 0). */
   readonly minuteTargets: Readonly<Record<string, number>>;
   /** Injured players promoted into the available pool because fewer than five teammates are healthy. */
@@ -46,29 +46,29 @@ export interface HotSeatRotationResolution {
   readonly starterFallbackUsed: boolean;
 }
 
-export function clampHotSeatPlayerMinutes(minutes: number): number {
+export function clampUniversePlayerMinutes(minutes: number): number {
   if (!Number.isFinite(minutes)) return 0;
-  return Math.max(0, Math.min(HOT_SEAT_MAX_PLAYER_MINUTES, Math.round(minutes)));
+  return Math.max(0, Math.min(UNIVERSE_MAX_PLAYER_MINUTES, Math.round(minutes)));
 }
 
-export function hotSeatMinuteTargetTotal(
+export function universeMinuteTargetTotal(
   targets: Readonly<Record<string, number>> | undefined,
   rosterIds?: readonly string[],
 ): number {
   if (targets === undefined) return 0;
   if (rosterIds === undefined) {
     return Object.values(targets).reduce(
-      (sum, minutes) => sum + clampHotSeatPlayerMinutes(minutes),
+      (sum, minutes) => sum + clampUniversePlayerMinutes(minutes),
       0,
     );
   }
   return rosterIds.reduce(
-    (sum, playerId) => sum + clampHotSeatPlayerMinutes(targets[playerId] ?? 0),
+    (sum, playerId) => sum + clampUniversePlayerMinutes(targets[playerId] ?? 0),
     0,
   );
 }
 
-export interface HotSeatRotationDraftPlayer {
+export interface UniverseRotationDraftPlayer {
   readonly playerId: string;
   readonly displayName?: string | undefined;
   readonly summaryRatings: { readonly overallRating: number };
@@ -86,8 +86,8 @@ function starterMinuteFloor(playerId: string, starterIds: ReadonlySet<string> | 
  * starters at one minute or more. Players are visited by baseline workload
  * (with the last-edited player protected) so the result is deterministic.
  */
-export function rebalanceHotSeatMinuteTargets(
-  roster: readonly HotSeatRotationDraftPlayer[],
+export function rebalanceUniverseMinuteTargets(
+  roster: readonly UniverseRotationDraftPlayer[],
   current: Readonly<Record<string, number>>,
   lockedIds: ReadonlySet<string>,
   options: {
@@ -102,7 +102,7 @@ export function rebalanceHotSeatMinuteTargets(
   const starterSet = new Set((options.starterIds ?? []).filter((id) => playerById.has(id)));
   const target: Record<string, number> = {};
   for (const playerId of rosterIds) {
-    target[playerId] = clampHotSeatPlayerMinutes(current[playerId] ?? 0);
+    target[playerId] = clampUniversePlayerMinutes(current[playerId] ?? 0);
   }
   for (const playerId of rosterIds) {
     if (lockedSet.has(playerId)) continue;
@@ -131,7 +131,7 @@ export function rebalanceHotSeatMinuteTargets(
         compareIds(left, right),
     );
   let remaining =
-    HOT_SEAT_MINUTE_TOTAL - rosterIds.reduce((sum, playerId) => sum + (target[playerId] ?? 0), 0);
+    UNIVERSE_MINUTE_TOTAL - rosterIds.reduce((sum, playerId) => sum + (target[playerId] ?? 0), 0);
   const step = Math.sign(remaining);
   while (remaining !== 0) {
     let changed = false;
@@ -139,7 +139,7 @@ export function rebalanceHotSeatMinuteTargets(
       if (remaining === 0) break;
       const next = (target[playerId] ?? 0) + step;
       const floor = starterMinuteFloor(playerId, starterSet);
-      if (next < floor || next > HOT_SEAT_MAX_PLAYER_MINUTES) continue;
+      if (next < floor || next > UNIVERSE_MAX_PLAYER_MINUTES) continue;
       if (playerId === lastEditedId && changed) continue;
       target[playerId] = next;
       remaining -= step;
@@ -151,11 +151,11 @@ export function rebalanceHotSeatMinuteTargets(
 }
 
 function normalisedFullPlan(
-  roster: readonly HotSeatPlayer[],
+  roster: readonly UniversePlayer[],
   source: Readonly<Record<string, number>>,
   developmentPlayerId: string | null | undefined,
 ): Map<string, number> {
-  let values = roster.map((player) => clampHotSeatPlayerMinutes(source[player.playerId] ?? 0));
+  let values = roster.map((player) => clampUniversePlayerMinutes(source[player.playerId] ?? 0));
   let sum = values.reduce((total, minutes) => total + minutes, 0);
   if (sum === 0) {
     const selection = rotationForPlayers(roster, {
@@ -163,18 +163,18 @@ function normalisedFullPlan(
       ...(developmentPlayerId ? { developmentPlayerId } : {}),
     });
     values = roster.map((player) =>
-      clampHotSeatPlayerMinutes(selection.minuteTargets[player.playerId] ?? 0),
+      clampUniversePlayerMinutes(selection.minuteTargets[player.playerId] ?? 0),
     );
     sum = values.reduce((total, minutes) => total + minutes, 0);
   }
-  if (sum !== HOT_SEAT_MINUTE_TOTAL) {
-    values = allocateMinutes(values, HOT_SEAT_MINUTE_TOTAL, HOT_SEAT_MAX_PLAYER_MINUTES);
+  if (sum !== UNIVERSE_MINUTE_TOTAL) {
+    values = allocateMinutes(values, UNIVERSE_MINUTE_TOTAL, UNIVERSE_MAX_PLAYER_MINUTES);
   }
   return new Map(roster.map((player, index) => [player.playerId, values[index] ?? 0]));
 }
 
 function automaticMinutes(
-  roster: readonly HotSeatPlayer[],
+  roster: readonly UniversePlayer[],
   developmentPlayerId: string | null | undefined,
 ): Map<string, number> {
   const selection = rotationForPlayers(roster, {
@@ -182,18 +182,18 @@ function automaticMinutes(
     ...(developmentPlayerId ? { developmentPlayerId } : {}),
   });
   const values = roster.map((player) =>
-    clampHotSeatPlayerMinutes(selection.minuteTargets[player.playerId] ?? 0),
+    clampUniversePlayerMinutes(selection.minuteTargets[player.playerId] ?? 0),
   );
   const total = values.reduce((sum, minutes) => sum + minutes, 0);
   const normalised =
-    total === HOT_SEAT_MINUTE_TOTAL
+    total === UNIVERSE_MINUTE_TOTAL
       ? values
-      : allocateMinutes(values, HOT_SEAT_MINUTE_TOTAL, HOT_SEAT_MAX_PLAYER_MINUTES);
+      : allocateMinutes(values, UNIVERSE_MINUTE_TOTAL, UNIVERSE_MAX_PLAYER_MINUTES);
   return new Map(roster.map((player, index) => [player.playerId, normalised[index] ?? 0]));
 }
 
 function legacyPinnedMinutes(
-  roster: readonly HotSeatPlayer[],
+  roster: readonly UniversePlayer[],
   stored: Readonly<Record<string, number>>,
   developmentPlayerId: string | null | undefined,
 ): Map<string, number> {
@@ -203,18 +203,18 @@ function legacyPinnedMinutes(
     ...(developmentPlayerId ? { developmentPlayerId } : {}),
   });
   const values = roster.map((player) =>
-    clampHotSeatPlayerMinutes(selection.minuteTargets[player.playerId] ?? 0),
+    clampUniversePlayerMinutes(selection.minuteTargets[player.playerId] ?? 0),
   );
   const total = values.reduce((sum, minutes) => sum + minutes, 0);
   const normalised =
-    total === HOT_SEAT_MINUTE_TOTAL
+    total === UNIVERSE_MINUTE_TOTAL
       ? values
-      : allocateMinutes(values, HOT_SEAT_MINUTE_TOTAL, HOT_SEAT_MAX_PLAYER_MINUTES);
+      : allocateMinutes(values, UNIVERSE_MINUTE_TOTAL, UNIVERSE_MAX_PLAYER_MINUTES);
   return new Map(roster.map((player, index) => [player.playerId, normalised[index] ?? 0]));
 }
 
 function defaultStartersFor(
-  available: readonly HotSeatPlayer[],
+  available: readonly UniversePlayer[],
   minutes: ReadonlyMap<string, number>,
 ): PlayerId[] {
   if (available.length === 0) return [];
@@ -224,12 +224,12 @@ function defaultStartersFor(
       right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
       compareIds(left.playerId, right.playerId),
   );
-  return pickStarters(ranked).slice(0, HOT_SEAT_STARTING_FIVE_SIZE) as PlayerId[];
+  return pickStarters(ranked).slice(0, UNIVERSE_STARTING_FIVE_SIZE) as PlayerId[];
 }
 
 function resolveStarters(
-  roster: readonly HotSeatPlayer[],
-  available: readonly HotSeatPlayer[],
+  roster: readonly UniversePlayer[],
+  available: readonly UniversePlayer[],
   minutes: ReadonlyMap<string, number>,
   requestedInput: readonly PlayerId[] | undefined,
 ): {
@@ -249,9 +249,9 @@ function resolveStarters(
       starterFallbackUsed: false,
     };
   }
-  const requested = requestedInput.slice(0, HOT_SEAT_STARTING_FIVE_SIZE);
+  const requested = requestedInput.slice(0, UNIVERSE_STARTING_FIVE_SIZE);
   const slots: Array<PlayerId | undefined> = Array.from(
-    { length: HOT_SEAT_STARTING_FIVE_SIZE },
+    { length: UNIVERSE_STARTING_FIVE_SIZE },
     () => undefined,
   );
   const used = new Set<string>();
@@ -304,7 +304,7 @@ function resolveStarters(
 }
 
 function ensureStartersHaveMinutes(
-  available: readonly HotSeatPlayer[],
+  available: readonly UniversePlayer[],
   minutes: Map<string, number>,
   starters: readonly string[],
 ): void {
@@ -326,10 +326,10 @@ function ensureStartersHaveMinutes(
   }
 }
 
-export function applyHotSeatReturnMinuteLimits(
-  available: readonly HotSeatPlayer[],
+export function applyUniverseReturnMinuteLimits(
+  available: readonly UniversePlayer[],
   minutes: Map<string, number>,
-  health: HotSeatTeamHealth | null | undefined,
+  health: UniverseTeamHealth | null | undefined,
   starterIds: ReadonlySet<string>,
 ): void {
   const ordered = [...available].sort((left, right) => compareIds(left.playerId, right.playerId));
@@ -337,7 +337,7 @@ export function applyHotSeatReturnMinuteLimits(
     const entry = health?.players[player.playerId];
     if (entry === undefined || (entry.returnGamesRemaining ?? 0) <= 0) continue;
     if (entry.minutesLimit === null || entry.minutesLimit === undefined) continue;
-    const cap = clampHotSeatPlayerMinutes(entry.minutesLimit);
+    const cap = clampUniversePlayerMinutes(entry.minutesLimit);
     const current = minutes.get(player.playerId) ?? 0;
     if (current <= cap) continue;
     const floor = starterIds.has(player.playerId) && cap >= 1 ? 1 : 0;
@@ -349,7 +349,7 @@ export function applyHotSeatReturnMinuteLimits(
         candidate.playerId !== player.playerId &&
         !(health?.players[candidate.playerId]?.returnGamesRemaining ?? 0) &&
         (minutes.get(candidate.playerId) ?? 0) > 0 &&
-        (minutes.get(candidate.playerId) ?? 0) < HOT_SEAT_MAX_PLAYER_MINUTES,
+        (minutes.get(candidate.playerId) ?? 0) < UNIVERSE_MAX_PLAYER_MINUTES,
     );
     const activeCount = ordered.filter(
       (candidate) => (minutes.get(candidate.playerId) ?? 0) > 0,
@@ -384,7 +384,7 @@ export function applyHotSeatReturnMinuteLimits(
       for (const receiver of receivers) {
         if (excess <= 0) break;
         const currentReceiver = minutes.get(receiver.playerId) ?? 0;
-        if (currentReceiver >= HOT_SEAT_MAX_PLAYER_MINUTES) continue;
+        if (currentReceiver >= UNIVERSE_MAX_PLAYER_MINUTES) continue;
         minutes.set(receiver.playerId, currentReceiver + 1);
         excess -= 1;
         changed = true;
@@ -395,7 +395,7 @@ export function applyHotSeatReturnMinuteLimits(
   }
 }
 
-export interface HotSeatRotationOptions {
+export interface UniverseRotationOptions {
   /** Appearances per player id, used to lock two-way players at the game limit. */
   readonly twoWayGamesPlayed?: ReadonlyMap<string, number> | undefined;
   readonly phase?: string | undefined;
@@ -404,9 +404,9 @@ export interface HotSeatRotationOptions {
 }
 
 /** Two-way players who have used every regular-season appearance. */
-export function hotSeatTwoWayLockedIds(
-  roster: readonly HotSeatPlayer[],
-  options?: HotSeatRotationOptions,
+export function universeTwoWayLockedIds(
+  roster: readonly UniversePlayer[],
+  options?: UniverseRotationOptions,
 ): Set<string> {
   const locked = new Set<string>();
   if (options?.phase !== 'regular-season' || options.twoWayGamesPlayed === undefined) {
@@ -414,19 +414,19 @@ export function hotSeatTwoWayLockedIds(
   }
   for (const player of roster) {
     if (player.rosterSlot !== 'two-way') continue;
-    if ((options.twoWayGamesPlayed.get(player.playerId) ?? 0) >= HOT_SEAT_TWO_WAY_GAME_LIMIT) {
+    if ((options.twoWayGamesPlayed.get(player.playerId) ?? 0) >= UNIVERSE_TWO_WAY_GAME_LIMIT) {
       locked.add(player.playerId);
     }
   }
   return locked;
 }
 
-export function resolveHotSeatRotation(
-  rosterInput: readonly HotSeatPlayer[],
-  coaching: HotSeatRotationInput,
-  health?: HotSeatTeamHealth | null,
-  options?: HotSeatRotationOptions,
-): HotSeatRotationResolution {
+export function resolveUniverseRotation(
+  rosterInput: readonly UniversePlayer[],
+  coaching: UniverseRotationInput,
+  health?: UniverseTeamHealth | null,
+  options?: UniverseRotationOptions,
+): UniverseRotationResolution {
   const roster = [...rosterInput];
   const rosterIds = new Set<string>(roster.map((player) => player.playerId));
   const injuredIds = new Set(
@@ -437,11 +437,11 @@ export function resolveHotSeatRotation(
   const restingIds = new Set(
     roster
       .filter((player) =>
-        hotSeatRestingForDay(health?.players[player.playerId], options?.dayOffset),
+        universeRestingForDay(health?.players[player.playerId], options?.dayOffset),
       )
       .map((player) => player.playerId),
   );
-  const lockedIds = hotSeatTwoWayLockedIds(roster, options);
+  const lockedIds = universeTwoWayLockedIds(roster, options);
   const healthy = roster.filter(
     (player) =>
       !injuredIds.has(player.playerId) &&
@@ -449,8 +449,8 @@ export function resolveHotSeatRotation(
       !lockedIds.has(player.playerId),
   );
   const forcedIds: string[] = [];
-  const available: HotSeatPlayer[] = [...healthy];
-  if (available.length < HOT_SEAT_STARTING_FIVE_SIZE) {
+  const available: UniversePlayer[] = [...healthy];
+  if (available.length < UNIVERSE_STARTING_FIVE_SIZE) {
     const injured = roster
       .filter(
         (player) =>
@@ -464,7 +464,7 @@ export function resolveHotSeatRotation(
           compareIds(left.playerId, right.playerId),
       );
     for (const player of injured) {
-      if (available.length >= HOT_SEAT_STARTING_FIVE_SIZE) break;
+      if (available.length >= UNIVERSE_STARTING_FIVE_SIZE) break;
       forcedIds.push(player.playerId);
       available.push(player);
     }
@@ -505,7 +505,7 @@ export function resolveHotSeatRotation(
     coaching.startingFive,
   );
   ensureStartersHaveMinutes(available, resolvedForAvailable, starterResult.starters);
-  applyHotSeatReturnMinuteLimits(
+  applyUniverseReturnMinuteLimits(
     available,
     resolvedForAvailable,
     health,
@@ -513,7 +513,7 @@ export function resolveHotSeatRotation(
   );
   const minuteTargets: Record<string, number> = {};
   for (const player of roster) {
-    minuteTargets[player.playerId] = clampHotSeatPlayerMinutes(
+    minuteTargets[player.playerId] = clampUniversePlayerMinutes(
       resolvedForAvailable.get(player.playerId) ?? 0,
     );
   }
@@ -559,27 +559,27 @@ export function resolveHotSeatRotation(
   };
 }
 
-export function defaultHotSeatStartingFive(roster: readonly HotSeatPlayer[]): PlayerId[] {
-  return [...resolveHotSeatRotation(roster, {}, null).starters];
+export function defaultUniverseStartingFive(roster: readonly UniversePlayer[]): PlayerId[] {
+  return [...resolveUniverseRotation(roster, {}, null).starters];
 }
 
-export function hotSeatRotationProjectionFor(
-  rosterInput: readonly HotSeatPlayer[],
-  coaching: HotSeatCoaching,
-  health?: HotSeatTeamHealth | null,
-  options?: HotSeatRotationOptions,
-): HotSeatRotationProjection {
+export function universeRotationProjectionFor(
+  rosterInput: readonly UniversePlayer[],
+  coaching: FranchiseUniverseCoaching,
+  health?: UniverseTeamHealth | null,
+  options?: UniverseRotationOptions,
+): UniverseRotationProjection {
   const roster = [...rosterInput].sort(
     (left, right) =>
       right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
       compareIds(left.playerId, right.playerId),
   );
-  const resolution = resolveHotSeatRotation(roster, coaching, health, options);
+  const resolution = resolveUniverseRotation(roster, coaching, health, options);
   const starterSet = new Set(resolution.starters);
   const savedStarterSet = new Set(coaching.startingFive ?? []);
   const players = roster.map((player) => {
     const entry = health?.players[player.playerId];
-    const injurySeverity = entry === undefined ? null : hotSeatInjurySeverityOf(entry);
+    const injurySeverity = entry === undefined ? null : universeInjurySeverityOf(entry);
     return {
       playerId: player.playerId,
       displayName: player.displayName,
@@ -587,7 +587,7 @@ export function hotSeatRotationProjectionFor(
       projectedMinutes: Math.max(
         0,
         Math.min(
-          HOT_SEAT_MAX_PLAYER_MINUTES,
+          UNIVERSE_MAX_PLAYER_MINUTES,
           Math.round(resolution.minuteTargets[player.playerId] ?? 0),
         ),
       ),
@@ -595,7 +595,7 @@ export function hotSeatRotationProjectionFor(
       injured: (entry?.injuryGamesRemaining ?? 0) > 0,
       fatigue: Math.max(0, Math.min(100, entry?.fatigue ?? 0)),
       developmentFocus: coaching.developmentPlayerId === player.playerId,
-      resting: hotSeatRestingForDay(entry, options?.dayOffset),
+      resting: universeRestingForDay(entry, options?.dayOffset),
       injurySeverity,
       returnGamesRemaining: entry?.returnGamesRemaining ?? 0,
       returnRust: entry?.returnRust ?? 0,
@@ -606,13 +606,13 @@ export function hotSeatRotationProjectionFor(
   const minuteTotal = players.reduce((sum, player) => sum + player.projectedMinutes, 0);
   const warnings: string[] = [];
   const standardSlotsUsed = roster.filter((player) => player.rosterSlot !== 'two-way').length;
-  if (standardSlotsUsed < HOT_SEAT_MIN_ROSTER_SIZE) {
+  if (standardSlotsUsed < UNIVERSE_MIN_ROSTER_SIZE) {
     warnings.push(
-      `Standard roster has ${String(standardSlotsUsed)} players; minimum is ${String(HOT_SEAT_MIN_ROSTER_SIZE)}. Sign a standard or 10-day deal to fill the slot.`,
+      `Standard roster has ${String(standardSlotsUsed)} players; minimum is ${String(UNIVERSE_MIN_ROSTER_SIZE)}. Sign a standard or 10-day deal to fill the slot.`,
     );
   }
   const lockedTwoWay = roster.filter((player) =>
-    hotSeatTwoWayLockedIds(roster, options).has(player.playerId),
+    universeTwoWayLockedIds(roster, options).has(player.playerId),
   );
   if (lockedTwoWay.length > 0) {
     warnings.push(
@@ -659,11 +659,11 @@ export function hotSeatRotationProjectionFor(
   ) {
     warnings.push('Development focus player is no longer on the roster.');
   }
-  if (minuteTotal > HOT_SEAT_MINUTE_TOTAL) {
+  if (minuteTotal > UNIVERSE_MINUTE_TOTAL) {
     warnings.push('Projected minutes exceed 240; rotation will be normalized in game.');
   }
-  return hotSeatRotationProjectionSchema.parse({
-    starters: resolution.starters.slice(0, HOT_SEAT_STARTING_FIVE_SIZE),
+  return universeRotationProjectionSchema.parse({
+    starters: resolution.starters.slice(0, UNIVERSE_STARTING_FIVE_SIZE),
     players,
     minuteTotal,
     trainingIntensity: coaching.trainingIntensity ?? 'standard',

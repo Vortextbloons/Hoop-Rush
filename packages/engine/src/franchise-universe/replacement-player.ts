@@ -1,7 +1,7 @@
 import {
   playerVersionId,
   type FranchiseId,
-  type HotSeatPlayer,
+  type UniversePlayer,
   type PlayerId,
   type Position,
   type SeasonKey,
@@ -9,12 +9,12 @@ import {
 } from '@hoop-rush/data-contracts';
 import { offseasonCapRulesFor } from '../offseason/index.ts';
 import { createRng } from '../sim/rng.ts';
-import { createSyntheticHotSeatPlayer, syntheticNameForSeed } from './player-factory.ts';
+import { createSyntheticUniversePlayer, syntheticNameForSeed } from './player-factory.ts';
 import { COLLEGE_PROGRAMS, OVERSEAS_CLUBS, PREP_PROGRAMS } from '../prospect-gen/backgrounds.ts';
 import {
-  hotSeatProgressionCareerSeed,
-  hotSeatReplacementNameSeed,
-  hotSeatReplacementSeed,
+  universeProgressionCareerSeed,
+  universeReplacementNameSeed,
+  universeReplacementSeed,
 } from './seeds.ts';
 
 const REPLACEMENT_POSITIONS: readonly Position[] = ['PG', 'SG', 'SF', 'PF', 'C'];
@@ -39,7 +39,7 @@ function adjacentPosition(primary: Position): Position {
  * - The caller supplies the playerId, so each surface keeps its established
  *   ID scheme (`hs-depth-…` for scenarios, `hs-rep-…` for next-season).
  * - Position, age, and overall target are drawn from
- *   hotSeatReplacementSeed in the original order (primary, age, overall),
+ *   universeReplacementSeed in the original order (primary, age, overall),
  *   with the same ranges and the same one-year veteran-minimum contract.
  * - The salary is the dynamic veteran minimum from
  *   offseasonCapRulesFor(capSeasonYear ?? seasonYear,
@@ -48,13 +48,13 @@ function adjacentPosition(primary: Position): Position {
  *   omitted base keeps the opening-season salary exactly as before.
  *   Salary selection consumes no RNG draws, so seeded draws are unchanged.
  * - The display name comes from a separate seed stream
- *   (hotSeatReplacementNameSeed) over the shared synthetic name pools, so
+ *   (universeReplacementNameSeed) over the shared synthetic name pools, so
  *   adding plausible names — and probing past names already taken across
  *   the league — never shifts the seeded player draws above.
  * - Historical players are untouched: this factory only creates new
  *   synthetic depth players with no draft year.
  */
-export function createHotSeatReplacementPlayer(input: {
+export function createUniverseReplacementPlayer(input: {
   readonly runSeed: Seed;
   readonly seasonYear: number;
   readonly seasonKey: SeasonKey;
@@ -70,8 +70,8 @@ export function createHotSeatReplacementPlayer(input: {
    * seasonYear (and therefore the seeded draws) untouched.
    */
   readonly capSeasonYear?: number;
-}): HotSeatPlayer {
-  const seed = hotSeatReplacementSeed(input.runSeed, input.seasonYear, input.teamId, input.index);
+}): UniversePlayer {
+  const seed = universeReplacementSeed(input.runSeed, input.seasonYear, input.teamId, input.index);
   const rng = createRng(seed);
   const primary = REPLACEMENT_POSITIONS[rng.nextInt(0, REPLACEMENT_POSITIONS.length - 1)] ?? 'SF';
   const age = 24 + rng.nextInt(0, 6);
@@ -90,10 +90,10 @@ export function createHotSeatReplacementPlayer(input: {
           ? 'Veteran · G League'
           : `Veteran · Prep Academy · ${rng.pick(PREP_PROGRAMS)}`;
   const displayName = syntheticNameForSeed({
-    seed: hotSeatReplacementNameSeed(input.runSeed, input.seasonYear, input.teamId, input.index),
+    seed: universeReplacementNameSeed(input.runSeed, input.seasonYear, input.teamId, input.index),
     takenNames: input.takenNames,
   });
-  return createSyntheticHotSeatPlayer({
+  return createSyntheticUniversePlayer({
     playerId: input.playerId,
     playerVersionId: playerVersionId(input.playerId, input.teamId, 'hot-seat', input.seasonKey),
     displayName,
@@ -103,7 +103,7 @@ export function createHotSeatReplacementPlayer(input: {
     playablePositions: [primary, adjacentPosition(primary)],
     overall,
     seed,
-    trajectorySeed: hotSeatProgressionCareerSeed(input.runSeed, input.playerId),
+    trajectorySeed: universeProgressionCareerSeed(input.runSeed, input.playerId),
     contract: {
       salaryDollars: offseasonCapRulesFor(
         input.capSeasonYear ?? input.seasonYear,

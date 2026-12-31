@@ -1,15 +1,15 @@
 import {
-  HOT_SEAT_MAX_ROSTER_SIZE,
-  HOT_SEAT_MIN_ROSTER_SIZE,
-  type HotSeatCapSummary,
-  type HotSeatDraftLedgerEntry,
+  UNIVERSE_MAX_ROSTER_SIZE,
+  UNIVERSE_MIN_ROSTER_SIZE,
+  type UniverseCapSummary,
+  type UniverseDraftLedgerEntry,
   type HotSeatGrade,
-  type HotSeatPlayer,
-  type HotSeatPlayoffState,
-  type HotSeatSeasonArchive,
-  type HotSeatState,
-  type HotSeatTradeLedgerEntry,
-  type HotSeatCareerTotals,
+  type UniversePlayer,
+  type UniversePlayoffState,
+  type UniverseSeasonArchive,
+  type UniverseState,
+  type UniverseTradeLedgerEntry,
+  type UniverseCareerTotals,
   type LeaguePlayoffFinish,
 } from '@hoop-rush/data-contracts';
 import { seriesWinnerOf, winsNeededForBestOf } from '../league/playoffs.ts';
@@ -22,11 +22,11 @@ import {
   offseasonPayrollTierFor,
   yearsOfServiceForPlayer,
 } from '../offseason/index.ts';
-import { computeHotSeatStandings } from './projections.ts';
+import { computeUniverseStandings } from './projections.ts';
 import {
   getHotSeatScenarioRule,
   scenarioCoreStatus,
-  type HotSeatRunTotals,
+  type UniverseRunTotals,
   type HotSeatScenarioRule,
 } from './variants/hot-seat/scenario-rules.ts';
 import {
@@ -44,7 +44,7 @@ export function expectedOverallForPick(pickNumber: number): number {
 }
 
 export function playoffSeriesWinsForPlayoffs(
-  playoffs: HotSeatPlayoffState | null,
+  playoffs: UniversePlayoffState | null,
   teamId: string,
 ): number {
   if (playoffs === null) return 0;
@@ -64,7 +64,7 @@ function seriesWinsFromFinish(finish: LeaguePlayoffFinish, totalRounds = 4): num
   return 0;
 }
 
-function archiveSeriesWins(archive: HotSeatSeasonArchive): number {
+function archiveSeriesWins(archive: UniverseSeasonArchive): number {
   if (archive.playoffs !== null) {
     const actual = playoffSeriesWinsForPlayoffs(archive.playoffs, archive.userTeamId);
     if (
@@ -78,10 +78,10 @@ function archiveSeriesWins(archive: HotSeatSeasonArchive): number {
   return seriesWinsFromFinish(archive.userPlayoffFinish, archive.playoffs?.totalRounds ?? 4);
 }
 
-export type HotSeatArchiveTotals = HotSeatCareerTotals;
+export type UniverseArchiveTotals = UniverseCareerTotals;
 
 /** Durable per-season contribution of one archived season to career totals. */
-export function hotSeatArchiveTotalsOf(archive: HotSeatSeasonArchive): HotSeatArchiveTotals {
+export function universeArchiveTotalsOf(archive: UniverseSeasonArchive): UniverseArchiveTotals {
   const champion =
     archive.championTeamId === archive.userTeamId || archive.userPlayoffFinish === 'champion';
   return {
@@ -96,10 +96,10 @@ export function hotSeatArchiveTotalsOf(archive: HotSeatSeasonArchive): HotSeatAr
   };
 }
 
-export function addHotSeatCareerTotals(
-  totals: HotSeatCareerTotals | undefined,
-  add: HotSeatCareerTotals,
-): HotSeatCareerTotals {
+export function addUniverseCareerTotals(
+  totals: UniverseCareerTotals | undefined,
+  add: UniverseCareerTotals,
+): UniverseCareerTotals {
   return {
     seasons: (totals?.seasons ?? 0) + add.seasons,
     wins: (totals?.wins ?? 0) + add.wins,
@@ -120,14 +120,14 @@ function conferenceFinalsAppearance(finish: LeaguePlayoffFinish): boolean {
   return finish === 'conference-finals' || finalAppearance(finish);
 }
 
-export interface HotSeatRunMetricsOptions {
+export interface UniverseRunMetricsOptions {
   readonly includeCurrentSeason?: boolean;
 }
 
-export function collectHotSeatRunMetrics(
-  state: HotSeatState,
-  options: HotSeatRunMetricsOptions = {},
-): HotSeatRunTotals {
+export function collectUniverseRunMetrics(
+  state: UniverseState,
+  options: UniverseRunMetricsOptions = {},
+): UniverseRunTotals {
   const includeCurrent = options.includeCurrentSeason === true;
   let titles = state.careerTotals?.titles ?? 0;
   let finals = state.careerTotals?.finals ?? 0;
@@ -139,7 +139,7 @@ export function collectHotSeatRunMetrics(
   let seasonsAssessed = state.careerTotals?.seasons ?? 0;
   const winsBySeason: number[] = [];
   for (const archive of state.history) {
-    const archiveTotals = hotSeatArchiveTotalsOf(archive);
+    const archiveTotals = universeArchiveTotalsOf(archive);
     seasonsAssessed += archiveTotals.seasons;
     totalWins += archiveTotals.wins;
     totalLosses += archiveTotals.losses;
@@ -153,7 +153,7 @@ export function collectHotSeatRunMetrics(
   let currentWins = 0;
   let currentLosses = 0;
   if (includeCurrent) {
-    const standings = computeHotSeatStandings(state);
+    const standings = computeUniverseStandings(state);
     const userRow = [...standings.east, ...standings.west].find(
       (row) => row.teamId === state.userTeamId,
     );
@@ -187,7 +187,7 @@ export function collectHotSeatRunMetrics(
   );
   const youngPlayers = userRoster.filter((player) => player.age <= 25);
   const draftedEntries = state.gmLedger.filter(
-    (entry): entry is HotSeatDraftLedgerEntry =>
+    (entry): entry is UniverseDraftLedgerEntry =>
       entry.kind === 'draft-pick' && entry.teamId === state.userTeamId,
   );
   const draftedIds = new Set<string>();
@@ -198,7 +198,7 @@ export function collectHotSeatRunMetrics(
   const userDraftedRoster = userRoster.filter((player) => draftedIds.has(player.playerId));
   const draftedYoungCore = youngPlayers.filter((player) => draftedIds.has(player.playerId));
   const trades = state.gmLedger.filter(
-    (entry): entry is HotSeatTradeLedgerEntry => entry.kind === 'trade',
+    (entry): entry is UniverseTradeLedgerEntry => entry.kind === 'trade',
   );
   return {
     seasonsAssessed,
@@ -229,7 +229,7 @@ export function collectHotSeatRunMetrics(
   };
 }
 
-export function userRosterOf(state: HotSeatState): HotSeatPlayer[] {
+export function userRosterOf(state: UniverseState): UniversePlayer[] {
   return state.players
     .filter((player) => player.teamId === state.userTeamId)
     .sort(
@@ -239,7 +239,7 @@ export function userRosterOf(state: HotSeatState): HotSeatPlayer[] {
     );
 }
 
-export function userPayrollDollars(state: HotSeatState): number {
+export function userPayrollDollars(state: UniverseState): number {
   return (
     userRosterOf(state).reduce((sum, player) => sum + player.contract.salaryDollars, 0) +
     deadMoneyDueThisSeason(state, state.userTeamId)
@@ -250,11 +250,11 @@ export function capTierFor(
   payrollDollars: number,
   seasonYear = 2026,
   baseSeasonYear = seasonYear,
-): HotSeatCapSummary['tier'] {
+): UniverseCapSummary['tier'] {
   return offseasonPayrollTierFor(payrollDollars, seasonYear, baseSeasonYear);
 }
 
-export function buildHotSeatCapSummary(state: HotSeatState): HotSeatCapSummary {
+export function buildUniverseCapSummary(state: UniverseState): UniverseCapSummary {
   const roster = userRosterOf(state);
   const deadMoneyDollars = deadMoneyDueThisSeason(state, state.userTeamId);
   const payrollDollars =
@@ -349,13 +349,13 @@ export function buildHotSeatCapSummary(state: HotSeatState): HotSeatCapSummary {
 }
 
 export interface TradeLedgerStats {
-  readonly best: HotSeatTradeLedgerEntry | null;
-  readonly worst: HotSeatTradeLedgerEntry | null;
+  readonly best: UniverseTradeLedgerEntry | null;
+  readonly worst: UniverseTradeLedgerEntry | null;
 }
 
-export function tradeLedgerStats(state: HotSeatState): TradeLedgerStats {
+export function tradeLedgerStats(state: UniverseState): TradeLedgerStats {
   const entries = state.gmLedger.filter(
-    (entry): entry is HotSeatTradeLedgerEntry => entry.kind === 'trade',
+    (entry): entry is UniverseTradeLedgerEntry => entry.kind === 'trade',
   );
   if (entries.length === 0) return { best: null, worst: null };
   const sorted = [...entries].sort(
@@ -371,13 +371,13 @@ export function tradeLedgerStats(state: HotSeatState): TradeLedgerStats {
 }
 
 export interface DraftLedgerStats {
-  readonly best: { readonly entry: HotSeatDraftLedgerEntry; readonly stealScore: number } | null;
-  readonly worst: { readonly entry: HotSeatDraftLedgerEntry; readonly bustScore: number } | null;
+  readonly best: { readonly entry: UniverseDraftLedgerEntry; readonly stealScore: number } | null;
+  readonly worst: { readonly entry: UniverseDraftLedgerEntry; readonly bustScore: number } | null;
 }
 
-export function draftLedgerStats(state: HotSeatState): DraftLedgerStats {
+export function draftLedgerStats(state: UniverseState): DraftLedgerStats {
   const entries = state.gmLedger.filter(
-    (entry): entry is HotSeatDraftLedgerEntry => entry.kind === 'draft-pick',
+    (entry): entry is UniverseDraftLedgerEntry => entry.kind === 'draft-pick',
   );
   if (entries.length === 0) return { best: null, worst: null };
   const scored = entries.map((entry) => ({
@@ -487,8 +487,8 @@ export interface HotSeatMandateEvaluation {
 }
 
 export function evaluateHotSeatMandate(
-  state: HotSeatState,
-  totals: HotSeatRunTotals,
+  state: UniverseState,
+  totals: UniverseRunTotals,
 ): HotSeatMandateEvaluation {
   const rule = getHotSeatScenarioRule(state.header.scenarioId);
   if (rule !== null) {
@@ -566,7 +566,7 @@ export function evaluateHotSeatMandate(
 }
 
 export function rosterBoundsFor(): { min: number; max: number } {
-  return { max: HOT_SEAT_MAX_ROSTER_SIZE, min: HOT_SEAT_MIN_ROSTER_SIZE };
+  return { max: UNIVERSE_MAX_ROSTER_SIZE, min: UNIVERSE_MIN_ROSTER_SIZE };
 }
 
 export function winPctOf(wins: number, losses: number): number {
@@ -574,6 +574,6 @@ export function winPctOf(wins: number, losses: number): number {
   return games === 0 ? 0 : wins / games;
 }
 
-export function scenarioRuleForState(state: HotSeatState): HotSeatScenarioRule | null {
+export function scenarioRuleForState(state: UniverseState): HotSeatScenarioRule | null {
   return getHotSeatScenarioRule(state.header.scenarioId);
 }

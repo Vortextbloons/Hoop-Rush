@@ -1,24 +1,24 @@
-export const HOT_SEAT_STATE_SCHEMA_VERSION = 1 as const;
-export const HOT_SEAT_DRAFT_CLASS_VERSION = 'hot-seat-draft-class-v2' as const;
-export const HOT_SEAT_TRADE_DEADLINE_SLOT = 52 as const;
+export const UNIVERSE_STATE_SCHEMA_VERSION = 1 as const;
+export const UNIVERSE_DRAFT_CLASS_VERSION = 'hot-seat-draft-class-v2' as const;
+export const UNIVERSE_TRADE_DEADLINE_SLOT = 52 as const;
 /** Standard (NBA) roster slots: every team carries 12-15 standard players. */
-export const HOT_SEAT_MIN_ROSTER_SIZE = 12 as const;
-export const HOT_SEAT_MAX_ROSTER_SIZE = 15 as const;
+export const UNIVERSE_MIN_ROSTER_SIZE = 12 as const;
+export const UNIVERSE_MAX_ROSTER_SIZE = 15 as const;
 /** Two-way slots sit outside the standard count; a team may hold at most two. */
-export const HOT_SEAT_TWO_WAY_MAX = 2 as const;
+export const UNIVERSE_TWO_WAY_MAX = 2 as const;
 /** Regular-season appearances a two-way player may make before rotation lockout. */
-export const HOT_SEAT_TWO_WAY_GAME_LIMIT = 50 as const;
+export const UNIVERSE_TWO_WAY_GAME_LIMIT = 50 as const;
 /** A 10-day contract runs for ten regular-season slots after signing. */
-export const HOT_SEAT_TEN_DAY_SLOTS = 10 as const;
+export const UNIVERSE_TEN_DAY_SLOTS = 10 as const;
 /** Consecutive 10-day stints one team may give a player in a season. */
-export const HOT_SEAT_TEN_DAY_MAX_CONSECUTIVE_STINTS = 2 as const;
+export const UNIVERSE_TEN_DAY_MAX_CONSECUTIVE_STINTS = 2 as const;
 /** Buyout discount a waived player accepts when the team negotiates a release. */
-export const HOT_SEAT_BUYOUT_DISCOUNT_RATE = 0.15 as const;
-export const HOT_SEAT_DRAFT_WORKOUT_LIMIT = 3 as const;
-export const HOT_SEAT_MAX_HISTORY_SEASONS = 60 as const;
+export const UNIVERSE_BUYOUT_DISCOUNT_RATE = 0.15 as const;
+export const UNIVERSE_DRAFT_WORKOUT_LIMIT = 3 as const;
+export const UNIVERSE_MAX_HISTORY_SEASONS = 60 as const;
 /** Undrafted prospects generated beyond the 60 draft slots (UDFA pool). */
-export const HOT_SEAT_UDFA_POOL_SIZE = 15 as const;
+export const UNIVERSE_UDFA_POOL_SIZE = 15 as const;
 /** Summer-league roster spots the user can fill from the class/UDFA pool. */
-export const HOT_SEAT_SUMMER_LEAGUE_INVITE_LIMIT = 10 as const;
+export const UNIVERSE_SUMMER_LEAGUE_INVITE_LIMIT = 10 as const;
 /** Maximum UDFAs the user may sign to guaranteed roster spots after the draft. */
-export const HOT_SEAT_UDFA_SIGN_LIMIT = 3 as const;
+export const UNIVERSE_UDFA_SIGN_LIMIT = 3 as const;

@@ -9,20 +9,20 @@ import {
 } from './offseason.ts';
 import { pickProtectionSchema } from './draft-lab.ts';
 import { prospectPortraitDescriptorSchema } from './prospect-portrait.ts';
-import { hotSeatInjurySeveritySchema } from './universe-health.ts';
-import { hotSeatIncomingTradeOfferSchema, hotSeatTradeRumorSchema } from './universe.ts';
+import { universeInjurySeveritySchema } from './universe-health.ts';
+import { universeIncomingTradeOfferSchema, universeTradeRumorSchema } from './universe.ts';
 import {
-  hotSeatCounterAskSchema,
+  universeCounterAskSchema,
   hotSeatFrozenFinancialsSchema,
   hotSeatFrozenOutcomeSchema,
   hotSeatFrozenRosterPlayerSchema,
   hotSeatGradeSchema,
   hotSeatMandateSchema,
-  hotSeatNegotiationStatusSchema,
-  hotSeatReportCardSchema,
-  hotSeatRequirementResultSchema,
-  hotSeatRoleExpectationSchema,
-  hotSeatRolePromiseSchema,
+  universeNegotiationStatusSchema,
+  universeReportCardSchema,
+  universeRequirementResultSchema,
+  universeRoleExpectationSchema,
+  universeRolePromiseSchema,
   hotSeatScenarioIdSchema,
   hotSeatSeatAssessmentSchema,
   hotSeatSeatStatusSchema,
@@ -31,7 +31,7 @@ import {
 const idString = z.string().min(1).max(96);
 const nonnegativeInt = z.number().int().nonnegative();
 
-export const hotSeatRotationPlayerSchema = z.object({
+export const universeRotationPlayerSchema = z.object({
   playerId: playerIdSchema,
   displayName: z.string().min(1).max(96),
   overall: z.number().int().min(0).max(100),
@@ -41,38 +41,38 @@ export const hotSeatRotationPlayerSchema = z.object({
   fatigue: z.number().min(0).max(100),
   developmentFocus: z.boolean(),
   resting: z.boolean().optional(),
-  injurySeverity: hotSeatInjurySeveritySchema.nullable().optional(),
+  injurySeverity: universeInjurySeveritySchema.nullable().optional(),
   returnGamesRemaining: nonnegativeInt.optional(),
   returnRust: z.number().min(0).max(100).optional(),
   minutesLimit: z.number().int().min(0).max(48).nullable().optional(),
-  /** Dealt deck portrait for generated players (see HotSeatPlayer.portrait). */
+  /** Dealt deck portrait for generated players (see UniversePlayer.portrait). */
   portrait: prospectPortraitDescriptorSchema.optional(),
 });
-export type HotSeatRotationPlayer = z.infer<typeof hotSeatRotationPlayerSchema>;
+export type UniverseRotationPlayer = z.infer<typeof universeRotationPlayerSchema>;
 
-export const hotSeatRotationProjectionSchema = z.object({
+export const universeRotationProjectionSchema = z.object({
   starters: z.array(playerIdSchema).max(5),
-  players: z.array(hotSeatRotationPlayerSchema),
+  players: z.array(universeRotationPlayerSchema),
   minuteTotal: nonnegativeInt,
   trainingIntensity: z.enum(['light', 'standard', 'heavy']),
   warnings: z.array(z.string().min(1).max(240)).max(8),
 });
-export type HotSeatRotationProjection = z.infer<typeof hotSeatRotationProjectionSchema>;
+export type UniverseRotationProjection = z.infer<typeof universeRotationProjectionSchema>;
 
-export const hotSeatTradeShopTargetSchema = z.discriminatedUnion('kind', [
+export const universeTradeShopTargetSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('player'), playerId: playerIdSchema }),
   z.object({ kind: z.literal('draft-asset'), assetId: z.string().min(1).max(80) }),
 ]);
-export type HotSeatTradeShopTarget = z.infer<typeof hotSeatTradeShopTargetSchema>;
+export type UniverseTradeShopTarget = z.infer<typeof universeTradeShopTargetSchema>;
 
-export const hotSeatTradeShopRequestSchema = z.object({
+export const universeTradeShopRequestSchema = z.object({
   teamId: franchiseIdSchema,
-  target: hotSeatTradeShopTargetSchema,
+  target: universeTradeShopTargetSchema,
   maxOffers: z.number().int().min(1).max(5).optional(),
 });
-export type HotSeatTradeShopRequest = z.infer<typeof hotSeatTradeShopRequestSchema>;
+export type UniverseTradeShopRequest = z.infer<typeof universeTradeShopRequestSchema>;
 
-export const hotSeatTradeCounterSchema = z.object({
+export const universeTradeCounterSchema = z.object({
   counterId: idString,
   kind: z.enum(['partner-package', 'add-sweetener', 'three-team-package']),
   partnerTeamId: franchiseIdSchema,
@@ -82,7 +82,7 @@ export const hotSeatTradeCounterSchema = z.object({
   partnerNetGain: z.number(),
   summary: z.string().min(1).max(320),
 });
-export type HotSeatTradeCounter = z.infer<typeof hotSeatTradeCounterSchema>;
+export type UniverseTradeCounter = z.infer<typeof universeTradeCounterSchema>;
 
 /**
  * Direction-aware market tags on the user's trade block. `untouchable` /
@@ -90,7 +90,7 @@ export type HotSeatTradeCounter = z.infer<typeof hotSeatTradeCounterSchema>;
  * `expiring`, `salary-match`, and `demand-watch` mark realistic movement;
  * `rival-interest` means a pending rival offer already targets the piece.
  */
-export const HOT_SEAT_TRADE_BLOCK_TAGS = [
+export const UNIVERSE_TRADE_BLOCK_TAGS = [
   'untouchable',
   'franchise-core',
   'available',
@@ -102,24 +102,24 @@ export const HOT_SEAT_TRADE_BLOCK_TAGS = [
   'demand-watch',
   'rival-interest',
 ] as const;
-export const hotSeatTradeBlockTagSchema = z.enum(HOT_SEAT_TRADE_BLOCK_TAGS);
-export type HotSeatTradeBlockTag = z.infer<typeof hotSeatTradeBlockTagSchema>;
+export const universeTradeBlockTagSchema = z.enum(UNIVERSE_TRADE_BLOCK_TAGS);
+export type UniverseTradeBlockTag = z.infer<typeof universeTradeBlockTagSchema>;
 
-export const HOT_SEAT_TRADE_DIRECTIONS = [
+export const UNIVERSE_TRADE_DIRECTIONS = [
   'contender',
   'playoff-chase',
   'treadmill',
   'rebuilder',
 ] as const;
-export const hotSeatTradeDirectionSchema = z.object({
-  direction: z.enum(HOT_SEAT_TRADE_DIRECTIONS),
+export const universeTradeDirectionSchema = z.object({
+  direction: z.enum(UNIVERSE_TRADE_DIRECTIONS),
   label: z.string().min(1).max(48),
   summary: z.string().min(1).max(320),
   winPct: z.number().min(0).max(1),
 });
-export type HotSeatTradeDirection = z.infer<typeof hotSeatTradeDirectionSchema>;
+export type UniverseTradeDirection = z.infer<typeof universeTradeDirectionSchema>;
 
-export const hotSeatTradeBlockPlayerSchema = z.object({
+export const universeTradeBlockPlayerSchema = z.object({
   playerId: playerIdSchema,
   displayName: z.string().min(1).max(96),
   age: z.number().int().min(18).max(45),
@@ -128,11 +128,11 @@ export const hotSeatTradeBlockPlayerSchema = z.object({
   yearsRemaining: z.number().int().min(1).max(5),
   tradeValue: z.number(),
   surplusDollars: z.number(),
-  tags: z.array(hotSeatTradeBlockTagSchema).max(4).default([]),
+  tags: z.array(universeTradeBlockTagSchema).max(4).default([]),
 });
-export type HotSeatTradeBlockPlayer = z.infer<typeof hotSeatTradeBlockPlayerSchema>;
+export type UniverseTradeBlockPlayer = z.infer<typeof universeTradeBlockPlayerSchema>;
 
-export const hotSeatTradeBlockAssetSchema = z.object({
+export const universeTradeBlockAssetSchema = z.object({
   assetId: z.string().min(1).max(80),
   kind: z.enum(['pick', 'swap']),
   round: z.union([z.literal(1), z.literal(2)]),
@@ -142,27 +142,27 @@ export const hotSeatTradeBlockAssetSchema = z.object({
   counterpartyTeamId: franchiseIdSchema.nullable(),
   label: z.string().min(1).max(120),
   tradeValue: z.number(),
-  tags: z.array(hotSeatTradeBlockTagSchema).max(4).default([]),
+  tags: z.array(universeTradeBlockTagSchema).max(4).default([]),
 });
-export type HotSeatTradeBlockAsset = z.infer<typeof hotSeatTradeBlockAssetSchema>;
+export type UniverseTradeBlockAsset = z.infer<typeof universeTradeBlockAssetSchema>;
 
-export const hotSeatTradeBlockSchema = z.object({
+export const universeTradeBlockSchema = z.object({
   userTeamId: franchiseIdSchema,
-  players: z.array(hotSeatTradeBlockPlayerSchema),
-  assets: z.array(hotSeatTradeBlockAssetSchema),
+  players: z.array(universeTradeBlockPlayerSchema),
+  assets: z.array(universeTradeBlockAssetSchema),
   incomingOffers: z.array(tradeOfferSchema).max(5),
-  direction: hotSeatTradeDirectionSchema.default({
+  direction: universeTradeDirectionSchema.default({
     direction: 'treadmill',
     label: 'Treadmill',
     summary: 'Balanced books with no clear timeline edge.',
     winPct: 0.5,
   }),
-  rumors: z.array(hotSeatTradeRumorSchema).max(8).default([]),
-  pendingOffers: z.array(hotSeatIncomingTradeOfferSchema).max(5).default([]),
+  rumors: z.array(universeTradeRumorSchema).max(8).default([]),
+  pendingOffers: z.array(universeIncomingTradeOfferSchema).max(5).default([]),
 });
-export type HotSeatTradeBlock = z.infer<typeof hotSeatTradeBlockSchema>;
+export type UniverseTradeBlock = z.infer<typeof universeTradeBlockSchema>;
 
-export const hotSeatLotteryRevealedPickSchema = z.object({
+export const universeLotteryRevealedPickSchema = z.object({
   finalPick: z.number().int().min(1).max(14),
   preLotterySlot: z.number().int().min(1).max(14),
   teamId: franchiseIdSchema,
@@ -172,14 +172,14 @@ export const hotSeatLotteryRevealedPickSchema = z.object({
   ownerTeamId: franchiseIdSchema,
   protectedRetained: z.boolean(),
 });
-export type HotSeatLotteryRevealedPick = z.infer<typeof hotSeatLotteryRevealedPickSchema>;
+export type UniverseLotteryRevealedPick = z.infer<typeof universeLotteryRevealedPickSchema>;
 
-export const hotSeatLotteryRevealViewSchema = z.object({
+export const universeLotteryRevealViewSchema = z.object({
   draftYear: z.number().int().min(1900).max(2100),
   revealCount: z.number().int().min(0).max(14),
   totalEntries: z.number().int().min(1).max(14),
   fullyRevealed: z.boolean(),
-  picks: z.array(hotSeatLotteryRevealedPickSchema).max(14),
+  picks: z.array(universeLotteryRevealedPickSchema).max(14),
   conveyances: z.array(
     z.object({
       pickId: z.string().min(1).max(64),
@@ -201,26 +201,26 @@ export const hotSeatLotteryRevealViewSchema = z.object({
     }),
   ),
 });
-export type HotSeatLotteryRevealView = z.infer<typeof hotSeatLotteryRevealViewSchema>;
+export type UniverseLotteryRevealView = z.infer<typeof universeLotteryRevealViewSchema>;
 
-export const hotSeatOfferViolationSchema = z.object({
+export const universeOfferViolationSchema = z.object({
   code: z.string().min(1).max(64),
   message: z.string().min(1).max(320),
 });
-export type HotSeatOfferViolation = z.infer<typeof hotSeatOfferViolationSchema>;
+export type UniverseOfferViolation = z.infer<typeof universeOfferViolationSchema>;
 
-export const hotSeatOfferInterestSchema = z.object({
+export const universeOfferInterestSchema = z.object({
   legal: z.boolean(),
-  violations: z.array(hotSeatOfferViolationSchema).max(8),
+  violations: z.array(universeOfferViolationSchema).max(8),
   interestScore: z.number(),
   interestLabel: z.enum(['cold', 'warm', 'strong', 'frontrunner']),
   summary: z.string().min(1).max(320),
   rivalTeamId: franchiseIdSchema.nullable(),
   rivalTeamName: z.string().min(1).max(96).nullable(),
 });
-export type HotSeatOfferInterest = z.infer<typeof hotSeatOfferInterestSchema>;
+export type UniverseOfferInterest = z.infer<typeof universeOfferInterestSchema>;
 
-export const hotSeatOffseasonExtensionCandidateSchema = z.object({
+export const universeOffseasonExtensionCandidateSchema = z.object({
   playerId: playerIdSchema,
   displayName: z.string().min(1).max(96),
   age: z.number().int().min(18).max(45),
@@ -235,11 +235,11 @@ export const hotSeatOffseasonExtensionCandidateSchema = z.object({
   accepted: z.boolean().nullable(),
   reason: z.string().min(1).max(320),
 });
-export type HotSeatOffseasonExtensionCandidate = z.infer<
-  typeof hotSeatOffseasonExtensionCandidateSchema
+export type UniverseOffseasonExtensionCandidate = z.infer<
+  typeof universeOffseasonExtensionCandidateSchema
 >;
 
-export const hotSeatOffseasonOfferSchema = z.object({
+export const universeOffseasonOfferSchema = z.object({
   contractType: z.enum([
     'cap-space',
     'bird-rights',
@@ -255,12 +255,12 @@ export const hotSeatOffseasonOfferSchema = z.object({
   raisePercent: z.number().min(0).max(8).optional(),
   noTradeClause: z.boolean().optional(),
 });
-export type HotSeatOffseasonOffer = z.infer<typeof hotSeatOffseasonOfferSchema>;
+export type UniverseOffseasonOffer = z.infer<typeof universeOffseasonOfferSchema>;
 
 const pitchScoreSchema = z.number().int().min(0).max(100);
 
 /** How the user's club pitches to one camp, dimension by dimension (0-100). */
-export const hotSeatPitchViewSchema = z.object({
+export const universePitchViewSchema = z.object({
   money: pitchScoreSchema,
   role: pitchScoreSchema,
   contender: pitchScoreSchema,
@@ -269,21 +269,21 @@ export const hotSeatPitchViewSchema = z.object({
   city: pitchScoreSchema,
   headline: z.string().min(1).max(320),
 });
-export type HotSeatPitchView = z.infer<typeof hotSeatPitchViewSchema>;
+export type UniversePitchView = z.infer<typeof universePitchViewSchema>;
 
-export const hotSeatNegotiationViewSchema = z.object({
-  status: hotSeatNegotiationStatusSchema,
+export const universeNegotiationViewSchema = z.object({
+  status: universeNegotiationStatusSchema,
   meetings: nonnegativeInt,
   revisedBids: nonnegativeInt,
   lastDay: nonnegativeInt,
-  role: hotSeatRoleExpectationSchema.optional(),
+  role: universeRoleExpectationSchema.optional(),
   minutes: z.number().int().min(0).max(48).optional(),
-  counterAsk: hotSeatCounterAskSchema.optional(),
+  counterAsk: universeCounterAskSchema.optional(),
   agentNote: z.string().min(1).max(320),
 });
-export type HotSeatNegotiationView = z.infer<typeof hotSeatNegotiationViewSchema>;
+export type UniverseNegotiationView = z.infer<typeof universeNegotiationViewSchema>;
 
-export const hotSeatRecentSigningViewSchema = z.object({
+export const universeRecentSigningViewSchema = z.object({
   playerId: playerIdSchema,
   displayName: z.string().min(1).max(96),
   overall: z.number().int().min(40).max(100),
@@ -298,9 +298,9 @@ export const hotSeatRecentSigningViewSchema = z.object({
   userTeam: z.boolean(),
   reason: z.string().min(1).max(320),
 });
-export type HotSeatRecentSigningView = z.infer<typeof hotSeatRecentSigningViewSchema>;
+export type UniverseRecentSigningView = z.infer<typeof universeRecentSigningViewSchema>;
 
-export const hotSeatOffseasonFreeAgentViewSchema = z.object({
+export const universeOffseasonFreeAgentViewSchema = z.object({
   playerId: playerIdSchema,
   displayName: z.string().min(1).max(96),
   age: z.number().int().min(18).max(45),
@@ -315,14 +315,14 @@ export const hotSeatOffseasonFreeAgentViewSchema = z.object({
   expectedSalaryDollars: nonnegativeInt,
   franchisePatience: z.number().int().min(0).max(100),
   signed: z.boolean(),
-  userOffer: hotSeatOffseasonOfferSchema.nullable(),
-  pitch: hotSeatPitchViewSchema.optional(),
-  negotiation: hotSeatNegotiationViewSchema.nullable().optional(),
-  rolePromise: hotSeatRolePromiseSchema.optional(),
+  userOffer: universeOffseasonOfferSchema.nullable(),
+  pitch: universePitchViewSchema.optional(),
+  negotiation: universeNegotiationViewSchema.nullable().optional(),
+  rolePromise: universeRolePromiseSchema.optional(),
 });
-export type HotSeatOffseasonFreeAgentView = z.infer<typeof hotSeatOffseasonFreeAgentViewSchema>;
+export type UniverseOffseasonFreeAgentView = z.infer<typeof universeOffseasonFreeAgentViewSchema>;
 
-export const hotSeatOffseasonBoardSchema = z.object({
+export const universeOffseasonBoardSchema = z.object({
   stage: z.enum(['options-and-extensions', 'free-agency', 'completed']),
   currentWave: z.enum(['wave-1-star', 'wave-2-starter', 'wave-3-roster-fill']).nullable(),
   wavesCompleted: nonnegativeInt,
@@ -338,16 +338,16 @@ export const hotSeatOffseasonBoardSchema = z.object({
       recommendation: z.string().min(1).max(320),
     }),
   ),
-  extensionCandidates: z.array(hotSeatOffseasonExtensionCandidateSchema),
-  freeAgents: z.array(hotSeatOffseasonFreeAgentViewSchema),
+  extensionCandidates: z.array(universeOffseasonExtensionCandidateSchema),
+  freeAgents: z.array(universeOffseasonFreeAgentViewSchema),
   freeAgencyDay: nonnegativeInt.optional(),
   waveProcessedCount: nonnegativeInt.optional(),
   waveCandidateCount: nonnegativeInt.optional(),
-  recentSignings: z.array(hotSeatRecentSigningViewSchema).optional(),
+  recentSignings: z.array(universeRecentSigningViewSchema).optional(),
 });
-export type HotSeatOffseasonBoard = z.infer<typeof hotSeatOffseasonBoardSchema>;
+export type UniverseOffseasonBoard = z.infer<typeof universeOffseasonBoardSchema>;
 
-export const hotSeatPatienceAlertSchema = z.object({
+export const universePatienceAlertSchema = z.object({
   playerId: playerIdSchema,
   playerName: z.string().min(1).max(96),
   teamId: franchiseIdSchema,
@@ -357,9 +357,9 @@ export const hotSeatPatienceAlertSchema = z.object({
   patience: z.number().int().min(0).max(100),
   band: starPatienceBandSchema,
 });
-export type HotSeatPatienceAlert = z.infer<typeof hotSeatPatienceAlertSchema>;
+export type UniversePatienceAlert = z.infer<typeof universePatienceAlertSchema>;
 
-export const hotSeatPatiencePlayerSchema = z.object({
+export const universePatiencePlayerSchema = z.object({
   playerId: playerIdSchema,
   displayName: z.string().min(1).max(96),
   teamId: franchiseIdSchema,
@@ -372,13 +372,13 @@ export const hotSeatPatiencePlayerSchema = z.object({
   extensionRefused: z.boolean(),
   summary: z.string().min(1).max(320),
 });
-export type HotSeatPatiencePlayer = z.infer<typeof hotSeatPatiencePlayerSchema>;
+export type UniversePatiencePlayer = z.infer<typeof universePatiencePlayerSchema>;
 
-export const hotSeatPatienceBoardSchema = z.object({
-  players: z.array(hotSeatPatiencePlayerSchema),
-  alerts: z.array(hotSeatPatienceAlertSchema),
+export const universePatienceBoardSchema = z.object({
+  players: z.array(universePatiencePlayerSchema),
+  alerts: z.array(universePatienceAlertSchema),
 });
-export type HotSeatPatienceBoard = z.infer<typeof hotSeatPatienceBoardSchema>;
+export type UniversePatienceBoard = z.infer<typeof universePatienceBoardSchema>;
 
 export const hotSeatSeatOutlookSchema = z.object({
   scenarioId: hotSeatScenarioIdSchema.nullable(),
@@ -390,14 +390,14 @@ export const hotSeatSeatOutlookSchema = z.object({
   expectationDetail: z.string().min(1).max(320),
   onTrack: z.boolean(),
   headline: z.string().min(1).max(160),
-  requirements: z.array(hotSeatRequirementResultSchema).min(1).max(8),
+  requirements: z.array(universeRequirementResultSchema).min(1).max(8),
 });
 export type HotSeatSeatOutlook = z.infer<typeof hotSeatSeatOutlookSchema>;
 
 export const hotSeatOutcomeViewSchema = z.object({
   frozen: z.boolean(),
   graded: z.boolean(),
-  reportCard: hotSeatReportCardSchema,
+  reportCard: universeReportCardSchema,
   frozenOutcome: hotSeatFrozenOutcomeSchema.nullable(),
   finalAssessment: hotSeatSeatAssessmentSchema.nullable(),
   assessments: z.array(hotSeatSeatAssessmentSchema),
@@ -409,7 +409,7 @@ export const hotSeatOutcomeViewSchema = z.object({
 });
 export type HotSeatOutcomeView = z.infer<typeof hotSeatOutcomeViewSchema>;
 
-export const hotSeatContractSummarySchema = z.object({
+export const universeContractSummarySchema = z.object({
   playerId: playerIdSchema,
   displayName: z.string().min(1).max(96),
   salaryDollars: nonnegativeInt,
@@ -435,13 +435,13 @@ export const hotSeatContractSummarySchema = z.object({
   yearsOfService: z.number().int().min(0).max(30).optional(),
   maxSalaryDollars: nonnegativeInt.optional(),
 });
-export type HotSeatContractSummary = z.infer<typeof hotSeatContractSummarySchema>;
+export type UniverseContractSummary = z.infer<typeof universeContractSummarySchema>;
 
-export const hotSeatCapSummarySchema = z.object({
+export const universeCapSummarySchema = z.object({
   payrollDollars: nonnegativeInt,
   capSpaceDollars: nonnegativeInt,
   tier: z.enum(['under-cap', 'over-cap-below-first-apron', 'between-aprons', 'above-second-apron']),
-  contracts: z.array(hotSeatContractSummarySchema),
+  contracts: z.array(universeContractSummarySchema),
   expiringPlayerIds: z.array(playerIdSchema),
   youngCorePlayerIds: z.array(playerIdSchema),
   /** Waive/buyout dead money due this season, already inside `payrollDollars`. */
@@ -457,7 +457,7 @@ export const hotSeatCapSummarySchema = z.object({
   apronPickPenaltyYear: z.number().int().min(1900).max(2100).nullable().optional(),
   apronPenaltyNote: z.string().min(1).max(320).optional(),
 });
-export type HotSeatCapSummary = z.infer<typeof hotSeatCapSummarySchema>;
+export type UniverseCapSummary = z.infer<typeof universeCapSummarySchema>;
 
 export const hotSeatGradeOptionSchema = z.object({
   grade: hotSeatGradeSchema,
@@ -465,8 +465,8 @@ export const hotSeatGradeOptionSchema = z.object({
 });
 export type HotSeatGradeOption = z.infer<typeof hotSeatGradeOptionSchema>;
 
-export const hotSeatOffseasonOfferResultSchema = z.object({
-  board: hotSeatOffseasonBoardSchema,
-  interest: hotSeatOfferInterestSchema,
+export const universeOffseasonOfferResultSchema = z.object({
+  board: universeOffseasonBoardSchema,
+  interest: universeOfferInterestSchema,
 });
-export type HotSeatOffseasonOfferResult = z.infer<typeof hotSeatOffseasonOfferResultSchema>;
+export type UniverseOffseasonOfferResult = z.infer<typeof universeOffseasonOfferResultSchema>;

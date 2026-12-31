@@ -1,13 +1,13 @@
-import type { HotSeatState, HotSeatStretchBadge } from '@hoop-rush/data-contracts';
+import type { UniverseState, UniverseStretchBadge } from '@hoop-rush/data-contracts';
 
-export interface HotSeatBadgeInput {
+export interface UniverseBadgeInput {
   readonly id: string;
   readonly label: string;
   readonly detail: string;
-  readonly earnedSeasonKey?: HotSeatState['seasonKey'];
+  readonly earnedSeasonKey?: UniverseState['seasonKey'];
 }
 
-export function awardHotSeatBadge(state: HotSeatState, input: HotSeatBadgeInput): boolean {
+export function awardUniverseBadge(state: UniverseState, input: UniverseBadgeInput): boolean {
   const earnedSeasonKey = input.earnedSeasonKey ?? state.seasonKey;
   const existing = state.header.stretchBadges.some(
     (badge) => badge.id === input.id && badge.earnedSeasonKey === earnedSeasonKey,
@@ -23,7 +23,7 @@ export function awardHotSeatBadge(state: HotSeatState, input: HotSeatBadgeInput)
     }
     return false;
   }
-  const badge: HotSeatStretchBadge = {
+  const badge: UniverseStretchBadge = {
     id: input.id.slice(0, 64),
     label: input.label.slice(0, 48),
     detail: input.detail.slice(0, 160),
@@ -34,7 +34,7 @@ export function awardHotSeatBadge(state: HotSeatState, input: HotSeatBadgeInput)
   return true;
 }
 
-export function currentStretchBadges(state: HotSeatState): HotSeatStretchBadge[] {
+export function currentStretchBadges(state: UniverseState): UniverseStretchBadge[] {
   if (state.header.stretchBadges.length > 0) return [...state.header.stretchBadges];
   return state.header.stretchBadge === null ? [] : [state.header.stretchBadge];
 }

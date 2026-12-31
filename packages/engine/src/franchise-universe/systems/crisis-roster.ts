@@ -1,22 +1,22 @@
 import type {
   FranchiseCrisisLevel,
   FranchiseId,
-  HotSeatCrisisSnapshot,
-  HotSeatPlayer,
-  HotSeatState,
+  UniverseCrisisSnapshot,
+  UniversePlayer,
+  UniverseState,
   PlayerId,
   Seed,
 } from '@hoop-rush/data-contracts';
 import { offseasonCapRulesFor } from '../../offseason/index.ts';
-import { createHotSeatReplacementPlayer } from '../replacement-player.ts';
+import { createUniverseReplacementPlayer } from '../replacement-player.ts';
 import {
-  hotSeatVeteranMinimumDollarsForState,
+  universeVeteranMinimumDollarsForState,
   rosterCountsForTeam,
   signFreeAgentToTeam,
 } from '../roster.ts';
 import {
-  emptyHotSeatPlayerHealth,
-  normalizeHotSeatPlayerHealth,
+  emptyUniversePlayerHealth,
+  normalizeUniversePlayerHealth,
 } from '../health.ts';
 import { minutesBaselineOf } from '../../league/rotation.ts';
 import type { FranchiseEventSink } from './events.ts';
@@ -47,7 +47,7 @@ export function crisisRoleNeedLabel(need: CrisisRoleNeed): string {
   }
 }
 
-export function crisisRoleScore(player: HotSeatPlayer, need: CrisisRoleNeed): number {
+export function crisisRoleScore(player: UniversePlayer, need: CrisisRoleNeed): number {
   const r = player.detailedRatings;
   const primary = player.positions.primary;
   const big = primary === 'C' || primary === 'PF';
@@ -102,7 +102,7 @@ export function crisisRoleScore(player: HotSeatPlayer, need: CrisisRoleNeed): nu
   }
 }
 
-export function crisisNeedForInjuredPlayer(player: HotSeatPlayer): CrisisRoleNeed {
+export function crisisNeedForInjuredPlayer(player: UniversePlayer): CrisisRoleNeed {
   const r = player.detailedRatings;
   const primary = player.positions.primary;
   const big = primary === 'C' || primary === 'PF';
@@ -119,13 +119,13 @@ export interface TeamCrisisEvaluation {
   readonly rotationInjured: number;
   readonly availableHealthy: number;
   readonly rosterSize: number;
-  readonly starInjured: HotSeatPlayer | null;
+  readonly starInjured: UniversePlayer | null;
   readonly disabledPlayer: {
-    readonly player: HotSeatPlayer;
+    readonly player: UniversePlayer;
     readonly injuryLabel: string;
     readonly gamesOut: number;
   } | null;
-  readonly injuredPlayers: readonly HotSeatPlayer[];
+  readonly injuredPlayers: readonly UniversePlayer[];
 }
 
 export interface TeamCrisisState {
@@ -179,7 +179,7 @@ export function crisisLevelLabel(level: FranchiseCrisisLevel): string {
   }
 }
 
-export function evaluateTeamCrisis(state: HotSeatState, teamId: string): TeamCrisisEvaluation {
+export function evaluateTeamCrisis(state: UniverseState, teamId: string): TeamCrisisEvaluation {
   const roster = teamRoster(state, teamId);
   const health = state.season.health[teamId]?.players ?? {};
   const rotation = [...roster]
@@ -260,7 +260,7 @@ export function evaluateTeamCrisis(state: HotSeatState, teamId: string): TeamCri
 }
 
 export function createCrisisRosterState(input: {
-  readonly state: HotSeatState;
+  readonly state: UniverseState;
   readonly runSeed: Seed;
 }): CrisisRosterState {
   const teams = new Map<string, TeamCrisisState>();
@@ -300,10 +300,10 @@ export function createCrisisRosterState(input: {
 }
 
 function generatedCandidate(input: {
-  readonly state: HotSeatState;
+  readonly state: UniverseState;
   readonly crisisState: CrisisRosterState;
   readonly teamId: string;
-}): HotSeatPlayer {
+}): UniversePlayer {
   const existingIds = new Set([
     ...input.state.players.map((player) => player.playerId as string),
     ...input.state.freeAgentPlayers.map((player) => player.playerId as string),
@@ -315,7 +315,7 @@ function generatedCandidate(input: {
     const playerId =
       `hs-crisis-${String(input.state.seasonYear)}-${input.teamId}-${String(index)}` as PlayerId;
     if (existingIds.has(playerId)) continue;
-    const generated = createHotSeatReplacementPlayer({
+    const generated = createUniverseReplacementPlayer({
       runSeed: input.state.runSeed,
       seasonYear: input.state.seasonYear,
       seasonKey: input.state.seasonKey,
@@ -332,7 +332,7 @@ function generatedCandidate(input: {
   throw new Error(`hot seat crisis: could not generate emergency player for ${input.teamId}`);
 }
 
-function ensureInPool(state: HotSeatState, player: HotSeatPlayer): void {
+function ensureInPool(state: UniverseState, player: UniversePlayer): void {
   if (state.freeAgentPlayers.some((entry) => entry.playerId === player.playerId)) return;
   state.freeAgentPlayers.push(player);
   state.freeAgentPlayers.sort(
@@ -345,18 +345,18 @@ function ensureInPool(state: HotSeatState, player: HotSeatPlayer): void {
 }
 
 function chooseEmergencyCandidate(input: {
-  readonly state: HotSeatState;
+  readonly state: UniverseState;
   readonly crisisState: CrisisRosterState;
   readonly teamId: string;
   readonly need: CrisisRoleNeed;
-}): HotSeatPlayer {
+}): UniversePlayer {
   const pool = [...input.state.freeAgentPlayers].sort(
     (left, right) =>
       crisisRoleScore(right, input.need) - crisisRoleScore(left, input.need) ||
       compareIds(left.playerId, right.playerId),
   );
   const bestPool = pool[0];
-  let best: HotSeatPlayer | null = bestPool ?? null;
+  let best: UniversePlayer | null = bestPool ?? null;
   let bestScore = bestPool === undefined ? -Infinity : crisisRoleScore(bestPool, input.need);
   if (best !== null && bestScore >= 52) return best;
   for (let attempt = 0; attempt < 8; attempt += 1) {
@@ -381,24 +381,24 @@ function chooseEmergencyCandidate(input: {
 }
 
 function directHardshipSigning(input: {
-  readonly state: HotSeatState;
+  readonly state: UniverseState;
   readonly teamId: string;
-  readonly candidate: HotSeatPlayer;
+  readonly candidate: UniversePlayer;
 }): void {
   const { state, teamId } = input;
   const player = input.candidate;
   state.freeAgentPlayers = state.freeAgentPlayers.filter(
     (entry) => entry.playerId !== player.playerId,
   );
-  const signed: HotSeatPlayer = {
+  const signed: UniversePlayer = {
     ...player,
-    teamId: teamId as HotSeatPlayer['teamId'],
+    teamId: teamId as UniversePlayer['teamId'],
     rosterSlot: 'standard',
     tenDayExpiresAtSlot: null,
     consecutiveTenDayStints: 0,
     tenDayTeamId: null,
     contract: {
-      salaryDollars: hotSeatVeteranMinimumDollarsForState(state),
+      salaryDollars: universeVeteranMinimumDollarsForState(state),
       yearsRemaining: 1,
       optionType: 'none',
       rookieScale: false,
@@ -415,8 +415,8 @@ function directHardshipSigning(input: {
     state.season.health[teamId] = teamHealth;
   }
   if (teamHealth.players[player.playerId] === undefined) {
-    teamHealth.players[player.playerId] = normalizeHotSeatPlayerHealth(
-      emptyHotSeatPlayerHealth(player.playerId as HotSeatPlayer['playerId']),
+    teamHealth.players[player.playerId] = normalizeUniversePlayerHealth(
+      emptyUniversePlayerHealth(player.playerId as UniversePlayer['playerId']),
     );
   }
 }
@@ -433,7 +433,7 @@ function resetSeasonIfNeeded(teamState: TeamCrisisState, seasonYear: number): vo
 }
 
 export function runCrisisManagement(input: {
-  readonly state: HotSeatState;
+  readonly state: UniverseState;
   readonly crisisState: CrisisRosterState;
   readonly slot: number;
   readonly phase: 'regular' | 'playoff';
@@ -635,7 +635,7 @@ export function runCrisisManagement(input: {
       for (const player of healthyPlayers) {
         const entry = health[player.playerId];
         if (entry === undefined) continue;
-        normalizeHotSeatPlayerHealth(entry);
+        normalizeUniversePlayerHealth(entry);
         if ((entry.returnGamesRemaining ?? 0) > 0) continue;
         const recentLoadSeconds = (entry.recentLoads ?? [])
           .slice(-4)
@@ -684,7 +684,7 @@ export function runCrisisManagement(input: {
 }
 
 export function crisisSummary(input: {
-  readonly state: HotSeatState;
+  readonly state: UniverseState;
   readonly crisisState: CrisisRosterState;
 }): {
   teams: number;
@@ -737,19 +737,19 @@ export function crisisSummary(input: {
   };
 }
 
-export function serializeCrisisRosterState(state: CrisisRosterState): HotSeatCrisisSnapshot {
+export function serializeCrisisRosterState(state: CrisisRosterState): UniverseCrisisSnapshot {
   return {
     version: 1,
     teams: [...state.teams.values()]
       .sort((left, right) => compareIds(left.teamId, right.teamId))
       .map((team) => ({
-        teamId: team.teamId as HotSeatCrisisSnapshot['teams'][number]['teamId'],
+        teamId: team.teamId as UniverseCrisisSnapshot['teams'][number]['teamId'],
         level: team.level,
         sinceSlot: team.sinceSlot,
         crisisGames: team.crisisGames,
         hardshipSignings: team.hardshipSignings,
         disabledExceptionPlayerId:
-          team.disabledExceptionPlayerId as HotSeatCrisisSnapshot['teams'][number]['disabledExceptionPlayerId'],
+          team.disabledExceptionPlayerId as UniverseCrisisSnapshot['teams'][number]['disabledExceptionPlayerId'],
         disabledExceptionAllowanceDollars: team.disabledExceptionAllowanceDollars,
         disabledExceptionSeasonYear: team.disabledExceptionSeasonYear,
         disabledExceptionUsed: team.disabledExceptionUsed,
@@ -762,15 +762,15 @@ export function serializeCrisisRosterState(state: CrisisRosterState): HotSeatCri
     injuryOwnerByPlayer: [...state.injuryOwnerByPlayer.entries()]
       .sort(([left], [right]) => compareIds(left, right))
       .map(([playerId, teamId]) => [
-        playerId as HotSeatCrisisSnapshot['injuryOwnerByPlayer'][number][0],
-        teamId as HotSeatCrisisSnapshot['injuryOwnerByPlayer'][number][1],
+        playerId as UniverseCrisisSnapshot['injuryOwnerByPlayer'][number][0],
+        teamId as UniverseCrisisSnapshot['injuryOwnerByPlayer'][number][1],
       ]),
     disabledExceptionByPlayer: [...state.disabledExceptionByPlayer.entries()]
       .sort(([left], [right]) => compareIds(left, right))
       .slice(-250)
       .map(([key, teamId]) => [
         key,
-        teamId as HotSeatCrisisSnapshot['disabledExceptionByPlayer'][number][1],
+        teamId as UniverseCrisisSnapshot['disabledExceptionByPlayer'][number][1],
       ]),
     candidatesGenerated: state.candidatesGenerated,
     totalHardshipSignings: state.totalHardshipSignings,
@@ -781,7 +781,7 @@ export function serializeCrisisRosterState(state: CrisisRosterState): HotSeatCri
 }
 
 export function hydrateCrisisRosterState(
-  snapshot: HotSeatCrisisSnapshot,
+  snapshot: UniverseCrisisSnapshot,
   runSeed: Seed,
 ): CrisisRosterState {
   const teams = new Map<string, TeamCrisisState>();

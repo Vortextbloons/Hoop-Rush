@@ -1,15 +1,15 @@
 import type {
   FranchiseId,
-  HotSeatGameBoxScoreLine,
-  HotSeatGameSummary,
-  HotSeatPlayerGameRecordCategory,
-  HotSeatSeasonGameRecord,
-  HotSeatSeasonPlayerGameRecord,
-  HotSeatSeasonRecordBook,
-  HotSeatState,
+  UniverseGameBoxScoreLine,
+  UniverseGameSummary,
+  UniversePlayerGameRecordCategory,
+  UniverseSeasonGameRecord,
+  UniverseSeasonPlayerGameRecord,
+  UniverseSeasonRecordBook,
+  UniverseState,
 } from '@hoop-rush/data-contracts';
 
-const PLAYER_GAME_RECORD_CATEGORIES: readonly HotSeatPlayerGameRecordCategory[] = [
+const PLAYER_GAME_RECORD_CATEGORIES: readonly UniversePlayerGameRecordCategory[] = [
   'points',
   'rebounds',
   'assists',
@@ -19,7 +19,7 @@ const PLAYER_GAME_RECORD_CATEGORIES: readonly HotSeatPlayerGameRecordCategory[] 
 ];
 
 interface UserGameFacts {
-  readonly game: HotSeatGameSummary;
+  readonly game: UniverseGameSummary;
   readonly isHome: boolean;
   readonly userPoints: number;
   readonly opponentPoints: number;
@@ -28,7 +28,7 @@ interface UserGameFacts {
   readonly opponentAbbreviation: string;
 }
 
-function userGamesOf(state: HotSeatState): UserGameFacts[] {
+function userGamesOf(state: UniverseState): UserGameFacts[] {
   const teamById = new Map(state.teams.map((team) => [team.teamId, team]));
   return state.season.games
     .filter((game) => game.homeTeamId === state.userTeamId || game.awayTeamId === state.userTeamId)
@@ -56,7 +56,7 @@ function userGamesOf(state: HotSeatState): UserGameFacts[] {
     });
 }
 
-function gameRecord(facts: UserGameFacts, value: number): HotSeatSeasonGameRecord {
+function gameRecord(facts: UserGameFacts, value: number): UniverseSeasonGameRecord {
   return {
     value,
     gameId: facts.game.gameId,
@@ -73,8 +73,8 @@ function gameRecord(facts: UserGameFacts, value: number): HotSeatSeasonGameRecor
 }
 
 function lineValue(
-  line: HotSeatGameBoxScoreLine,
-  category: HotSeatPlayerGameRecordCategory,
+  line: UniverseGameBoxScoreLine,
+  category: UniversePlayerGameRecordCategory,
 ): number {
   switch (category) {
     case 'points':
@@ -94,9 +94,9 @@ function lineValue(
 
 function playerGameRecord(
   facts: UserGameFacts,
-  line: HotSeatGameBoxScoreLine,
-  category: HotSeatPlayerGameRecordCategory,
-): HotSeatSeasonPlayerGameRecord {
+  line: UniverseGameBoxScoreLine,
+  category: UniversePlayerGameRecordCategory,
+): UniverseSeasonPlayerGameRecord {
   return {
     category,
     value: lineValue(line, category),
@@ -112,15 +112,15 @@ function playerGameRecord(
   };
 }
 
-export function buildHotSeatSeasonRecordBook(state: HotSeatState): HotSeatSeasonRecordBook {
+export function buildUniverseSeasonRecordBook(state: UniverseState): UniverseSeasonRecordBook {
   const games = userGamesOf(state);
-  let biggestComeback: HotSeatSeasonGameRecord | null = null;
-  let largestBlowout: HotSeatSeasonGameRecord | null = null;
-  let mostPoints: HotSeatSeasonGameRecord | null = null;
-  let fewestPointsAllowed: HotSeatSeasonGameRecord | null = null;
-  let highestScoringGame: HotSeatSeasonGameRecord | null = null;
-  let longestWinStreak: HotSeatSeasonRecordBook['longestWinStreak'] = null;
-  let longestLossStreak: HotSeatSeasonRecordBook['longestLossStreak'] = null;
+  let biggestComeback: UniverseSeasonGameRecord | null = null;
+  let largestBlowout: UniverseSeasonGameRecord | null = null;
+  let mostPoints: UniverseSeasonGameRecord | null = null;
+  let fewestPointsAllowed: UniverseSeasonGameRecord | null = null;
+  let highestScoringGame: UniverseSeasonGameRecord | null = null;
+  let longestWinStreak: UniverseSeasonRecordBook['longestWinStreak'] = null;
+  let longestLossStreak: UniverseSeasonRecordBook['longestLossStreak'] = null;
 
   let currentKind: 'win' | 'loss' | null = null;
   let currentStreak = 0;
@@ -128,12 +128,12 @@ export function buildHotSeatSeasonRecordBook(state: HotSeatState): HotSeatSeason
   let bestLossStreak = 0;
 
   const bestPlayerByCategory = new Map<
-    HotSeatPlayerGameRecordCategory,
-    HotSeatSeasonPlayerGameRecord
+    UniversePlayerGameRecordCategory,
+    UniverseSeasonPlayerGameRecord
   >();
   const bestLeaguePlayerByCategory = new Map<
-    HotSeatPlayerGameRecordCategory,
-    HotSeatSeasonPlayerGameRecord
+    UniversePlayerGameRecordCategory,
+    UniverseSeasonPlayerGameRecord
   >();
 
   for (const facts of games) {

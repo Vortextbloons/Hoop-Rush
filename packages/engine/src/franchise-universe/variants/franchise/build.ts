@@ -1,20 +1,20 @@
 import {
-  myNbaSetupSchema,
-  type HotSeatState,
-  type MyNbaFranchiseSetup,
+  universeSetupSchema,
+  type UniverseState,
+  type UniverseFranchiseSetup,
   type Seed,
 } from '@hoop-rush/data-contracts';
 import { compareIds } from '../../util.ts';
 import { historicalSeasonKeys, historicalSeasonOf } from '../../variants/hot-seat/scenarios/catalog.ts';
 import type {
-  HotSeatHistoricalCatalog,
-  HotSeatHistoricalTeam,
+  UniverseHistoricalCatalog,
+  UniverseHistoricalTeam,
 } from '../../variants/hot-seat/scenarios/types.ts';
 import { buildHistoricalSeasonPlayers } from '../../variants/hot-seat/scenarios/players.ts';
 import {
-  createHotSeatState,
-  hotSeatHealthSettingsForSetup,
-  type HotSeatInitialTeam,
+  createUniverseBaseState,
+  universeHealthSettingsForSetup,
+  type UniverseInitialTeam,
 } from '../../state.ts';
 
 /**
@@ -24,8 +24,8 @@ import {
 export const FRANCHISE_CLOCK_YEARS = 4 as const;
 
 export interface BuildFranchiseStateInput {
-  readonly setup: MyNbaFranchiseSetup;
-  readonly catalog: HotSeatHistoricalCatalog;
+  readonly setup: UniverseFranchiseSetup;
+  readonly catalog: UniverseHistoricalCatalog;
   readonly runId: string;
   readonly runSeed: Seed;
   readonly nowIso: string;
@@ -36,26 +36,26 @@ export interface BuildFranchiseStateInput {
  * any team in it. Real rosters and era-scaled contracts come from the shared
  * historical builder with no scenario moves, obligations or mandate clock.
  */
-export function buildFranchiseState(input: BuildFranchiseStateInput): HotSeatState {
-  const setup = myNbaSetupSchema.parse(input.setup);
+export function buildFranchiseState(input: BuildFranchiseStateInput): UniverseState {
+  const setup = universeSetupSchema.parse(input.setup);
   if (setup.kind !== 'franchise') {
-    throw new Error(`mynba franchise: expected a franchise setup (got ${setup.kind})`);
+    throw new Error(`universe franchise: expected a franchise setup (got ${setup.kind})`);
   }
   const season = historicalSeasonOf(input.catalog, setup.seasonKey);
   if (season === undefined) {
     throw new Error(
-      `mynba franchise: historical catalog has no ${setup.seasonKey} season (available: ${historicalSeasonKeys(input.catalog).join(', ') || 'none'})`,
+      `universe franchise: historical catalog has no ${setup.seasonKey} season (available: ${historicalSeasonKeys(input.catalog).join(', ') || 'none'})`,
     );
   }
   if (season.teams.length < 2) {
-    throw new Error(`mynba franchise: season ${setup.seasonKey} needs at least 2 teams`);
+    throw new Error(`universe franchise: season ${setup.seasonKey} needs at least 2 teams`);
   }
   if (!season.teams.some((team) => team.teamId === setup.userTeamId)) {
     throw new Error(
-      `mynba franchise: user team ${setup.userTeamId} missing from ${setup.seasonKey}`,
+      `universe franchise: user team ${setup.userTeamId} missing from ${setup.seasonKey}`,
     );
   }
-  const teams: HotSeatInitialTeam[] = season.teams.map((team) => ({
+  const teams: UniverseInitialTeam[] = season.teams.map((team) => ({
     teamId: team.teamId,
     displayName: team.displayName,
     abbreviation: team.abbreviation,
@@ -66,7 +66,7 @@ export function buildFranchiseState(input: BuildFranchiseStateInput): HotSeatSta
     runSeed: input.runSeed,
     label: `franchise ${setup.seasonKey}`,
   });
-  return createHotSeatState({
+  return createUniverseBaseState({
     runId: input.runId,
     runSeed: input.runSeed,
     nowIso: input.nowIso,
@@ -76,11 +76,11 @@ export function buildFranchiseState(input: BuildFranchiseStateInput): HotSeatSta
     variant: 'franchise',
     teams,
     players,
-    healthSettings: hotSeatHealthSettingsForSetup(setup.injuryFrequency),
+    healthSettings: universeHealthSettingsForSetup(setup.injuryFrequency),
   });
 }
 
-export interface MyNbaStartingTeamSummary {
+export interface UniverseStartingTeamSummary {
   readonly teamId: string;
   readonly name: string;
   /** Highest-overall catalog player on the roster (the face of the pick). */
@@ -90,9 +90,9 @@ export interface MyNbaStartingTeamSummary {
   readonly coreOverall: number | null;
 }
 
-export interface MyNbaStartingSeasonSummary {
+export interface UniverseStartingSeasonSummary {
   readonly seasonKey: string;
-  readonly teams: readonly MyNbaStartingTeamSummary[];
+  readonly teams: readonly UniverseStartingTeamSummary[];
 }
 
 /**
@@ -100,7 +100,7 @@ export interface MyNbaStartingSeasonSummary {
  * informed decision (who leads this team, how strong is the core) instead of
  * a logo-only guess. Pure function of the catalog roster.
  */
-export function startingTeamPreviewOf(team: HotSeatHistoricalTeam): {
+export function startingTeamPreviewOf(team: UniverseHistoricalTeam): {
   readonly starPlayerName: string | null;
   readonly topOverall: number | null;
   readonly coreOverall: number | null;
@@ -123,9 +123,9 @@ export function startingTeamPreviewOf(team: HotSeatHistoricalTeam): {
 }
 
 /** Season/team rows for the MyNBA setup picker, straight from the catalog. */
-export function listMyNbaStartingSeasons(
-  catalog: HotSeatHistoricalCatalog,
-): MyNbaStartingSeasonSummary[] {
+export function listUniverseStartingSeasons(
+  catalog: UniverseHistoricalCatalog,
+): UniverseStartingSeasonSummary[] {
   return [...catalog.seasons]
     .sort(
       (left, right) =>

@@ -1,11 +1,11 @@
 import { z } from 'zod';
 import { franchiseTimelineSchema } from './universe-systems.ts';
-import { hotSeatTrainingFocusSchema, hotSeatTrainingIntensitySchema } from './universe-coaching.ts';
+import { universeTrainingFocusSchema, universeTrainingIntensitySchema } from './universe-coaching.ts';
 import { tradeGmPersonalitySchema } from './trade.ts';
 
 /**
  * Serialized memory for the in-game living franchise AI. Persisted on
- * `HotSeatState.livingAi` for standard Hot Seat, Franchise, and Fantasy
+ * `UniverseState.livingAi` for standard Hot Seat, Franchise, and Fantasy
  * Draft runs; one-season Historical challenges omit it. Every field is
  * plain JSON so saves, workers, and reloads reconstruct the same runtime.
  */
@@ -20,14 +20,14 @@ const focusMetricRecordSchema = z.object({
   iq: z.number(),
 });
 
-export const hotSeatLivingAiPlanSchema = z.object({
+export const universeLivingAiPlanSchema = z.object({
   teamId: snapshotIdSchema,
   timeline: franchiseTimelineSchema,
   baseTimeline: franchiseTimelineSchema,
   timelineReason: z.string().max(240),
   gmPersonality: tradeGmPersonalitySchema,
-  trainingIntensity: hotSeatTrainingIntensitySchema,
-  trainingFocus: hotSeatTrainingFocusSchema.nullable(),
+  trainingIntensity: universeTrainingIntensitySchema,
+  trainingFocus: universeTrainingFocusSchema.nullable(),
   developmentPlayerId: snapshotIdSchema.nullable(),
   rotationSize: z.number().int().min(5).max(15),
   seller: z.boolean(),
@@ -37,7 +37,7 @@ export const hotSeatLivingAiPlanSchema = z.object({
   winPct: z.number().min(0).max(1),
   last10Pct: z.number().min(0).max(1),
 });
-export type HotSeatLivingAiPlan = z.infer<typeof hotSeatLivingAiPlanSchema>;
+export type UniverseLivingAiPlan = z.infer<typeof universeLivingAiPlanSchema>;
 
 const teamTimelineSchema = z.object({
   teamId: snapshotIdSchema,
@@ -69,7 +69,7 @@ const teamTrainingKeySchema = z.object({
   key: z.string().max(200),
 });
 
-export const hotSeatLivingAiSnapshotSchema = z.object({
+export const universeLivingAiSnapshotSchema = z.object({
   version: z.literal(1),
   seasonYear: z.number().int().min(1900).max(2200),
   baseTimelines: z.array(teamTimelineSchema).max(64),
@@ -84,7 +84,7 @@ export const hotSeatLivingAiSnapshotSchema = z.object({
       transitionRate: z.number(),
     }),
   }),
-  plans: z.array(hotSeatLivingAiPlanSchema).max(64),
+  plans: z.array(universeLivingAiPlanSchema).max(64),
   signedPlayerIds: z.array(snapshotIdSchema).max(400),
   callupCounts: z.array(playerCountSchema).max(400),
   coveredInjuries: z
@@ -119,4 +119,4 @@ export const hotSeatLivingAiSnapshotSchema = z.object({
   lastTimelineChangeSlots: z.array(teamSlotSchema).max(64),
   lastTrainingKeys: z.array(teamTrainingKeySchema).max(64),
 });
-export type HotSeatLivingAiSnapshot = z.infer<typeof hotSeatLivingAiSnapshotSchema>;
+export type UniverseLivingAiSnapshot = z.infer<typeof universeLivingAiSnapshotSchema>;

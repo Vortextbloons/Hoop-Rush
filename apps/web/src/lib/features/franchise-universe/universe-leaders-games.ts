@@ -1,7 +1,7 @@
 import type {
-  HotSeatGameBoxScoreLine,
-  HotSeatGameSummary,
-  HotSeatState,
+  UniverseGameBoxScoreLine,
+  UniverseGameSummary,
+  UniverseState,
 } from '@hoop-rush/data-contracts';
 import {
   LEADER_BOARD_LIMIT,
@@ -17,7 +17,7 @@ import type {
   LeaderCategoryMeta,
 } from './universe-leaders-meta.ts';
 
-function gameHighValue(line: HotSeatGameBoxScoreLine, category: LeaderCategory): number | null {
+function gameHighValue(line: UniverseGameBoxScoreLine, category: LeaderCategory): number | null {
   switch (category) {
     case 'points':
       return line.points;
@@ -37,14 +37,14 @@ function gameHighValue(line: HotSeatGameBoxScoreLine, category: LeaderCategory):
 }
 
 export function buildGameHighLeaderBoard(
-  state: HotSeatState,
+  state: UniverseState,
   category: LeaderCategory,
   meta: LeaderCategoryMeta,
 ): LeaderBoardView {
   const gamesWithBox = state.season.games.filter(
     (
       game,
-    ): game is HotSeatGameSummary & { readonly boxScore: readonly HotSeatGameBoxScoreLine[] } =>
+    ): game is UniverseGameSummary & { readonly boxScore: readonly UniverseGameBoxScoreLine[] } =>
       game.boxScore !== undefined && game.boxScore.length > 0,
   );
   if (gamesWithBox.length === 0) {

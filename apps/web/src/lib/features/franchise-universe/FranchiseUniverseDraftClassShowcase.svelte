@@ -1,9 +1,9 @@
 <script lang="ts">
   import type {
-    HotSeatDraftBoardEntry,
-    HotSeatDraftBoardView,
-    HotSeatDraftPickResult,
-    HotSeatState,
+    UniverseDraftBoardEntry,
+    UniverseDraftBoardView,
+    UniverseDraftPickResult,
+    UniverseState,
   } from '@hoop-rush/data-contracts';
   import { ArrowRight, Check, Repeat, Star } from '@lucide/svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
@@ -31,8 +31,8 @@
     oncontinue,
     ontrade,
   }: {
-    run: HotSeatState;
-    draftBoard: HotSeatDraftBoardView;
+    run: UniverseState;
+    draftBoard: UniverseDraftBoardView;
     draftYear: number;
     onback: () => void;
     oncontinue: () => void;
@@ -46,30 +46,30 @@
   );
   const availableCount = $derived(draftBoard.entries.filter((entry) => !entry.drafted).length);
 
-  function portraitIdOf(entry: HotSeatDraftBoardEntry): string {
+  function portraitIdOf(entry: UniverseDraftBoardEntry): string {
     return entry.historicalPlayerId ?? entry.scouted.prospectId;
   }
 
-  function pickOf(entry: HotSeatDraftBoardEntry): HotSeatDraftPickResult | null {
+  function pickOf(entry: UniverseDraftBoardEntry): UniverseDraftPickResult | null {
     return pickByProspectId.get(entry.scouted.prospectId) ?? null;
   }
 
-  function archetypeOf(entry: HotSeatDraftBoardEntry): string {
+  function archetypeOf(entry: UniverseDraftBoardEntry): string {
     return entry.report?.archetypeDetail ?? entry.scouted.compArchetype;
   }
 
-  function originOf(entry: HotSeatDraftBoardEntry): string {
+  function originOf(entry: UniverseDraftBoardEntry): string {
     const s = entry.scouted;
     return [s.primaryPosition, `Age ${String(s.age)}`, archetypeOf(entry)].join(' · ');
   }
 
-  function hometownOf(entry: HotSeatDraftBoardEntry): string {
+  function hometownOf(entry: UniverseDraftBoardEntry): string {
     return [entry.hometown, entry.country]
       .filter((part) => part !== undefined && part !== '')
       .join(' · ');
   }
 
-  function blurbOf(entry: HotSeatDraftBoardEntry): string {
+  function blurbOf(entry: UniverseDraftBoardEntry): string {
     return entry.scoutingBio ?? entry.scouted.blurb;
   }
 

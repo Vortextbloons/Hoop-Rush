@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { HotSeatState } from '@hoop-rush/data-contracts';
+  import type { UniverseState } from '@hoop-rush/data-contracts';
   import {
     ArrowLeft,
     ArrowRight,
@@ -21,7 +21,7 @@
   import Disclosure from '#lib/components/ui/Disclosure.svelte';
   import LoadingState from '#lib/components/ui/LoadingState.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
-  import HotSeatAwardTeams from './FranchiseUniverseAwardTeams.svelte';
+  import FranchiseUniverseAwardTeams from './FranchiseUniverseAwardTeams.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import {
     archiveHonorTeamsOf,
@@ -31,7 +31,7 @@
     parseStatChips,
     splitAllStarTeams,
   } from './universe-awards.js';
-  import { useHotSeatController } from './universe-context.js';
+  import { useUniverseController } from './universe-context.js';
   import {
     capTierLabel,
     formatMoneyForScenario,
@@ -41,8 +41,8 @@
     teamIdentityOf,
   } from './universe-presentation.js';
   import {
-    buildHotSeatReportModel,
-    hotSeatReportAwardTeamMetaOf,
+    buildUniverseReportModel,
+    universeReportAwardTeamMetaOf,
   } from './universe-report-presenter.js';
 
   let {
@@ -51,13 +51,13 @@
     onReplay,
     onReturnToHub,
   }: {
-    run: HotSeatState;
+    run: UniverseState;
     onBackToShelf: () => void;
     onReplay: () => void;
     onReturnToHub: () => void;
   } = $props();
 
-  const controller = useHotSeatController();
+  const controller = useUniverseController();
 
   const outcome = $derived(controller.outcomeView);
   const {
@@ -84,7 +84,7 @@
     finalsMvpRows,
     badges,
   } = $derived(
-    buildHotSeatReportModel({
+    buildUniverseReportModel({
       run,
       outcome,
       outcomeLoading: controller.queryLoading['outcomeView'] === true,
@@ -93,7 +93,7 @@
   );
 
   function awardTeamMeta(teamId: string, fallbackName: string) {
-    return hotSeatReportAwardTeamMetaOf(teamById, teamId, fallbackName);
+    return universeReportAwardTeamMetaOf(teamById, teamId, fallbackName);
   }
 
   async function continuePlay(): Promise<void> {
@@ -506,7 +506,7 @@
             {/if}
 
             {#if archiveTeams.length > 0}
-              <HotSeatAwardTeams
+              <FranchiseUniverseAwardTeams
                 allStars={archiveAllStars}
                 allLeagueTeams={[
                   ...archiveLeagueTeams,

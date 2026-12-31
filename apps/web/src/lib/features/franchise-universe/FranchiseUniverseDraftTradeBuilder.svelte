@@ -1,9 +1,9 @@
 <script lang="ts">
   import type {
     FranchiseId,
-    HotSeatDraftBoardView,
-    HotSeatDraftTradePreviewView,
-    HotSeatState,
+    UniverseDraftBoardView,
+    UniverseDraftTradePreviewView,
+    UniverseState,
     PlayerId,
     Position,
     TradeProposal,
@@ -17,8 +17,8 @@
   import TradePieceOptionRow from '#lib/components/basketball/trade/TradePieceOptionRow.svelte';
   import TradeSalaryTotals from '#lib/components/basketball/trade/TradeSalaryTotals.svelte';
   import TradeVerdictBar from '#lib/components/basketball/trade/TradeVerdictBar.svelte';
-  import HotSeatTradePackage from './FranchiseUniverseTradePackage.svelte';
-  import { useHotSeatController } from './universe-context.js';
+  import FranchiseUniverseTradePackage from './FranchiseUniverseTradePackage.svelte';
+  import { useUniverseController } from './universe-context.js';
   import {
     formatMoneyForScenario,
     frozenAssetIdsOf,
@@ -82,11 +82,11 @@
     run,
     draftBoard,
   }: {
-    run: HotSeatState;
-    draftBoard: HotSeatDraftBoardView;
+    run: UniverseState;
+    draftBoard: UniverseDraftBoardView;
   } = $props();
 
-  const controller = useHotSeatController();
+  const controller = useUniverseController();
 
   const scenarioId = $derived(run.header.scenarioId);
   const teamById = $derived(new Map(run.teams.map((team) => [team.teamId, team])));
@@ -247,7 +247,7 @@
   );
 
   // --- debounced preview (mirrors the trade room evaluation pattern) ---
-  let preview = $state<HotSeatDraftTradePreviewView | null>(null);
+  let preview = $state<UniverseDraftTradePreviewView | null>(null);
   let previewForKey = $state('');
   let previewBusy = $state(false);
   let previewTimer: ReturnType<typeof setTimeout> | null = null;
@@ -777,7 +777,7 @@
 
   <div class="hs-trade-outcome">
     <div class="hs-trade-package-wrap">
-      <HotSeatTradePackage sent={sentLines} received={receivedLines} compact />
+      <FranchiseUniverseTradePackage sent={sentLines} received={receivedLines} compact />
     </div>
 
     <div class="hs-trade-outcome-meta">

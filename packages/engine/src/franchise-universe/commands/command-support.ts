@@ -1,45 +1,45 @@
 import type {
-  HotSeatCommand,
-  HotSeatCommandRejection,
-  HotSeatGamePlayback,
-  HotSeatState,
+  UniverseCommand,
+  UniverseCommandRejection,
+  UniverseGamePlayback,
+  UniverseState,
 } from '@hoop-rush/data-contracts';
-import type { HotSeatCommandEnvironment, HotSeatCommandOutcome } from '../command-results.ts';
+import type { UniverseCommandEnvironment, UniverseCommandOutcome } from '../command-results.ts';
 
-export type { HotSeatCommandEnvironment, HotSeatCommandOutcome };
+export type { UniverseCommandEnvironment, UniverseCommandOutcome };
 
 export interface CommandSuccess {
   readonly ok: true;
   readonly summary: string;
   readonly notes: string[];
-  readonly playback?: HotSeatGamePlayback | null;
+  readonly playback?: UniverseGamePlayback | null;
 }
 
 export interface CommandFailure {
   readonly ok: false;
-  readonly rejection: HotSeatCommandRejection;
+  readonly rejection: UniverseCommandRejection;
 }
 
 export type CommandHandlerResult = CommandSuccess | CommandFailure;
 
-export interface CommandContext<C extends HotSeatCommand = HotSeatCommand> {
-  readonly next: HotSeatState;
+export interface CommandContext<C extends UniverseCommand = UniverseCommand> {
+  readonly next: UniverseState;
   readonly command: C;
-  readonly env: HotSeatCommandEnvironment;
+  readonly env: UniverseCommandEnvironment;
 }
 
-export type CommandHandler<K extends HotSeatCommand['type']> = (
-  ctx: CommandContext<Extract<HotSeatCommand, { type: K }>>,
+export type CommandHandler<K extends UniverseCommand['type']> = (
+  ctx: CommandContext<Extract<UniverseCommand, { type: K }>>,
 ) => CommandHandlerResult;
 
 export type CommandHandlerMap = {
-  [K in HotSeatCommand['type']]: CommandHandler<K>;
+  [K in UniverseCommand['type']]: CommandHandler<K>;
 };
 
 export function ok(
   summary: string,
   notes: readonly string[] = [],
-  playback?: HotSeatGamePlayback | null,
+  playback?: UniverseGamePlayback | null,
 ): CommandSuccess {
   return {
     ok: true,

@@ -1,11 +1,11 @@
 import type {
-  HotSeatPlayerGameRecordCategory,
-  HotSeatSeasonGameRecord,
-  HotSeatSeasonPlayerGameRecord,
-  HotSeatSeasonRecordBook,
-  HotSeatState,
+  UniversePlayerGameRecordCategory,
+  UniverseSeasonGameRecord,
+  UniverseSeasonPlayerGameRecord,
+  UniverseSeasonRecordBook,
+  UniverseState,
 } from '@hoop-rush/data-contracts';
-import { buildHotSeatSeasonRecordBook, hotSeatRegularStatsRows } from '@hoop-rush/engine';
+import { buildUniverseSeasonRecordBook, universeRegularStatsRows } from '@hoop-rush/engine';
 
 export type RecordBookGameKey =
   | 'biggestComeback'
@@ -21,7 +21,7 @@ export type RecordBookSeasonLeaderCategory = 'points' | 'rebounds' | 'assists';
 export interface RecordBookGameEntry {
   readonly value: number;
   readonly seasonKey: string;
-  readonly game: HotSeatSeasonGameRecord;
+  readonly game: UniverseSeasonGameRecord;
 }
 
 export interface RecordBookStreakEntry {
@@ -32,7 +32,7 @@ export interface RecordBookStreakEntry {
 export interface RecordBookPlayerGameEntry {
   readonly value: number;
   readonly seasonKey: string;
-  readonly record: HotSeatSeasonPlayerGameRecord;
+  readonly record: UniverseSeasonPlayerGameRecord;
 }
 
 export interface RecordBookSeasonLeaderEntry {
@@ -47,14 +47,14 @@ export interface RecordBookSeasonLeaderEntry {
   readonly isCurrent: boolean;
 }
 
-export interface HotSeatRecordBookView {
+export interface UniverseRecordBookView {
   readonly franchiseGames: Readonly<Record<RecordBookGameKey, RecordBookGameEntry | null>>;
   readonly franchiseStreaks: Readonly<Record<RecordBookStreakKey, RecordBookStreakEntry | null>>;
   readonly franchisePlayerGameHighs: Readonly<
-    Record<HotSeatPlayerGameRecordCategory, RecordBookPlayerGameEntry | null>
+    Record<UniversePlayerGameRecordCategory, RecordBookPlayerGameEntry | null>
   >;
   readonly leagueGameHighs: Readonly<
-    Record<HotSeatPlayerGameRecordCategory, readonly RecordBookPlayerGameEntry[]>
+    Record<UniversePlayerGameRecordCategory, readonly RecordBookPlayerGameEntry[]>
   >;
   readonly seasonLeaders: Readonly<
     Record<RecordBookSeasonLeaderCategory, readonly RecordBookSeasonLeaderEntry[]>
@@ -64,7 +64,7 @@ export interface HotSeatRecordBookView {
   readonly hasHistoricalRecords: boolean;
 }
 
-const GAME_CATEGORIES: readonly HotSeatPlayerGameRecordCategory[] = [
+const GAME_CATEGORIES: readonly UniversePlayerGameRecordCategory[] = [
   'points',
   'rebounds',
   'assists',
@@ -90,7 +90,7 @@ function emptyFranchiseGames(): Record<RecordBookGameKey, RecordBookGameEntry | 
 }
 
 function emptyPlayerHighs(): Record<
-  HotSeatPlayerGameRecordCategory,
+  UniversePlayerGameRecordCategory,
   RecordBookPlayerGameEntry | null
 > {
   return {
@@ -104,7 +104,7 @@ function emptyPlayerHighs(): Record<
 }
 
 function emptyLeagueGameHighs(): Record<
-  HotSeatPlayerGameRecordCategory,
+  UniversePlayerGameRecordCategory,
   RecordBookPlayerGameEntry[]
 > {
   return { points: [], rebounds: [], assists: [], steals: [], blocks: [], threes: [] };
@@ -119,7 +119,7 @@ function emptySeasonLeaders(): Record<
 
 function gameEntry(
   seasonKey: string,
-  record: HotSeatSeasonGameRecord | null,
+  record: UniverseSeasonGameRecord | null,
 ): RecordBookGameEntry | null {
   return record === null ? null : { value: record.value, seasonKey, game: record };
 }
@@ -128,12 +128,12 @@ function applySeasonRecordBook(
   target: {
     games: Record<RecordBookGameKey, RecordBookGameEntry | null>;
     streaks: Record<RecordBookStreakKey, RecordBookStreakEntry | null>;
-    playerHighs: Record<HotSeatPlayerGameRecordCategory, RecordBookPlayerGameEntry | null>;
+    playerHighs: Record<UniversePlayerGameRecordCategory, RecordBookPlayerGameEntry | null>;
   },
   seasonKey: string,
-  book: HotSeatSeasonRecordBook,
+  book: UniverseSeasonRecordBook,
 ): void {
-  const mergeMax = (key: RecordBookGameKey, record: HotSeatSeasonGameRecord | null): void => {
+  const mergeMax = (key: RecordBookGameKey, record: UniverseSeasonGameRecord | null): void => {
     const candidate = gameEntry(seasonKey, record);
     if (candidate === null) return;
     const current = target.games[key];
@@ -175,15 +175,15 @@ function applySeasonRecordBook(
 
 function playerGameEntryOf(
   seasonKey: string,
-  record: HotSeatSeasonPlayerGameRecord,
+  record: UniverseSeasonPlayerGameRecord,
 ): RecordBookPlayerGameEntry {
   return { value: record.value, seasonKey, record };
 }
 
 function liveLeagueGameEntries(
-  state: HotSeatState,
+  state: UniverseState,
   seasonKey: string,
-): Record<HotSeatPlayerGameRecordCategory, RecordBookPlayerGameEntry[]> {
+): Record<UniversePlayerGameRecordCategory, RecordBookPlayerGameEntry[]> {
   const teamById = new Map(state.teams.map((team) => [team.teamId, team]));
   const games = [...state.season.games]
     .filter(
@@ -205,7 +205,7 @@ function liveLeagueGameEntries(
       const opponentTeamId = lineIsHome ? game.awayTeamId : game.homeTeamId;
       const opponentAbbreviation =
         teamById.get(opponentTeamId)?.abbreviation ?? opponentTeamId.slice(0, 3).toUpperCase();
-      const values: Readonly<Record<HotSeatPlayerGameRecordCategory, number>> = {
+      const values: Readonly<Record<UniversePlayerGameRecordCategory, number>> = {
         points: line.points,
         rebounds: line.rebounds,
         assists: line.assists,
@@ -249,12 +249,12 @@ function compareLeaderboardEntries(
 }
 
 function currentSeasonLeaders(
-  state: HotSeatState,
+  state: UniverseState,
 ): Record<RecordBookSeasonLeaderCategory, RecordBookSeasonLeaderEntry[]> {
   const result = emptySeasonLeaders();
   const teamsById = new Map(state.teams.map((team) => [team.teamId, team]));
   const playersById = new Map(state.players.map((player) => [player.playerId, player]));
-  for (const row of hotSeatRegularStatsRows(state)) {
+  for (const row of universeRegularStatsRows(state)) {
     if (row.gamesPlayed <= 0) continue;
     const teamName = teamsById.get(row.teamId)?.displayName ?? row.teamId;
     const displayName = playersById.get(row.playerId)?.displayName ?? row.playerId;
@@ -292,7 +292,7 @@ function compareSeasonLeaders(
   );
 }
 
-export function buildHotSeatRecordBookView(state: HotSeatState): HotSeatRecordBookView {
+export function buildUniverseRecordBookView(state: UniverseState): UniverseRecordBookView {
   const games = emptyFranchiseGames();
   const streaks: Record<RecordBookStreakKey, RecordBookStreakEntry | null> = {
     longestWinStreak: null,
@@ -305,7 +305,7 @@ export function buildHotSeatRecordBookView(state: HotSeatState): HotSeatRecordBo
   let hasHistoricalRecords = false;
 
   const addLeagueEntry = (
-    category: HotSeatPlayerGameRecordCategory,
+    category: UniversePlayerGameRecordCategory,
     entry: RecordBookPlayerGameEntry,
   ): void => {
     leagueHighs[category].push(entry);
@@ -323,7 +323,7 @@ export function buildHotSeatRecordBookView(state: HotSeatState): HotSeatRecordBo
 
   const hasCurrentSeason = !currentArchived && state.season.games.length > 0;
   if (hasCurrentSeason) {
-    const liveBook = buildHotSeatSeasonRecordBook(state);
+    const liveBook = buildUniverseSeasonRecordBook(state);
     applySeasonRecordBook({ games, streaks, playerHighs }, state.seasonKey, liveBook);
     const liveLeague = liveLeagueGameEntries(state, state.seasonKey);
     for (const category of GAME_CATEGORIES) {
@@ -374,7 +374,7 @@ export function buildHotSeatRecordBookView(state: HotSeatState): HotSeatRecordBo
   };
 }
 
-export function recentGameLabel(game: HotSeatSeasonGameRecord, seasonKey: string): string {
+export function recentGameLabel(game: UniverseSeasonGameRecord, seasonKey: string): string {
   const venue = game.isHome ? 'vs' : '@';
   const result = game.userPoints > game.opponentPoints ? 'W' : 'L';
   const overtime =

@@ -1,13 +1,13 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import type {
-    HotSeatOffseasonProgram,
-    HotSeatState,
-    HotSeatTrainingFocus,
-    HotSeatTrainingIntensity,
+    UniverseOffseasonProgram,
+    UniverseState,
+    UniverseTrainingFocus,
+    UniverseTrainingIntensity,
     PlayerId,
   } from '@hoop-rush/data-contracts';
-  import { HOT_SEAT_MINUTE_TOTAL } from '@hoop-rush/data-contracts';
+  import { UNIVERSE_MINUTE_TOTAL } from '@hoop-rush/data-contracts';
   import {
     Brain,
     Check,
@@ -39,13 +39,13 @@
   import RosterList from '#lib/components/basketball/RosterList.svelte';
   import type { RosterListRow } from '#lib/ui/player-view.js';
   import { formatPositions } from '#lib/player-positions.js';
-  import HotSeatMinutesBoard from './FranchiseUniverseMinutesBoard.svelte';
+  import FranchiseUniverseMinutesBoard from './FranchiseUniverseMinutesBoard.svelte';
   import RatingRing from '#lib/components/basketball/RatingRing.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
-  import HotSeatRotationPreview from './FranchiseUniverseRotationPreview.svelte';
-  import HotSeatStartingFive from './FranchiseUniverseStartingFive.svelte';
-  import HotSeatWarRoom from './FranchiseUniverseWarRoom.svelte';
-  import { useHotSeatController } from './universe-context.js';
+  import FranchiseUniverseRotationPreview from './FranchiseUniverseRotationPreview.svelte';
+  import FranchiseUniverseStartingFive from './FranchiseUniverseStartingFive.svelte';
+  import FranchiseUniverseWarRoom from './FranchiseUniverseWarRoom.svelte';
+  import { useUniverseController } from './universe-context.js';
   import {
     offseasonProgramHint,
     offseasonProgramLabel,
@@ -56,14 +56,14 @@
     userRosterOf,
   } from './universe-presentation.js';
   import {
-    HOT_SEAT_ROTATION_PRESET_OPTIONS,
-    buildHotSeatCoachingModel,
-    buildHotSeatDevelopmentRows,
-    hotSeatTwoWayGamesPlayedOf,
+    UNIVERSE_ROTATION_PRESET_OPTIONS,
+    buildUniverseCoachingModel,
+    buildUniverseDevelopmentRows,
+    universeTwoWayGamesPlayedOf,
   } from './universe-coaching-model.js';
   import {
     applyRotationPreset,
-    createHotSeatRotationDraft,
+    createUniverseRotationDraft,
     rebalanceDraftMinutes,
     resetDraftToAuto,
     rotationDraftPayload,
@@ -72,26 +72,26 @@
     setDraftStartingFiveSlot,
     toggleDraftLock,
     validateRotationDraft,
-    type HotSeatRotationDraft,
-    type HotSeatRotationPresetId,
+    type UniverseRotationDraft,
+    type UniverseRotationPresetId,
   } from './universe-rotation-draft.js';
 
   let {
     run,
   }: {
-    run: HotSeatState;
+    run: UniverseState;
   } = $props();
 
-  const controller = useHotSeatController();
+  const controller = useUniverseController();
 
   const roster = $derived(userRosterOf(run));
   const health = $derived(run.season.health[run.userTeamId]);
 
-  let draft = $state<HotSeatRotationDraft>(
+  let draft = $state<UniverseRotationDraft>(
     untrack(() =>
-      createHotSeatRotationDraft(userRosterOf(run), run.coaching, {
+      createUniverseRotationDraft(userRosterOf(run), run.coaching, {
         phase: run.phase,
-        twoWayGamesPlayed: hotSeatTwoWayGamesPlayedOf(run),
+        twoWayGamesPlayed: universeTwoWayGamesPlayedOf(run),
       }),
     ),
   );
@@ -100,7 +100,7 @@
     untrack(() => ({ ...draft.minuteTargets })),
   );
   let lastEditedId: string | null = null;
-  let intensity = $state<HotSeatTrainingIntensity>(
+  let intensity = $state<UniverseTrainingIntensity>(
     untrack(() => run.coaching.trainingIntensity ?? 'standard'),
   );
   let devPlayerId = $state<string>(untrack(() => run.coaching.developmentPlayerId ?? ''));
@@ -145,7 +145,7 @@
     coachingTabOptions,
     rotationActiveCount,
   } = $derived(
-    buildHotSeatCoachingModel({
+    buildUniverseCoachingModel({
       run,
       roster,
       health,
@@ -158,7 +158,7 @@
     }),
   );
   const devRows = $derived(
-    buildHotSeatDevelopmentRows({
+    buildUniverseDevelopmentRows({
       roster,
       preview,
       draft,
@@ -190,7 +190,7 @@
     return roster.find((player) => player.playerId === playerId)?.displayName ?? playerId;
   }
 
-  function editIntensity(next: HotSeatTrainingIntensity): void {
+  function editIntensity(next: UniverseTrainingIntensity): void {
     intensity = next;
     clearCoachingFeedback();
     announcement = `${trainingIntensityLabel(next)} training selected. Save plan to apply.`;
@@ -202,7 +202,7 @@
     announcement =
       next === ''
         ? 'Training focus cleared. Save plan to apply.'
-        : `${trainingFocusLabel(next as HotSeatTrainingFocus)} training focus selected. Save plan to apply.`;
+        : `${trainingFocusLabel(next as UniverseTrainingFocus)} training focus selected. Save plan to apply.`;
   }
 
   function editOffseasonProgram(next: string): void {
@@ -211,7 +211,7 @@
     announcement =
       next === ''
         ? 'Offseason program cleared. Save plan to apply.'
-        : `${offseasonProgramLabel(next as HotSeatOffseasonProgram)} program selected. Save plan to apply.`;
+        : `${offseasonProgramLabel(next as UniverseOffseasonProgram)} program selected. Save plan to apply.`;
   }
 
   function editDevPlayer(next: string): void {
@@ -248,9 +248,9 @@
       {
         type: 'set-hot-seat-coaching',
         trainingIntensity: intensity,
-        trainingFocus: trainingFocus === '' ? null : (trainingFocus as HotSeatTrainingFocus),
+        trainingFocus: trainingFocus === '' ? null : (trainingFocus as UniverseTrainingFocus),
         offseasonProgram:
-          offseasonProgram === '' ? null : (offseasonProgram as HotSeatOffseasonProgram),
+          offseasonProgram === '' ? null : (offseasonProgram as UniverseOffseasonProgram),
         developmentPlayerId: devPlayerId === '' ? null : (devPlayerId as PlayerId),
       },
       { busyLabel: 'Saving coaching plan…', successPrefix: 'Coaching saved.' },
@@ -313,13 +313,13 @@
     const lockedCount = next.lockedIds.length;
     const nextValidation = validateRotationDraft(next, roster);
     announcement = nextValidation.valid
-      ? `Minutes auto-balanced to ${HOT_SEAT_MINUTE_TOTAL}${lockedCount > 0 ? ` while keeping ${lockedCount} locked` : ''}.`
+      ? `Minutes auto-balanced to ${UNIVERSE_MINUTE_TOTAL}${lockedCount > 0 ? ` while keeping ${lockedCount} locked` : ''}.`
       : `Auto-balance reached ${nextValidation.totalMinutes} minutes. ${nextValidation.errors[0] ?? ''}`;
   }
 
-  const rotationPresetOptions = HOT_SEAT_ROTATION_PRESET_OPTIONS;
+  const rotationPresetOptions = UNIVERSE_ROTATION_PRESET_OPTIONS;
 
-  function applyPreset(preset: HotSeatRotationPresetId): void {
+  function applyPreset(preset: UniverseRotationPresetId): void {
     if (controller.busy) return;
     clearRotationFeedback();
     const limits = new Map<string, number>();
@@ -358,7 +358,7 @@
   function discardDraft(): void {
     if (controller.busy) return;
     clearRotationFeedback();
-    draft = createHotSeatRotationDraft(roster, run.coaching);
+    draft = createUniverseRotationDraft(roster, run.coaching);
     lastEditedId = null;
     announcement = 'Unsaved rotation changes discarded.';
   }
@@ -508,7 +508,7 @@
           class="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_26rem] xl:items-start 2xl:grid-cols-[minmax(0,1fr)_29rem]"
         >
           <div class="grid min-w-0 content-start gap-3">
-            <HotSeatStartingFive
+            <FranchiseUniverseStartingFive
               {roster}
               startingFive={draft.startingFive}
               minutes={draft.minuteTargets}
@@ -516,7 +516,7 @@
               disabled={controller.busy}
               onSwapSlot={editSlot}
             />
-            <HotSeatMinutesBoard
+            <FranchiseUniverseMinutesBoard
               {roster}
               startingFive={draft.startingFive}
               minuteTargets={draft.minuteTargets}
@@ -532,7 +532,7 @@
             />
           </div>
           <div class="min-w-0 xl:sticky xl:top-4">
-            <HotSeatRotationPreview projection={preview} />
+            <FranchiseUniverseRotationPreview projection={preview} />
           </div>
         </div>
       </Panel>
@@ -545,7 +545,7 @@
       class="hs-coaching-panel-warroom min-w-0"
       tabindex="0"
     >
-      <HotSeatWarRoom {run} />
+      <FranchiseUniverseWarRoom {run} />
     </div>
   {:else}
     <div
@@ -864,7 +864,7 @@
                 <p class="hs-skill-detail m-0 text-[var(--hs-muted)] hs-type-label">
                   {trainingFocus === ''
                     ? 'Balanced practice — every skill develops at the normal rate. Heavy loads grow faster and wear harder; light loads recover.'
-                    : trainingFocusHint(trainingFocus as HotSeatTrainingFocus)}
+                    : trainingFocusHint(trainingFocus as UniverseTrainingFocus)}
                 </p>
               </div>
 
@@ -914,7 +914,7 @@
                 <p class="hs-skill-detail m-0 text-[var(--hs-muted)] hs-type-label">
                   {offseasonProgram === ''
                     ? 'No summer program set — progression runs at the normal offseason rate.'
-                    : offseasonProgramHint(offseasonProgram as HotSeatOffseasonProgram)}
+                    : offseasonProgramHint(offseasonProgram as UniverseOffseasonProgram)}
                 </p>
               </div>
             </div>
@@ -933,10 +933,10 @@
                 {trainingIntensityLabel(intensity)} · {devPlayer?.displayName ?? 'Balanced'} · {trainingFocus ===
                 ''
                   ? 'Balanced focus'
-                  : trainingFocusLabel(trainingFocus as HotSeatTrainingFocus)} · {offseasonProgram ===
+                  : trainingFocusLabel(trainingFocus as UniverseTrainingFocus)} · {offseasonProgram ===
                 ''
                   ? 'No summer program'
-                  : offseasonProgramLabel(offseasonProgram as HotSeatOffseasonProgram)}
+                  : offseasonProgramLabel(offseasonProgram as UniverseOffseasonProgram)}
               </span>
             </span>
             <span class="hs-plan-savebar-actions inline-flex flex-none flex-wrap gap-2">

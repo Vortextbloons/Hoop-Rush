@@ -1,30 +1,30 @@
 import {
-  HOT_SEAT_STATE_SCHEMA_VERSION,
-  MYNBA_RUN_VARIANTS,
+  UNIVERSE_STATE_SCHEMA_VERSION,
+  UNIVERSE_RUN_VARIANTS,
   hotSeatScenarioIdSchema,
-  hotSeatStateSchema,
-  myNbaRunVariantSchema,
+  universeStateSchema,
+  universeRunVariantSchema,
   type FranchiseId,
-  type HotSeatPhase,
+  type UniversePhase,
   type HotSeatScenarioId,
-  type HotSeatState,
-  type HotSeatStatus,
-  type MyNbaRunVariant,
+  type UniverseState,
+  type UniverseStatus,
+  type UniverseRunVariant,
   type SeasonKey,
 } from '@hoop-rush/data-contracts';
 import {
-  HOT_SEAT_ACTIVE_RECORD_ID,
-  hotSeatActiveRecordSchema,
-  hotSeatRunRecordSchema,
+  UNIVERSE_ACTIVE_RECORD_ID,
+  universeActiveRecordSchema,
+  universeRunRecordSchema,
   hotSeatScenarioRecordSchema,
-  hotSeatSlotNameSchema,
-  hotSeatSlotSummaryRecordSchema,
-  type HotSeatBestRecord,
+  universeSlotNameSchema,
+  universeSlotSummaryRecordSchema,
+  type UniverseBestRecord,
   type HotSeatFinalRecord,
-  type StoredHotSeatActive,
-  type StoredHotSeatRun,
+  type StoredUniverseActive,
+  type StoredUniverseRun,
   type StoredHotSeatScenarioRecord,
-  type StoredHotSeatSlotSummary,
+  type StoredUniverseSlotSummary,
 } from '../schemas/universe-record.ts';
 import type { HoopRushDatabase } from './dexie.ts';
 import { SaveConflictError, SaveLoadError, SaveStaleError } from './save-envelope.ts';
@@ -38,31 +38,31 @@ import {
 /** Domain view of a stored scenario record (the storage envelope is stripped). */
 export interface HotSeatScenarioRecordView {
   readonly scenarioId: HotSeatScenarioId;
-  readonly best: HotSeatBestRecord | null;
+  readonly best: UniverseBestRecord | null;
   readonly final: HotSeatFinalRecord | null;
   readonly updatedAtIso: string;
 }
 
-export const HOT_SEAT_RUN_KINDS = MYNBA_RUN_VARIANTS;
-export type HotSeatRunKind = MyNbaRunVariant;
+export const UNIVERSE_RUN_KINDS = UNIVERSE_RUN_VARIANTS;
+export type UniverseRunKind = UniverseRunVariant;
 
 /**
  * Save-manager view of one run slot. Structurally identical to the
- * application's `MyNbaSaveSummary`; persistence keeps its own copy so the
+ * application's `UniverseSaveSummary`; persistence keeps its own copy so the
  * package dependency direction stays one-way.
  */
-export interface HotSeatSaveSummary {
+export interface UniverseSaveSummary {
   readonly runId: string;
   readonly name: string;
   readonly updatedAtIso: string;
   readonly seasonKey: SeasonKey;
   readonly userTeamId: FranchiseId;
   readonly scenarioId?: string;
-  readonly kind: HotSeatRunKind;
+  readonly kind: UniverseRunKind;
   readonly isActive: boolean;
   /** Phase/status/record at last save; absent on saves written before these fields. */
-  readonly phase?: HotSeatPhase;
-  readonly status?: HotSeatStatus;
+  readonly phase?: UniversePhase;
+  readonly status?: UniverseStatus;
   readonly wins?: number;
   readonly losses?: number;
   /** Current-season conference seed at last save; absent before any game is played. */
@@ -78,13 +78,13 @@ function unsupportedSave(message: string): SaveLoadError {
   return new SaveLoadError('unsupported', [message], `Invalid Hot Seat save: ${message}`);
 }
 
-function scenarioIdOf(state: HotSeatState): HotSeatScenarioId | null {
+function scenarioIdOf(state: UniverseState): HotSeatScenarioId | null {
   const parsed = hotSeatScenarioIdSchema.safeParse(state.header.scenarioId);
   return parsed.success ? parsed.data : null;
 }
 
 /** Career regular-season record for the shelf: archived seasons plus the live one (once). */
-function slotRecordOf(state: HotSeatState): { readonly wins: number; readonly losses: number } {
+function slotRecordOf(state: UniverseState): { readonly wins: number; readonly losses: number } {
   let wins = 0;
   let losses = 0;
   for (const archive of state.history) {
@@ -110,7 +110,7 @@ function slotRecordOf(state: HotSeatState): { readonly wins: number; readonly lo
  * (rounded win pct, point differential, points for, team id). Undefined
  * until the user team has played a regular-season game this season.
  */
-function slotSeedOf(state: HotSeatState): number | undefined {
+function slotSeedOf(state: UniverseState): number | undefined {
   const userTeam = state.teams.find((team) => team.teamId === state.userTeamId);
   if (userTeam === undefined) return undefined;
   const lines = new Map<
@@ -154,13 +154,13 @@ function slotSeedOf(state: HotSeatState): number | undefined {
   return index < 0 ? undefined : index + 1;
 }
 
-function seasonIndexOf(state: HotSeatState): number | undefined {
+function seasonIndexOf(state: UniverseState): number | undefined {
   const index = state.seasonYear - state.header.startedSeasonYear + 1;
   return index >= 1 && index <= 60 ? index : undefined;
 }
 
-function runKindOf(state: HotSeatState): HotSeatRunKind {
-  const parsed = myNbaRunVariantSchema.safeParse((state as { variant?: unknown }).variant);
+function runKindOf(state: UniverseState): UniverseRunKind {
+  const parsed = universeRunVariantSchema.safeParse((state as { variant?: unknown }).variant);
   return parsed.success ? parsed.data : 'hot-seat';
 }
 
@@ -176,10 +176,10 @@ function viewOf(record: StoredHotSeatScenarioRecord): HotSeatScenarioRecordView 
 /**
  * Named-slot repository for Hot Seat / MyNBA (Dexie v36).
  *
- * Full validated `HotSeatState` saves live per run in `hotSeatRuns` keyed by
- * `runId`. `hotSeatSlotSummaries` holds lightweight save-manager metadata for
+ * Full validated `UniverseState` saves live per run in `universeRuns` keyed by
+ * `runId`. `universeSlotSummaries` holds lightweight save-manager metadata for
  * each slot so `listSlots` never loads or parses full saves and one corrupt
- * slot cannot hide healthy ones. `hotSeatActive` is a durable pointer to the
+ * slot cannot hide healthy ones. `universeActive` is a durable pointer to the
  * active run. `saveRun` is a compare-and-swap on revision against the active
  * slot: the stored revision must equal `expectedRevision` and the incoming
  * state must be exactly one revision ahead, so stale or double writes
@@ -188,13 +188,13 @@ function viewOf(record: StoredHotSeatScenarioRecord): HotSeatScenarioRecordView 
  * transaction. Scenario best/final records are global and are never cleared
  * by selecting, renaming, or deleting a run slot.
  */
-export interface HotSeatPersistencePerfObserver {
+export interface UniversePersistencePerfObserver {
   timing(entry: { readonly operation: string; readonly durationMs: number }): void;
 }
 
-export class DexieHotSeatRepository {
+export class DexieUniverseRepository {
   private readonly db: HoopRushDatabase;
-  private perfObserver: HotSeatPersistencePerfObserver | null = null;
+  private perfObserver: UniversePersistencePerfObserver | null = null;
 
   constructor(db: HoopRushDatabase) {
     this.db = db;
@@ -204,7 +204,7 @@ export class DexieHotSeatRepository {
    * Optional diagnostics observer for the browser perf panel. Returns a
    * cleanup that clears only this observer. Disabled by default.
    */
-  setPerfObserver(observer: HotSeatPersistencePerfObserver | null): () => void {
+  setPerfObserver(observer: UniversePersistencePerfObserver | null): () => void {
     this.perfObserver = observer;
     return () => {
       if (this.perfObserver === observer) this.perfObserver = null;
@@ -220,19 +220,19 @@ export class DexieHotSeatRepository {
     this.perfObserver.timing({ operation, durationMs: this.nowMs() - startedAt });
   }
 
-  private parseRunRecord(row: unknown, expectedRunId?: string): StoredHotSeatRun {
-    assertSaveSchemaVersion(row, HOT_SEAT_STATE_SCHEMA_VERSION, unsupportedSave);
-    const record = parseRecord(hotSeatRunRecordSchema, row, 'hot seat run', corruptSave);
+  private parseRunRecord(row: unknown, expectedRunId?: string): StoredUniverseRun {
+    assertSaveSchemaVersion(row, UNIVERSE_STATE_SCHEMA_VERSION, unsupportedSave);
+    const record = parseRecord(universeRunRecordSchema, row, 'hot seat run', corruptSave);
     if (expectedRunId !== undefined && record.runId !== expectedRunId) {
       throw corruptSave('hot seat run key mismatch');
     }
     return record;
   }
 
-  private parseSummaryRecord(row: unknown, expectedRunId?: string): StoredHotSeatSlotSummary {
-    assertSaveSchemaVersion(row, HOT_SEAT_STATE_SCHEMA_VERSION, unsupportedSave);
+  private parseSummaryRecord(row: unknown, expectedRunId?: string): StoredUniverseSlotSummary {
+    assertSaveSchemaVersion(row, UNIVERSE_STATE_SCHEMA_VERSION, unsupportedSave);
     const record = parseRecord(
-      hotSeatSlotSummaryRecordSchema,
+      universeSlotSummaryRecordSchema,
       row,
       'hot seat slot summary',
       corruptSave,
@@ -243,24 +243,24 @@ export class DexieHotSeatRepository {
     return record;
   }
 
-  private parseActiveRecord(row: unknown): StoredHotSeatActive {
-    assertSaveSchemaVersion(row, HOT_SEAT_STATE_SCHEMA_VERSION, unsupportedSave);
-    return parseRecord(hotSeatActiveRecordSchema, row, 'hot seat active pointer', corruptSave);
+  private parseActiveRecord(row: unknown): StoredUniverseActive {
+    assertSaveSchemaVersion(row, UNIVERSE_STATE_SCHEMA_VERSION, unsupportedSave);
+    return parseRecord(universeActiveRecordSchema, row, 'hot seat active pointer', corruptSave);
   }
 
   private parseScenarioRecord(row: unknown): StoredHotSeatScenarioRecord {
-    assertSaveSchemaVersion(row, HOT_SEAT_STATE_SCHEMA_VERSION, unsupportedSave);
+    assertSaveSchemaVersion(row, UNIVERSE_STATE_SCHEMA_VERSION, unsupportedSave);
     return parseRecord(hotSeatScenarioRecordSchema, row, 'hot seat scenario record', corruptSave);
   }
 
   private recordsForState(
-    state: HotSeatState,
+    state: UniverseState,
     name: string,
     stateValidated = false,
-  ): { readonly run: StoredHotSeatRun; readonly summary: StoredHotSeatSlotSummary } {
-    const validatedState = stateValidated ? state : hotSeatStateSchema.parse(state);
-    const run: StoredHotSeatRun = {
-      saveSchemaVersion: HOT_SEAT_STATE_SCHEMA_VERSION,
+  ): { readonly run: StoredUniverseRun; readonly summary: StoredUniverseSlotSummary } {
+    const validatedState = stateValidated ? state : universeStateSchema.parse(state);
+    const run: StoredUniverseRun = {
+      saveSchemaVersion: UNIVERSE_STATE_SCHEMA_VERSION,
       runId: validatedState.runId,
       updatedAtIso: validatedState.updatedAtIso,
       state: validatedState,
@@ -269,8 +269,8 @@ export class DexieHotSeatRepository {
     const record = slotRecordOf(validatedState);
     const seed = slotSeedOf(validatedState);
     const seasonIndex = seasonIndexOf(validatedState);
-    const summary = hotSeatSlotSummaryRecordSchema.parse({
-      saveSchemaVersion: HOT_SEAT_STATE_SCHEMA_VERSION,
+    const summary = universeSlotSummaryRecordSchema.parse({
+      saveSchemaVersion: UNIVERSE_STATE_SCHEMA_VERSION,
       runId: validatedState.runId,
       name,
       updatedAtIso: validatedState.updatedAtIso,
@@ -289,18 +289,18 @@ export class DexieHotSeatRepository {
     return { run, summary };
   }
 
-  private pointerForRun(runId: string): StoredHotSeatActive {
-    return hotSeatActiveRecordSchema.parse({
-      saveSchemaVersion: HOT_SEAT_STATE_SCHEMA_VERSION,
-      recordId: HOT_SEAT_ACTIVE_RECORD_ID,
+  private pointerForRun(runId: string): StoredUniverseActive {
+    return universeActiveRecordSchema.parse({
+      saveSchemaVersion: UNIVERSE_STATE_SCHEMA_VERSION,
+      recordId: UNIVERSE_ACTIVE_RECORD_ID,
       runId,
     });
   }
 
   private summaryView(
-    record: StoredHotSeatSlotSummary,
+    record: StoredUniverseSlotSummary,
     activeRunId: string | null,
-  ): HotSeatSaveSummary {
+  ): UniverseSaveSummary {
     return {
       runId: record.runId,
       name: record.name,
@@ -325,7 +325,7 @@ export class DexieHotSeatRepository {
    * transaction. An unchanged capture (ungraded continued play re-saving the
    * same frozen outcome) writes nothing.
    */
-  private async captureFrozenOutcome(state: HotSeatState): Promise<void> {
+  private async captureFrozenOutcome(state: UniverseState): Promise<void> {
     const scenarioId = scenarioIdOf(state);
     const frozenOutcome = state.frozenOutcome;
     if (scenarioId === null || frozenOutcome === null) return;
@@ -334,7 +334,7 @@ export class DexieHotSeatRepository {
 
     const score = frozenOutcome.reportCard.score;
     const existingBest = existing?.best ?? null;
-    const best: HotSeatBestRecord =
+    const best: UniverseBestRecord =
       existingBest !== null && existingBest.score >= score
         ? existingBest
         : {
@@ -363,7 +363,7 @@ export class DexieHotSeatRepository {
     }
     await this.db.hotSeatScenarioRecords.put(
       hotSeatScenarioRecordSchema.parse({
-        saveSchemaVersion: HOT_SEAT_STATE_SCHEMA_VERSION,
+        saveSchemaVersion: UNIVERSE_STATE_SCHEMA_VERSION,
         scenarioId,
         best,
         final,
@@ -372,17 +372,17 @@ export class DexieHotSeatRepository {
     );
   }
 
-  async loadActiveRun(): Promise<HotSeatState | null> {
+  async loadActiveRun(): Promise<UniverseState | null> {
     const totalStart = this.perfObserver === null ? 0 : this.nowMs();
     try {
       return await this.db.transaction(
         'r',
-        [this.db.hotSeatRuns, this.db.hotSeatActive],
+        [this.db.universeRuns, this.db.universeActive],
         async () => {
-          const pointerRow = await this.db.hotSeatActive.get(HOT_SEAT_ACTIVE_RECORD_ID);
+          const pointerRow = await this.db.universeActive.get(UNIVERSE_ACTIVE_RECORD_ID);
           if (pointerRow === undefined) return null;
           const pointer = this.parseActiveRecord(pointerRow);
-          const runRow = await this.db.hotSeatRuns.get(pointer.runId);
+          const runRow = await this.db.universeRuns.get(pointer.runId);
           if (runRow === undefined) {
             throw corruptSave(`active hot seat pointer references missing run ${pointer.runId}`);
           }
@@ -394,10 +394,10 @@ export class DexieHotSeatRepository {
     }
   }
 
-  async loadRun(runId: string): Promise<HotSeatState | null> {
+  async loadRun(runId: string): Promise<UniverseState | null> {
     const totalStart = this.perfObserver === null ? 0 : this.nowMs();
     try {
-      const record = await getParsedRecord(this.db.hotSeatRuns, runId, (row) =>
+      const record = await getParsedRecord(this.db.universeRuns, runId, (row) =>
         this.parseRunRecord(row, runId),
       );
       return record?.state ?? null;
@@ -411,13 +411,13 @@ export class DexieHotSeatRepository {
    * full save or a corrupt summary row is isolated: healthy slots remain
    * listed and accessible, and nothing is rewritten or deleted on read.
    */
-  async listSlots(): Promise<HotSeatSaveSummary[]> {
+  async listSlots(): Promise<UniverseSaveSummary[]> {
     return this.db.transaction(
       'r',
-      [this.db.hotSeatSlotSummaries, this.db.hotSeatActive],
+      [this.db.universeSlotSummaries, this.db.universeActive],
       async () => {
         let activeRunId: string | null = null;
-        const pointerRow = await this.db.hotSeatActive.get(HOT_SEAT_ACTIVE_RECORD_ID);
+        const pointerRow = await this.db.universeActive.get(UNIVERSE_ACTIVE_RECORD_ID);
         if (pointerRow !== undefined) {
           try {
             activeRunId = this.parseActiveRecord(pointerRow).runId;
@@ -425,8 +425,8 @@ export class DexieHotSeatRepository {
             activeRunId = null;
           }
         }
-        const rows = await this.db.hotSeatSlotSummaries.orderBy('updatedAtIso').reverse().toArray();
-        const summaries: HotSeatSaveSummary[] = [];
+        const rows = await this.db.universeSlotSummaries.orderBy('updatedAtIso').reverse().toArray();
+        const summaries: UniverseSaveSummary[] = [];
         for (const row of rows) {
           try {
             summaries.push(this.summaryView(this.parseSummaryRecord(row), activeRunId));
@@ -443,7 +443,7 @@ export class DexieHotSeatRepository {
    * Creates a named run slot and activates it without replacing any existing
    * slot. Fails with `SaveConflictError` when the run id already exists.
    */
-  async createSlot(state: HotSeatState, name: string): Promise<void> {
+  async createSlot(state: UniverseState, name: string): Promise<void> {
     const totalStart = this.perfObserver === null ? 0 : this.nowMs();
     const parseStart = totalStart;
     const { run, summary } = this.recordsForState(state, name);
@@ -453,25 +453,25 @@ export class DexieHotSeatRepository {
       await this.db.transaction(
         'rw',
         [
-          this.db.hotSeatRuns,
-          this.db.hotSeatSlotSummaries,
-          this.db.hotSeatActive,
+          this.db.universeRuns,
+          this.db.universeSlotSummaries,
+          this.db.universeActive,
           this.db.hotSeatScenarioRecords,
         ],
         async () => {
-          const existingRun = await this.db.hotSeatRuns.get(run.runId);
+          const existingRun = await this.db.universeRuns.get(run.runId);
           if (existingRun !== undefined) {
             this.parseRunRecord(existingRun, run.runId);
             throw new SaveConflictError(`a hot seat save with run ${run.runId} already exists`);
           }
-          const existingSummary = await this.db.hotSeatSlotSummaries.get(run.runId);
+          const existingSummary = await this.db.universeSlotSummaries.get(run.runId);
           if (existingSummary !== undefined) {
             this.parseSummaryRecord(existingSummary, run.runId);
             throw new SaveConflictError(`a hot seat save with run ${run.runId} already exists`);
           }
-          await this.db.hotSeatRuns.put(run);
-          await this.db.hotSeatSlotSummaries.put(summary);
-          await this.db.hotSeatActive.put(this.pointerForRun(run.runId));
+          await this.db.universeRuns.put(run);
+          await this.db.universeSlotSummaries.put(summary);
+          await this.db.universeActive.put(this.pointerForRun(run.runId));
           await this.captureFrozenOutcome(run.state);
         },
       );
@@ -481,10 +481,10 @@ export class DexieHotSeatRepository {
     }
   }
 
-  async saveRun(state: HotSeatState, expectedRevision: number): Promise<void> {
+  async saveRun(state: UniverseState, expectedRevision: number): Promise<void> {
     const totalStart = this.perfObserver === null ? 0 : this.nowMs();
     const parseStart = totalStart;
-    const validated = hotSeatStateSchema.parse(state);
+    const validated = universeStateSchema.parse(state);
     this.recordTiming('save-run-parse', parseStart);
     if (validated.revision !== expectedRevision + 1) {
       this.recordTiming('save-run-total', totalStart);
@@ -497,13 +497,13 @@ export class DexieHotSeatRepository {
       await this.db.transaction(
         'rw',
         [
-          this.db.hotSeatRuns,
-          this.db.hotSeatSlotSummaries,
-          this.db.hotSeatActive,
+          this.db.universeRuns,
+          this.db.universeSlotSummaries,
+          this.db.universeActive,
           this.db.hotSeatScenarioRecords,
         ],
         async () => {
-          const pointerRow = await this.db.hotSeatActive.get(HOT_SEAT_ACTIVE_RECORD_ID);
+          const pointerRow = await this.db.universeActive.get(UNIVERSE_ACTIVE_RECORD_ID);
           if (pointerRow === undefined) {
             throw new SaveConflictError('no active hot seat run to advance');
           }
@@ -513,14 +513,14 @@ export class DexieHotSeatRepository {
               `hot seat save run ${validated.runId} does not match the active run ${pointer.runId}`,
             );
           }
-          const summaryRow = await this.db.hotSeatSlotSummaries.get(validated.runId);
+          const summaryRow = await this.db.universeSlotSummaries.get(validated.runId);
           if (summaryRow === undefined) {
             throw corruptSave(`hot seat slot ${validated.runId} summary is missing`);
           }
           const existingSummary = this.parseSummaryRecord(summaryRow, validated.runId);
           let storedRevision = existingSummary.revision;
           if (storedRevision === undefined) {
-            const runRow = await this.db.hotSeatRuns.get(validated.runId);
+            const runRow = await this.db.universeRuns.get(validated.runId);
             if (runRow === undefined) {
               throw corruptSave(`active hot seat pointer references missing run ${pointer.runId}`);
             }
@@ -533,8 +533,8 @@ export class DexieHotSeatRepository {
             );
           }
           const { run, summary } = this.recordsForState(validated, existingSummary.name, true);
-          await this.db.hotSeatRuns.put(run);
-          await this.db.hotSeatSlotSummaries.put(summary);
+          await this.db.universeRuns.put(run);
+          await this.db.universeSlotSummaries.put(summary);
           await this.captureFrozenOutcome(run.state);
         },
       );
@@ -551,32 +551,32 @@ export class DexieHotSeatRepository {
   async selectSlot(runId: string): Promise<void> {
     await this.db.transaction(
       'rw',
-      [this.db.hotSeatRuns, this.db.hotSeatSlotSummaries, this.db.hotSeatActive],
+      [this.db.universeRuns, this.db.universeSlotSummaries, this.db.universeActive],
       async () => {
-        const runRow = await this.db.hotSeatRuns.get(runId);
+        const runRow = await this.db.universeRuns.get(runId);
         if (runRow === undefined) {
           throw new SaveConflictError(`hot seat save ${runId} does not exist`);
         }
         this.parseRunRecord(runRow, runId);
-        const summaryRow = await this.db.hotSeatSlotSummaries.get(runId);
+        const summaryRow = await this.db.universeSlotSummaries.get(runId);
         if (summaryRow === undefined) {
           throw corruptSave(`hot seat slot ${runId} summary is missing`);
         }
         this.parseSummaryRecord(summaryRow, runId);
-        await this.db.hotSeatActive.put(this.pointerForRun(runId));
+        await this.db.universeActive.put(this.pointerForRun(runId));
       },
     );
   }
 
   async renameSlot(runId: string, name: string): Promise<void> {
-    const validatedName = hotSeatSlotNameSchema.parse(name);
-    await this.db.transaction('rw', [this.db.hotSeatSlotSummaries], async () => {
-      const summaryRow = await this.db.hotSeatSlotSummaries.get(runId);
+    const validatedName = universeSlotNameSchema.parse(name);
+    await this.db.transaction('rw', [this.db.universeSlotSummaries], async () => {
+      const summaryRow = await this.db.universeSlotSummaries.get(runId);
       if (summaryRow === undefined) {
         throw new SaveConflictError(`hot seat save ${runId} does not exist`);
       }
       const summary = this.parseSummaryRecord(summaryRow, runId);
-      await this.db.hotSeatSlotSummaries.put({ ...summary, name: validatedName });
+      await this.db.universeSlotSummaries.put({ ...summary, name: validatedName });
     });
   }
 
@@ -591,35 +591,35 @@ export class DexieHotSeatRepository {
     name: string,
     nowIso: string,
   ): Promise<void> {
-    const validatedName = hotSeatSlotNameSchema.parse(name);
+    const validatedName = universeSlotNameSchema.parse(name);
     await this.db.transaction(
       'rw',
-      [this.db.hotSeatRuns, this.db.hotSeatSlotSummaries],
+      [this.db.universeRuns, this.db.universeSlotSummaries],
       async () => {
-        const sourceRow = await this.db.hotSeatRuns.get(sourceRunId);
+        const sourceRow = await this.db.universeRuns.get(sourceRunId);
         if (sourceRow === undefined) {
           throw new SaveConflictError(`hot seat save ${sourceRunId} does not exist`);
         }
         const source = this.parseRunRecord(sourceRow, sourceRunId);
-        const existingRun = await this.db.hotSeatRuns.get(branchRunId);
+        const existingRun = await this.db.universeRuns.get(branchRunId);
         if (existingRun !== undefined) {
           this.parseRunRecord(existingRun, branchRunId);
           throw new SaveConflictError(`a hot seat save with run ${branchRunId} already exists`);
         }
-        const existingSummary = await this.db.hotSeatSlotSummaries.get(branchRunId);
+        const existingSummary = await this.db.universeSlotSummaries.get(branchRunId);
         if (existingSummary !== undefined) {
           this.parseSummaryRecord(existingSummary, branchRunId);
           throw new SaveConflictError(`a hot seat save with run ${branchRunId} already exists`);
         }
-        const branched: HotSeatState = {
+        const branched: UniverseState = {
           ...source.state,
-          runId: branchRunId as HotSeatState['runId'],
+          runId: branchRunId as UniverseState['runId'],
           revision: 0,
           updatedAtIso: nowIso,
         };
         const { run, summary } = this.recordsForState(branched, validatedName);
-        await this.db.hotSeatRuns.put(run);
-        await this.db.hotSeatSlotSummaries.put(summary);
+        await this.db.universeRuns.put(run);
+        await this.db.universeSlotSummaries.put(summary);
       },
     );
   }
@@ -631,16 +631,16 @@ export class DexieHotSeatRepository {
   async deleteSlot(runId: string): Promise<void> {
     await this.db.transaction(
       'rw',
-      [this.db.hotSeatRuns, this.db.hotSeatSlotSummaries, this.db.hotSeatActive],
+      [this.db.universeRuns, this.db.universeSlotSummaries, this.db.universeActive],
       async () => {
-        await this.db.hotSeatRuns.delete(runId);
-        await this.db.hotSeatSlotSummaries.delete(runId);
-        const pointerRow = await this.db.hotSeatActive.get(HOT_SEAT_ACTIVE_RECORD_ID);
+        await this.db.universeRuns.delete(runId);
+        await this.db.universeSlotSummaries.delete(runId);
+        const pointerRow = await this.db.universeActive.get(UNIVERSE_ACTIVE_RECORD_ID);
         if (pointerRow === undefined) return;
         try {
           const pointer = this.parseActiveRecord(pointerRow);
           if (pointer.runId === runId) {
-            await this.db.hotSeatActive.delete(HOT_SEAT_ACTIVE_RECORD_ID);
+            await this.db.universeActive.delete(UNIVERSE_ACTIVE_RECORD_ID);
           }
         } catch {
           // Leave a corrupt pointer intact; creating or selecting a healthy
@@ -665,6 +665,6 @@ export class DexieHotSeatRepository {
   }
 }
 
-export function createHotSeatRepository(db: HoopRushDatabase): DexieHotSeatRepository {
-  return new DexieHotSeatRepository(db);
+export function createUniverseRepository(db: HoopRushDatabase): DexieUniverseRepository {
+  return new DexieUniverseRepository(db);
 }

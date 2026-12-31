@@ -126,8 +126,22 @@ export const HOOP_RUSH_DATABASE_STORES_V36: Record<string, string | null> = {
   hotSeatSlotSummaries: 'runId, updatedAtIso',
 };
 
+// v37 (Franchise Universe rename): the named-slot stores move from
+// hotSeat* to universe*; old saves are reset (no migration) per the
+// rename decision. hotSeatScenarioRecords keeps its name — it belongs
+// to the Hot Seat variant specifically.
+export const HOOP_RUSH_DATABASE_STORES_V37: Record<string, string | null> = {
+  ...HOOP_RUSH_DATABASE_STORES_V36,
+  hotSeatRuns: null,
+  hotSeatSlotSummaries: null,
+  hotSeatActive: null,
+  universeRuns: 'runId, updatedAtIso',
+  universeSlotSummaries: 'runId, updatedAtIso',
+  universeActive: 'recordId',
+};
+
 export const HOOP_RUSH_DATABASE_STORES = Object.fromEntries(
-  Object.entries(HOOP_RUSH_DATABASE_STORES_V36).filter(([, spec]) => spec !== null),
+  Object.entries(HOOP_RUSH_DATABASE_STORES_V37).filter(([, spec]) => spec !== null),
 ) as Record<string, string>;
 
 const PROFILE_SAVE_TABLES = [

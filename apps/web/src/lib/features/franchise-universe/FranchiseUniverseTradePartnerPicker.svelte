@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Dialog } from 'bits-ui';
-  import type { HotSeatTeam } from '@hoop-rush/data-contracts';
+  import type { FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
   import { Check, ChevronDown, Search, X } from '@lucide/svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import DialogShell from '#lib/components/DialogShell.svelte';
@@ -34,7 +34,7 @@
     open: openProp = undefined,
     onOpenChange = undefined,
   }: {
-    teams: readonly HotSeatTeam[];
+    teams: readonly FranchiseUniverseTeam[];
     selectedTeamId: string;
     seasonKey: string;
     onSelect: (teamId: string) => void;

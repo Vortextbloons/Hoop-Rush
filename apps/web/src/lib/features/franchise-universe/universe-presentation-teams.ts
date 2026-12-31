@@ -1,20 +1,20 @@
-import type { HotSeatTeam } from '@hoop-rush/data-contracts';
+import type { FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
 import { teamColorsOf, teamIdentityOf } from './universe-presentation-theme.ts';
 
-type TeamLike = Pick<HotSeatTeam, 'teamId' | 'abbreviation' | 'displayName'>;
-type IdentityLike = Pick<HotSeatTeam, 'teamId' | 'abbreviation'>;
+type TeamLike = Pick<FranchiseUniverseTeam, 'teamId' | 'abbreviation' | 'displayName'>;
+type IdentityLike = Pick<FranchiseUniverseTeam, 'teamId' | 'abbreviation'>;
 
-export function teamMapOf(teams: readonly HotSeatTeam[]): Map<string, HotSeatTeam> {
+export function teamMapOf(teams: readonly FranchiseUniverseTeam[]): Map<string, FranchiseUniverseTeam> {
   return new Map(teams.map((team) => [team.teamId, team]));
 }
 
 export function teamOf(
-  teamById: ReadonlyMap<string, HotSeatTeam>,
+  teamById: ReadonlyMap<string, FranchiseUniverseTeam>,
   teamId: string,
-): HotSeatTeam {
+): FranchiseUniverseTeam {
   return (
     teamById.get(teamId) ?? {
-      teamId: teamId as HotSeatTeam['teamId'],
+      teamId: teamId as FranchiseUniverseTeam['teamId'],
       displayName: teamId,
       abbreviation: teamId.slice(0, 3).toUpperCase(),
       conference: 'west',
@@ -45,7 +45,7 @@ export function teamMetaOf(teamId: string, team?: TeamLike | null, fallbackName 
   const colors = teamColorsOf(teamId);
   return {
     identity: {
-      teamId: teamId as HotSeatTeam['teamId'],
+      teamId: teamId as FranchiseUniverseTeam['teamId'],
       abbreviation,
       colors,
     },

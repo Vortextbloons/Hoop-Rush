@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { HotSeatPlayoffState, HotSeatTeam } from '@hoop-rush/data-contracts';
+  import type { UniversePlayoffState, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
   import PlayoffBracket from '#lib/components/basketball/PlayoffBracket.svelte';
   import type {
     BracketPlacement,
@@ -18,16 +18,16 @@
     onSeriesSelect = undefined,
     ariaLabel = 'Playoff bracket',
   }: {
-    teams: readonly HotSeatTeam[];
+    teams: readonly FranchiseUniverseTeam[];
     seasonKey: string;
     userTeamId: string;
-    playoffs: HotSeatPlayoffState;
+    playoffs: UniversePlayoffState;
     selectedSeriesId?: string | null;
     onSeriesSelect?: ((series: BracketSeries) => void) | undefined;
     ariaLabel?: string;
   } = $props();
 
-  const teamById = $derived(new Map<string, HotSeatTeam>(teams.map((team) => [team.teamId, team])));
+  const teamById = $derived(new Map<string, FranchiseUniverseTeam>(teams.map((team) => [team.teamId, team])));
   const seedById = $derived.by(() => {
     const seeds = new Map<string, number>();
     for (const entry of playoffs.series) {

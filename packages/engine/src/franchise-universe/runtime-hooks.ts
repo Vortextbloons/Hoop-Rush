@@ -2,11 +2,11 @@ import type {
   EraSimulationProfile,
   FullCourtOffensiveHierarchy,
   FullCourtTactics,
-  HotSeatCommand,
-  HotSeatPlayer,
-  HotSeatState,
-  HotSeatTeamHealth,
-  HotSeatTrainingIntensity,
+  UniverseCommand,
+  UniversePlayer,
+  UniverseState,
+  UniverseTeamHealth,
+  UniverseTrainingIntensity,
   ProgressionSkillFamily,
   Seed,
 } from '@hoop-rush/data-contracts';
@@ -20,31 +20,31 @@ import type { LeagueGameDescriptor } from '../league/season.ts';
  * invoked when a caller passes a driver through the command environment.
  */
 
-export interface HotSeatRuntimeRotationRequest {
-  readonly state: HotSeatState;
+export interface UniverseRuntimeRotationRequest {
+  readonly state: UniverseState;
   readonly teamId: string;
   readonly isUser: boolean;
-  readonly roster: readonly HotSeatPlayer[];
-  readonly eligible: readonly HotSeatPlayer[];
-  readonly teamHealth: HotSeatTeamHealth;
+  readonly roster: readonly UniversePlayer[];
+  readonly eligible: readonly UniversePlayer[];
+  readonly teamHealth: UniverseTeamHealth;
   readonly dayOffset: number;
   readonly phase: 'regular' | 'playoff';
   readonly descriptor: LeagueGameDescriptor;
   readonly profile: EraSimulationProfile;
 }
 
-export interface HotSeatRuntimeRotationPlan {
+export interface UniverseRuntimeRotationPlan {
   readonly minuteTargets: Readonly<Record<string, number>>;
   readonly starters?: readonly string[];
 }
 
-export interface HotSeatRuntimeTeamPlanRequest {
-  readonly state: HotSeatState;
+export interface UniverseRuntimeTeamPlanRequest {
+  readonly state: UniverseState;
   readonly descriptor: LeagueGameDescriptor;
   readonly teamId: string;
   readonly isUser: boolean;
   readonly side: 'home' | 'away';
-  readonly selected: readonly HotSeatPlayer[];
+  readonly selected: readonly UniversePlayer[];
   readonly starters: readonly string[];
   readonly minuteTargets: Readonly<Record<string, number>>;
   readonly profile: EraSimulationProfile;
@@ -52,69 +52,69 @@ export interface HotSeatRuntimeTeamPlanRequest {
   readonly gameNumber: number;
 }
 
-export interface HotSeatRuntimeTeamPlan {
+export interface UniverseRuntimeTeamPlan {
   readonly tactics?: FullCourtTactics;
   readonly hierarchy?: FullCourtOffensiveHierarchy;
   readonly closingFive?: readonly string[];
 }
 
-export interface HotSeatRuntimeGameExperiment {
+export interface UniverseRuntimeGameExperiment {
   /** Route the nominal user team through this runtime's AI rotation too. */
   applyToUser?: boolean;
-  rotationFor?(request: HotSeatRuntimeRotationRequest): HotSeatRuntimeRotationPlan | null;
-  teamPlan?(request: HotSeatRuntimeTeamPlanRequest): HotSeatRuntimeTeamPlan | null;
+  rotationFor?(request: UniverseRuntimeRotationRequest): UniverseRuntimeRotationPlan | null;
+  teamPlan?(request: UniverseRuntimeTeamPlanRequest): UniverseRuntimeTeamPlan | null;
   /** Set by teamPlan() when a live effects hook is assembled for this game. */
   effects?: EffectsHook;
   coach?: (context: FullCourtCoachContext) => FullCourtCoachDecision | void;
 }
 
-export interface HotSeatRuntimeProgressionRequest {
-  readonly state: HotSeatState;
+export interface UniverseRuntimeProgressionRequest {
+  readonly state: UniverseState;
   readonly teamId: string;
-  readonly player: HotSeatPlayer;
+  readonly player: UniversePlayer;
   readonly isUser: boolean;
 }
 
-export interface HotSeatRuntimeProgressionPlan {
-  readonly intensity?: HotSeatTrainingIntensity;
+export interface UniverseRuntimeProgressionPlan {
+  readonly intensity?: UniverseTrainingIntensity;
   readonly focusFamily?: ProgressionSkillFamily | null;
   readonly developmentFocus?: boolean;
   readonly growthMultiplier?: number;
 }
 
-export interface HotSeatRuntimeSlotInfo {
+export interface UniverseRuntimeSlotInfo {
   readonly gamesSimulated: number;
 }
 
-export interface HotSeatRuntimeHooks {
+export interface UniverseRuntimeHooks {
   /** Treat every franchise (including the nominal user team) as AI-controlled. */
   readonly allTeamsAi?: boolean;
   /** The driver owns the AI market tick and skips the shipped one. */
   readonly skipDefaultAiMarket?: boolean;
   /** One-time setup before a command handler runs on the cloned next state. */
-  prepare?(state: HotSeatState): void;
+  prepare?(state: UniverseState): void;
   /** Post-command hook after a successful handler, before state validation. */
   afterCommand?(
-    state: HotSeatState,
-    command: HotSeatCommand,
-    phaseBefore: HotSeatState['phase'],
+    state: UniverseState,
+    command: UniverseCommand,
+    phaseBefore: UniverseState['phase'],
   ): void;
-  beforeSlot?(state: HotSeatState, slot: number, phase: 'regular' | 'playoff'): void;
+  beforeSlot?(state: UniverseState, slot: number, phase: 'regular' | 'playoff'): void;
   afterSlot?(
-    state: HotSeatState,
+    state: UniverseState,
     slot: number,
     phase: 'regular' | 'playoff',
-    info: HotSeatRuntimeSlotInfo,
+    info: UniverseRuntimeSlotInfo,
   ): void;
   gameExperimentFor?(input: {
-    readonly state: HotSeatState;
+    readonly state: UniverseState;
     readonly descriptor: LeagueGameDescriptor;
     readonly profile: EraSimulationProfile;
     readonly gameNumber: number;
-  }): HotSeatRuntimeGameExperiment | null;
+  }): UniverseRuntimeGameExperiment | null;
   /** In-season training load override for AI-managed team health profiles. */
-  trainingIntensityFor?(teamId: string): HotSeatTrainingIntensity | null;
+  trainingIntensityFor?(teamId: string): UniverseTrainingIntensity | null;
   /** Sports-science / load-management injury risk multiplier for AI teams. */
   injuryRiskScaleFor?(teamId: string): number | null;
-  trainingPlanFor?(request: HotSeatRuntimeProgressionRequest): HotSeatRuntimeProgressionPlan | null;
+  trainingPlanFor?(request: UniverseRuntimeProgressionRequest): UniverseRuntimeProgressionPlan | null;
 }

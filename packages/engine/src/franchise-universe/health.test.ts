@@ -1,34 +1,34 @@
 import { describe, expect, test } from 'bun:test';
 import {
-  HOT_SEAT_DEFAULT_HEALTH_SETTINGS,
+  UNIVERSE_DEFAULT_HEALTH_SETTINGS,
   franchiseIdSchema,
-  hotSeatStateSchema,
+  universeStateSchema,
   playerIdSchema,
   playerVersionId,
   seedFromString,
   seedSchema,
-  type HotSeatPlayer,
-  type HotSeatState,
+  type UniversePlayer,
+  type UniverseState,
   type Seed,
 } from '@hoop-rush/data-contracts';
 import { DEFAULT_ERA_SIM_PROFILE } from '@hoop-rush/test-fixtures';
 import { createEngineContext } from '../sim/kernel.ts';
 import { createRng } from '../sim/rng.ts';
 import {
-  applyHotSeatCommand,
-  createHotSeatState,
-  createSyntheticHotSeatPlayer,
-  hotSeatDurabilityProfile,
-  hotSeatHealthSettingsOf,
-  hotSeatInjuryProbabilityFor,
-  hotSeatRotationProjection,
-  hotSeatTrainingProfileOf,
-  sampleHotSeatInjury,
-  type HotSeatCommandEnvironment,
+  applyUniverseCommand,
+  createUniverseBaseState,
+  createSyntheticUniversePlayer,
+  universeDurabilityProfile,
+  universeHealthSettingsOf,
+  universeInjuryProbabilityFor,
+  universeRotationProjection,
+  universeTrainingProfileOf,
+  sampleUniverseInjury,
+  type UniverseCommandEnvironment,
 } from './index.ts';
-import { scheduleForState, simulateHotSeatGame } from './phases/game-sim.ts';
-import { advanceHotSeatProgression } from './phases/progression.ts';
-import { applyPermanentInjuryWear, carryOverHotSeatHealthForNewSeason } from './health.ts';
+import { scheduleForState, simulateUniverseGame } from './phases/game-sim.ts';
+import { advanceUniverseProgression } from './phases/progression.ts';
+import { applyPermanentInjuryWear, carryOverUniverseHealthForNewSeason } from './health.ts';
 import { buildProspectIdentity } from './prospect-identity.ts';
 import { seasonKeyForYear } from './util.ts';
 
@@ -48,14 +48,14 @@ function must<T>(value: T | null | undefined, label: string): T {
 }
 
 function healthEntry(
-  state: HotSeatState,
-  teamId: HotSeatState['userTeamId'],
-  playerId: HotSeatPlayer['playerId'],
+  state: UniverseState,
+  teamId: UniverseState['userTeamId'],
+  playerId: UniversePlayer['playerId'],
 ) {
   return must(must(state.season.health[teamId], 'team health').players[playerId], 'health entry');
 }
 
-function buildLeague(): HotSeatState {
+function buildLeague(): UniverseState {
   const seasonYear = 2026;
   const seasonKey = seasonKeyForYear(seasonYear);
   const teams = [
@@ -68,14 +68,14 @@ function buildLeague(): HotSeatState {
     { teamId: OPP_TEAM, displayName: 'Opponent', abbreviation: 'OPP', conference: 'west' as const },
   ];
   const positions = ['PG', 'SG', 'SF', 'PF', 'C', 'PG', 'SG', 'SF', 'PF', 'C'] as const;
-  const players: HotSeatPlayer[] = [];
+  const players: UniversePlayer[] = [];
   for (const team of teams) {
     for (let index = 0; index < positions.length; index += 1) {
       const position = positions[index] ?? 'SF';
       const playerId = playerIdSchema.parse(`player-${team.teamId}-${String(index)}`);
       const overall = team.teamId === USER_TEAM ? 88 - index * 2 : 80 - index;
       players.push(
-        createSyntheticHotSeatPlayer({
+        createSyntheticUniversePlayer({
           playerId,
           playerVersionId: playerVersionId(playerId, team.teamId, 'hot-seat', seasonKey),
           displayName: `${team.abbreviation} Player ${String(index)}`,
@@ -100,7 +100,7 @@ function buildLeague(): HotSeatState {
       );
     }
   }
-  return createHotSeatState({
+  return createUniverseBaseState({
     runId: 'hot-seat-health-test',
     runSeed: RUN_SEED,
     nowIso: NOW,
@@ -112,14 +112,14 @@ function buildLeague(): HotSeatState {
   });
 }
 
-const ENV: HotSeatCommandEnvironment = {
+const ENV: UniverseCommandEnvironment = {
   nowIso: NOW,
   profile: DEFAULT_ERA_SIM_PROFILE,
   context: createEngineContext(),
 };
 
-function apply(state: HotSeatState, payload: Record<string, unknown>) {
-  return applyHotSeatCommand(
+function apply(state: UniverseState, payload: Record<string, unknown>) {
+  return applyUniverseCommand(
     state,
     {
       ...payload,
@@ -131,13 +131,13 @@ function apply(state: HotSeatState, payload: Record<string, unknown>) {
   );
 }
 
-function userRoster(state: HotSeatState): HotSeatPlayer[] {
+function userRoster(state: UniverseState): UniversePlayer[] {
   return state.players
     .filter((player) => player.teamId === state.userTeamId)
     .sort((left, right) => (left.playerId < right.playerId ? -1 : 1));
 }
 
-function nextUserDescriptor(state: HotSeatState) {
+function nextUserDescriptor(state: UniverseState) {
   const fixture = scheduleForState(state).find(
     (game) =>
       game.slot > state.season.completedRegularSlots &&
@@ -160,9 +160,9 @@ function nextUserDescriptor(state: HotSeatState) {
 describe('hot seat health controls and depth', () => {
   test('new runs expose arcade-friendly health defaults and settings commands persist', () => {
     const state = buildLeague();
-    expect(state.healthSettings).toEqual(HOT_SEAT_DEFAULT_HEALTH_SETTINGS);
-    expect(hotSeatHealthSettingsOf(state).injuryFrequency).toBe(55);
-    expect(hotSeatHealthSettingsOf(state).trainingStaffQuality).toBe('standard');
+    expect(state.healthSettings).toEqual(UNIVERSE_DEFAULT_HEALTH_SETTINGS);
+    expect(universeHealthSettingsOf(state).injuryFrequency).toBe(55);
+    expect(universeHealthSettingsOf(state).trainingStaffQuality).toBe('standard');
 
     const updated = apply(state, {
       type: 'set-hot-seat-health-settings',
@@ -170,17 +170,17 @@ describe('hot seat health controls and depth', () => {
       trainingStaffQuality: 'elite',
     });
     expect(updated.result.status).toBe('accepted');
-    expect(hotSeatHealthSettingsOf(updated.state)).toEqual({
+    expect(universeHealthSettingsOf(updated.state)).toEqual({
       injuryFrequency: 25,
       trainingStaffQuality: 'elite',
     });
-    expect(hotSeatStateSchema.parse(updated.state)).toEqual(updated.state);
+    expect(universeStateSchema.parse(updated.state)).toEqual(updated.state);
 
-    const light = hotSeatTrainingProfileOf({
+    const light = universeTrainingProfileOf({
       coaching: { trainingIntensity: 'light' },
       healthSettings: { injuryFrequency: 25, trainingStaffQuality: 'elite' },
     });
-    const heavy = hotSeatTrainingProfileOf({
+    const heavy = universeTrainingProfileOf({
       coaching: { trainingIntensity: 'heavy' },
       healthSettings: { injuryFrequency: 25, trainingStaffQuality: 'basic' },
     });
@@ -200,7 +200,7 @@ describe('hot seat health controls and depth', () => {
     expect(rested.result.status).toBe('accepted');
     const health = rested.state.season.health[USER_TEAM]?.players[star.playerId];
     expect(health?.restUntilDay).not.toBeNull();
-    const projection = hotSeatRotationProjection(rested.state);
+    const projection = universeRotationProjection(rested.state);
     const row = projection.players.find((player) => player.playerId === star.playerId);
     expect(row?.resting).toBe(true);
     expect(row?.projectedMinutes).toBe(0);
@@ -210,7 +210,7 @@ describe('hot seat health controls and depth', () => {
 
     const before = structuredClone(rested.state);
     const descriptor = nextUserDescriptor(before);
-    const simulated = simulateHotSeatGame(
+    const simulated = simulateUniverseGame(
       before,
       descriptor,
       DEFAULT_ERA_SIM_PROFILE,
@@ -252,7 +252,7 @@ describe('hot seat health controls and depth', () => {
     entry.injurySeverity = 'short-term';
 
     const firstDescriptor = nextUserDescriptor(state);
-    const first = simulateHotSeatGame(
+    const first = simulateUniverseGame(
       state,
       firstDescriptor,
       DEFAULT_ERA_SIM_PROFILE,
@@ -270,7 +270,7 @@ describe('hot seat health controls and depth', () => {
     expect(recovered.minutesLimit ?? 0).toBeGreaterThan(0);
     expect(recovered.returnRust ?? 0).toBeGreaterThan(0);
 
-    const projection = hotSeatRotationProjection(state);
+    const projection = universeRotationProjection(state);
     const row = projection.players.find((player) => player.playerId === star.playerId);
     expect(row?.returnGamesRemaining ?? 0).toBeGreaterThan(0);
     expect(row?.minutesLimit ?? 0).toBeGreaterThan(0);
@@ -288,7 +288,7 @@ describe('hot seat health controls and depth', () => {
     ) {
       guard += 1;
       const descriptor = nextUserDescriptor(state);
-      const simulated = simulateHotSeatGame(
+      const simulated = simulateUniverseGame(
         state,
         descriptor,
         DEFAULT_ERA_SIM_PROFILE,
@@ -325,7 +325,7 @@ describe('hot seat health controls and depth', () => {
     entry.injurySeverity = 'short-term';
 
     const firstDescriptor = nextUserDescriptor(state);
-    simulateHotSeatGame(state, firstDescriptor, DEFAULT_ERA_SIM_PROFILE, createEngineContext());
+    simulateUniverseGame(state, firstDescriptor, DEFAULT_ERA_SIM_PROFILE, createEngineContext());
     const recovered = healthEntry(state, OPP_TEAM, oppStar.playerId);
     expect(recovered.injuryGamesRemaining).toBe(0);
     expect(recovered.returnGamesRemaining ?? 0).toBeGreaterThan(0);
@@ -341,7 +341,7 @@ describe('hot seat health controls and depth', () => {
     ) {
       guard += 1;
       const descriptor = nextUserDescriptor(state);
-      const simulated = simulateHotSeatGame(
+      const simulated = simulateUniverseGame(
         state,
         descriptor,
         DEFAULT_ERA_SIM_PROFILE,
@@ -399,8 +399,8 @@ describe('hot seat health controls and depth', () => {
     };
     const clean = { ...basePlayer, identity: cleanIdentity };
     const fragile = { ...basePlayer, identity: fragileIdentity };
-    const cleanDurability = hotSeatDurabilityProfile(clean);
-    const fragileDurability = hotSeatDurabilityProfile(fragile);
+    const cleanDurability = universeDurabilityProfile(clean);
+    const fragileDurability = universeDurabilityProfile(fragile);
     expect(fragileDurability.effectiveRating).toBeLessThan(cleanDurability.effectiveRating);
     expect(fragileDurability.severityScale).toBeGreaterThan(cleanDurability.severityScale);
 
@@ -417,11 +417,11 @@ describe('hot seat health controls and depth', () => {
       dayOffset: 10,
       teamControlled: true,
     };
-    expect(hotSeatInjuryProbabilityFor({ ...context, player: fragile })).toBeGreaterThan(
-      hotSeatInjuryProbabilityFor({ ...context, player: clean }),
+    expect(universeInjuryProbabilityFor({ ...context, player: fragile })).toBeGreaterThan(
+      universeInjuryProbabilityFor({ ...context, player: clean }),
     );
 
-    const elite = hotSeatInjuryProbabilityFor({
+    const elite = universeInjuryProbabilityFor({
       ...context,
       player: clean,
       state: {
@@ -429,7 +429,7 @@ describe('hot seat health controls and depth', () => {
         healthSettings: { injuryFrequency: 55, trainingStaffQuality: 'elite' },
       },
     });
-    const basic = hotSeatInjuryProbabilityFor({
+    const basic = universeInjuryProbabilityFor({
       ...context,
       player: clean,
       state: {
@@ -439,7 +439,7 @@ describe('hot seat health controls and depth', () => {
     });
     expect(elite).toBeLessThan(basic);
 
-    const off = hotSeatInjuryProbabilityFor({
+    const off = universeInjuryProbabilityFor({
       ...context,
       player: clean,
       state: {
@@ -453,12 +453,12 @@ describe('hot seat health controls and depth', () => {
     const rngB = createRng('hot-seat-health-sample');
     const seen = new Set<string>();
     for (let index = 0; index < 500; index += 1) {
-      const first = sampleHotSeatInjury(rngA, {
+      const first = sampleUniverseInjury(rngA, {
         state,
         player: fragile,
         phase: 'regular',
       });
-      const second = sampleHotSeatInjury(rngB, {
+      const second = sampleUniverseInjury(rngB, {
         state,
         player: fragile,
         phase: 'regular',
@@ -489,14 +489,14 @@ describe('hot seat health controls and depth', () => {
     }
 
     let found: {
-      event: HotSeatState['injuryEvents'][number];
-      state: HotSeatState;
-      result: ReturnType<typeof simulateHotSeatGame>['result'];
-      playback: NonNullable<ReturnType<typeof simulateHotSeatGame>['playback']>;
+      event: UniverseState['injuryEvents'][number];
+      state: UniverseState;
+      result: ReturnType<typeof simulateUniverseGame>['result'];
+      playback: NonNullable<ReturnType<typeof simulateUniverseGame>['playback']>;
     } | null = null;
     for (let gameIndex = 0; gameIndex < 10 && found === null; gameIndex += 1) {
       const descriptor = nextUserDescriptor(state);
-      const simulated = simulateHotSeatGame(
+      const simulated = simulateUniverseGame(
         state,
         descriptor,
         DEFAULT_ERA_SIM_PROFILE,
@@ -548,7 +548,7 @@ describe('hot seat health controls and depth', () => {
     const healthAfter = found.state.season.health[USER_TEAM]?.players[event.playerId];
     expect(healthAfter?.injuryGamesRemaining ?? 0).toBeGreaterThan(0);
     expect(healthAfter?.injuryLabel).toBe(event.injuryLabel);
-    expect(hotSeatStateSchema.parse(found.state)).toEqual(found.state);
+    expect(universeStateSchema.parse(found.state)).toEqual(found.state);
     const totalPoints = box.players.reduce((sum, player) => sum + player.points, 0);
     expect(totalPoints).toBe(
       result.homeTeamId === USER_TEAM ? result.homePoints : result.awayPoints,
@@ -570,7 +570,7 @@ describe('hot seat health controls and depth', () => {
     expect(star.durability.rating).toBeGreaterThanOrEqual(45);
     expect(star.durability.rating).toBeLessThanOrEqual(95);
 
-    const lateSeason = carryOverHotSeatHealthForNewSeason(
+    const lateSeason = carryOverUniverseHealthForNewSeason(
       {
         playerId: star.playerId,
         fatigue: 80,
@@ -586,7 +586,7 @@ describe('hot seat health controls and depth', () => {
     expect(lateSeason.injuryGamesRemaining).toBe(22);
     expect(lateSeason.injurySeverity).toBe('season-ending');
 
-    const recovered = carryOverHotSeatHealthForNewSeason(
+    const recovered = carryOverUniverseHealthForNewSeason(
       {
         playerId: star.playerId,
         fatigue: 40,
@@ -615,11 +615,11 @@ describe('hot seat health controls and depth', () => {
       totalMinutes: 100,
       gamesPlayed: 5,
     };
-    const { retirements } = advanceHotSeatProgression(state);
+    const { retirements } = advanceUniverseProgression(state);
     const forced = retirements.find((entry) => entry.playerId === vet.playerId);
     expect(forced).toBeDefined();
     expect(forced?.reason).toContain('Career-ending');
-    expect(hotSeatStateSchema.parse(state)).toEqual(state);
+    expect(universeStateSchema.parse(state)).toEqual(state);
   });
 
   test('progression records season-by-season development snapshots', () => {
@@ -636,7 +636,7 @@ describe('hot seat health controls and depth', () => {
     };
     expect(star.developmentHistory).toBeUndefined();
 
-    advanceHotSeatProgression(state);
+    advanceUniverseProgression(state);
     const afterFirst = must(
       state.players.find((entry) => entry.playerId === star.playerId),
       'star after first progression',
@@ -657,7 +657,7 @@ describe('hot seat health controls and depth', () => {
     const overallAfterFirst = afterFirst.summaryRatings.overallRating;
     state.seasonYear += 1;
     state.seasonKey = seasonKeyForYear(state.seasonYear);
-    advanceHotSeatProgression(state);
+    advanceUniverseProgression(state);
     const afterSecond = must(
       state.players.find((entry) => entry.playerId === star.playerId),
       'star after second progression',
@@ -665,7 +665,7 @@ describe('hot seat health controls and depth', () => {
     expect(afterSecond.developmentHistory).toHaveLength(2);
     expect(afterSecond.developmentHistory?.[1]?.overall).toBe(Math.round(overallAfterFirst));
     expect(afterSecond.developmentHistory?.[1]?.seasonKey).toBe(state.seasonKey);
-    expect(hotSeatStateSchema.parse(state)).toEqual(state);
+    expect(universeStateSchema.parse(state)).toEqual(state);
   });
 
   test('progression snapshots the completed season stat line into development history', () => {
@@ -692,7 +692,7 @@ describe('hot seat health controls and depth', () => {
       ftm: 92,
       fta: 100,
     });
-    advanceHotSeatProgression(state);
+    advanceUniverseProgression(state);
     const after = must(
       state.players.find((entry) => entry.playerId === star.playerId),
       'star after progression with stats',
@@ -715,6 +715,6 @@ describe('hot seat health controls and depth', () => {
       impactOffense: null,
       impactDefense: null,
     });
-    expect(hotSeatStateSchema.parse(state)).toEqual(state);
+    expect(universeStateSchema.parse(state)).toEqual(state);
   });
 });

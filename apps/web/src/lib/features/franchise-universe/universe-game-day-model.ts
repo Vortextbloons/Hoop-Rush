@@ -1,130 +1,130 @@
 import type {
-  HotSeatGameBoxScoreLine,
-  HotSeatGameSummary,
-  HotSeatStandingRowView,
-  HotSeatState,
-  HotSeatTeam,
+  UniverseGameBoxScoreLine,
+  UniverseGameSummary,
+  UniverseStandingRowView,
+  UniverseState,
+  FranchiseUniverseTeam,
 } from '@hoop-rush/data-contracts';
 import { teamOf } from './universe-presentation-teams.js';
 import type { SeasonSimLatestResult } from '#lib/components/basketball/season-calendar.ts';
-import { buildHotSeatCalendar, type HotSeatCalendarGame } from './universe-calendar.js';
+import { buildUniverseCalendar, type UniverseCalendarGame } from './universe-calendar.js';
 import { regularSeasonPacingOf, userRecordOf, userTeamOf } from './universe-presentation.js';
 
-export interface HotSeatGameDayStandings {
-  readonly east: readonly HotSeatStandingRowView[];
-  readonly west: readonly HotSeatStandingRowView[];
+export interface UniverseGameDayStandings {
+  readonly east: readonly UniverseStandingRowView[];
+  readonly west: readonly UniverseStandingRowView[];
 }
 
-export interface HotSeatGameDayModelInput {
-  readonly run: HotSeatState;
-  readonly standings: HotSeatGameDayStandings | null;
+export interface UniverseGameDayModelInput {
+  readonly run: UniverseState;
+  readonly standings: UniverseGameDayStandings | null;
   readonly busy: boolean;
   readonly selectedEntryKey: string | null;
   readonly inspectorDismissed: boolean;
 }
 
-export interface HotSeatTeamRecord {
+export interface UniverseTeamRecord {
   wins: number;
   losses: number;
 }
 
-export interface HotSeatLatestRegularMeta {
-  readonly game: HotSeatGameSummary;
+export interface UniverseLatestRegularMeta {
+  readonly game: UniverseGameSummary;
   readonly won: boolean;
   readonly isHome: boolean;
-  readonly opponent: HotSeatTeam;
+  readonly opponent: FranchiseUniverseTeam;
   readonly scoreLabel: string;
   readonly ot: string | null;
-  readonly standout: HotSeatGameBoxScoreLine | null;
+  readonly standout: UniverseGameBoxScoreLine | null;
 }
 
-export interface HotSeatSelectedUserResult {
+export interface UniverseSelectedUserResult {
   readonly won: boolean;
   readonly userPts: number;
   readonly oppPts: number;
   readonly ot: string | null;
-  readonly userStandout: HotSeatGameBoxScoreLine | null;
-  readonly oppStandout: HotSeatGameBoxScoreLine | null;
+  readonly userStandout: UniverseGameBoxScoreLine | null;
+  readonly oppStandout: UniverseGameBoxScoreLine | null;
 }
 
-export interface HotSeatCalendarGameView extends HotSeatCalendarGame {
+export interface UniverseCalendarGameView extends UniverseCalendarGame {
   readonly selected: boolean;
   readonly inPreview: boolean;
   readonly justPlayed: boolean;
 }
 
-export interface HotSeatGameDayModel {
-  readonly teamById: ReadonlyMap<string, HotSeatTeam>;
-  readonly userTeam: HotSeatTeam;
+export interface UniverseGameDayModel {
+  readonly teamById: ReadonlyMap<string, FranchiseUniverseTeam>;
+  readonly userTeam: FranchiseUniverseTeam;
   readonly record: { readonly wins: number; readonly losses: number };
   readonly pacing: ReturnType<typeof regularSeasonPacingOf>;
-  readonly calendar: ReturnType<typeof buildHotSeatCalendar>;
-  readonly teamRecords: ReadonlyMap<string, HotSeatTeamRecord>;
+  readonly calendar: ReturnType<typeof buildUniverseCalendar>;
+  readonly teamRecords: ReadonlyMap<string, UniverseTeamRecord>;
   readonly seedByTeamId: ReadonlyMap<string, number>;
-  readonly userRegularGames: readonly HotSeatGameSummary[];
-  readonly regularSummaryByGameId: ReadonlyMap<string, HotSeatGameSummary>;
-  readonly playoffSummaryByKey: ReadonlyMap<string, HotSeatGameSummary>;
-  readonly latestRegular: HotSeatGameSummary | null;
-  readonly latestRegularEntry: HotSeatCalendarGame | null;
-  readonly latestRegularSummary: HotSeatGameSummary | null;
-  readonly latestRegularMeta: HotSeatLatestRegularMeta | null;
+  readonly userRegularGames: readonly UniverseGameSummary[];
+  readonly regularSummaryByGameId: ReadonlyMap<string, UniverseGameSummary>;
+  readonly playoffSummaryByKey: ReadonlyMap<string, UniverseGameSummary>;
+  readonly latestRegular: UniverseGameSummary | null;
+  readonly latestRegularEntry: UniverseCalendarGame | null;
+  readonly latestRegularSummary: UniverseGameSummary | null;
+  readonly latestRegularMeta: UniverseLatestRegularMeta | null;
   readonly selectedKey: string | null;
-  readonly selectedEntry: HotSeatCalendarGame | null;
-  readonly selectedSummary: HotSeatGameSummary | null;
+  readonly selectedEntry: UniverseCalendarGame | null;
+  readonly selectedSummary: UniverseGameSummary | null;
   readonly previewCeiling: number;
   readonly previewTargetSlot: number | null;
-  readonly calendarGames: readonly HotSeatCalendarGameView[];
-  readonly nextGame: HotSeatCalendarGame | null;
-  readonly nextOpponent: HotSeatTeam | null;
-  readonly nextAwayTeam: HotSeatTeam | null;
-  readonly nextHomeTeam: HotSeatTeam | null;
+  readonly calendarGames: readonly UniverseCalendarGameView[];
+  readonly nextGame: UniverseCalendarGame | null;
+  readonly nextOpponent: FranchiseUniverseTeam | null;
+  readonly nextAwayTeam: FranchiseUniverseTeam | null;
+  readonly nextHomeTeam: FranchiseUniverseTeam | null;
   readonly nextMonthKey: string | null;
-  readonly nextMonth: ReturnType<typeof buildHotSeatCalendar>['months'][number] | null;
+  readonly nextMonth: ReturnType<typeof buildUniverseCalendar>['months'][number] | null;
   readonly rawLastSlotInNextMonth: number;
   readonly monthTargetSlot: number;
   readonly monthCappedByDeadline: boolean;
   readonly simMonthRemaining: number;
-  readonly selectedOpponent: HotSeatTeam | null;
-  readonly selectedUserResult: HotSeatSelectedUserResult | null;
+  readonly selectedOpponent: FranchiseUniverseTeam | null;
+  readonly selectedUserResult: UniverseSelectedUserResult | null;
   readonly simLatest: SeasonSimLatestResult | null;
   readonly simEyebrow: string;
   readonly simTitle: string;
   readonly selectedCrossesDeadline: boolean;
 }
 
-export function hotSeatOtTag(periods: number): string | null {
+export function universeOtTag(periods: number): string | null {
   if (periods <= 0) return null;
   return periods === 1 ? 'OT' : `${String(periods)}OT`;
 }
 
-export function hotSeatUserWinOf(
-  game: HotSeatGameSummary,
-  userTeamId: HotSeatState['userTeamId'],
+export function universeUserWinOf(
+  game: UniverseGameSummary,
+  userTeamId: UniverseState['userTeamId'],
 ): boolean {
   const home = game.homeTeamId === userTeamId;
   return home ? game.homePoints > game.awayPoints : game.awayPoints > game.homePoints;
 }
 
-export { teamOf as hotSeatTeamOf };
+export { teamOf as universeTeamOf };
 
-export function hotSeatRecordText(
-  teamRecords: ReadonlyMap<string, HotSeatTeamRecord>,
+export function universeRecordText(
+  teamRecords: ReadonlyMap<string, UniverseTeamRecord>,
   teamId: string,
 ): string {
   const rec = teamRecords.get(teamId) ?? { wins: 0, losses: 0 };
   return `${String(rec.wins)}–${String(rec.losses)}`;
 }
 
-export function hotSeatStandoutOf(
-  game: HotSeatGameSummary | null,
+export function universeStandoutOf(
+  game: UniverseGameSummary | null,
   preferTeamId?: string,
-): HotSeatGameBoxScoreLine | null {
+): UniverseGameBoxScoreLine | null {
   const lines = game?.boxScore;
   if (!lines || lines.length === 0) return null;
   const pool =
     preferTeamId !== undefined ? lines.filter((line) => line.teamId === preferTeamId) : lines;
   const candidates = pool.length > 0 ? pool : lines;
-  const scoreOf = (line: HotSeatGameBoxScoreLine): number =>
+  const scoreOf = (line: UniverseGameBoxScoreLine): number =>
     line.points +
     line.rebounds * 1.2 +
     line.assists * 1.5 +
@@ -148,20 +148,20 @@ export function hotSeatStandoutOf(
   return best;
 }
 
-export function hotSeatFormatStandout(line: HotSeatGameBoxScoreLine): string {
+export function universeFormatStandout(line: UniverseGameBoxScoreLine): string {
   return `${String(line.points)} PTS · ${String(line.rebounds)} REB · ${String(line.assists)} AST`;
 }
 
-export function buildHotSeatGameDayModel(input: HotSeatGameDayModelInput): HotSeatGameDayModel {
+export function buildUniverseGameDayModel(input: UniverseGameDayModelInput): UniverseGameDayModel {
   const { run, standings, busy, selectedEntryKey, inspectorDismissed } = input;
 
-  const teamById = new Map<string, HotSeatTeam>(run.teams.map((team) => [team.teamId, team]));
+  const teamById = new Map<string, FranchiseUniverseTeam>(run.teams.map((team) => [team.teamId, team]));
   const userTeam = userTeamOf(run);
   const record = userRecordOf(run);
   const pacing = regularSeasonPacingOf(run);
-  const calendar = buildHotSeatCalendar(run);
+  const calendar = buildUniverseCalendar(run);
 
-  const teamRecords = new Map<string, HotSeatTeamRecord>();
+  const teamRecords = new Map<string, UniverseTeamRecord>();
   for (const team of run.teams) teamRecords.set(team.teamId, { wins: 0, losses: 0 });
   for (const game of run.season.games) {
     if (game.phase !== 'regular') continue;
@@ -193,12 +193,12 @@ export function buildHotSeatGameDayModel(input: HotSeatGameDayModelInput): HotSe
     )
     .sort((a, b) => a.slot - b.slot || a.dayOffset - b.dayOffset);
 
-  const regularSummaryByGameId = new Map<string, HotSeatGameSummary>();
+  const regularSummaryByGameId = new Map<string, UniverseGameSummary>();
   for (const game of run.season.games) {
     if (game.phase === 'regular') regularSummaryByGameId.set(game.gameId, game);
   }
 
-  const playoffSummaryByKey = new Map<string, HotSeatGameSummary>();
+  const playoffSummaryByKey = new Map<string, UniverseGameSummary>();
   for (const game of run.season.games) {
     if (game.phase !== 'playoff') continue;
     playoffSummaryByKey.set(game.gameId, game);
@@ -207,13 +207,13 @@ export function buildHotSeatGameDayModel(input: HotSeatGameDayModelInput): HotSe
     }
   }
 
-  const teamOf = (teamId: string): HotSeatTeam => teamOf(teamById, teamId);
-  const recordText = (teamId: string): string => hotSeatRecordText(teamRecords, teamId);
+  const teamOf = (teamId: string): FranchiseUniverseTeam => teamOf(teamById, teamId);
+  const recordText = (teamId: string): string => universeRecordText(teamRecords, teamId);
 
   const latestRegular = userRegularGames.at(-1) ?? null;
   const latestRegularEntry = calendar.latestGame;
   const latestRegularSummary = latestRegularEntry?.playedGame ?? latestRegular ?? null;
-  const latestRegularMeta: HotSeatLatestRegularMeta | null = (() => {
+  const latestRegularMeta: UniverseLatestRegularMeta | null = (() => {
     const game = latestRegularSummary;
     if (game === null) return null;
     const isHome = game.homeTeamId === run.userTeamId;
@@ -222,12 +222,12 @@ export function buildHotSeatGameDayModel(input: HotSeatGameDayModelInput): HotSe
     const oppPts = isHome ? game.awayPoints : game.homePoints;
     return {
       game,
-      won: hotSeatUserWinOf(game, run.userTeamId),
+      won: universeUserWinOf(game, run.userTeamId),
       isHome,
       opponent: opp,
       scoreLabel: `${String(userPts)}–${String(oppPts)}`,
-      ot: hotSeatOtTag(game.overtimePeriods),
-      standout: hotSeatStandoutOf(game, run.userTeamId),
+      ot: universeOtTag(game.overtimePeriods),
+      standout: universeStandoutOf(game, run.userTeamId),
     };
   })();
 
@@ -240,7 +240,7 @@ export function buildHotSeatGameDayModel(input: HotSeatGameDayModelInput): HotSe
       ? null
       : (calendar.games.find((entry) => entry.key === selectedKey) ?? null);
 
-  const selectedSummary = ((): HotSeatGameSummary | null => {
+  const selectedSummary = ((): UniverseGameSummary | null => {
     if (selectedEntry === null) return null;
     if (selectedEntry.playedGame !== null) {
       return (
@@ -258,7 +258,7 @@ export function buildHotSeatGameDayModel(input: HotSeatGameDayModelInput): HotSe
     return Math.min(selectedEntry.slot, previewCeiling);
   })();
 
-  const calendarGames: HotSeatCalendarGameView[] = calendar.games.map((entry) => ({
+  const calendarGames: UniverseCalendarGameView[] = calendar.games.map((entry) => ({
     ...entry,
     selected: selectedKey === entry.key,
     inPreview:
@@ -293,19 +293,19 @@ export function buildHotSeatGameDayModel(input: HotSeatGameDayModelInput): HotSe
       : Math.max(0, monthTargetSlot - pacing.gamesPlayed);
 
   const selectedOpponent = selectedEntry === null ? null : teamOf(selectedEntry.opponentTeamId);
-  const selectedUserResult: HotSeatSelectedUserResult | null = (() => {
+  const selectedUserResult: UniverseSelectedUserResult | null = (() => {
     const game = selectedSummary;
     if (game === null) return null;
     const isHome = game.homeTeamId === run.userTeamId;
     const userPts = isHome ? game.homePoints : game.awayPoints;
     const oppPts = isHome ? game.awayPoints : game.homePoints;
     return {
-      won: hotSeatUserWinOf(game, run.userTeamId),
+      won: universeUserWinOf(game, run.userTeamId),
       userPts,
       oppPts,
-      ot: hotSeatOtTag(game.overtimePeriods),
-      userStandout: hotSeatStandoutOf(game, run.userTeamId),
-      oppStandout: hotSeatStandoutOf(game, isHome ? game.awayTeamId : game.homeTeamId),
+      ot: universeOtTag(game.overtimePeriods),
+      userStandout: universeStandoutOf(game, run.userTeamId),
+      oppStandout: universeStandoutOf(game, isHome ? game.awayTeamId : game.homeTeamId),
     };
   })();
 

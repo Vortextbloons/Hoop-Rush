@@ -2,25 +2,25 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { isAbsolute, resolve } from 'node:path';
 import {
-  hotSeatStateSchema,
-  type HotSeatCommand,
-  type HotSeatState,
+  universeStateSchema,
+  type UniverseCommand,
+  type UniverseState,
 } from '@hoop-rush/data-contracts';
 import {
-  applyHotSeatCommand,
-  buildHotSeatReportCard,
+  applyUniverseCommand,
+  buildUniverseReportCard,
   createEngineContext,
-  createHotSeatRuntimeDriver,
-  hotSeatEraProfileForSeason,
-  hotSeatTradeOffersForUserBestPlayer,
-  type HotSeatCommandEnvironment,
+  createUniverseRuntimeDriver,
+  universeEraProfileForSeason,
+  universeTradeOffersForUserBestPlayer,
+  type UniverseCommandEnvironment,
 } from '@hoop-rush/engine';
 import { parseCount, UsageError } from '../args.ts';
 import { compareTimedBaselines, timingStats, type TimedMetric } from '../benchmark-support.ts';
 import { EXIT_USAGE_OR_DATA_ERROR, makeReport, type CliReport } from '../report.ts';
 import { perfUniverseReportSchema, type PerfUniversePhases } from '../report-schemas.ts';
 import { REPO_ROOT, resolveEraProfile } from './data-loader.ts';
-import { buildInitialHotSeatLeague, resolveHotSeatSeed } from './lab-franchise-universe.ts';
+import { buildInitialUniverseLeague, resolveUniverseSeed } from './lab-franchise-universe.ts';
 
 const LAB_NOW_ISO = '2026-01-01T00:00:00.000Z';
 const PHASE_KEYS = [
@@ -90,13 +90,13 @@ type CommandDraft =
   | { type: 'advance-hot-seat-next-season' };
 
 interface LeagueEnv {
-  base: HotSeatCommandEnvironment;
-  baseProfile: HotSeatCommandEnvironment['profile'];
+  base: UniverseCommandEnvironment;
+  baseProfile: UniverseCommandEnvironment['profile'];
 }
 
 function makeLeagueEnv(args: {
   manifest?: string;
-  packaged: ReturnType<typeof buildInitialHotSeatLeague>['packaged'];
+  packaged: ReturnType<typeof buildInitialUniverseLeague>['packaged'];
   eraId: string;
 }): LeagueEnv {
   const profile = resolveEraProfile(args.packaged, undefined, args.eraId);
@@ -106,32 +106,32 @@ function makeLeagueEnv(args: {
   };
 }
 
-function envForState(env: LeagueEnv, state: HotSeatState): HotSeatCommandEnvironment {
+function envForState(env: LeagueEnv, state: UniverseState): UniverseCommandEnvironment {
   return {
     ...env.base,
-    profile: hotSeatEraProfileForSeason(env.baseProfile, {
+    profile: universeEraProfileForSeason(env.baseProfile, {
       seasonYear: state.seasonYear,
       baseSeasonYear: state.header.startedSeasonYear,
     }),
-    experiment: createHotSeatRuntimeDriver(state),
+    experiment: createUniverseRuntimeDriver(state),
   };
 }
 
 let commandCounter = 0;
 function runCommand(
-  state: HotSeatState,
+  state: UniverseState,
   draft: CommandDraft,
   env: LeagueEnv,
-): { state: HotSeatState; ms: number } {
+): { state: UniverseState; ms: number } {
   commandCounter += 1;
   const command = {
     ...draft,
     commandId: `perf-universe-${String(commandCounter).padStart(5, '0')}`,
     runId: state.runId,
     expectedRevision: state.revision,
-  } as HotSeatCommand;
+  } as UniverseCommand;
   const started = performance.now();
-  const outcome = applyHotSeatCommand(state, command, envForState(env, state));
+  const outcome = applyUniverseCommand(state, command, envForState(env, state));
   const ms = performance.now() - started;
   if (outcome.result.status !== 'accepted') {
     throw new Error(
@@ -142,9 +142,9 @@ function runCommand(
 }
 
 function advanceRegularChunk(
-  state: HotSeatState,
+  state: UniverseState,
   env: LeagueEnv,
-): { state: HotSeatState; ms: number } {
+): { state: UniverseState; ms: number } {
   const remaining = 82 - state.season.completedRegularSlots;
   return runCommand(
     state,
@@ -155,9 +155,9 @@ function advanceRegularChunk(
 
 /** Plays one season from the current phase to the next regular season (or run end). */
 function playOneSeason(
-  initialState: HotSeatState,
+  initialState: UniverseState,
   env: LeagueEnv,
-): { state: HotSeatState; buckets: Partial<Record<PhaseKey, number>> } {
+): { state: UniverseState; buckets: Partial<Record<PhaseKey, number>> } {
   const buckets: Partial<Record<PhaseKey, number>> = {};
   const add = (key: PhaseKey, ms: number) => {
     buckets[key] = (buckets[key] ?? 0) + ms;
@@ -243,9 +243,9 @@ export function universeBenchmark(args: {
 
   // Untimed warmup so JIT/module costs do not land in the first sample.
   {
-    const warm = buildInitialHotSeatLeague({
+    const warm = buildInitialUniverseLeague({
       manifest: args.manifest,
-      seed: resolveHotSeatSeed('perf-universe-warmup'),
+      seed: resolveUniverseSeed('perf-universe-warmup'),
       teamCount,
       years: 4,
     });
@@ -260,9 +260,9 @@ export function universeBenchmark(args: {
   const heapBeforeMb = process.memoryUsage().heapUsed / 1024 / 1024;
   for (let i = 0; i < samples; i += 1) {
     commandCounter = 0;
-    const seed = resolveHotSeatSeed(`perf-universe-${String(i)}`);
+    const seed = resolveUniverseSeed(`perf-universe-${String(i)}`);
     let started = performance.now();
-    const built = buildInitialHotSeatLeague({
+    const built = buildInitialUniverseLeague({
       manifest: args.manifest,
       seed,
       teamCount,
@@ -283,7 +283,7 @@ export function universeBenchmark(args: {
     saveSizeSamples.push(new TextEncoder().encode(json).length);
 
     started = performance.now();
-    const parsed = hotSeatStateSchema.parse(JSON.parse(json) as unknown);
+    const parsed = universeStateSchema.parse(JSON.parse(json) as unknown);
     phaseSamples.deserializeSave.push(performance.now() - started);
 
     started = performance.now();
@@ -296,12 +296,12 @@ export function universeBenchmark(args: {
     phaseSamples.advanceRegular10.push(advance.ms);
 
     started = performance.now();
-    const offers = hotSeatTradeOffersForUserBestPlayer(state);
+    const offers = universeTradeOffersForUserBestPlayer(state);
     phaseSamples.tradeOffers.push(performance.now() - started);
     if (i === 0) tradeOffersFound = offers.length;
 
     started = performance.now();
-    void buildHotSeatReportCard(state);
+    void buildUniverseReportCard(state);
     phaseSamples.reportCard.push(performance.now() - started);
 
     const lifecycleStarted = performance.now();
@@ -342,7 +342,7 @@ export function universeBenchmark(args: {
     },
     engineVersion: context.engineVersion,
     dataVersion,
-    fixture: `mynba-${String(teamCount)}-team`,
+    fixture: `universe-${String(teamCount)}-team`,
     samples,
     counts: { teamCount, playerCount, tradeOffersFound },
     saveSizeBytes: sizes,

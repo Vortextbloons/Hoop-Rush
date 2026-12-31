@@ -1,9 +1,9 @@
-import { hotSeatOffseasonBoardSchema } from '@hoop-rush/data-contracts';
+import { universeOffseasonBoardSchema } from '@hoop-rush/data-contracts';
 import type {
-  HotSeatOffseasonBoard,
-  HotSeatOffseasonExtensionCandidate,
-  HotSeatOffseasonState,
-  HotSeatState,
+  UniverseOffseasonBoard,
+  UniverseOffseasonExtensionCandidate,
+  UniverseOffseasonState,
+  UniverseState,
 } from '@hoop-rush/data-contracts';
 import {
   agentFocusForMotivation,
@@ -27,14 +27,14 @@ import {
 import { _pitchForTeam, _pitchScoresForTeam, _tradePlayerFromEntry } from './offseason-offers.ts';
 import { _processedIdsOf, _waveCandidates } from './offseason-signing.ts';
 
-function buildCapSheetForBoard(state: HotSeatState, session: HotSeatOffseasonState) {
+function buildCapSheetForBoard(state: UniverseState, session: UniverseOffseasonState) {
   return _payscaleForTeam(state, session, state.userTeamId).capSheet;
 }
 
 export function _boardFromSession(
-  state: HotSeatState,
-  session: HotSeatOffseasonState,
-): HotSeatOffseasonBoard {
+  state: UniverseState,
+  session: UniverseOffseasonState,
+): UniverseOffseasonBoard {
   if (state.offseason === null) throw new Error('hot seat offseason: session missing');
   const capSheet = buildCapSheetForBoard(state, session);
   const pendingOptions = session.pendingOptions.map((entry) => ({
@@ -53,7 +53,7 @@ export function _boardFromSession(
     );
   const extensionByPlayer = new Map<string, (typeof session.extensions)[number]>();
   for (const entry of session.extensions) extensionByPlayer.set(entry.playerId, entry);
-  const extensionCandidates: HotSeatOffseasonExtensionCandidate[] = [];
+  const extensionCandidates: UniverseOffseasonExtensionCandidate[] = [];
   for (const player of userRoster) {
     const existing = extensionByPlayer.get(player.playerId);
     const tradePlayer = _toTradePlayer(player);
@@ -218,7 +218,7 @@ export function _boardFromSession(
         ...(negotiation?.rolePromise === undefined ? {} : { rolePromise: negotiation.rolePromise }),
       };
     });
-  return hotSeatOffseasonBoardSchema.parse({
+  return universeOffseasonBoardSchema.parse({
     stage: session.stage,
     currentWave: _currentWaveOf(session),
     wavesCompleted: session.waves.length,

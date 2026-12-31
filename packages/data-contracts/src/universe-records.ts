@@ -2,11 +2,11 @@ import { z } from 'zod';
 import { franchiseIdSchema, playerIdSchema, seasonKeySchema } from './ids.ts';
 import { leaguePlayoffFinishSchema } from './league-playoffs.ts';
 import { _nonnegativeInt, _shortName } from './universe-core.ts';
-import { hotSeatAwardWinnerSchema, hotSeatHonorTeamSchema } from './universe-game.ts';
-import { hotSeatPlayoffStateSchema } from './universe-season.ts';
-import { hotSeatRetirementRecordSchema } from './universe-offseason-schemas.ts';
+import { universeAwardWinnerSchema, universeHonorTeamSchema } from './universe-game.ts';
+import { universePlayoffStateSchema } from './universe-season.ts';
+import { universeRetirementRecordSchema } from './universe-offseason-schemas.ts';
 
-export const hotSeatStandingRowSchema = z.object({
+export const universeStandingRowSchema = z.object({
   teamId: franchiseIdSchema,
   displayName: _shortName,
   abbreviation: z.string().min(1).max(8),
@@ -18,9 +18,9 @@ export const hotSeatStandingRowSchema = z.object({
   seed: z.number().int().min(1).max(30),
   qualified: z.boolean(),
 });
-export type HotSeatStandingRow = z.infer<typeof hotSeatStandingRowSchema>;
+export type UniverseStandingRow = z.infer<typeof universeStandingRowSchema>;
 
-export const hotSeatPlayerLeaderSchema = z.object({
+export const universePlayerLeaderSchema = z.object({
   category: z.enum(['points', 'rebounds', 'assists']),
   playerId: playerIdSchema,
   displayName: _shortName,
@@ -29,9 +29,9 @@ export const hotSeatPlayerLeaderSchema = z.object({
   value: z.number(),
   displayValue: z.string().min(1).max(32),
 });
-export type HotSeatPlayerLeader = z.infer<typeof hotSeatPlayerLeaderSchema>;
+export type UniversePlayerLeader = z.infer<typeof universePlayerLeaderSchema>;
 
-export const HOT_SEAT_PLAYER_GAME_RECORD_CATEGORIES = [
+export const UNIVERSE_PLAYER_GAME_RECORD_CATEGORIES = [
   'points',
   'rebounds',
   'assists',
@@ -39,10 +39,10 @@ export const HOT_SEAT_PLAYER_GAME_RECORD_CATEGORIES = [
   'blocks',
   'threes',
 ] as const;
-export const hotSeatPlayerGameRecordCategorySchema = z.enum(HOT_SEAT_PLAYER_GAME_RECORD_CATEGORIES);
-export type HotSeatPlayerGameRecordCategory = z.infer<typeof hotSeatPlayerGameRecordCategorySchema>;
+export const universePlayerGameRecordCategorySchema = z.enum(UNIVERSE_PLAYER_GAME_RECORD_CATEGORIES);
+export type UniversePlayerGameRecordCategory = z.infer<typeof universePlayerGameRecordCategorySchema>;
 
-export const hotSeatSeasonGameRecordSchema = z.object({
+export const universeSeasonGameRecordSchema = z.object({
   value: _nonnegativeInt,
   gameId: z.string().min(1).max(80),
   opponentTeamId: franchiseIdSchema,
@@ -55,15 +55,15 @@ export const hotSeatSeasonGameRecordSchema = z.object({
   dayOffset: _nonnegativeInt,
   slot: z.number().int().min(0).max(82),
 });
-export type HotSeatSeasonGameRecord = z.infer<typeof hotSeatSeasonGameRecordSchema>;
+export type UniverseSeasonGameRecord = z.infer<typeof universeSeasonGameRecordSchema>;
 
-export const hotSeatSeasonStreakRecordSchema = z.object({
+export const universeSeasonStreakRecordSchema = z.object({
   value: _nonnegativeInt,
 });
-export type HotSeatSeasonStreakRecord = z.infer<typeof hotSeatSeasonStreakRecordSchema>;
+export type UniverseSeasonStreakRecord = z.infer<typeof universeSeasonStreakRecordSchema>;
 
-export const hotSeatSeasonPlayerGameRecordSchema = z.object({
-  category: hotSeatPlayerGameRecordCategorySchema,
+export const universeSeasonPlayerGameRecordSchema = z.object({
+  category: universePlayerGameRecordCategorySchema,
   value: _nonnegativeInt,
   gameId: z.string().min(1).max(80),
   playerId: playerIdSchema,
@@ -75,22 +75,22 @@ export const hotSeatSeasonPlayerGameRecordSchema = z.object({
   dayOffset: _nonnegativeInt,
   slot: z.number().int().min(0).max(82),
 });
-export type HotSeatSeasonPlayerGameRecord = z.infer<typeof hotSeatSeasonPlayerGameRecordSchema>;
+export type UniverseSeasonPlayerGameRecord = z.infer<typeof universeSeasonPlayerGameRecordSchema>;
 
-export const hotSeatSeasonRecordBookSchema = z.object({
-  biggestComeback: hotSeatSeasonGameRecordSchema.nullable(),
-  largestBlowout: hotSeatSeasonGameRecordSchema.nullable(),
-  mostPoints: hotSeatSeasonGameRecordSchema.nullable(),
-  fewestPointsAllowed: hotSeatSeasonGameRecordSchema.nullable(),
-  highestScoringGame: hotSeatSeasonGameRecordSchema.nullable(),
-  longestWinStreak: hotSeatSeasonStreakRecordSchema.nullable(),
-  longestLossStreak: hotSeatSeasonStreakRecordSchema.nullable(),
-  playerGameHighs: z.array(hotSeatSeasonPlayerGameRecordSchema).max(12),
-  leaguePlayerGameHighs: z.array(hotSeatSeasonPlayerGameRecordSchema).max(12).optional(),
+export const universeSeasonRecordBookSchema = z.object({
+  biggestComeback: universeSeasonGameRecordSchema.nullable(),
+  largestBlowout: universeSeasonGameRecordSchema.nullable(),
+  mostPoints: universeSeasonGameRecordSchema.nullable(),
+  fewestPointsAllowed: universeSeasonGameRecordSchema.nullable(),
+  highestScoringGame: universeSeasonGameRecordSchema.nullable(),
+  longestWinStreak: universeSeasonStreakRecordSchema.nullable(),
+  longestLossStreak: universeSeasonStreakRecordSchema.nullable(),
+  playerGameHighs: z.array(universeSeasonPlayerGameRecordSchema).max(12),
+  leaguePlayerGameHighs: z.array(universeSeasonPlayerGameRecordSchema).max(12).optional(),
 });
-export type HotSeatSeasonRecordBook = z.infer<typeof hotSeatSeasonRecordBookSchema>;
+export type UniverseSeasonRecordBook = z.infer<typeof universeSeasonRecordBookSchema>;
 
-export const hotSeatSeasonArchiveSchema = z.object({
+export const universeSeasonArchiveSchema = z.object({
   seasonKey: seasonKeySchema,
   seasonYear: z.number().int().min(1900).max(2100),
   championTeamId: franchiseIdSchema.nullable(),
@@ -99,12 +99,12 @@ export const hotSeatSeasonArchiveSchema = z.object({
   userRegularWins: _nonnegativeInt,
   userRegularLosses: _nonnegativeInt,
   userPlayoffFinish: leaguePlayoffFinishSchema,
-  standings: z.array(hotSeatStandingRowSchema),
-  playoffs: hotSeatPlayoffStateSchema.nullable(),
-  awards: z.array(hotSeatAwardWinnerSchema),
-  honorTeams: z.array(hotSeatHonorTeamSchema).max(12).optional(),
-  leaders: z.array(hotSeatPlayerLeaderSchema),
-  records: hotSeatSeasonRecordBookSchema.optional(),
-  retirements: z.array(hotSeatRetirementRecordSchema),
+  standings: z.array(universeStandingRowSchema),
+  playoffs: universePlayoffStateSchema.nullable(),
+  awards: z.array(universeAwardWinnerSchema),
+  honorTeams: z.array(universeHonorTeamSchema).max(12).optional(),
+  leaders: z.array(universePlayerLeaderSchema),
+  records: universeSeasonRecordBookSchema.optional(),
+  retirements: z.array(universeRetirementRecordSchema),
 });
-export type HotSeatSeasonArchive = z.infer<typeof hotSeatSeasonArchiveSchema>;
+export type UniverseSeasonArchive = z.infer<typeof universeSeasonArchiveSchema>;

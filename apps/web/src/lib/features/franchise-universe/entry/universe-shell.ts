@@ -1,8 +1,8 @@
-import type { HotSeatState } from '@hoop-rush/data-contracts';
-import { myNbaRunVariantOf } from '@hoop-rush/engine';
+import type { UniverseState } from '@hoop-rush/data-contracts';
+import { universeRunVariantOf } from '@hoop-rush/engine';
 import { FRANCHISE_UNIVERSE_NAME } from '#lib/branding.js';
-import { MYNBA_KIND_BLURBS, MYNBA_KIND_LABELS } from './universe-setup.js';
-import type { MyNbaKind } from './universe-types.js';
+import { UNIVERSE_KIND_BLURBS, UNIVERSE_KIND_LABELS } from './universe-setup.js';
+import type { UniverseKind } from './universe-types.js';
 
 /**
  * Shared shell contract for the franchise-universe mode: how a run's variant
@@ -11,20 +11,20 @@ import type { MyNbaKind } from './universe-types.js';
  * the owner of tab state and query loading; the shell only presents it.
  *
  * Canonical variant location (engine agreement): top-level `state.variant`,
- * read through the engine's `myNbaRunVariantOf` (absent defaults to
+ * read through the engine's `universeRunVariantOf` (absent defaults to
  * 'hot-seat', matching the schema). The setup-input `kind` lives only on
- * creation inputs (data-contracts `mynba-setup.ts`), never on a run header.
+ * creation inputs (data-contracts `universe-setup.ts`), never on a run header.
  */
-export type MyNbaVariant = MyNbaKind;
+export type UniverseVariant = UniverseKind;
 
-export type MyNbaShellTab = 'home' | 'team' | 'office' | 'league' | 'history';
+export type UniverseShellTab = 'home' | 'team' | 'office' | 'league' | 'history';
 
 /** Controller tab values today; the shell maps onto these, never vice versa. */
-export type MyNbaControllerTab =
+export type UniverseControllerTab =
   'home' | 'team' | 'office' | 'around' | 'league' | 'awards' | 'legacy';
 
 export const MY_NBA_SHELL_TABS: readonly {
-  readonly value: MyNbaShellTab;
+  readonly value: UniverseShellTab;
   readonly label: string;
 }[] = [
   { value: 'home', label: 'Home' },
@@ -42,11 +42,11 @@ export const MY_NBA_SHELL_TABS: readonly {
  * 'around' -> 'news' and 'awards' -> 'awards'; all other entries use those
  * components' own defaults.
  */
-export function leagueSectionDeepLink(tab: MyNbaControllerTab): 'news' | null {
+export function leagueSectionDeepLink(tab: UniverseControllerTab): 'news' | null {
   return tab === 'around' ? 'news' : null;
 }
 
-export function historySectionDeepLink(tab: MyNbaControllerTab): 'awards' | null {
+export function historySectionDeepLink(tab: UniverseControllerTab): 'awards' | null {
   return tab === 'awards' ? 'awards' : null;
 }
 
@@ -68,32 +68,32 @@ export function isHotSeatScenarioId(scenarioId: string | null | undefined): bool
 }
 
 /** Anything carrying the canonical top-level variant field. */
-export type MyNbaVariantSource = Pick<HotSeatState, 'variant'>;
+export type UniverseVariantSource = Pick<UniverseState, 'variant'>;
 
 /** The run's variant via the engine helper (absent -> 'hot-seat'). */
-export function variantOfRun(run: MyNbaVariantSource): MyNbaVariant {
-  return myNbaRunVariantOf(run);
+export function variantOfRun(run: UniverseVariantSource): UniverseVariant {
+  return universeRunVariantOf(run);
 }
 
-export interface MyNbaVariantBrand {
-  readonly kind: MyNbaVariant;
+export interface UniverseVariantBrand {
+  readonly kind: UniverseVariant;
   /** Full shell branding line, e.g. "Franchise Universe · Hot Seat". */
   readonly label: string;
   readonly shortLabel: string;
   readonly blurb: string;
 }
 
-export function variantBrand(kind: MyNbaVariant): MyNbaVariantBrand {
-  const shortLabel = MYNBA_KIND_LABELS[kind];
+export function variantBrand(kind: UniverseVariant): UniverseVariantBrand {
+  const shortLabel = UNIVERSE_KIND_LABELS[kind];
   return {
     kind,
     label: `${FRANCHISE_UNIVERSE_NAME} · ${shortLabel}`,
     shortLabel,
-    blurb: MYNBA_KIND_BLURBS[kind],
+    blurb: UNIVERSE_KIND_BLURBS[kind],
   };
 }
 
-export function brandOfRun(run: MyNbaVariantSource): MyNbaVariantBrand {
+export function brandOfRun(run: UniverseVariantSource): UniverseVariantBrand {
   return variantBrand(variantOfRun(run));
 }
 
@@ -102,22 +102,22 @@ export function brandOfRun(run: MyNbaVariantSource): MyNbaVariantBrand {
  * the Hot Seat challenge's chrome only. Franchise and Fantasy Draft are
  * ungraded open-ended play, not ownership survival runs.
  */
-export function showsOwnerPressure(kind: MyNbaVariant): boolean {
+export function showsOwnerPressure(kind: UniverseVariant): boolean {
   return kind === 'hot-seat';
 }
 
-export function showsSeasonClock(kind: MyNbaVariant): boolean {
+export function showsSeasonClock(kind: UniverseVariant): boolean {
   return kind === 'hot-seat';
 }
 
-export function showsChallengeReport(kind: MyNbaVariant): boolean {
+export function showsChallengeReport(kind: UniverseVariant): boolean {
   return kind === 'hot-seat';
 }
 
 /** "Year 2 of 4" on the Hot Seat clock; open-ended "Year 2" everywhere else. */
 export function clockLabelForRun(
-  run: Pick<HotSeatState, 'seasonYear' | 'header'>,
-  kind: MyNbaVariant,
+  run: Pick<UniverseState, 'seasonYear' | 'header'>,
+  kind: UniverseVariant,
 ): string {
   const seasonIndex = run.seasonYear - run.header.startedSeasonYear + 1;
   return showsSeasonClock(kind)
@@ -130,22 +130,22 @@ export function clockLabelForRun(
  * simulation dollars through their era table; other runs are identity, and
  * their dollars are denominated in the season the run started.
  */
-export function economicsYearLabelForRun(run: Pick<HotSeatState, 'header'>): string {
+export function economicsYearLabelForRun(run: Pick<UniverseState, 'header'>): string {
   return `${String(run.header.startedSeasonYear)}$`;
 }
 
-export interface MyNbaRunBriefing {
+export interface UniverseRunBriefing {
   readonly title: string;
   readonly copy: string;
 }
 
 /** Briefing copy shown where Hot Seat would show the owner mandate. */
-export function runBriefing(kind: MyNbaVariant): MyNbaRunBriefing {
+export function runBriefing(kind: UniverseVariant): UniverseRunBriefing {
   switch (kind) {
     case 'hot-seat':
       return {
         title: 'Owner mandate',
-        copy: MYNBA_KIND_BLURBS[kind],
+        copy: UNIVERSE_KIND_BLURBS[kind],
       };
     case 'fantasy-draft':
       return {
@@ -211,7 +211,7 @@ export function themeVarsForTeamColors(colors: {
   return `--hs-rim:${colors.primary};--hs-rim-2:${colors.secondary};--hs-rim-ink:${inkForBackground(colors.primary)};--ui-accent:${colors.primary};--ui-accent-2:${colors.secondary};--ui-accent-ink:var(--hs-rim-ink);--ui-accent-text:var(--hs-rim-text);--ui-accent-soft:color-mix(in oklab, ${colors.primary} 16%, transparent);--ui-accent-border:color-mix(in oklab, ${colors.primary} 52%, transparent);`;
 }
 
-export function shellTabForControllerTab(tab: MyNbaControllerTab): MyNbaShellTab {
+export function shellTabForControllerTab(tab: UniverseControllerTab): UniverseShellTab {
   switch (tab) {
     case 'home':
       return 'home';
@@ -230,7 +230,7 @@ export function shellTabForControllerTab(tab: MyNbaControllerTab): MyNbaShellTab
   }
 }
 
-export function controllerTabForShellTab(tab: MyNbaShellTab): MyNbaControllerTab {
+export function controllerTabForShellTab(tab: UniverseShellTab): UniverseControllerTab {
   switch (tab) {
     case 'home':
       return 'home';

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { HotSeatHonorTeam, HotSeatTeam } from '@hoop-rush/data-contracts';
+  import type { UniverseHonorTeam, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
   import { Shield, Sparkles, Star } from '@lucide/svelte';
   import { flip } from 'svelte/animate';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
@@ -8,7 +8,7 @@
   import {
     compactStatLine,
     slotLabelForHonorTeam,
-    type HotSeatAllStarConferenceGroup,
+    type UniverseAllStarConferenceGroup,
   } from './universe-awards.js';
   import { flipDurationMs } from './universe-motion.js';
   import { teamMetaFromMap } from './universe-presentation-teams.js';
@@ -28,10 +28,10 @@
     showAllStars = true,
     showAllLeague = true,
   }: {
-    allStars?: readonly HotSeatAllStarConferenceGroup[];
-    allLeagueTeams?: readonly HotSeatHonorTeam[];
-    otherTeams?: readonly HotSeatHonorTeam[];
-    teamById: ReadonlyMap<string, HotSeatTeam>;
+    allStars?: readonly UniverseAllStarConferenceGroup[];
+    allLeagueTeams?: readonly UniverseHonorTeam[];
+    otherTeams?: readonly UniverseHonorTeam[];
+    teamById: ReadonlyMap<string, FranchiseUniverseTeam>;
     userTeamId: string;
     seasonKey: string;
     regularFinal?: boolean;

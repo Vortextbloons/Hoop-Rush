@@ -1,7 +1,7 @@
 import type {
-  HotSeatCapSummary,
-  HotSeatRotationProjection,
-  HotSeatState,
+  UniverseCapSummary,
+  UniverseRotationProjection,
+  UniverseState,
 } from '@hoop-rush/data-contracts';
 import {
   contractSalaryScheduleDollars,
@@ -9,14 +9,14 @@ import {
   OFFSEASON_MAX_SALARY_TIER_LABELS,
   offseasonCapRulesFor,
 } from '../offseason/cap.ts';
-import { buildHotSeatCapSummary, capTierFor } from './insights.ts';
-import { hotSeatTeamPayrollDollars } from './hard-cap.ts';
+import { buildUniverseCapSummary, capTierFor } from './insights.ts';
+import { universeTeamPayrollDollars } from './hard-cap.ts';
 import { deadMoneyDueThisSeason, twoWayGamesPlayedForTeam } from './roster.ts';
-import { hotSeatRotationProjectionFor } from './rotation.ts';
+import { universeRotationProjectionFor } from './rotation.ts';
 import { hotSeatDisplayDollars } from './variants/hot-seat/scenarios/economics.ts';
 import { compareIds } from './util.ts';
 
-export interface HotSeatSeasonCapLines {
+export interface UniverseSeasonCapLines {
   readonly seasonYear: number;
   readonly capLineDollars: number;
   readonly taxLineDollars: number;
@@ -28,22 +28,22 @@ export interface HotSeatSeasonCapLines {
   readonly secondApronDisplay: number;
 }
 
-export interface HotSeatCapPresentation {
-  readonly summary: HotSeatCapSummary | null;
-  readonly lines: HotSeatSeasonCapLines;
+export interface UniverseCapPresentation {
+  readonly summary: UniverseCapSummary | null;
+  readonly lines: UniverseSeasonCapLines;
   readonly payrollDollars: number;
   readonly deadMoneyDollars: number;
-  readonly tier: HotSeatCapSummary['tier'];
+  readonly tier: UniverseCapSummary['tier'];
 }
 
-export interface HotSeatTeamCapPresentation {
-  readonly lines: HotSeatSeasonCapLines;
+export interface UniverseTeamCapPresentation {
+  readonly lines: UniverseSeasonCapLines;
   readonly payrollDollars: number;
   readonly deadMoneyDollars: number;
-  readonly tier: HotSeatCapSummary['tier'];
+  readonly tier: UniverseCapSummary['tier'];
 }
 
-export function deadMoneyDollarsOf(state: HotSeatState, teamId: string): number {
+export function deadMoneyDollarsOf(state: UniverseState, teamId: string): number {
   if (!Array.isArray(state.buyouts)) return 0;
   try {
     return deadMoneyDueThisSeason(state, teamId);
@@ -52,20 +52,20 @@ export function deadMoneyDollarsOf(state: HotSeatState, teamId: string): number 
   }
 }
 
-export function teamPayrollDollarsOf(state: HotSeatState, teamId: string): number {
+export function teamPayrollDollarsOf(state: UniverseState, teamId: string): number {
   if (!Array.isArray(state.buyouts)) {
     return state.players.reduce(
       (sum, player) => (player.teamId === teamId ? sum + player.contract.salaryDollars : sum),
       0,
     );
   }
-  return hotSeatTeamPayrollDollars(state, teamId);
+  return universeTeamPayrollDollars(state, teamId);
 }
 
 export function capSummaryForState(
-  state: HotSeatState,
-  provided?: HotSeatCapSummary | null,
-): HotSeatCapSummary | null {
+  state: UniverseState,
+  provided?: UniverseCapSummary | null,
+): UniverseCapSummary | null {
   if (
     provided !== null &&
     provided !== undefined &&
@@ -74,16 +74,16 @@ export function capSummaryForState(
     return provided;
   }
   try {
-    return buildHotSeatCapSummary(state);
+    return buildUniverseCapSummary(state);
   } catch {
     return null;
   }
 }
 
 export function seasonCapLinesFor(
-  state: HotSeatState,
-  summary?: HotSeatCapSummary | null,
-): HotSeatSeasonCapLines {
+  state: UniverseState,
+  summary?: UniverseCapSummary | null,
+): UniverseSeasonCapLines {
   const scenarioId = state.header.scenarioId;
   let rules: ReturnType<typeof offseasonCapRulesFor> | null = null;
   try {
@@ -110,9 +110,9 @@ export function seasonCapLinesFor(
 
 function tierForPayroll(
   payrollDollars: number,
-  state: HotSeatState,
-  lines: HotSeatSeasonCapLines,
-): HotSeatCapSummary['tier'] {
+  state: UniverseState,
+  lines: UniverseSeasonCapLines,
+): UniverseCapSummary['tier'] {
   try {
     return capTierFor(payrollDollars, state.seasonYear, state.header.startedSeasonYear);
   } catch {
@@ -124,9 +124,9 @@ function tierForPayroll(
 }
 
 export function capPresentationForState(
-  state: HotSeatState,
-  provided?: HotSeatCapSummary | null,
-): HotSeatCapPresentation {
+  state: UniverseState,
+  provided?: UniverseCapSummary | null,
+): UniverseCapPresentation {
   const summary = capSummaryForState(state, provided);
   const lines = seasonCapLinesFor(state, summary);
   const deadMoneyDollars = summary?.deadMoneyDollars ?? deadMoneyDollarsOf(state, state.userTeamId);
@@ -141,9 +141,9 @@ export function capPresentationForState(
 }
 
 export function teamCapPresentationOf(
-  state: HotSeatState,
+  state: UniverseState,
   teamId: string,
-): HotSeatTeamCapPresentation {
+): UniverseTeamCapPresentation {
   const lines = seasonCapLinesFor(state, null);
   const payrollDollars = teamPayrollDollarsOf(state, teamId);
   return {
@@ -154,7 +154,7 @@ export function teamCapPresentationOf(
   };
 }
 
-export function hotSeatContractLedger(state: HotSeatState, summary: HotSeatCapSummary | null) {
+export function universeContractLedger(state: UniverseState, summary: UniverseCapSummary | null) {
   const roster = state.players
     .filter((player) => player.teamId === state.userTeamId)
     .sort((left, right) => right.contract.salaryDollars - left.contract.salaryDollars);
@@ -187,7 +187,7 @@ export function hotSeatContractLedger(state: HotSeatState, summary: HotSeatCapSu
   });
 }
 
-export function regularSeasonPacingOf(state: HotSeatState): {
+export function regularSeasonPacingOf(state: UniverseState): {
   readonly gamesPlayed: number;
   readonly totalGames: number;
   readonly deadlineGame: number;
@@ -228,7 +228,7 @@ export function regularSeasonPacingOf(state: HotSeatState): {
   };
 }
 
-export function deadlineStatusOf(state: HotSeatState): {
+export function deadlineStatusOf(state: UniverseState): {
   readonly label: string;
   readonly value: string;
   readonly urgent: boolean;
@@ -275,7 +275,7 @@ export function deadlineStatusOf(state: HotSeatState): {
   };
 }
 
-export type HotSeatOffseasonPrimaryAction =
+export type UniverseOffseasonPrimaryAction =
   | { readonly kind: 'continue-to-progression' }
   | { readonly kind: 'open-offseason' }
   | { readonly kind: 'start-offseason' }
@@ -285,7 +285,7 @@ export function offseasonPrimaryActionOf(input: {
   readonly offseasonCompleted: boolean;
   readonly offseasonStarted: boolean;
   readonly inOffseasonView: boolean;
-}): HotSeatOffseasonPrimaryAction {
+}): UniverseOffseasonPrimaryAction {
   // Live rival offers never become the primary action: they are optional
   // opportunities the player can review from the alert/deck, ignore, or let
   // lapse by continuing — never a gate they must decline their way through.
@@ -295,7 +295,7 @@ export function offseasonPrimaryActionOf(input: {
   return { kind: 'auto-complete' };
 }
 
-export function hotSeatRotationProjection(state: HotSeatState): HotSeatRotationProjection {
+export function universeRotationProjection(state: UniverseState): UniverseRotationProjection {
   const roster = state.players
     .filter((player) => player.teamId === state.userTeamId)
     .sort(
@@ -303,7 +303,7 @@ export function hotSeatRotationProjection(state: HotSeatState): HotSeatRotationP
         right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
         compareIds(left.playerId, right.playerId),
     );
-  return hotSeatRotationProjectionFor(
+  return universeRotationProjectionFor(
     roster,
     state.coaching,
     state.season.health[state.userTeamId],
@@ -314,7 +314,7 @@ export function hotSeatRotationProjection(state: HotSeatState): HotSeatRotationP
   );
 }
 
-export function hotSeatRosterSummary(state: HotSeatState): Array<{
+export function universeRosterSummary(state: UniverseState): Array<{
   playerId: string;
   displayName: string;
   age: number;

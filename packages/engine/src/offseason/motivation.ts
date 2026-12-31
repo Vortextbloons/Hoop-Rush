@@ -1,5 +1,5 @@
 import type {
-  HotSeatRoleExpectation,
+  UniverseRoleExpectation,
   OffseasonContractOffer,
   OffseasonMotivation,
   Position,
@@ -207,14 +207,14 @@ export const OFFSEASON_MOTIVATION_WEIGHTS: Readonly<
  * the historical seeded scoring exactly.
  */
 export interface FreeAgentPitch {
-  readonly role?: HotSeatRoleExpectation;
+  readonly role?: UniverseRoleExpectation;
   readonly minutes?: number;
   readonly development?: number;
   readonly city?: number;
 }
 
 /** Minutes/usage a promised role implies, aligned with the morale expectations. */
-export const ROLE_PROMISE_TEMPLATES: Readonly<Record<HotSeatRoleExpectation, ProjectedRole>> = {
+export const ROLE_PROMISE_TEMPLATES: Readonly<Record<UniverseRoleExpectation, ProjectedRole>> = {
   star: { rotationRank: 1, projectedMinutes: 34, usageRate: 0.28 },
   starter: { rotationRank: 2, projectedMinutes: 29, usageRate: 0.2 },
   'sixth-man': { rotationRank: 3, projectedMinutes: 24, usageRate: 0.18 },
@@ -223,7 +223,7 @@ export const ROLE_PROMISE_TEMPLATES: Readonly<Record<HotSeatRoleExpectation, Pro
 };
 
 export function roleFromPromise(promise: {
-  readonly role: HotSeatRoleExpectation;
+  readonly role: UniverseRoleExpectation;
   readonly minutes?: number;
 }): ProjectedRole {
   const template = ROLE_PROMISE_TEMPLATES[promise.role];
@@ -569,7 +569,7 @@ export interface FreeAgentCounterAsk {
   readonly salaryDollars: number;
   readonly years: number;
   readonly option: OffseasonContractOffer['option'];
-  readonly role?: HotSeatRoleExpectation;
+  readonly role?: UniverseRoleExpectation;
   readonly minutes?: number;
   readonly note: string;
 }
@@ -589,7 +589,7 @@ export function counterOfferForFreeAgent(input: {
   readonly currentOffer: OffseasonContractOffer;
   readonly rivalOffer: OffseasonContractOffer | null;
   readonly projectedRole: ProjectedRole;
-  readonly promisedRole?: HotSeatRoleExpectation;
+  readonly promisedRole?: UniverseRoleExpectation;
   readonly promisedMinutes?: number;
 }): FreeAgentCounterAsk {
   const { player, currentOffer, rivalOffer, projectedRole } = input;

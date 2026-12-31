@@ -1,9 +1,9 @@
 <script lang="ts">
   import { RefreshCw } from '@lucide/svelte';
   import type {
-    HotSeatIncomingTradeOffer,
-    HotSeatState,
-    HotSeatTeam,
+    UniverseIncomingTradeOffer,
+    UniverseState,
+    FranchiseUniverseTeam,
     TradeGmPersonality,
     TradeOffer,
   } from '@hoop-rush/data-contracts';
@@ -11,21 +11,21 @@
   import Button from '#lib/components/ui/Button.svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import LoadingState from '#lib/components/ui/LoadingState.svelte';
-  import HotSeatOfferDeckDialog from './FranchiseUniverseOfferDeckDialog.svelte';
-  import HotSeatTradeOfferCard from './FranchiseUniverseTradeOfferCard.svelte';
+  import FranchiseUniverseOfferDeckDialog from './FranchiseUniverseOfferDeckDialog.svelte';
+  import FranchiseUniverseTradeOfferCard from './FranchiseUniverseTradeOfferCard.svelte';
   import type { TradeAssetLine, TradeCapLineDisplay } from './universe-trade.js';
 
   type IncomingOfferView = {
     readonly offerId: string;
     readonly source: 'live' | 'market';
-    readonly partner: HotSeatTeam | null;
+    readonly partner: FranchiseUniverseTeam | null;
     readonly sent: readonly TradeAssetLine[];
     readonly received: readonly TradeAssetLine[];
     readonly capLines: readonly TradeCapLineDisplay[];
     readonly partnerPersonality: TradeGmPersonality;
     readonly best: boolean;
     readonly expiryLabel: string | null;
-    readonly liveOffer: HotSeatIncomingTradeOffer | null;
+    readonly liveOffer: UniverseIncomingTradeOffer | null;
     readonly marketOffer: TradeOffer | null;
   };
 
@@ -45,7 +45,7 @@
     onEdit,
     onRefresh,
   }: {
-    run: HotSeatState;
+    run: UniverseState;
     open: boolean;
     onOpenChange: (open: boolean) => void;
     offers: readonly IncomingOfferView[];
@@ -87,7 +87,7 @@
   }
 </script>
 
-<HotSeatOfferDeckDialog
+<FranchiseUniverseOfferDeckDialog
   {open}
   {onOpenChange}
   {scenarioId}
@@ -138,7 +138,7 @@
   {/snippet}
 
   {#snippet card(view)}
-    <HotSeatTradeOfferCard
+    <FranchiseUniverseTradeOfferCard
       partner={view.partner}
       seasonKey={run.seasonKey}
       sent={view.sent}
@@ -172,7 +172,7 @@
       </div>
     {/if}
   {/snippet}
-</HotSeatOfferDeckDialog>
+</FranchiseUniverseOfferDeckDialog>
 
 <style>
   .incoming-decline-all {

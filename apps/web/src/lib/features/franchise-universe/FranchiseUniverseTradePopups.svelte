@@ -1,20 +1,20 @@
 <script lang="ts">
   import type {
     FranchiseId,
-    HotSeatIncomingTradeOffer,
-    HotSeatState,
+    UniverseIncomingTradeOffer,
+    UniverseState,
     PlayerId,
     TradeOffer,
     TradeProposal,
   } from '@hoop-rush/data-contracts';
-  import HotSeatIncomingOffersDialog from './FranchiseUniverseIncomingOffersDialog.svelte';
-  import HotSeatShopOffersDialog from './FranchiseUniverseShopOffersDialog.svelte';
-  import HotSeatTradeConfirmDialog from './FranchiseUniverseTradeConfirmDialog.svelte';
-  import { useHotSeatController } from './universe-context.js';
+  import FranchiseUniverseIncomingOffersDialog from './FranchiseUniverseIncomingOffersDialog.svelte';
+  import FranchiseUniverseShopOffersDialog from './FranchiseUniverseShopOffersDialog.svelte';
+  import FranchiseUniverseTradeConfirmDialog from './FranchiseUniverseTradeConfirmDialog.svelte';
+  import { useUniverseController } from './universe-context.js';
   import { assetShortLabel } from './universe-presentation.js';
   import { ownerAbbrOf } from './universe-presentation-teams.ts';
   import { tradeProposalLines } from './universe-trade.js';
-  import { buildHotSeatTradeRoomModel } from './universe-trade-room-model.js';
+  import { buildUniverseTradeRoomModel } from './universe-trade-room-model.js';
 
   /**
    * Hub-level trade offer decks. Clicking Shop on a roster player/pick or
@@ -26,14 +26,14 @@
   let {
     run,
   }: {
-    run: HotSeatState;
+    run: UniverseState;
   } = $props();
 
-  const controller = useHotSeatController();
+  const controller = useUniverseController();
 
   const teamById = $derived(new Map(run.teams.map((team) => [team.teamId, team])));
   const playerById = $derived(
-    new Map<PlayerId, HotSeatState['players'][number]>(
+    new Map<PlayerId, UniverseState['players'][number]>(
       run.players.map((player) => [player.playerId as PlayerId, player]),
     ),
   );
@@ -65,7 +65,7 @@
     assetValueById,
     statLineByPlayerId,
   } = $derived(
-    buildHotSeatTradeRoomModel({
+    buildUniverseTradeRoomModel({
       run,
       capSummary: controller.capSummary,
       tradeBlock: controller.tradeBlock,
@@ -134,7 +134,7 @@
   }
 
   function requestRespondOffer(
-    offer: HotSeatIncomingTradeOffer,
+    offer: UniverseIncomingTradeOffer,
     action: 'accept' | 'decline',
   ): void {
     const lines = tradeProposalLines(
@@ -162,7 +162,7 @@
 
   type IncomingOfferActionView = {
     readonly source: 'live' | 'market';
-    readonly liveOffer: HotSeatIncomingTradeOffer | null;
+    readonly liveOffer: UniverseIncomingTradeOffer | null;
     readonly marketOffer: TradeOffer | null;
   };
 
@@ -236,7 +236,7 @@
   }
 </script>
 
-<HotSeatShopOffersDialog
+<FranchiseUniverseShopOffersDialog
   {run}
   open={controller.shopDialogOpen}
   onOpenChange={(open) => controller.setShopDialogOpen(open)}
@@ -253,7 +253,7 @@
   onRetry={() => controller.retryShopOffers()}
 />
 
-<HotSeatIncomingOffersDialog
+<FranchiseUniverseIncomingOffersDialog
   {run}
   open={controller.incomingOffersOpen}
   onOpenChange={(open) => controller.setIncomingOffersOpen(open)}
@@ -270,7 +270,7 @@
   onRefresh={() => void controller.ensureTradeBlock(true)}
 />
 
-<HotSeatTradeConfirmDialog
+<FranchiseUniverseTradeConfirmDialog
   {run}
   open={pendingProposal !== null}
   onOpenChange={(open) => {

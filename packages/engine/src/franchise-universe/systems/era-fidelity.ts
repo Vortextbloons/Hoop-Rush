@@ -6,8 +6,8 @@ import {
   OFFSEASON_VETERAN_MINIMUM_DOLLARS,
   type EraSimulationProfile,
   type FranchiseEraSnapshot,
-  type HotSeatPlayer,
-  type HotSeatState,
+  type UniversePlayer,
+  type UniverseState,
   type ShotZone,
 } from '@hoop-rush/data-contracts';
 import type { FranchiseEventSink } from './events.ts';
@@ -385,7 +385,7 @@ export function eraEconomicSnapshot(input: {
  * Shipped-era profile transform: interpolate the historical style anchors to
  * the exact season year and apply deterministic forward style evolution.
  */
-export function hotSeatEraProfileForSeason(
+export function universeEraProfileForSeason(
   profile: EraSimulationProfile,
   input: { readonly seasonYear: number; readonly baseSeasonYear: number },
 ): EraSimulationProfile {
@@ -463,7 +463,7 @@ export interface EraRepriceSummary {
  * in spaced eras), capped at the era max contract.
  */
 export function eraFairSalaryDollarsForPlayer(
-  player: HotSeatPlayer,
+  player: UniversePlayer,
   input: {
     readonly seasonYear: number;
     readonly baseSeasonYear: number;
@@ -517,7 +517,7 @@ export function eraFairSalaryDollarsForPlayer(
 }
 
 export function repriceContractsForEra(input: {
-  readonly state: HotSeatState;
+  readonly state: UniverseState;
   readonly emit: FranchiseEventSink;
   readonly blend?: number;
 }): EraRepriceSummary {

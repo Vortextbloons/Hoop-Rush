@@ -1,9 +1,9 @@
 import type { RewriteCatalog, SeasonDraftCatalog, SeasonKey } from '@hoop-rush/data-contracts';
 import { franchiseAbbreviation } from '@hoop-rush/data-contracts';
 import type {
-  HotSeatHistoricalCatalog,
-  HotSeatHistoricalPlayer,
-  HotSeatHistoricalSeason,
+  UniverseHistoricalCatalog,
+  UniverseHistoricalPlayer,
+  UniverseHistoricalSeason,
 } from './types.ts';
 
 const MODERN_CONFERENCE: Readonly<Record<string, 'east' | 'west'>> = {
@@ -40,13 +40,13 @@ const MODERN_CONFERENCE: Readonly<Record<string, 'east' | 'west'>> = {
 };
 
 export function historicalSeasonOf(
-  catalog: HotSeatHistoricalCatalog,
+  catalog: UniverseHistoricalCatalog,
   seasonKey: string,
-): HotSeatHistoricalSeason | undefined {
+): UniverseHistoricalSeason | undefined {
   return catalog.seasons.find((season) => season.seasonKey === seasonKey);
 }
 
-export function historicalSeasonKeys(catalog: HotSeatHistoricalCatalog): string[] {
+export function historicalSeasonKeys(catalog: UniverseHistoricalCatalog): string[] {
   return catalog.seasons.map((season) => season.seasonKey);
 }
 
@@ -56,12 +56,12 @@ export function historicalSeasonKeys(catalog: HotSeatHistoricalCatalog): string[
  * nearest Rewrite league for that franchise, so draftYear is only known
  * for rookies there.
  */
-export function historicalCatalogFromRewrite(catalog: RewriteCatalog): HotSeatHistoricalCatalog {
-  const bySeason = new Map<string, HotSeatHistoricalSeason>();
+export function historicalCatalogFromRewrite(catalog: RewriteCatalog): UniverseHistoricalCatalog {
+  const bySeason = new Map<string, UniverseHistoricalSeason>();
   for (const scenario of catalog.scenarios) {
     const seasonYear = Number(scenario.seasonKey.slice(0, 4));
     const existing = bySeason.get(scenario.seasonKey);
-    const season: HotSeatHistoricalSeason = {
+    const season: UniverseHistoricalSeason = {
       seasonKey: scenario.seasonKey,
       seasonYear,
       teams: scenario.teams.map((team) => ({
@@ -69,7 +69,7 @@ export function historicalCatalogFromRewrite(catalog: RewriteCatalog): HotSeatHi
         displayName: team.displayName,
         abbreviation: team.abbreviation,
         conference: team.conference,
-        roster: team.roster.map((player): HotSeatHistoricalPlayer => ({
+        roster: team.roster.map((player): UniverseHistoricalPlayer => ({
           ...player,
           draftYear: player.isRookie ? seasonYear : null,
           draftPick: null,
@@ -95,8 +95,8 @@ export function historicalCatalogFromRewrite(catalog: RewriteCatalog): HotSeatHi
  */
 export function historicalCatalogFromDraftCatalog(
   catalog: SeasonDraftCatalog,
-): HotSeatHistoricalCatalog {
-  const bySeason = new Map<string, Map<string, HotSeatHistoricalPlayer[]>>();
+): UniverseHistoricalCatalog {
+  const bySeason = new Map<string, Map<string, UniverseHistoricalPlayer[]>>();
   for (const candidate of catalog.candidates) {
     let teams = bySeason.get(candidate.seasonKey);
     if (teams === undefined) {
@@ -113,14 +113,14 @@ export function historicalCatalogFromDraftCatalog(
     });
     teams.set(candidate.franchiseId, roster);
   }
-  const seasons: HotSeatHistoricalSeason[] = [...bySeason.entries()].map(([seasonKey, teams]) => ({
+  const seasons: UniverseHistoricalSeason[] = [...bySeason.entries()].map(([seasonKey, teams]) => ({
     seasonKey: seasonKey as SeasonKey,
     seasonYear: Number(seasonKey.slice(0, 4)),
     teams: [...teams.entries()]
       .sort(([left], [right]) => left.localeCompare(right))
       .map(([teamId, roster]) => ({
         teamId:
-          roster[0]?.franchiseId ?? (teamId as HotSeatHistoricalSeason['teams'][number]['teamId']),
+          roster[0]?.franchiseId ?? (teamId as UniverseHistoricalSeason['teams'][number]['teamId']),
         displayName: teamId,
         abbreviation: franchiseAbbreviation(teamId),
         conference: MODERN_CONFERENCE[teamId] ?? 'east',
@@ -136,9 +136,9 @@ export function historicalCatalogFromDraftCatalog(
 }
 
 export function historicalPlayerByName(
-  season: HotSeatHistoricalSeason,
+  season: UniverseHistoricalSeason,
   displayName: string,
-): HotSeatHistoricalPlayer | undefined {
+): UniverseHistoricalPlayer | undefined {
   for (const team of season.teams) {
     const player = team.roster.find((candidate) => candidate.displayName === displayName);
     if (player !== undefined) return player;

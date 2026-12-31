@@ -1,18 +1,18 @@
 import type {
-  HotSeatDraftBoardEntry,
-  HotSeatDraftBoardView,
-  HotSeatLotteryRevealView,
+  UniverseDraftBoardEntry,
+  UniverseDraftBoardView,
+  UniverseLotteryRevealView,
 } from '@hoop-rush/data-contracts';
 
-export type HotSeatDraftStage = 'lottery' | 'prospects' | 'draft';
+export type UniverseDraftStage = 'lottery' | 'prospects' | 'draft';
 
-export const HOT_SEAT_DRAFT_STAGES: readonly HotSeatDraftStage[] = [
+export const UNIVERSE_DRAFT_STAGES: readonly UniverseDraftStage[] = [
   'lottery',
   'prospects',
   'draft',
 ];
 
-export function draftBoardHasStarted(board: HotSeatDraftBoardView | null): boolean {
+export function draftBoardHasStarted(board: UniverseDraftBoardView | null): boolean {
   if (board === null) return false;
   return board.completed || board.picks.length > 0 || board.workoutsUsed > 0;
 }
@@ -22,10 +22,10 @@ export function draftBoardHasStarted(board: HotSeatDraftBoardView | null): boole
  * in-progress lottery always resumes at the envelopes; a finished lottery
  * opens on the class spotlight until the draft itself is under way.
  */
-export function initialHotSeatDraftStage(
-  lottery: HotSeatLotteryRevealView | null,
-  draftBoard: HotSeatDraftBoardView | null,
-): HotSeatDraftStage {
+export function initialUniverseDraftStage(
+  lottery: UniverseLotteryRevealView | null,
+  draftBoard: UniverseDraftBoardView | null,
+): UniverseDraftStage {
   if (lottery === null || !lottery.fullyRevealed) return 'lottery';
   if (draftBoardHasStarted(draftBoard)) return 'draft';
   return 'prospects';
@@ -78,17 +78,17 @@ export function draftPickRevealHoldMs(
   return isUserPick ? hold + 400 : hold;
 }
 
-export function hotSeatDraftStageUnlocked(
-  stage: HotSeatDraftStage,
-  lottery: HotSeatLotteryRevealView | null,
+export function universeDraftStageUnlocked(
+  stage: UniverseDraftStage,
+  lottery: UniverseLotteryRevealView | null,
 ): boolean {
   if (stage === 'lottery') return true;
   return lottery?.fullyRevealed === true;
 }
 
 export function topDraftProspects(
-  entries: readonly HotSeatDraftBoardEntry[],
+  entries: readonly UniverseDraftBoardEntry[],
   limit = 5,
-): HotSeatDraftBoardEntry[] {
+): UniverseDraftBoardEntry[] {
   return entries.slice(0, Math.max(0, limit));
 }

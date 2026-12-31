@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { HotSeatState } from '@hoop-rush/data-contracts';
-  import { AlertTriangle, CheckCircle2, Flame, XCircle } from '@lucide/svelte';
+  import { AlertTriangle, CheckCircle2, Clock3, XCircle } from '@lucide/svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Disclosure from '#lib/components/ui/Disclosure.svelte';
   import Meter from '#lib/components/ui/Meter.svelte';
@@ -18,6 +18,7 @@
     userTeamOf,
     variantOfRun,
   } from './universe-presentation.js';
+  import { UNIVERSE_WATCHOUT_LIMIT, watchoutsForRun } from './universe-watchouts.js';
 
   let {
     run,
@@ -44,7 +45,13 @@
   });
   const confLabel = $derived(team.conference === 'east' ? 'East' : 'West');
 
-  const form = $derived.by(() => {
+  const watchouts = $derived(watchoutsForRun(run));
+  const visibleWatchouts = $derived(watchouts.slice(0, UNIVERSE_WATCHOUT_LIMIT));
+  const overflowWatchouts = $derived(Math.max(0, watchouts.length - visibleWatchouts.length));
+  // Compact last-10 form glyphs kept under the watch-outs (no win-record
+  // numerals — the standings tab owns the record); the sequence is still
+  // spelled out for assistive tech.
+  const formDots = $derived.by(() => {
     const results = run.season.games
       .filter(
         (game) =>
@@ -57,37 +64,14 @@
         const home = game.homeTeamId === run.userTeamId;
         const scored = home ? game.homePoints : game.awayPoints;
         const allowed = home ? game.awayPoints : game.homePoints;
-        return { won: scored > allowed, margin: scored - allowed, home };
+        return scored > allowed;
       });
-    const wins = results.filter((result) => result.won).length;
-    const losses = results.length - wins;
-    const avgMargin =
-      results.length > 0
-        ? results.reduce((sum, result) => sum + result.margin, 0) / results.length
-        : 0;
-    let streak = 0;
-    const last = results.at(-1);
-    if (last !== undefined) {
-      for (let index = results.length - 1; index >= 0; index -= 1) {
-        if (results[index]?.won !== last.won) break;
-        streak += 1;
-      }
-    }
-    const homeResults = results.filter((result) => result.home);
-    const awayResults = results.filter((result) => !result.home);
-    const splitOf = (rows: typeof results): string =>
-      rows.length === 0
-        ? '—'
-        : `${String(rows.filter((r) => r.won).length)}–${String(rows.length - rows.filter((r) => r.won).length)}`;
+    const wins = results.filter(Boolean).length;
     return {
       results,
       wins,
-      losses,
-      avgMargin,
-      streak: last === undefined ? 0 : last.won ? streak : -streak,
-      homeSplit: splitOf(homeResults),
-      awaySplit: splitOf(awayResults),
-      sequenceLabel: results.map((result) => (result.won ? 'W' : 'L')).join(' '),
+      losses: results.length - wins,
+      sequenceLabel: results.map((won) => (won ? 'W' : 'L')).join(' '),
     };
   });
 </script>
@@ -95,8 +79,8 @@
 <aside
   class="hs-stakes hs-deck"
   aria-label={ownerPressure
-    ? 'Franchise mandate, core, and recent form'
-    : 'Run briefing, core, and recent form'}
+    ? 'Franchise mandate, core, and watch-outs'
+    : 'Run briefing, core, and watch-outs'}
 >
   {#if ownerPressure}
     <section class="hs-stakes-section hs-stakes-mandate">
@@ -284,58 +268,61 @@
     </div>
   </section>
 
-  <section class="hs-stakes-section hs-stakes-form hs-deck-band" aria-label="Recent form">
+  <section class="hs-stakes-section hs-stakes-watchouts hs-deck-band" aria-label="Watch-outs">
     <div class="hs-stakes-section-head flex items-center justify-between gap-2">
-      <span class="hs-label">Form · Last {form.results.length}</span>
-      {#if form.streak >= 3}
-        <Badge tone="positive">
-          <Flame size={12} aria-hidden="true" />
-          {form.streak}-game win streak
-        </Badge>
-      {:else if form.streak <= -3}
-        <Badge tone="negative">{Math.abs(form.streak)}-game skid</Badge>
-      {/if}
+      <span class="hs-label">Watch-outs</span>
+      <span class="hs-stakes-section-tag text-[var(--hs-muted)] hs-type-label font-semibold leading-none">
+        {watchouts.length === 0 ? 'All clear' : `${String(watchouts.length)} flagged`}
+      </span>
     </div>
 
-    {#if form.results.length === 0}
-      <p class="hs-form-empty m-0 text-[var(--hs-muted)] hs-type-ui">
-        No regular-season games yet — form appears after tip-off.
-      </p>
-    {:else}
-      <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <strong class="hs-score-xl text-[var(--hs-ink)]">
-          {form.wins}–{form.losses}
-          <small class="hs-form-record-note text-[var(--hs-muted)] hs-type-label font-semibold"
-            >last {form.results.length}</small
-          >
-        </strong>
-        <span
-          class="hs-form-margin font-mono hs-type-ui font-bold tabular-nums"
-          data-negative={form.avgMargin < 0 ? 'true' : undefined}
-        >
-          {form.avgMargin >= 0 ? '+' : '−'}{Math.abs(form.avgMargin).toFixed(1)} avg margin
-        </span>
+    {#if watchouts.length === 0}
+      <div class="hs-stakes-callout" data-met="true" role="note">
+        <CheckCircle2 size={15} class="mt-0.5 shrink-0" aria-hidden="true" />
+        <div class="min-w-0">
+          <strong>All quiet</strong>
+          <span>No patience, health, offer, or deadline fires right now.</span>
+        </div>
       </div>
+    {:else}
+      {#each visibleWatchouts as watchout (watchout.id)}
+        <div class="hs-stakes-callout" data-severity={watchout.severity} role="note">
+          {#if watchout.severity === 'danger'}
+            <XCircle size={15} class="mt-0.5 shrink-0" aria-hidden="true" />
+          {:else if watchout.severity === 'warning'}
+            <AlertTriangle size={15} class="mt-0.5 shrink-0" aria-hidden="true" />
+          {:else}
+            <Clock3 size={15} class="mt-0.5 shrink-0" aria-hidden="true" />
+          {/if}
+          <div class="min-w-0">
+            <strong>{watchout.title}</strong>
+            <span>{watchout.detail}</span>
+          </div>
+        </div>
+      {/each}
+      {#if overflowWatchouts > 0}
+        <p class="hs-watchouts-more m-0 text-[var(--hs-muted)] hs-type-label">
+          +{overflowWatchouts} more — see the Locker Room, Staff, and Trade Room.
+        </p>
+      {/if}
+    {/if}
+
+    {#if formDots.results.length > 0}
       <div
         class="hs-form-dots"
         role="img"
-        aria-label={`Last ${String(form.results.length)} regular-season results (${String(form.wins)} wins, ${String(form.losses)} losses), oldest first: ${form.sequenceLabel}`}
+        aria-label={`Last ${String(formDots.results.length)} regular-season results (${String(formDots.wins)} wins, ${String(formDots.losses)} losses), oldest first: ${formDots.sequenceLabel}`}
       >
-        {#each form.results as result, index (index)}
+        {#each formDots.results as won, index (index)}
           <span
-            data-won={result.won ? 'true' : undefined}
-            data-latest={index === form.results.length - 1 ? 'true' : undefined}
+            data-won={won ? 'true' : undefined}
+            data-latest={index === formDots.results.length - 1 ? 'true' : undefined}
             aria-hidden="true"
           >
-            {result.won ? 'W' : 'L'}
+            {won ? 'W' : 'L'}
           </span>
         {/each}
       </div>
-      <p class="hs-form-splits m-0 text-[var(--hs-muted)] font-mono hs-type-label">
-        Home <strong>{form.homeSplit}</strong>
-        <span aria-hidden="true">·</span>
-        Away <strong>{form.awaySplit}</strong>
-      </p>
     {/if}
   </section>
 </aside>
@@ -446,6 +433,22 @@
     color: var(--hs-good);
   }
 
+  .hs-stakes-callout[data-severity='danger'] {
+    border-color: rgb(239 77 77 / 0.55);
+    background: rgb(239 77 77 / 0.12);
+    color: var(--hs-bad);
+  }
+
+  .hs-stakes-callout[data-severity='note'] {
+    border-color: var(--hs-line-soft);
+    background: rgb(8 10 14 / 0.38);
+    color: var(--hs-muted);
+  }
+
+  .hs-watchouts-more {
+    line-height: 1.4;
+  }
+
   .hs-stakes :global(.hs-stakes-disclosure) {
     border-color: var(--hs-line-soft);
     background: rgb(8 10 14 / 0.38);
@@ -503,25 +506,8 @@
     line-height: 1.2;
   }
 
-  .hs-stakes-form {
+  .hs-stakes-watchouts {
     gap: 0.6rem;
-  }
-
-  .hs-form-empty {
-    line-height: 1.45;
-  }
-
-  .hs-form-record-note {
-    font-family: var(--hs-font-body);
-    letter-spacing: 0;
-  }
-
-  .hs-form-margin {
-    color: var(--hs-rim-text);
-  }
-
-  .hs-form-margin[data-negative='true'] {
-    color: #fca5a5;
   }
 
   .hs-form-dots {
@@ -558,10 +544,6 @@
       0 0 0 3.5px var(--hs-select);
   }
 
-  .hs-form-splits strong {
-    color: var(--hs-ink);
-    font-variant-numeric: tabular-nums;
-  }
 
   /* Phones: ten form dots in two even rows of five (no ragged last row),
      slightly tighter section padding to match other decks. */
@@ -591,7 +573,7 @@
       border-top: 1px solid var(--hs-line-soft);
     }
 
-    .hs-stakes-form {
+    .hs-stakes-watchouts {
       border-left: 1px solid var(--hs-line-soft);
     }
   }
@@ -655,7 +637,7 @@
       gap: 0.427rem;
       font-size: 0.889rem;
     }
-    .hs-stakes-form {
+    .hs-stakes-watchouts {
       gap: 0.732rem;
     }
     .hs-form-dots > span {

@@ -1,24 +1,24 @@
 import type {
   EraSimulationProfile,
-  HotSeatGamePlayback,
-  HotSeatState,
+  UniverseGamePlayback,
+  UniverseState,
 } from '@hoop-rush/data-contracts';
 import type { EngineContext } from '../../sim/kernel.ts';
 import { runProactiveAiTrades } from '../ai-gm.ts';
-import { ensureHotSeatAwardsLocks } from '../awards.ts';
-import { awardHotSeatBadge } from '../badges.ts';
-import { computeHotSeatStandings } from '../projections.ts';
+import { ensureUniverseAwardsLocks } from '../awards.ts';
+import { awardUniverseBadge } from '../badges.ts';
+import { computeUniverseStandings } from '../projections.ts';
 import { maintainAiRosters, processRosterExpirations } from '../roster.ts';
 import { advancePersistedMorale } from '../persisted-morale.ts';
-import { syncHotSeatCoaching } from '../state.ts';
-import { ensureHotSeatPlayoffsSeeded } from './playoffs.ts';
-import { expireHotSeatIncomingOffers } from '../trade-tools.ts';
-import { hotSeatPendingIncomingOffers } from '../trade-offers.ts';
+import { syncUniverseCoaching } from '../state.ts';
+import { ensureUniversePlayoffsSeeded } from './playoffs.ts';
+import { expireUniverseIncomingOffers } from '../trade-tools.ts';
+import { universePendingIncomingOffers } from '../trade-offers.ts';
 import { autoDeclineIncomingOffers } from '../trade-desk.ts';
-import type { HotSeatRuntimeHooks } from '../runtime-hooks.ts';
-import { scheduleForState, simulateHotSeatGame } from './game-sim.ts';
+import type { UniverseRuntimeHooks } from '../runtime-hooks.ts';
+import { scheduleForState, simulateUniverseGame } from './game-sim.ts';
 
-function userWinStreak(state: HotSeatState): number {
+function userWinStreak(state: UniverseState): number {
   const userTeamId = state.userTeamId;
   let streak = 0;
   for (let index = state.season.games.length - 1; index >= 0; index -= 1) {
@@ -36,24 +36,24 @@ function userWinStreak(state: HotSeatState): number {
   return streak;
 }
 
-function updateInSeasonBadge(state: HotSeatState): void {
+function updateInSeasonBadge(state: UniverseState): void {
   const streak = userWinStreak(state);
   if (streak >= 5) {
     const threshold = streak >= 10 ? 'white-hot' : 'heating-up';
     const label = streak >= 10 ? 'White Hot' : 'Heating Up';
-    awardHotSeatBadge(state, {
+    awardUniverseBadge(state, {
       id: threshold,
       label,
       detail: `${String(streak)}-game win streak`,
       earnedSeasonKey: state.seasonKey,
     });
   }
-  const standings = computeHotSeatStandings(state);
+  const standings = computeUniverseStandings(state);
   const userRow = [...standings.east, ...standings.west].find(
     (row) => row.teamId === state.userTeamId,
   );
   if (userRow !== undefined && userRow.qualified && userRow.seed <= 4) {
-    awardHotSeatBadge(state, {
+    awardUniverseBadge(state, {
       id: 'home-court',
       label: 'Home Court',
       detail: `Holding the ${String(userRow.seed)}-seed`,
@@ -62,21 +62,21 @@ function updateInSeasonBadge(state: HotSeatState): void {
   }
 }
 
-function updateEndOfSeasonBadge(state: HotSeatState): void {
-  const standings = computeHotSeatStandings(state);
+function updateEndOfSeasonBadge(state: UniverseState): void {
+  const standings = computeUniverseStandings(state);
   const userRow = [...standings.east, ...standings.west].find(
     (row) => row.teamId === state.userTeamId,
   );
   if (userRow === undefined) return;
   if (userRow.wins >= 50) {
-    awardHotSeatBadge(state, {
+    awardUniverseBadge(state, {
       id: 'fifty-win-club',
       label: '50-Win Club',
       detail: `${String(userRow.wins)}-${String(userRow.losses)} regular season`,
       earnedSeasonKey: state.seasonKey,
     });
   } else if (userRow.qualified) {
-    awardHotSeatBadge(state, {
+    awardUniverseBadge(state, {
       id: 'playoff-bound',
       label: 'Playoff Bound',
       detail: `Clinched the ${String(userRow.seed)}-seed`,
@@ -85,21 +85,21 @@ function updateEndOfSeasonBadge(state: HotSeatState): void {
   }
 }
 
-export function advanceHotSeatRegular(
-  state: HotSeatState,
+export function advanceUniverseRegular(
+  state: UniverseState,
   slots: number,
   profile: EraSimulationProfile,
   context: EngineContext,
   options?: {
     readonly record?: boolean;
     readonly pauseForNewOffers?: boolean;
-    readonly experiment?: HotSeatRuntimeHooks;
+    readonly experiment?: UniverseRuntimeHooks;
   },
 ): {
   simulatedSlots: number;
   gamesSimulated: number;
   userGamesSimulated: number;
-  playback: HotSeatGamePlayback | null;
+  playback: UniverseGamePlayback | null;
   offersCreated: number;
   pausedForNewOffers: boolean;
 } {
@@ -112,9 +112,9 @@ export function advanceHotSeatRegular(
     pausedForNewOffers: false,
   };
   if (state.season.completedRegularSlots >= 82) {
-    ensureHotSeatAwardsLocks(state);
-    ensureHotSeatPlayoffsSeeded(state);
-    expireHotSeatIncomingOffers(state);
+    ensureUniverseAwardsLocks(state);
+    ensureUniversePlayoffsSeeded(state);
+    expireUniverseIncomingOffers(state);
     return empty;
   }
   const requested = Number.isFinite(slots) ? Math.max(0, Math.min(10, Math.floor(slots))) : 0;
@@ -131,21 +131,21 @@ export function advanceHotSeatRegular(
   let userGamesSimulated = 0;
   let offersCreated = 0;
   let pausedForNewOffers = false;
-  let playback: HotSeatGamePlayback | null = null;
+  let playback: UniverseGamePlayback | null = null;
   const experiment = options?.experiment;
   while (simulatedSlots < requested && state.season.completedRegularSlots < 82) {
     const slot = state.season.completedRegularSlots + 1;
     if (experiment?.beforeSlot !== undefined) {
       experiment.beforeSlot(state, slot, 'regular');
-      syncHotSeatCoaching(state);
+      syncUniverseCoaching(state);
     }
     const expirations = processRosterExpirations(state);
-    if (expirations.length > 0) syncHotSeatCoaching(state);
+    if (expirations.length > 0) syncUniverseCoaching(state);
     maintainAiRosters(state);
     const fixtures = bySlot.get(slot) ?? [];
     let slotGames = 0;
     for (const fixture of fixtures) {
-      const simulated = simulateHotSeatGame(
+      const simulated = simulateUniverseGame(
         state,
         {
           gameId: fixture.gameId,
@@ -177,11 +177,11 @@ export function advanceHotSeatRegular(
     // Persisted mood advances on completed games before the AI market
     // scans patience this slot. No-op on legacy (derived-only) saves.
     advancePersistedMorale(state);
-    ensureHotSeatAwardsLocks(state);
+    ensureUniverseAwardsLocks(state);
     simulatedSlots += 1;
     updateInSeasonBadge(state);
     const pendingBefore = new Set(
-      hotSeatPendingIncomingOffers(state).map((offer) => offer.offerId),
+      universePendingIncomingOffers(state).map((offer) => offer.offerId),
     );
     const market =
       experiment?.skipDefaultAiMarket === true
@@ -191,7 +191,7 @@ export function advanceHotSeatRegular(
     // waste a batch pause or burn their clock inside a chunk.
     autoDeclineIncomingOffers(state);
     offersCreated += market.offersCreated;
-    const hasFreshPending = hotSeatPendingIncomingOffers(state).some(
+    const hasFreshPending = universePendingIncomingOffers(state).some(
       (offer) => !pendingBefore.has(offer.offerId),
     );
     // Opt-in interactive batches stop right after the slot that produced
@@ -204,11 +204,11 @@ export function advanceHotSeatRegular(
     }
   }
   if (state.season.completedRegularSlots >= 82) {
-    ensureHotSeatAwardsLocks(state);
-    ensureHotSeatPlayoffsSeeded(state);
+    ensureUniverseAwardsLocks(state);
+    ensureUniversePlayoffsSeeded(state);
     updateEndOfSeasonBadge(state);
     state.phase = 'playoffs';
-    expireHotSeatIncomingOffers(state);
+    expireUniverseIncomingOffers(state);
   }
   return {
     simulatedSlots,

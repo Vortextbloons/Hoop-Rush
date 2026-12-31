@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { HotSeatGamePlayback, HotSeatTeam } from '@hoop-rush/data-contracts';
+  import type { UniverseGamePlayback, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import GamecastLiveLayout from '#lib/gamecast/GamecastLiveLayout.svelte';
@@ -22,7 +22,7 @@
   import { formatClock } from '#lib/format.js';
   import { onMount, untrack } from 'svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
-  import { buildHotSeatGamecastTimeline } from './universe-gamecast-moments.js';
+  import { buildUniverseGamecastTimeline } from './universe-gamecast-moments.js';
   import { isDarkLogoTeam, teamColorsOf, teamIdentityOf } from './universe-presentation.js';
 
   // Deterministic confetti burst for a won game's final takeover.
@@ -56,12 +56,12 @@
     awayTeam = null,
     onclose,
   }: {
-    game: HotSeatGamePlayback;
+    game: UniverseGamePlayback;
     userTeamId: string;
     label: string;
     seasonKey: string;
-    homeTeam?: HotSeatTeam | null;
-    awayTeam?: HotSeatTeam | null;
+    homeTeam?: FranchiseUniverseTeam | null;
+    awayTeam?: FranchiseUniverseTeam | null;
     onclose: () => void;
   } = $props();
 
@@ -102,7 +102,7 @@
   const opponentColor = $derived(
     teamColorsOf(game.result[homeIsUser ? 'away' : 'home'].teamId).primary,
   );
-  const timeline = $derived(buildHotSeatGamecastTimeline(game, userSide));
+  const timeline = $derived(buildUniverseGamecastTimeline(game, userSide));
   const momentState = $derived(timeline.stateAt(cursor, finished));
   const tickerAccent = $derived.by(() => {
     if (momentState.moment?.kind === 'injury') return 'var(--hs-bad)';
@@ -132,13 +132,13 @@
     return null;
   });
 
-  interface HotSeatPanelRow extends GamecastLivePanelRow {
+  interface UniversePanelRow extends GamecastLivePanelRow {
     readonly playerId: string;
   }
 
   function rowDetail(
     line: LeagueLiveLine,
-    team: HotSeatGamePlayback['result']['home'],
+    team: UniverseGamePlayback['result']['home'],
     onCourtIds: readonly string[],
   ): string {
     return (
@@ -147,14 +147,14 @@
     );
   }
 
-  const sides = $derived.by((): GamecastLivePanelSide<HotSeatPanelRow>[] => {
+  const sides = $derived.by((): GamecastLivePanelSide<UniversePanelRow>[] => {
     const buildSide = (
       panelSide: 'home' | 'away',
-      team: HotSeatGamePlayback['result']['home'],
+      team: UniverseGamePlayback['result']['home'],
       teamSide: 'home' | 'away',
       box: readonly LeagueLiveLine[],
       score: number,
-    ): GamecastLivePanelSide<HotSeatPanelRow> => ({
+    ): GamecastLivePanelSide<UniversePanelRow> => ({
       side: panelSide,
       label: panelSide === 'home' ? 'You' : 'Opponent',
       score,
@@ -177,7 +177,7 @@
     ];
   });
 
-  const teamForSide = (side: 'home' | 'away' | undefined): HotSeatTeam | null =>
+  const teamForSide = (side: 'home' | 'away' | undefined): FranchiseUniverseTeam | null =>
     side === 'home' ? homeTeam : side === 'away' ? awayTeam : null;
 
   const teamNameForSide = (side: 'home' | 'away' | undefined): string =>

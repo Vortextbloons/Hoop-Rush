@@ -1,16 +1,25 @@
 import { getContext, setContext } from 'svelte';
-import type { HotSeatController } from './universe-controller.svelte.js';
+import type { UniverseController } from './universe-controller.svelte.js';
 
-const HOT_SEAT_CONTROLLER = Symbol('hot-seat-controller');
+const UNIVERSE_CONTROLLER = Symbol('hot-seat-controller');
 
-export function provideHotSeatController(getController: () => HotSeatController): void {
-  setContext(HOT_SEAT_CONTROLLER, getController);
+export function provideUniverseController(getController: () => UniverseController): void {
+  setContext(UNIVERSE_CONTROLLER, getController);
 }
 
-export function useHotSeatController(): HotSeatController {
-  const getController = getContext<(() => HotSeatController) | undefined>(HOT_SEAT_CONTROLLER);
+export function useUniverseController(): UniverseController {
+  const getController = getContext<(() => UniverseController) | undefined>(UNIVERSE_CONTROLLER);
   if (getController === undefined) {
-    throw new Error('Hot Seat controller context is not available');
+    throw new Error('Franchise Universe controller context is not available');
   }
   return getController();
 }
+
+/**
+ * Transitional alias while the web OverviewStakes variant file (owned by
+ * the FU-improvements thread) still references the old name. Remove once
+ * that file adopts useUniverseController.
+ *
+ * @deprecated Use useUniverseController.
+ */
+export const useHotSeatController = useUniverseController;

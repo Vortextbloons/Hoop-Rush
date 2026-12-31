@@ -1,6 +1,6 @@
 import {
   storySparkSchema,
-  type HotSeatState,
+  type UniverseState,
   type StorySpark,
   type StorySparkFactValue,
   type WireEra,
@@ -8,17 +8,17 @@ import {
 } from '@hoop-rush/data-contracts';
 import { buildTemplateFeed, buildWirePrompt } from '../wire/index.ts';
 import {
-  buildHotSeatCapSummary,
-  collectHotSeatRunMetrics,
+  buildUniverseCapSummary,
+  collectUniverseRunMetrics,
   draftLedgerStats,
   tradeLedgerStats,
 } from './insights.ts';
 import { getHotSeatScenarioRule } from './variants/hot-seat/scenario-rules.ts';
-import { computeHotSeatStandings } from './projections.ts';
-import { isUngradedMyNbaRun } from './run-variant.ts';
+import { computeUniverseStandings } from './projections.ts';
+import { isUngradedUniverseRun } from './run-variant.ts';
 import { round1 } from './util.ts';
 
-export interface HotSeatWireOptions {
+export interface UniverseWireOptions {
   readonly maxSparks?: number;
   readonly era?: WireEra;
 }
@@ -68,25 +68,25 @@ function makeSpark(input: {
   return parsed.success ? parsed.data : null;
 }
 
-function teamName(state: HotSeatState, teamId: string): string {
+function teamName(state: UniverseState, teamId: string): string {
   return state.teams.find((team) => team.teamId === teamId)?.displayName ?? teamId;
 }
 
-function userRecord(state: HotSeatState): { wins: number; losses: number } {
-  const standings = computeHotSeatStandings(state);
+function userRecord(state: UniverseState): { wins: number; losses: number } {
+  const standings = computeUniverseStandings(state);
   const row = [...standings.east, ...standings.west].find(
     (entry) => entry.teamId === state.userTeamId,
   );
   return { wins: row?.wins ?? 0, losses: row?.losses ?? 0 };
 }
 
-function buildSeasonSpark(state: HotSeatState): StorySpark | null {
+function buildSeasonSpark(state: UniverseState): StorySpark | null {
   const record = userRecord(state);
   const totalGames = Math.max(1, record.wins + record.losses);
   const winPace82 = Math.round((record.wins / totalGames) * 82);
-  const metrics = collectHotSeatRunMetrics(state, { includeCurrentSeason: true });
+  const metrics = collectUniverseRunMetrics(state, { includeCurrentSeason: true });
   const rule = getHotSeatScenarioRule(state.header.scenarioId);
-  const ungraded = isUngradedMyNbaRun(state);
+  const ungraded = isUngradedUniverseRun(state);
   const team = teamName(state, state.userTeamId);
   const summary = ungraded
     ? `${team} sit at ${String(record.wins)}-${String(record.losses)} in ${state.seasonKey}.`
@@ -113,7 +113,7 @@ function buildSeasonSpark(state: HotSeatState): StorySpark | null {
   });
 }
 
-function buildTradeSparks(state: HotSeatState): StorySpark[] {
+function buildTradeSparks(state: UniverseState): StorySpark[] {
   const entries = state.gmLedger
     .filter((entry) => entry.kind === 'trade')
     .slice(-4)
@@ -149,7 +149,7 @@ function buildTradeSparks(state: HotSeatState): StorySpark[] {
   return sparks;
 }
 
-function buildDraftSparks(state: HotSeatState): StorySpark[] {
+function buildDraftSparks(state: UniverseState): StorySpark[] {
   const entries = state.gmLedger
     .filter((entry) => entry.kind === 'draft-pick')
     .slice(-4)
@@ -202,7 +202,7 @@ function buildDraftSparks(state: HotSeatState): StorySpark[] {
   return sparks;
 }
 
-function buildPatienceSparks(state: HotSeatState): StorySpark[] {
+function buildPatienceSparks(state: UniverseState): StorySpark[] {
   const sparks: StorySpark[] = [];
   const recent = state.patienceEvents.slice(-4).reverse();
   for (const event of recent) {
@@ -233,7 +233,7 @@ function buildPatienceSparks(state: HotSeatState): StorySpark[] {
   return sparks;
 }
 
-function buildSeatAndBadgeSparks(state: HotSeatState): StorySpark[] {
+function buildSeatAndBadgeSparks(state: UniverseState): StorySpark[] {
   const sparks: StorySpark[] = [];
   const assessments = state.seatAssessments.slice(-2).reverse();
   for (const assessment of assessments) {
@@ -276,7 +276,7 @@ function buildSeatAndBadgeSparks(state: HotSeatState): StorySpark[] {
   return sparks;
 }
 
-function buildRumorSparks(state: HotSeatState): StorySpark[] {
+function buildRumorSparks(state: UniverseState): StorySpark[] {
   const rumors = state.tradeRumors
     .filter((rumor) => rumor.seasonKey === state.seasonKey)
     .slice(-6)
@@ -315,7 +315,7 @@ function buildRumorSparks(state: HotSeatState): StorySpark[] {
   return sparks;
 }
 
-function buildAiTradeSparks(state: HotSeatState): StorySpark[] {
+function buildAiTradeSparks(state: UniverseState): StorySpark[] {
   const transactions = state.leagueTransactions.slice(-4).reverse();
   const sparks: StorySpark[] = [];
   for (const transaction of transactions) {
@@ -355,7 +355,7 @@ function buildAiTradeSparks(state: HotSeatState): StorySpark[] {
   return sparks;
 }
 
-function buildOffseasonSparks(state: HotSeatState): StorySpark[] {
+function buildOffseasonSparks(state: UniverseState): StorySpark[] {
   const sparks: StorySpark[] = [];
   const signings = state.offseason?.signings ?? [];
   const departures = signings
@@ -449,7 +449,7 @@ function buildOffseasonSparks(state: HotSeatState): StorySpark[] {
   return sparks;
 }
 
-function buildInjurySparks(state: HotSeatState): StorySpark[] {
+function buildInjurySparks(state: UniverseState): StorySpark[] {
   const recent = state.injuryEvents
     .filter(
       (event) =>
@@ -501,17 +501,17 @@ function buildInjurySparks(state: HotSeatState): StorySpark[] {
   return sparks;
 }
 
-function buildFrontOfficeSpark(state: HotSeatState): StorySpark | null {
-  const cap = buildHotSeatCapSummary(state);
+function buildFrontOfficeSpark(state: UniverseState): StorySpark | null {
+  const cap = buildUniverseCapSummary(state);
   const trades = tradeLedgerStats(state);
-  const metrics = collectHotSeatRunMetrics(state, { includeCurrentSeason: true });
+  const metrics = collectUniverseRunMetrics(state, { includeCurrentSeason: true });
   const active = trades.best ?? trades.worst;
   const capLine = `$${(cap.payrollDollars / 1_000_000).toFixed(1)}M payroll, ${cap.tier.replaceAll('-', ' ')}`;
   return makeSpark({
     sparkId: `hot-seat:front-office:${state.seasonKey}:${String(state.revision)}`,
     kind: 'chaos-deck',
     dramaScore: 36,
-    title: isUngradedMyNbaRun(state)
+    title: isUngradedUniverseRun(state)
       ? 'Front Office Audit'
       : `Front Office Audit: ${state.header.ownerMandate.label}`,
     summary: `Cap sheet: ${capLine}. Young core: ${String(metrics.youngCoreCount)} players age 25 or younger (${String(metrics.blueChipYoungCoreCount)} blue-chip). ${active === null ? 'No trades on record.' : `Most recent headline deal: ${active.note}`}`,
@@ -526,7 +526,7 @@ function buildFrontOfficeSpark(state: HotSeatState): StorySpark | null {
   });
 }
 
-function buildLeagueStorySparks(state: HotSeatState): StorySpark[] {
+function buildLeagueStorySparks(state: UniverseState): StorySpark[] {
   const stories = (state.leagueStories ?? [])
     .filter((story) => story.seasonKey === state.seasonKey)
     .slice(-6)
@@ -565,9 +565,9 @@ function buildLeagueStorySparks(state: HotSeatState): StorySpark[] {
   return sparks;
 }
 
-export function projectHotSeatStorySparks(
-  state: HotSeatState,
-  options: HotSeatWireOptions = {},
+export function projectUniverseStorySparks(
+  state: UniverseState,
+  options: UniverseWireOptions = {},
 ): StorySpark[] {
   const maxSparks = Math.max(1, Math.min(12, options.maxSparks ?? 6));
   const sparks: StorySpark[] = [];
@@ -600,22 +600,22 @@ export function projectHotSeatStorySparks(
     .slice(0, maxSparks);
 }
 
-export function hotSeatWireEra(state: HotSeatState): WireEra {
+export function universeWireEra(state: UniverseState): WireEra {
   return state.seasonYear >= 2016 ? 'modern' : 'classic';
 }
 
-export function buildHotSeatWireFeed(
-  state: HotSeatState,
-  options: HotSeatWireOptions = {},
+export function buildUniverseWireFeed(
+  state: UniverseState,
+  options: UniverseWireOptions = {},
 ): WireFeed {
-  const era = options.era ?? hotSeatWireEra(state);
-  return buildTemplateFeed(projectHotSeatStorySparks(state, options), era);
+  const era = options.era ?? universeWireEra(state);
+  return buildTemplateFeed(projectUniverseStorySparks(state, options), era);
 }
 
-export function buildHotSeatWirePrompt(
-  state: HotSeatState,
-  options: HotSeatWireOptions = {},
+export function buildUniverseWirePrompt(
+  state: UniverseState,
+  options: UniverseWireOptions = {},
 ): { system: string; user: string } {
-  const era = options.era ?? hotSeatWireEra(state);
-  return buildWirePrompt(projectHotSeatStorySparks(state, options), era);
+  const era = options.era ?? universeWireEra(state);
+  return buildWirePrompt(projectUniverseStorySparks(state, options), era);
 }

@@ -11,7 +11,7 @@ optional; `withHeaderScenarioId` attaches it after creation and
 revalidates (see `initialize.ts`). `phi-2013` (The Process) is retired:
 it remains in the save-carried id union, mandate alignment, scenario
 rules, and era-economics map so existing saves keep validating and
-scoring, but it is no longer startable (`HOT_SEAT_STARTABLE_SCENARIO_IDS`
+scoring, but it is no longer startable (`UNIVERSE_STARTABLE_SCENARIO_IDS`
 in data-contracts gates setup validation; the engine list
 `HOT_SEAT_SCENARIO_IDS` in `types.ts` is the startable list).
 
@@ -43,7 +43,7 @@ import {
 
 - `hotSeatScenarioDefinition(id)` — definition or throw.
 - `createHotSeatScenarioState({ scenarioId, runId, catalog, runSeed, nowIso })`
-  — builds `HotSeatState` via existing `createHotSeatState`, applies roster
+  — builds `UniverseState` via existing `createUniverseState`, applies roster
   moves (Harden-to-OKC divergence, Turner/Hawes/Terry opening-night fixes),
   trims rosters to the Hot Seat 12-player max while force-keeping featured
   and contract-spec players, applies pick obligations/swaps to
@@ -59,10 +59,10 @@ import {
   syntheticCount }`. Real members are players in the rookie season whose
   `draftYear` matches, ordered by real `draftPick`, with seeded alternate
   development (overall ±3, per-rating ±3, seeded floor/ceiling). Shortfall
-  to 60 fills with `createHotSeatProspect` under the draft phase's existing
+  to 60 fills with `createUniverseProspect` under the draft phase's existing
   class/profile seeds. Prospect ids are normalized to the existing
   `hs-<year>-pNNN` scheme in board order. The draft phase
-  (`phases/draft.ts`) calls this from `generateHotSeatProspects` when a
+  (`phases/draft.ts`) calls this from `generateUniverseProspects` when a
   historical catalog is supplied, keyed by the existing draft class seed
   and passing `state.players` ids as `excludePlayerIds`; runs without a
   catalog keep the synthetic generator.
@@ -79,19 +79,19 @@ import {
   for 2023-24 Spurs, nearest league otherwise; draftYear only for rookies)
   and `historicalCatalogFromDraftCatalog(SeasonDraftCatalog)` (fallback
   only: no ages/draftYears, pool subsets).
-- Boundary parser: `parseHotSeatHistoricalCatalog(value: unknown)` —
+- Boundary parser: `parseUniverseHistoricalCatalog(value: unknown)` —
   use for CLI/worker/fetched JSON. Validates structure with the shared
   season-draft-candidate schema, season/franchise ownership, and
   duplicate seasons/players, with path-tagged errors.
-- Economics: `hotSeatSimulationDollars(amount, scenarioId?)` and
+- Economics: `universeSimulationDollars(amount, scenarioId?)` and
   `hotSeatDisplayDollars(amount, scenarioId?)` (reversible to $100k
   rounding), plus `hotSeatScenarioDollarsScale` and opening-cap helpers.
 
 ## Data sources and approximations (disclosed)
 
 - Ratings/tendencies/ages/draft years: generated
-  `apps/web/static/data/hot-seat/catalog.json` via
-  `packages/importer/src/hot-seat/catalog.ts` from local raw NBA data
+  `apps/web/static/data/franchise-universe/catalog.json` via
+  `packages/importer/src/franchise-universe/catalog.ts` from local raw NBA data
   (`raw-data/nba/<season>`), mirroring the Rewrite candidate derivation.
   Seasons: 2012-13..2017-18 and 2023-24..2026-27. Never hand-edited.
 - Raw salaries in source data are overall-band placeholders (e.g. every
@@ -131,15 +131,15 @@ import {
 ### Regenerating and verifying the packaged catalog
 
 Regenerate from the repo root (writes only
-`apps/web/static/data/hot-seat/catalog.json`; identical bytes are left
+`apps/web/static/data/franchise-universe/catalog.json`; identical bytes are left
 untouched, and the summary prints seasons, players, byte length, sha256,
 and the source provenance):
 
 ```text
-bun run --filter @hoop-rush/importer gen-hot-seat-catalog
+bun run --filter @hoop-rush/importer gen-franchise-universe-catalog
 ```
 
-This runs `packages/importer/src/hot-seat/catalog.ts` directly. It is
+This runs `packages/importer/src/franchise-universe/catalog.ts` directly. It is
 deliberately a dedicated importer script rather than part of the shared
 import pipeline: the catalog is not registered in `manifest.json`, so no
 `import manifest` step is needed for this file alone. Regeneration
@@ -183,7 +183,7 @@ from actual opening-year dollars by `capLine / realOpeningCap`
 $100k, preserving payroll/cap ratios (2013 Nets ≈1.83× cap in both
 units). Source specs in definitions stay in actual dollars;
 `hotSeatDisplayDollars` converts back for presentation throughout, and
-`hotSeatSimulationDollars` is its inverse. Without a scenarioId both
+`universeSimulationDollars` is its inverse. Without a scenarioId both
 helpers are identity (amounts already in simulation units).
 Rookie-scale derivations from the offseason engine are already in
 simulation units and are not re-scaled. Era-specific rules (2012 luxury
@@ -197,13 +197,13 @@ modern aprons by design.
 1. Exports: `modes/hot-seat/index.ts` re-exports `./scenarios/index.ts`,
    so scenario APIs are available from the hot-seat barrel.
 2. Worker: the web worker (`hot-seat-worker-core`) fetches
-   `static/data/hot-seat/catalog.json`, parses it with
-   `parseHotSeatHistoricalCatalog`, and passes it as `catalog` to
-   `createMyNbaState` for `hot-seat-create-my-nba-run`. The created
+   `static/data/franchise-universe/catalog.json`, parses it with
+   `parseUniverseHistoricalCatalog`, and passes it as `catalog` to
+   `createUniverseState` for `hot-seat-create-my-nba-run`. The created
    state is schema-validated and its `header.scenarioId` (values above)
    is checked against the request; `withHeaderScenarioId` post-attaches
    the id during initialization because the schema field is optional.
-3. Draft flow: `generateHotSeatProspects` (`phases/draft.ts`) uses
+3. Draft flow: `generateUniverseProspects` (`phases/draft.ts`) uses
    `buildHistoricalDraftClass` when a historical catalog is supplied,
    behind the same class-seed contract; runs without one keep the
    synthetic generator.

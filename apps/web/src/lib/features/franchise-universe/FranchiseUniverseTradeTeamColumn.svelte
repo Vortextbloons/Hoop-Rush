@@ -1,9 +1,9 @@
 <script lang="ts">
   import Button from '#lib/components/ui/Button.svelte';
   import type {
-    HotSeatDraftAsset,
-    HotSeatPlayer,
-    HotSeatTeam,
+    UniverseDraftAsset,
+    UniversePlayer,
+    FranchiseUniverseTeam,
     Position,
   } from '@hoop-rush/data-contracts';
   import { ArrowLeftRight, ChevronDown, Info, Search, X } from '@lucide/svelte';
@@ -39,7 +39,7 @@
     type TeamRecord,
     type TradeRosterSortKey,
   } from './universe-trade.js';
-  import type { HotSeatPlayerFlavor } from './universe-flavor.js';
+  import type { UniversePlayerFlavor } from './universe-flavor.js';
   import { untrack } from 'svelte';
   import {
     boundedString,
@@ -91,11 +91,11 @@
     onSwitchTeam = null,
   }: {
     side: 'user' | 'partner' | 'third';
-    team: HotSeatTeam;
+    team: FranchiseUniverseTeam;
     seasonKey: string;
     scenarioId: string | undefined;
-    roster: readonly HotSeatPlayer[];
-    assets: readonly HotSeatDraftAsset[];
+    roster: readonly UniversePlayer[];
+    assets: readonly UniverseDraftAsset[];
     selectedPlayerIds: readonly string[];
     selectedAssetIds: readonly string[];
     currentPayrollSim: number;
@@ -115,12 +115,12 @@
     playerValueById?: ReadonlyMap<string, number> | undefined;
     assetValueById?: ReadonlyMap<string, number> | undefined;
     playerTagsById?: ReadonlyMap<string, readonly string[]> | undefined;
-    flavorByPlayerId?: ReadonlyMap<string, HotSeatPlayerFlavor>;
+    flavorByPlayerId?: ReadonlyMap<string, UniversePlayerFlavor>;
     assetTagsById?: ReadonlyMap<string, readonly string[]> | undefined;
     frozenAssetIds?: ReadonlySet<string> | undefined;
     onTogglePlayer: (playerId: string) => void;
     onToggleAsset: (assetId: string) => void;
-    onViewPlayer?: ((player: HotSeatPlayer) => void) | null;
+    onViewPlayer?: ((player: UniversePlayer) => void) | null;
     /** Opens the team-switch pop-up from the column header (partner/third only). */
     onSwitchTeam?: (() => void) | null;
   } = $props();
@@ -219,7 +219,7 @@
     );
   });
 
-  function playerPieceOf(player: HotSeatPlayer) {
+  function playerPieceOf(player: UniversePlayer) {
     const flavor = flavorByPlayerId?.get(player.playerId) ?? null;
     const valueLabel = tradeValueLabelOf(playerValueById?.get(player.playerId));
     return playerTradePieceOf(
@@ -235,7 +235,7 @@
     );
   }
 
-  function assetPieceOf(asset: HotSeatDraftAsset) {
+  function assetPieceOf(asset: UniverseDraftAsset) {
     const trailing = tradeValueLabelOf(assetValueById?.get(asset.pickId)) ?? undefined;
     const base = draftAssetTradePieceOf(asset, abbrOf, {
       tags: assetTagsById?.get(asset.pickId) ?? [],

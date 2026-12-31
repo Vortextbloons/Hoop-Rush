@@ -1,20 +1,20 @@
 import {
-  hotSeatCommandSchema,
-  hotSeatStateSchema,
-  type HotSeatCommand,
-  type HotSeatCommandRejection,
-  type HotSeatState,
+  universeCommandSchema,
+  universeStateSchema,
+  type UniverseCommand,
+  type UniverseCommandRejection,
+  type UniverseState,
   type TradeOffer,
 } from '@hoop-rush/data-contracts';
-import { expireHotSeatIncomingOffers } from './trade-tools.ts';
-import { syncHotSeatCoaching } from './state.ts';
-import { hotSeatShopTradePlayer } from './trade-tools.ts';
+import { expireUniverseIncomingOffers } from './trade-tools.ts';
+import { syncUniverseCoaching } from './state.ts';
+import { universeShopTradePlayer } from './trade-tools.ts';
 import { compareIds } from './util.ts';
 import {
   acceptedResult,
   rejectionResult,
-  type HotSeatCommandEnvironment,
-  type HotSeatCommandOutcome,
+  type UniverseCommandEnvironment,
+  type UniverseCommandOutcome,
 } from './command-results.ts';
 import {
   handleAdvancePlayoffs,
@@ -62,11 +62,11 @@ import {
 } from './commands/roster.ts';
 import { handleSetAutomationSettings } from './commands/automation.ts';
 import type { CommandHandlerMap, CommandHandlerResult } from './commands/command-support.ts';
-import { applyHotSeatStaffAutomation } from './automation.ts';
+import { applyUniverseStaffAutomation } from './automation.ts';
 
-export type { HotSeatCommandEnvironment, HotSeatCommandOutcome } from './command-results.ts';
-export { executeHotSeatTrade } from './commands/trade.ts';
-export { hotSeatTradeEvaluationForPartner } from './commands/trade.ts';
+export type { UniverseCommandEnvironment, UniverseCommandOutcome } from './command-results.ts';
+export { executeUniverseTrade } from './commands/trade.ts';
+export { universeTradeEvaluationForPartner } from './commands/trade.ts';
 
 const commandHandlers: CommandHandlerMap = {
   'advance-hot-seat-regular': handleAdvanceRegular,
@@ -106,12 +106,12 @@ const commandHandlers: CommandHandlerMap = {
   'convert-hot-seat-roster-slot': handleConvertRosterSlot,
 };
 
-export function applyHotSeatCommand(
-  state: HotSeatState,
-  commandInput: HotSeatCommand,
-  env: HotSeatCommandEnvironment,
-): HotSeatCommandOutcome {
-  const command = hotSeatCommandSchema.parse(commandInput);
+export function applyUniverseCommand(
+  state: UniverseState,
+  commandInput: UniverseCommand,
+  env: UniverseCommandEnvironment,
+): UniverseCommandOutcome {
+  const command = universeCommandSchema.parse(commandInput);
   if (command.runId !== state.runId) {
     return {
       state,
@@ -169,13 +169,13 @@ export function applyHotSeatCommand(
   if (!outcome.ok) {
     return { state, result: rejectionResult(state, command, outcome.rejection) };
   }
-  expireHotSeatIncomingOffers(next);
-  const automation = applyHotSeatStaffAutomation(next, {
+  expireUniverseIncomingOffers(next);
+  const automation = applyUniverseStaffAutomation(next, {
     ...(env.historicalCatalog === undefined ? {} : { historicalCatalog: env.historicalCatalog }),
   });
   next.revision = state.revision + 1;
   next.updatedAtIso = env.nowIso;
-  syncHotSeatCoaching(next);
+  syncUniverseCoaching(next);
   try {
     env.experiment?.afterCommand?.(next, command, phaseBefore);
   } catch (error) {
@@ -187,7 +187,7 @@ export function applyHotSeatCommand(
       }),
     };
   }
-  const validated = hotSeatStateSchema.parse(next);
+  const validated = universeStateSchema.parse(next);
   const notes = [...outcome.notes, ...automation.notes];
   const staffHeadline = automation.notes[automation.notes.length - 1];
   const summary =
@@ -200,11 +200,11 @@ export function applyHotSeatCommand(
   };
 }
 
-export function hotSeatTradeOffersForPlayer(state: HotSeatState, playerId: string): TradeOffer[] {
-  return hotSeatShopTradePlayer(state, playerId, { maxOffers: 5 });
+export function universeTradeOffersForPlayer(state: UniverseState, playerId: string): TradeOffer[] {
+  return universeShopTradePlayer(state, playerId, { maxOffers: 5 });
 }
 
-export function hotSeatTradeOffersForUserBestPlayer(state: HotSeatState): TradeOffer[] {
+export function universeTradeOffersForUserBestPlayer(state: UniverseState): TradeOffer[] {
   const player = state.players
     .filter((entry) => entry.teamId === state.userTeamId)
     .sort(
@@ -213,9 +213,9 @@ export function hotSeatTradeOffersForUserBestPlayer(state: HotSeatState): TradeO
         compareIds(left.playerId, right.playerId),
     )[0];
   if (player === undefined) return [];
-  return hotSeatTradeOffersForPlayer(state, player.playerId);
+  return universeTradeOffersForPlayer(state, player.playerId);
 }
 
-export function hotSeatCommandRejectionMessage(rejection: HotSeatCommandRejection): string {
+export function universeCommandRejectionMessage(rejection: UniverseCommandRejection): string {
   return `${rejection.code}: ${rejection.message}`;
 }

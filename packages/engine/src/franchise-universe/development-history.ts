@@ -1,7 +1,7 @@
-import type { HotSeatDevelopmentStats, HotSeatPlayerSeasonStats } from '@hoop-rush/data-contracts';
+import type { UniverseDevelopmentStats, UniversePlayerSeasonStats } from '@hoop-rush/data-contracts';
 import { round1 } from './util.ts';
 
-export interface HotSeatDevelopmentImpactSnapshot {
+export interface UniverseDevelopmentImpactSnapshot {
   readonly index: number;
   readonly offense: number;
   readonly defense: number;
@@ -21,10 +21,10 @@ function ratio(numerator: number, denominator: number): number | null {
  * closes, so career charts can show scoring, shooting, and impact trends
  * without retaining every raw box score from past seasons.
  */
-export function buildHotSeatDevelopmentStats(
-  row: HotSeatPlayerSeasonStats | null | undefined,
-  impact: HotSeatDevelopmentImpactSnapshot | null = null,
-): HotSeatDevelopmentStats | null {
+export function buildUniverseDevelopmentStats(
+  row: UniversePlayerSeasonStats | null | undefined,
+  impact: UniverseDevelopmentImpactSnapshot | null = null,
+): UniverseDevelopmentStats | null {
   if (row === undefined || row === null || row.gamesPlayed <= 0) return null;
   const games = row.gamesPlayed;
   const trueShootingDenominator = 2 * (row.fga + 0.44 * row.fta);

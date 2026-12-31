@@ -1,17 +1,17 @@
-import { MYNBA_SETUP_KINDS, myNbaSetupSchema } from '@hoop-rush/data-contracts';
-import type { MyNbaSetup } from '@hoop-rush/data-contracts';
-import type { MyNbaSaveSummary } from '@hoop-rush/application/hot-seat';
-import type { MyNbaKind } from './universe-types.js';
+import { UNIVERSE_SETUP_KINDS, universeSetupSchema } from '@hoop-rush/data-contracts';
+import type { UniverseSetup } from '@hoop-rush/data-contracts';
+import type { UniverseSaveSummary } from '@hoop-rush/application/franchise-universe';
+import type { UniverseKind } from './universe-types.js';
 
-export const MYNBA_KINDS: readonly MyNbaKind[] = MYNBA_SETUP_KINDS;
+export const UNIVERSE_KINDS: readonly UniverseKind[] = UNIVERSE_SETUP_KINDS;
 
-export const MYNBA_KIND_LABELS: Record<MyNbaKind, string> = {
+export const UNIVERSE_KIND_LABELS: Record<UniverseKind, string> = {
   franchise: 'Franchise',
   'hot-seat': 'Hot Seat',
   'fantasy-draft': 'Fantasy Draft',
 };
 
-export const MYNBA_KIND_BLURBS: Record<MyNbaKind, string> = {
+export const UNIVERSE_KIND_BLURBS: Record<UniverseKind, string> = {
   franchise:
     'Pick any season and any team. Build a dynasty on your own clock — no owner deadline, no script.',
   'hot-seat':
@@ -21,33 +21,33 @@ export const MYNBA_KIND_BLURBS: Record<MyNbaKind, string> = {
 };
 
 /** Parse a `?variant=` deep-link value into a franchise-universe kind (null = default). */
-export function parseMyNbaVariant(value: string | null | undefined): MyNbaKind | null {
+export function parseUniverseVariant(value: string | null | undefined): UniverseKind | null {
   if (value === null || value === undefined) return null;
   const normalized = value.trim().toLowerCase();
-  return (MYNBA_KINDS as readonly string[]).includes(normalized) ? (normalized as MyNbaKind) : null;
+  return (UNIVERSE_KINDS as readonly string[]).includes(normalized) ? (normalized as UniverseKind) : null;
 }
 
 /** A short display label for a saved slot, e.g. "Franchise · 2012-13". */
-export function slotMetaLabel(slot: MyNbaSaveSummary): string {
-  const parts = [MYNBA_KIND_LABELS[slot.kind], slot.seasonKey];
+export function slotMetaLabel(slot: UniverseSaveSummary): string {
+  const parts = [UNIVERSE_KIND_LABELS[slot.kind], slot.seasonKey];
   return parts.filter((part) => part.length > 0).join(' · ');
 }
 
 /** Sensible default save name for a setup the player has not named yet. */
-export function defaultSaveName(setup: MyNbaSetup, teamName?: string): string {
+export function defaultSaveName(setup: UniverseSetup, teamName?: string): string {
   switch (setup.kind) {
     case 'franchise':
     case 'fantasy-draft': {
       const team = teamName?.trim();
       return team !== undefined && team.length > 0
         ? `${team} ${setup.seasonKey}`
-        : `${MYNBA_KIND_LABELS[setup.kind]} ${setup.seasonKey}`;
+        : `${UNIVERSE_KIND_LABELS[setup.kind]} ${setup.seasonKey}`;
     }
     case 'hot-seat': {
       const team = teamName?.trim();
       return team !== undefined && team.length > 0
-        ? `${team} — ${MYNBA_KIND_LABELS[setup.kind]}`
-        : MYNBA_KIND_LABELS[setup.kind];
+        ? `${team} — ${UNIVERSE_KIND_LABELS[setup.kind]}`
+        : UNIVERSE_KIND_LABELS[setup.kind];
     }
   }
 }
@@ -55,23 +55,23 @@ export function defaultSaveName(setup: MyNbaSetup, teamName?: string): string {
 /** Trim and cap a player-entered save name; empty falls back to the default. */
 export function resolveSaveName(
   entered: string | null | undefined,
-  setup: MyNbaSetup,
+  setup: UniverseSetup,
   teamName?: string,
 ): string {
   const trimmed = (entered ?? '').trim().replace(/\s+/g, ' ').slice(0, 48);
   return trimmed.length > 0 ? trimmed : defaultSaveName(setup, teamName);
 }
 
-export type MyNbaSetupValidation =
-  | { readonly ok: true; readonly setup: MyNbaSetup }
+export type UniverseSetupValidation =
+  | { readonly ok: true; readonly setup: UniverseSetup }
   | { readonly ok: false; readonly message: string };
 
 /**
  * Validate a setup gathered by a setup component against the data-contracts
  * schema before dispatch. Returns the parsed (branded) setup on success.
  */
-export function validateMyNbaSetup(setup: unknown): MyNbaSetupValidation {
-  const parsed = myNbaSetupSchema.safeParse(setup);
+export function validateUniverseSetup(setup: unknown): UniverseSetupValidation {
+  const parsed = universeSetupSchema.safeParse(setup);
   if (parsed.success) return { ok: true, setup: parsed.data };
   const issue = parsed.error.issues[0];
   return {
@@ -80,6 +80,6 @@ export function validateMyNbaSetup(setup: unknown): MyNbaSetupValidation {
   };
 }
 
-export function isValidMyNbaSetup(setup: unknown): boolean {
-  return validateMyNbaSetup(setup).ok;
+export function isValidUniverseSetup(setup: unknown): boolean {
+  return validateUniverseSetup(setup).ok;
 }

@@ -1,6 +1,6 @@
 import type {
-  HotSeatPlayer,
-  HotSeatState,
+  UniversePlayer,
+  UniverseState,
   TradeGmPersonality,
   TradeProposal,
 } from '@hoop-rush/data-contracts';
@@ -8,21 +8,21 @@ import { canPlay } from '../domain/positions.ts';
 import { TRADE_GM_PERSONALITY_LABELS } from '../trade/valuation.ts';
 import { compareIds, round1 } from './util.ts';
 import type {
-  HotSeatExperimentPlayerSnapshot,
-  HotSeatPlayerRole,
-  HotSeatTeamTimeline,
+  UniverseExperimentPlayerSnapshot,
+  UniversePlayerRole,
+  UniverseTeamTimeline,
 } from './ai-experiment-model.ts';
 
 import { mean } from '../domain/math.ts';
 export { mean };
 
-export function teamRoster(state: HotSeatState, teamId: string): HotSeatPlayer[] {
+export function teamRoster(state: UniverseState, teamId: string): UniversePlayer[] {
   return state.players
     .filter((player) => player.teamId === teamId)
     .sort((left, right) => compareIds(left.playerId, right.playerId));
 }
 
-export function sortedByOverall(players: readonly HotSeatPlayer[]): HotSeatPlayer[] {
+export function sortedByOverall(players: readonly UniversePlayer[]): UniversePlayer[] {
   return [...players].sort(
     (left, right) =>
       right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
@@ -30,11 +30,11 @@ export function sortedByOverall(players: readonly HotSeatPlayer[]): HotSeatPlaye
   );
 }
 
-export function teamNameOf(state: HotSeatState, teamId: string): string {
+export function teamNameOf(state: UniverseState, teamId: string): string {
   return state.teams.find((team) => team.teamId === teamId)?.displayName ?? teamId;
 }
 
-export function gmOf(state: HotSeatState, teamId: string): TradeGmPersonality {
+export function gmOf(state: UniverseState, teamId: string): TradeGmPersonality {
   return state.teams.find((team) => team.teamId === teamId)?.gmPersonality ?? 'balanced';
 }
 
@@ -43,14 +43,14 @@ export function gmLabel(personality: TradeGmPersonality): string {
 }
 
 export function injuryEntry(
-  state: HotSeatState,
+  state: UniverseState,
   teamId: string,
   playerId: string,
-): HotSeatState['season']['health'][string]['players'][string] | undefined {
+): UniverseState['season']['health'][string]['players'][string] | undefined {
   return state.season.health[teamId]?.players[playerId];
 }
 
-export function classifyHotSeatPlayerRole(player: HotSeatPlayer): HotSeatPlayerRole {
+export function classifyUniversePlayerRole(player: UniversePlayer): UniversePlayerRole {
   const ratings = player.detailedRatings;
   const big = canPlay(player.positions.playable, 'C') || player.positions.primary === 'PF';
   if (big) {
@@ -81,9 +81,9 @@ export function classifyHotSeatPlayerRole(player: HotSeatPlayer): HotSeatPlayerR
   return 'wing-shooter';
 }
 
-export function roleNeedForHotSeatPlayer(player: HotSeatPlayer): HotSeatPlayerRole {
+export function roleNeedForUniversePlayer(player: UniversePlayer): UniversePlayerRole {
   const primary = player.positions.primary;
-  const role = classifyHotSeatPlayerRole(player);
+  const role = classifyUniversePlayerRole(player);
   if (primary === 'C' || primary === 'PF') {
     if (role === 'stretch-big' && player.detailedRatings.threePoint < 72) return 'rim-protector';
     return role;
@@ -96,9 +96,9 @@ export function roleNeedForHotSeatPlayer(player: HotSeatPlayer): HotSeatPlayerRo
 }
 
 export function roleFitScoreFor(input: {
-  readonly player: HotSeatPlayer;
-  readonly need: HotSeatPlayerRole;
-  readonly timeline: HotSeatTeamTimeline;
+  readonly player: UniversePlayer;
+  readonly need: UniversePlayerRole;
+  readonly timeline: UniverseTeamTimeline;
   readonly gmPersonality: TradeGmPersonality;
 }): number {
   const { player, need, timeline, gmPersonality } = input;
@@ -203,12 +203,12 @@ export function roleFitScoreFor(input: {
 export type SpecialistKind = 'shot-blocker' | 'microwave-scorer' | 'defensive-pest';
 
 export interface SpecialistCandidate {
-  readonly player: HotSeatPlayer;
+  readonly player: UniversePlayer;
   readonly kind: SpecialistKind;
   readonly score: number;
 }
 
-export function specialistCandidatesFor(players: readonly HotSeatPlayer[]): SpecialistCandidate[] {
+export function specialistCandidatesFor(players: readonly UniversePlayer[]): SpecialistCandidate[] {
   const candidates: SpecialistCandidate[] = [];
   for (const player of players) {
     const r = player.detailedRatings;
@@ -273,34 +273,34 @@ export function areBloodRivals(leftTeamId: string, rightTeamId: string): boolean
   return BLOOD_RIVAL_PAIRS.has([leftTeamId, rightTeamId].sort().join('|'));
 }
 
-export function isYoungCorePlayer(player: HotSeatPlayer): boolean {
+export function isYoungCorePlayer(player: UniversePlayer): boolean {
   const overall = player.summaryRatings.overallRating;
   return (
     overall >= 82 || (player.age <= 23 && (overall >= 78 || player.potentialOverall - overall >= 8))
   );
 }
 
-export function playerSnapshot(player: HotSeatPlayer): HotSeatExperimentPlayerSnapshot {
+export function playerSnapshot(player: UniversePlayer): UniverseExperimentPlayerSnapshot {
   return {
     playerId: player.playerId,
     displayName: player.displayName,
     age: player.age,
     overall: Math.round(player.summaryRatings.overallRating),
-    role: classifyHotSeatPlayerRole(player),
+    role: classifyUniversePlayerRole(player),
   };
 }
 
 export function findPlayerByName(
-  state: HotSeatState,
+  state: UniverseState,
   displayName: string,
-): HotSeatPlayer | undefined {
+): UniversePlayer | undefined {
   return (
     state.players.find((player) => player.displayName === displayName) ??
     state.freeAgentPlayers.find((player) => player.displayName === displayName)
   );
 }
 
-export function teamNeedRole(roster: readonly HotSeatPlayer[]): HotSeatPlayerRole {
+export function teamNeedRole(roster: readonly UniversePlayer[]): UniversePlayerRole {
   const countAt = (position: string): number =>
     roster.filter((player) => player.positions.primary === position).length;
   if (countAt('PG') === 0) return 'ballhandler';
@@ -308,11 +308,11 @@ export function teamNeedRole(roster: readonly HotSeatPlayer[]): HotSeatPlayerRol
   if (countAt('SF') + countAt('SG') <= 3) return 'wing-shooter';
   if (countAt('PF') + countAt('C') <= 3) return 'glass-cleaner';
   const first = roster[0];
-  return first === undefined ? 'wing-shooter' : classifyHotSeatPlayerRole(first);
+  return first === undefined ? 'wing-shooter' : classifyUniversePlayerRole(first);
 }
 
 export function describeReturn(
-  incomingPlayers: readonly HotSeatExperimentPlayerSnapshot[],
+  incomingPlayers: readonly UniverseExperimentPlayerSnapshot[],
   incomingAssets: readonly string[],
 ): string {
   const parts: string[] = [];

@@ -1,7 +1,7 @@
 import type {
   FranchiseId,
-  HotSeatState,
-  HotSeatTradeRumorKind,
+  UniverseState,
+  UniverseTradeRumorKind,
   PlayerId,
   TradeProposal,
 } from '@hoop-rush/data-contracts';
@@ -9,11 +9,11 @@ import { shuffle, type Rng } from '../sim/rng.ts';
 import { validateTrade } from '../trade/legality.ts';
 import type { TradeLeagueIndex } from '../trade/valuation.ts';
 import { patienceBandFor } from '../offseason/patience.ts';
-import { buildHotSeatMoraleContext, evaluateHotSeatMoraleWithContext } from './morale.ts';
-import { buildHotSeatPatienceBoard } from './patience.ts';
+import { buildUniverseMoraleContext, evaluateUniverseMoraleWithContext } from './morale.ts';
+import { buildUniversePatienceBoard } from './patience.ts';
 import {
   _passesNeutralFairnessForIndex,
-  hotSeatTeamTradeAcceptanceForIndex,
+  universeTeamTradeAcceptanceForIndex,
 } from './trade-tools.ts';
 import { compareIds } from './util.ts';
 import { _proposalTotalPlayers } from './ai-gm-support.ts';
@@ -22,11 +22,11 @@ export interface _MarketCandidate {
   readonly sellerTeamId: FranchiseId;
   readonly playerId: PlayerId | null;
   readonly assetId: string | null;
-  readonly kind: HotSeatTradeRumorKind;
+  readonly kind: UniverseTradeRumorKind;
 }
 
 export function _marketCandidates(
-  state: HotSeatState,
+  state: UniverseState,
   rng: Rng,
   includeUserTeamAsAi = false,
 ): _MarketCandidate[] {
@@ -44,7 +44,7 @@ export function _marketCandidates(
     .sort((left, right) => compareIds(left.playerId, right.playerId));
 
   const demandIds = new Set(
-    buildHotSeatPatienceBoard(state)
+    buildUniversePatienceBoard(state)
       .players.filter(
         (player) =>
           isAiTeam(player.teamId) &&
@@ -55,10 +55,10 @@ export function _marketCandidates(
   );
   // Also fold locker-room public demands (e.g. broken promises / benching)
   // so unhappy players actually spark rumors and trades.
-  const moraleContext = buildHotSeatMoraleContext(state);
+  const moraleContext = buildUniverseMoraleContext(state);
   for (const team of state.teams) {
     if (!isAiTeam(team.teamId)) continue;
-    for (const assessment of evaluateHotSeatMoraleWithContext(moraleContext, team.teamId)
+    for (const assessment of evaluateUniverseMoraleWithContext(moraleContext, team.teamId)
       .publicDemands) {
       if (assessment.overall >= 78) demandIds.add(assessment.playerId);
     }
@@ -248,7 +248,7 @@ export function _proposalPassesSafeguards(
   if (!validateTrade(index.snapshot, proposal).legal) return false;
   if (!_passesNeutralFairnessForIndex(index, proposal)) return false;
   for (const side of proposal.sides) {
-    const acceptance = hotSeatTeamTradeAcceptanceForIndex(index, proposal, side.teamId);
+    const acceptance = universeTeamTradeAcceptanceForIndex(index, proposal, side.teamId);
     if (
       acceptance === null ||
       !acceptance.accepted ||

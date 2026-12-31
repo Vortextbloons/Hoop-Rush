@@ -1,22 +1,22 @@
 import { z } from 'zod';
 import {
-  HOT_SEAT_STATE_SCHEMA_VERSION,
+  UNIVERSE_STATE_SCHEMA_VERSION,
   franchiseIdSchema,
   hotSeatFrozenOutcomeSchema,
   hotSeatGradeSchema,
-  hotSeatPhaseSchema,
+  universePhaseSchema,
   hotSeatScenarioIdSchema,
-  hotSeatStateSchema,
-  hotSeatStatusSchema,
-  myNbaRunVariantSchema,
+  universeStateSchema,
+  universeStatusSchema,
+  universeRunVariantSchema,
   seasonKeySchema,
 } from '@hoop-rush/data-contracts';
 
 const idString = z.string().min(1).max(64);
 const isoDateTime = z.string().min(1).max(64);
-export const hotSeatSlotNameSchema = z.string().trim().min(1).max(64);
+export const universeSlotNameSchema = z.string().trim().min(1).max(64);
 
-export const HOT_SEAT_ACTIVE_RECORD_ID = 'active';
+export const UNIVERSE_ACTIVE_RECORD_ID = 'active';
 
 /**
  * Full state for one named Hot Seat / MyNBA run slot. The historical catalog
@@ -24,12 +24,12 @@ export const HOT_SEAT_ACTIVE_RECORD_ID = 'active';
  * every roster/draft/offseason fact the player decided on lives inside the
  * state itself.
  */
-export const hotSeatRunRecordSchema = z
+export const universeRunRecordSchema = z
   .object({
-    saveSchemaVersion: z.literal(HOT_SEAT_STATE_SCHEMA_VERSION),
+    saveSchemaVersion: z.literal(UNIVERSE_STATE_SCHEMA_VERSION),
     runId: idString,
     updatedAtIso: isoDateTime,
-    state: hotSeatStateSchema,
+    state: universeStateSchema,
   })
   .superRefine((record, context) => {
     if (record.state.runId !== record.runId) {
@@ -47,25 +47,25 @@ export const hotSeatRunRecordSchema = z
       });
     }
   });
-export type StoredHotSeatRun = z.infer<typeof hotSeatRunRecordSchema>;
+export type StoredUniverseRun = z.infer<typeof universeRunRecordSchema>;
 
 /**
  * Lightweight save-manager metadata kept beside the full state so listing
  * slots never loads or parses every save, and a corrupt state row cannot hide
  * healthy slots. Writes keep it in the same transaction as the run state.
  */
-export const hotSeatSlotSummaryRecordSchema = z.object({
-  saveSchemaVersion: z.literal(HOT_SEAT_STATE_SCHEMA_VERSION),
+export const universeSlotSummaryRecordSchema = z.object({
+  saveSchemaVersion: z.literal(UNIVERSE_STATE_SCHEMA_VERSION),
   runId: idString,
-  name: hotSeatSlotNameSchema,
+  name: universeSlotNameSchema,
   updatedAtIso: isoDateTime,
   seasonKey: seasonKeySchema,
   userTeamId: franchiseIdSchema,
   scenarioId: z.string().min(1).max(64).optional(),
-  kind: myNbaRunVariantSchema,
+  kind: universeRunVariantSchema,
   /** Phase/status/record at last save, for the save shelf. Absent on pre-field saves. */
-  phase: hotSeatPhaseSchema.optional(),
-  status: hotSeatStatusSchema.optional(),
+  phase: universePhaseSchema.optional(),
+  status: universeStatusSchema.optional(),
   wins: z.number().int().nonnegative().optional(),
   losses: z.number().int().nonnegative().optional(),
   /** Current-season conference seed and run year at last save, for the shelf. */
@@ -74,22 +74,22 @@ export const hotSeatSlotSummaryRecordSchema = z.object({
   /** Stored state revision, so saveRun CAS avoids loading/parsing the full row. */
   revision: z.number().int().nonnegative().optional(),
 });
-export type StoredHotSeatSlotSummary = z.infer<typeof hotSeatSlotSummaryRecordSchema>;
+export type StoredUniverseSlotSummary = z.infer<typeof universeSlotSummaryRecordSchema>;
 
 /**
  * Durable active-slot pointer. Strict so a stray full-row payload is reported
  * as corrupt instead of being mistaken for a pointer to a missing run.
  */
-export const hotSeatActiveRecordSchema = z
+export const universeActiveRecordSchema = z
   .object({
-    saveSchemaVersion: z.literal(HOT_SEAT_STATE_SCHEMA_VERSION),
-    recordId: z.literal(HOT_SEAT_ACTIVE_RECORD_ID),
+    saveSchemaVersion: z.literal(UNIVERSE_STATE_SCHEMA_VERSION),
+    recordId: z.literal(UNIVERSE_ACTIVE_RECORD_ID),
     runId: idString,
   })
   .strict();
-export type StoredHotSeatActive = z.infer<typeof hotSeatActiveRecordSchema>;
+export type StoredUniverseActive = z.infer<typeof universeActiveRecordSchema>;
 
-export const hotSeatBestRecordSchema = z
+export const universeBestRecordSchema = z
   .object({
     grade: hotSeatGradeSchema,
     score: z.number().min(0).max(100),
@@ -112,14 +112,14 @@ export const hotSeatBestRecordSchema = z
       });
     }
   });
-export type HotSeatBestRecord = z.infer<typeof hotSeatBestRecordSchema>;
+export type UniverseBestRecord = z.infer<typeof universeBestRecordSchema>;
 
-export const hotSeatFinalRecordSchema = z.object({
+export const universeFinalRecordSchema = z.object({
   runId: idString,
   frozenOutcome: hotSeatFrozenOutcomeSchema,
   capturedAtIso: isoDateTime,
 });
-export type HotSeatFinalRecord = z.infer<typeof hotSeatFinalRecordSchema>;
+export type HotSeatFinalRecord = z.infer<typeof universeFinalRecordSchema>;
 
 /**
  * Per-scenario durable record kept outside the run slots so a final report
@@ -128,10 +128,10 @@ export type HotSeatFinalRecord = z.infer<typeof hotSeatFinalRecordSchema>;
  */
 export const hotSeatScenarioRecordSchema = z
   .object({
-    saveSchemaVersion: z.literal(HOT_SEAT_STATE_SCHEMA_VERSION),
+    saveSchemaVersion: z.literal(UNIVERSE_STATE_SCHEMA_VERSION),
     scenarioId: hotSeatScenarioIdSchema,
-    best: hotSeatBestRecordSchema.nullable(),
-    final: hotSeatFinalRecordSchema.nullable(),
+    best: universeBestRecordSchema.nullable(),
+    final: universeFinalRecordSchema.nullable(),
     updatedAtIso: isoDateTime,
   })
   .superRefine((record, context) => {

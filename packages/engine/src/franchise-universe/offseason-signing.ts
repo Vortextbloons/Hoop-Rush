@@ -1,10 +1,10 @@
-import { HOT_SEAT_MAX_ROSTER_SIZE, offseasonSigningSchema } from '@hoop-rush/data-contracts';
+import { UNIVERSE_MAX_ROSTER_SIZE, offseasonSigningSchema } from '@hoop-rush/data-contracts';
 import type {
   FranchiseId,
-  HotSeatOffseasonFreeAgent,
-  HotSeatOffseasonState,
-  HotSeatPlayer,
-  HotSeatState,
+  UniverseOffseasonFreeAgent,
+  UniverseOffseasonState,
+  UniversePlayer,
+  UniverseState,
   OffseasonContractOffer,
   OffseasonContractType,
   OffseasonSigning,
@@ -21,13 +21,13 @@ import {
 } from '../offseason/index.ts';
 import type { FreeAgentOfferCandidate } from '../offseason/index.ts';
 import { OFFSEASON_WAVE_ORDER, isRestrictedFreeAgent } from '../offseason/market.ts';
-import { hotSeatPatienceAfterTeamMove } from './patience.ts';
+import { universePatienceAfterTeamMove } from './patience.ts';
 import { ensureHealthForRoster } from './phases/game-sim.ts';
-import { syncHotSeatCoaching } from './state.ts';
+import { syncUniverseCoaching } from './state.ts';
 import { compareIds } from './util.ts';
 import { _currentWaveOf, _nextSeasonKeyOf } from './offseason-session.ts';
 import {
-  HOT_SEAT_FREE_AGENCY_DAY_LIMIT,
+  UNIVERSE_FREE_AGENCY_DAY_LIMIT,
   _RFA_MIN_MATCH_PATIENCE,
   _freeAgencyDayOf,
   _freeAgentPlayerOf,
@@ -48,18 +48,18 @@ import {
 import { _legalityForUserOffer, _userOfferResult } from './offseason-user-offer.ts';
 
 export function _computeSignedPlayer(
-  fa: HotSeatOffseasonFreeAgent,
+  fa: UniverseOffseasonFreeAgent,
   teamId: FranchiseId,
   contract: OffseasonContractOffer,
-  nextSeasonKey: HotSeatState['seasonKey'],
-): HotSeatPlayer {
+  nextSeasonKey: UniverseState['seasonKey'],
+): UniversePlayer {
   const base = _freeAgentPlayerOf(fa);
   return {
     ...base,
     teamId,
     starPatience:
       teamId !== fa.incumbentTeamId
-        ? hotSeatPatienceAfterTeamMove(base.starPatience)
+        ? universePatienceAfterTeamMove(base.starPatience)
         : base.starPatience,
     contract: {
       salaryDollars: contract.firstYearSalaryDollars,
@@ -81,12 +81,12 @@ export function _computeSignedPlayer(
 }
 
 function resolveFreeAgentSigning(input: {
-  state: HotSeatState;
-  session: HotSeatOffseasonState;
-  fa: HotSeatOffseasonFreeAgent;
+  state: UniverseState;
+  session: UniverseOffseasonState;
+  fa: UniverseOffseasonFreeAgent;
   wave: OffseasonWave;
   offers: readonly FreeAgentOfferCandidate[];
-  nextSeasonKey: HotSeatState['seasonKey'];
+  nextSeasonKey: UniverseState['seasonKey'];
 }): { signing: OffseasonSigning; offersConsidered: number } | null {
   const { state, session, fa, wave, offers, nextSeasonKey } = input;
   if (offers.length === 0) return null;
@@ -115,7 +115,7 @@ function resolveFreeAgentSigning(input: {
   if (
     winningTeamId !== incumbentTeam.teamId &&
     isRestrictedFreeAgent({ player, birdRights: fa.birdRights }) &&
-    _standardSlotCountFor(state, incumbentTeam.teamId) < HOT_SEAT_MAX_ROSTER_SIZE &&
+    _standardSlotCountFor(state, incumbentTeam.teamId) < UNIVERSE_MAX_ROSTER_SIZE &&
     fa.franchisePatience >= _RFA_MIN_MATCH_PATIENCE
   ) {
     const poisonPillLimit =
@@ -219,8 +219,8 @@ function resolveFreeAgentSigning(input: {
 }
 
 export function _autoUserBidsForWave(
-  state: HotSeatState,
-  session: HotSeatOffseasonState,
+  state: UniverseState,
+  session: UniverseOffseasonState,
   wave: OffseasonWave,
 ): void {
   const userTeam = _teamOf(state, state.userTeamId);
@@ -260,10 +260,10 @@ export function _autoUserBidsForWave(
 }
 
 export function _waveCandidates(
-  state: HotSeatState,
-  session: HotSeatOffseasonState,
+  state: UniverseState,
+  session: UniverseOffseasonState,
   wave: OffseasonWave,
-): HotSeatOffseasonFreeAgent[] {
+): UniverseOffseasonFreeAgent[] {
   void state;
   return session.freeAgents
     .filter(
@@ -280,14 +280,14 @@ export function _waveCandidates(
     });
 }
 
-export function _processedIdsOf(session: HotSeatOffseasonState): Set<string> {
+export function _processedIdsOf(session: UniverseOffseasonState): Set<string> {
   return new Set(session.dayProcessedPlayerIds ?? []);
 }
 
 function progressForWave(
-  session: HotSeatOffseasonState,
+  session: UniverseOffseasonState,
   wave: OffseasonWave,
-): NonNullable<HotSeatOffseasonState['waveProgress']> {
+): NonNullable<UniverseOffseasonState['waveProgress']> {
   if (session.waveProgress?.wave === wave) return session.waveProgress;
   const progress = {
     wave,
@@ -301,9 +301,9 @@ function progressForWave(
 }
 
 function completeWave(
-  session: HotSeatOffseasonState,
+  session: UniverseOffseasonState,
   wave: OffseasonWave,
-  progress: NonNullable<HotSeatOffseasonState['waveProgress']>,
+  progress: NonNullable<UniverseOffseasonState['waveProgress']>,
   candidateCount: number,
 ): void {
   const summary: OffseasonWaveSummary = {
@@ -333,10 +333,10 @@ function completeWave(
 }
 
 function resolveFreeAgentsChunk(
-  state: HotSeatState,
-  session: HotSeatOffseasonState,
+  state: UniverseState,
+  session: UniverseOffseasonState,
   wave: OffseasonWave,
-  candidates: readonly HotSeatOffseasonFreeAgent[],
+  candidates: readonly UniverseOffseasonFreeAgent[],
 ): { offerCount: number; signingCount: number; totalGuaranteedDollars: number } {
   let offerCount = 0;
   let signingCount = 0;
@@ -414,8 +414,8 @@ function resolveFreeAgentsChunk(
 }
 
 export function _advanceOneFreeAgencyDay(
-  state: HotSeatState,
-  session: HotSeatOffseasonState,
+  state: UniverseState,
+  session: UniverseOffseasonState,
 ): {
   wave: OffseasonWave;
   day: number;
@@ -433,7 +433,7 @@ export function _advanceOneFreeAgencyDay(
   const remaining = _waveCandidates(state, session, wave).filter(
     (fa) => !processed.has(fa.player.playerId),
   );
-  const chunk = remaining.slice(0, HOT_SEAT_FREE_AGENCY_DAY_LIMIT);
+  const chunk = remaining.slice(0, UNIVERSE_FREE_AGENCY_DAY_LIMIT);
   const counts =
     chunk.length === 0
       ? { offerCount: 0, signingCount: 0, totalGuaranteedDollars: 0 }
@@ -453,7 +453,7 @@ export function _advanceOneFreeAgencyDay(
     completeWave(session, wave, progress, progress.processedCount);
     waveCompleted = true;
   }
-  syncHotSeatCoaching(state);
+  syncUniverseCoaching(state);
   ensureHealthForRoster(state);
   return {
     wave,

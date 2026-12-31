@@ -1,20 +1,20 @@
-import type { HotSeatCommand, HotSeatState } from '@hoop-rush/data-contracts';
+import type { UniverseCommand, UniverseState } from '@hoop-rush/data-contracts';
 import {
-  advanceHotSeatFreeAgencyDay,
-  advanceHotSeatOffseasonStep,
-  autoCompleteHotSeatOffseason,
-  decideHotSeatOption,
-  executeHotSeatSignAndTrade,
-  meetHotSeatFreeAgent,
-  offerHotSeatExtension,
-  setHotSeatOffseasonDelegation,
-  startHotSeatOffseason,
-  submitHotSeatFreeAgentBid,
-  withdrawHotSeatFreeAgentBid,
+  advanceUniverseFreeAgencyDay,
+  advanceUniverseOffseasonStep,
+  autoCompleteUniverseOffseason,
+  decideUniverseOption,
+  executeUniverseSignAndTrade,
+  meetUniverseFreeAgent,
+  offerUniverseExtension,
+  setUniverseOffseasonDelegation,
+  startUniverseOffseason,
+  submitUniverseFreeAgentBid,
+  withdrawUniverseFreeAgentBid,
 } from '../offseason-session.ts';
-import { advanceHotSeatOffseason } from '../phases/offseason.ts';
-import { hotSeatHasLiveOffseasonOffer, isHotSeatIncomingOfferExpired } from '../trade-tools.ts';
-import { hotSeatAutomationSettingsOf } from '../automation-settings.ts';
+import { advanceUniverseOffseason } from '../phases/offseason.ts';
+import { universeHasLiveOffseasonOffer, isUniverseIncomingOfferExpired } from '../trade-tools.ts';
+import { universeAutomationSettingsOf } from '../automation-settings.ts';
 import {
   counted,
   guard,
@@ -28,7 +28,7 @@ import {
 const LIVE_OFFSEASON_OFFER_NOTE =
   'A rival offseason offer just landed and is live in the Trade Room — answer it there, then advance again to close the offseason.';
 
-function pendingOffseasonOfferIds(next: HotSeatState): Set<string> {
+function pendingOffseasonOfferIds(next: UniverseState): Set<string> {
   return new Set(
     next.incomingTradeOffers
       .filter((offer) => offer.status === 'pending' && offer.marketWindow === 'offseason')
@@ -36,25 +36,25 @@ function pendingOffseasonOfferIds(next: HotSeatState): Set<string> {
   );
 }
 
-function hasNewLiveOffseasonOffer(next: HotSeatState, beforeIds: ReadonlySet<string>): boolean {
-  if (!hotSeatHasLiveOffseasonOffer(next)) return false;
+function hasNewLiveOffseasonOffer(next: UniverseState, beforeIds: ReadonlySet<string>): boolean {
+  if (!universeHasLiveOffseasonOffer(next)) return false;
   return next.incomingTradeOffers.some(
     (offer) =>
       offer.status === 'pending' &&
       offer.marketWindow === 'offseason' &&
       !beforeIds.has(offer.offerId) &&
-      !isHotSeatIncomingOfferExpired(next, offer),
+      !isUniverseIncomingOfferExpired(next, offer),
   );
 }
 
 /** Live offers only hold the offseason phase when the player keeps the pause on. */
-function holdForNewLiveOffseasonOffer(next: HotSeatState, beforeIds: ReadonlySet<string>): boolean {
+function holdForNewLiveOffseasonOffer(next: UniverseState, beforeIds: ReadonlySet<string>): boolean {
   return (
-    hotSeatAutomationSettingsOf(next).pauseOnLiveOffer && hasNewLiveOffseasonOffer(next, beforeIds)
+    universeAutomationSettingsOf(next).pauseOnLiveOffer && hasNewLiveOffseasonOffer(next, beforeIds)
   );
 }
 
-function completedOffseason(next: HotSeatState) {
+function completedOffseason(next: UniverseState) {
   return next.offseason !== null &&
     (next.offseason.completed || next.offseason.stage === 'completed')
     ? next.offseason
@@ -62,9 +62,9 @@ function completedOffseason(next: HotSeatState) {
 }
 
 function offseasonCompleteOutcome(
-  next: HotSeatState,
+  next: UniverseState,
   beforeOffseasonOffers: ReadonlySet<string>,
-  completed: NonNullable<HotSeatState['offseason']>,
+  completed: NonNullable<UniverseState['offseason']>,
 ): CommandHandlerResult {
   const holdForNewOffer = holdForNewLiveOffseasonOffer(next, beforeOffseasonOffers);
   if (!holdForNewOffer) next.phase = 'progression-and-retirements';
@@ -79,7 +79,7 @@ function offseasonPhase(ctx: CommandContext): ReturnType<typeof requirePhase> {
 }
 
 export function handleAdvanceOffseason(
-  ctx: CommandContext<Extract<HotSeatCommand, { type: 'advance-hot-seat-offseason' }>>,
+  ctx: CommandContext<Extract<UniverseCommand, { type: 'advance-hot-seat-offseason' }>>,
 ): CommandHandlerResult {
   const blocked = offseasonPhase(ctx);
   if (blocked !== null) return blocked;
@@ -87,7 +87,7 @@ export function handleAdvanceOffseason(
   return guard('offseason-failed', 'Offseason failed.', () => {
     const beforeOffseasonOffers = pendingOffseasonOfferIds(next);
     const alreadyCompleted = next.offseason?.completed === true;
-    const hadLiveOffseasonOffer = hotSeatHasLiveOffseasonOffer(next);
+    const hadLiveOffseasonOffer = universeHasLiveOffseasonOffer(next);
     const hasActiveSession =
       next.offseason !== null && !next.offseason.completed && next.offseason.stage !== 'completed';
     const result =
@@ -97,8 +97,8 @@ export function handleAdvanceOffseason(
             optionDecisionCount: next.offseason.optionDecisions.length,
           } as const)
         : hasActiveSession
-          ? autoCompleteHotSeatOffseason(next)
-          : advanceHotSeatOffseason(next);
+          ? autoCompleteUniverseOffseason(next)
+          : advanceUniverseOffseason(next);
     const holdForNewOffer = holdForNewLiveOffseasonOffer(next, beforeOffseasonOffers);
     if (!holdForNewOffer) next.phase = 'progression-and-retirements';
     return ok(
@@ -116,7 +116,7 @@ export function handleAdvanceOffseason(
 }
 
 export function handleStartOffseason(
-  ctx: CommandContext<Extract<HotSeatCommand, { type: 'start-hot-seat-offseason' }>>,
+  ctx: CommandContext<Extract<UniverseCommand, { type: 'start-hot-seat-offseason' }>>,
 ): CommandHandlerResult {
   const blocked = offseasonPhase(ctx);
   if (blocked !== null) return blocked;
@@ -124,7 +124,7 @@ export function handleStartOffseason(
   if (next.offseason !== null) {
     return reject('offseason-already-started', 'The offseason session has already been started.');
   }
-  const session = startHotSeatOffseason(next);
+  const session = startUniverseOffseason(next);
   return ok(
     `Offseason opened: ${counted(session.pendingOptions.length, 'pending option')}, ${counted(session.freeAgents.length, 'free agent')}.`,
     session.pendingOptions.length > 0
@@ -134,13 +134,13 @@ export function handleStartOffseason(
 }
 
 export function handleDecideOption(
-  ctx: CommandContext<Extract<HotSeatCommand, { type: 'decide-hot-seat-option' }>>,
+  ctx: CommandContext<Extract<UniverseCommand, { type: 'decide-hot-seat-option' }>>,
 ): CommandHandlerResult {
   const blocked = offseasonPhase(ctx);
   if (blocked !== null) return blocked;
   const { next, command } = ctx;
   return guard('option-decision-failed', 'Option decision failed.', () => {
-    const decided = decideHotSeatOption(next, command.playerId, command.exercise);
+    const decided = decideUniverseOption(next, command.playerId, command.exercise);
     return ok(
       `${decided.exercised ? 'Exercised' : 'Declined'} ${decided.playerName}'s team option.`,
       [
@@ -153,13 +153,13 @@ export function handleDecideOption(
 }
 
 export function handleOfferExtension(
-  ctx: CommandContext<Extract<HotSeatCommand, { type: 'offer-hot-seat-extension' }>>,
+  ctx: CommandContext<Extract<UniverseCommand, { type: 'offer-hot-seat-extension' }>>,
 ): CommandHandlerResult {
   const blocked = offseasonPhase(ctx);
   if (blocked !== null) return blocked;
   const { next, command } = ctx;
   return guard('extension-failed', 'Extension failed.', () => {
-    const offered = offerHotSeatExtension(
+    const offered = offerUniverseExtension(
       next,
       command.playerId,
       command.salaryDollars,
@@ -173,13 +173,13 @@ export function handleOfferExtension(
 }
 
 export function handleSubmitFreeAgentBid(
-  ctx: CommandContext<Extract<HotSeatCommand, { type: 'submit-hot-seat-free-agent-bid' }>>,
+  ctx: CommandContext<Extract<UniverseCommand, { type: 'submit-hot-seat-free-agent-bid' }>>,
 ): CommandHandlerResult {
   const blocked = offseasonPhase(ctx);
   if (blocked !== null) return blocked;
   const { next, command } = ctx;
   return guard('free-agent-bid-failed', 'Free-agent bid failed.', () => {
-    const result = submitHotSeatFreeAgentBid(next, command.playerId, {
+    const result = submitUniverseFreeAgentBid(next, command.playerId, {
       contractType: command.contractType,
       firstYearSalaryDollars: command.firstYearSalaryDollars,
       years: command.years,
@@ -197,12 +197,12 @@ export function handleSubmitFreeAgentBid(
 }
 
 export function handleWithdrawFreeAgentBid(
-  ctx: CommandContext<Extract<HotSeatCommand, { type: 'withdraw-hot-seat-free-agent-bid' }>>,
+  ctx: CommandContext<Extract<UniverseCommand, { type: 'withdraw-hot-seat-free-agent-bid' }>>,
 ): CommandHandlerResult {
   const blocked = offseasonPhase(ctx);
   if (blocked !== null) return blocked;
   const { next, command } = ctx;
-  const result = withdrawHotSeatFreeAgentBid(next, command.playerId);
+  const result = withdrawUniverseFreeAgentBid(next, command.playerId);
   if (!result.withdrawn) {
     return reject('bid-not-found', `No active free-agent bid for ${command.playerId}.`);
   }
@@ -210,13 +210,13 @@ export function handleWithdrawFreeAgentBid(
 }
 
 export function handleMeetFreeAgent(
-  ctx: CommandContext<Extract<HotSeatCommand, { type: 'meet-hot-seat-free-agent' }>>,
+  ctx: CommandContext<Extract<UniverseCommand, { type: 'meet-hot-seat-free-agent' }>>,
 ): CommandHandlerResult {
   const blocked = offseasonPhase(ctx);
   if (blocked !== null) return blocked;
   const { next, command } = ctx;
   return guard('agent-meeting-failed', 'Agent meeting failed.', () => {
-    const meeting = meetHotSeatFreeAgent(next, command.playerId);
+    const meeting = meetUniverseFreeAgent(next, command.playerId);
     return ok(`Met ${meeting.playerName}'s camp (meeting ${String(meeting.meetings)}).`, [
       meeting.agentNote,
     ]);
@@ -224,7 +224,7 @@ export function handleMeetFreeAgent(
 }
 
 export function handleAdvanceFreeAgencyDay(
-  ctx: CommandContext<Extract<HotSeatCommand, { type: 'advance-hot-seat-free-agency-day' }>>,
+  ctx: CommandContext<Extract<UniverseCommand, { type: 'advance-hot-seat-free-agency-day' }>>,
 ): CommandHandlerResult {
   const blocked = offseasonPhase(ctx);
   if (blocked !== null) return blocked;
@@ -233,7 +233,7 @@ export function handleAdvanceFreeAgencyDay(
     const beforeOffseasonOffers = pendingOffseasonOfferIds(next);
     const completed = completedOffseason(next);
     if (completed !== null) return offseasonCompleteOutcome(next, beforeOffseasonOffers, completed);
-    const result = advanceHotSeatFreeAgencyDay(next);
+    const result = advanceUniverseFreeAgencyDay(next);
     const holdForNewOffer =
       result.completed && holdForNewLiveOffseasonOffer(next, beforeOffseasonOffers);
     if (result.completed && !holdForNewOffer) next.phase = 'progression-and-retirements';
@@ -249,13 +249,13 @@ export function handleAdvanceFreeAgencyDay(
 }
 
 export function handleSignAndTrade(
-  ctx: CommandContext<Extract<HotSeatCommand, { type: 'execute-hot-seat-sign-and-trade' }>>,
+  ctx: CommandContext<Extract<UniverseCommand, { type: 'execute-hot-seat-sign-and-trade' }>>,
 ): CommandHandlerResult {
   const blocked = offseasonPhase(ctx);
   if (blocked !== null) return blocked;
   const { next, command } = ctx;
   return guard('sign-and-trade-failed', 'Sign-and-trade failed.', () => {
-    const result = executeHotSeatSignAndTrade(next, {
+    const result = executeUniverseSignAndTrade(next, {
       playerId: command.playerId,
       firstYearSalaryDollars: command.firstYearSalaryDollars,
       years: command.years,
@@ -272,7 +272,7 @@ export function handleSignAndTrade(
 }
 
 export function handleAdvanceOffseasonStep(
-  ctx: CommandContext<Extract<HotSeatCommand, { type: 'advance-hot-seat-offseason-step' }>>,
+  ctx: CommandContext<Extract<UniverseCommand, { type: 'advance-hot-seat-offseason-step' }>>,
 ): CommandHandlerResult {
   const blocked = offseasonPhase(ctx);
   if (blocked !== null) return blocked;
@@ -281,7 +281,7 @@ export function handleAdvanceOffseasonStep(
     const beforeOffseasonOffers = pendingOffseasonOfferIds(next);
     const completed = completedOffseason(next);
     if (completed !== null) return offseasonCompleteOutcome(next, beforeOffseasonOffers, completed);
-    const result = advanceHotSeatOffseasonStep(next);
+    const result = advanceUniverseOffseasonStep(next);
     const holdForNewOffer =
       result.completed && holdForNewLiveOffseasonOffer(next, beforeOffseasonOffers);
     if (result.completed && !holdForNewOffer) next.phase = 'progression-and-retirements';
@@ -299,13 +299,13 @@ export function handleAdvanceOffseasonStep(
 }
 
 export function handleSetDelegation(
-  ctx: CommandContext<Extract<HotSeatCommand, { type: 'set-hot-seat-offseason-delegation' }>>,
+  ctx: CommandContext<Extract<UniverseCommand, { type: 'set-hot-seat-offseason-delegation' }>>,
 ): CommandHandlerResult {
   const blocked = offseasonPhase(ctx);
   if (blocked !== null) return blocked;
   const { next, command } = ctx;
   return guard('delegation-failed', 'Delegation update failed.', () => {
-    const updated = setHotSeatOffseasonDelegation(next, command.delegated);
+    const updated = setUniverseOffseasonDelegation(next, command.delegated);
     next.offseason = updated.offseason;
     return ok(
       command.delegated

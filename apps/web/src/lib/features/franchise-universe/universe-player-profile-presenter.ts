@@ -1,10 +1,10 @@
 import type {
-  HotSeatDevelopmentStats,
-  HotSeatPlayer,
-  HotSeatPlayerSeasonStats,
-  HotSeatState,
+  UniverseDevelopmentStats,
+  UniversePlayer,
+  UniversePlayerSeasonStats,
+  UniverseState,
 } from '@hoop-rush/data-contracts';
-import { buildHotSeatDevelopmentStats, hotSeatRegularStatsRows } from '@hoop-rush/engine';
+import { buildUniverseDevelopmentStats, universeRegularStatsRows } from '@hoop-rush/engine';
 import { formatSigned } from '#lib/format.js';
 import { formatImpact } from '#lib/player-impact.js';
 import { seasonLineOf } from './universe-league.ts';
@@ -41,7 +41,7 @@ export interface PlayerProfileSeriesTrend {
 export type PlayerProfilePatienceTone = 'default' | 'positive' | 'warning' | 'negative';
 
 export function playerProfileDemandStageLine(
-  demandStage: HotSeatPlayer['demandStage'],
+  demandStage: UniversePlayer['demandStage'],
 ): string | null {
   switch (demandStage) {
     case 'formal-demand':
@@ -77,39 +77,39 @@ export function playerProfileRatingColumnsOf(
 }
 
 export function playerProfileCurrentDevelopmentStatsOf(
-  state: HotSeatState,
-  playerId: HotSeatPlayer['playerId'],
+  state: UniverseState,
+  playerId: UniversePlayer['playerId'],
   impactRow: {
     readonly index: number;
     readonly offense: number;
     readonly defense: number;
   } | null,
-): HotSeatDevelopmentStats | null {
-  return buildHotSeatDevelopmentStats(
-    seasonLineOf(hotSeatRegularStatsRows(state), playerId),
+): UniverseDevelopmentStats | null {
+  return buildUniverseDevelopmentStats(
+    seasonLineOf(universeRegularStatsRows(state), playerId),
     impactRow,
   );
 }
 
 export function playerProfilePriorSeasonStatsOf(
   seasonKey: string,
-  priorRegularStats: readonly HotSeatPlayerSeasonStats[] | undefined,
-  playerId: HotSeatPlayer['playerId'],
-): Map<string, HotSeatDevelopmentStats> {
-  const empty = new Map<string, HotSeatDevelopmentStats>();
+  priorRegularStats: readonly UniversePlayerSeasonStats[] | undefined,
+  playerId: UniversePlayer['playerId'],
+): Map<string, UniverseDevelopmentStats> {
+  const empty = new Map<string, UniverseDevelopmentStats>();
   const priorKey = previousSeasonKeyOf(seasonKey);
   if (priorKey === null) return empty;
   const priorLine = priorRegularStats?.find((row) => row.playerId === playerId) ?? null;
-  const snapshot = buildHotSeatDevelopmentStats(priorLine, null);
+  const snapshot = buildUniverseDevelopmentStats(priorLine, null);
   return snapshot === null ? empty : new Map([[priorKey, snapshot]]);
 }
 
 export function playerProfileMentorNameOf(
   players: readonly Pick<
-    HotSeatPlayer,
+    UniversePlayer,
     'teamId' | 'playerId' | 'age' | 'summaryRatings' | 'displayName'
   >[],
-  player: Pick<HotSeatPlayer, 'teamId' | 'playerId'>,
+  player: Pick<UniversePlayer, 'teamId' | 'playerId'>,
 ): string | null {
   return (
     players.find(

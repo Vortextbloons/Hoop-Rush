@@ -10,40 +10,35 @@
   import PageShell from '#lib/components/ui/PageShell.svelte';
   import DialogShell from '#lib/components/DialogShell.svelte';
   import { isPerfEnabled } from '#lib/perf/franchise-perf.js';
-  import HotSeatArenaBackdrop from './FranchiseUniverseArenaBackdrop.svelte';
-  import HotSeatPerfPanel from './FranchiseUniversePerfPanel.svelte';
-  import HotSeatGamecast from './FranchiseUniverseGamecast.svelte';
-  import HotSeatAwardsNight from './FranchiseUniverseAwardsNight.svelte';
-  import HotSeatEntry from './variants/hot-seat/HotSeatEntry.svelte';
-  import HotSeatHub from './FranchiseUniverseHub.svelte';
-  import HotSeatReport from './FranchiseUniverseReport.svelte';
-  import { HotSeatController } from './universe-controller.svelte.js';
-  import { provideHotSeatController } from './universe-context.js';
+  import FranchiseUniverseArenaBackdrop from './FranchiseUniverseArenaBackdrop.svelte';
+  import FranchiseUniversePerfPanel from './FranchiseUniversePerfPanel.svelte';
+  import FranchiseUniverseGamecast from './FranchiseUniverseGamecast.svelte';
+  import FranchiseUniverseAwardsNight from './FranchiseUniverseAwardsNight.svelte';
+  import FranchiseUniverseHub from './FranchiseUniverseHub.svelte';
+  import FranchiseUniverseReport from './FranchiseUniverseReport.svelte';
+  import { UniverseController } from './universe-controller.svelte.js';
+  import { provideUniverseController } from './universe-context.js';
   import {
     scenarioMetaForId,
     scenarioMetaOf,
     themeVarsForScenario,
   } from './universe-presentation.js';
   import { FRANCHISE_UNIVERSE_NAME } from '#lib/branding.js';
-  import MyNbaEntry from './entry/FranchiseUniverseEntry.svelte';
-  import { validateMyNbaSetup } from './entry/universe-setup.js';
-  import type { MyNbaKind } from './entry/universe-types.js';
+  import FranchiseUniverseEntry from './entry/FranchiseUniverseEntry.svelte';
+  import { validateUniverseSetup } from './entry/universe-setup.js';
+  import type { UniverseKind } from './entry/universe-types.js';
   import './styles/universe.css';
 
   let {
-    surface = 'hot-seat',
     initialVariant = null,
   }: {
-    surface?: 'hot-seat' | 'mynba';
-    initialVariant?: MyNbaKind | null;
+    initialVariant?: UniverseKind | null;
   } = $props();
 
-  const isMyNba = $derived(surface === 'mynba');
+  let controller = $state.raw<UniverseController | null>(null);
 
-  let controller = $state.raw<HotSeatController | null>(null);
-
-  provideHotSeatController(() => {
-    if (controller === null) throw new Error('Hot Seat controller is not ready');
+  provideUniverseController(() => {
+    if (controller === null) throw new Error('Franchise Universe controller is not ready');
     return controller;
   });
   let startupError = $state<string | null>(null);
@@ -55,7 +50,7 @@
     perfEnabled = isPerfEnabled();
     let mounted = true;
     try {
-      const instance = new HotSeatController();
+      const instance = new UniverseController();
       controller = instance;
       void instance.load().then(() => {
         if (!mounted) return;
@@ -71,16 +66,16 @@
   });
 
   // Accepts the full save-carried union (legacy replay can carry a retired
-  // id); validateMyNbaSetup rejects non-startable ids into controller.error.
-  async function startHotSeatSlot(scenarioId: HotSeatScenarioId): Promise<void> {
+  // id); validateUniverseSetup rejects non-startable ids into controller.error.
+  async function startUniverseSlot(scenarioId: HotSeatScenarioId): Promise<void> {
     if (controller === null) return;
     // New runs always create an independent slot (never replace a save).
-    const validated = validateMyNbaSetup({ kind: 'hot-seat', scenarioId });
+    const validated = validateUniverseSetup({ kind: 'hot-seat', scenarioId });
     if (!validated.ok) {
       controller.error = validated.message;
       return;
     }
-    await controller.startMyNba(
+    await controller.startUniverse(
       validated.setup,
       `${scenarioMetaOf(scenarioId).teamName} — Hot Seat`,
     );
@@ -152,7 +147,7 @@
     data-scenario={activeScenarioId}
     style={themeVarsForScenario(activeScenarioId)}
   >
-    <HotSeatArenaBackdrop mode={backdropMode} />
+    <FranchiseUniverseArenaBackdrop mode={backdropMode} />
 
     {#if controller?.viewMode !== 'hub'}
       <div class="hs-mode-topbar">
@@ -164,14 +159,12 @@
           <ArrowLeft size={16} aria-hidden="true" />
           <span>Modes</span>
         </a>
-        {#if isMyNba}
-          <span
-            class="hs-mode-surface font-display hs-type-ui font-extrabold uppercase text-[var(--hs-dim)] whitespace-nowrap"
-            aria-hidden="true"
-          >
-            {FRANCHISE_UNIVERSE_NAME}
-          </span>
-        {/if}
+        <span
+          class="hs-mode-surface font-display hs-type-ui font-extrabold uppercase text-[var(--hs-dim)] whitespace-nowrap"
+          aria-hidden="true"
+        >
+          {FRANCHISE_UNIVERSE_NAME}
+        </span>
         <LiteModeToggle />
       </div>
     {/if}
@@ -179,7 +172,7 @@
     {#key startupError !== null ? 'startup-error' : controller === null || !controller.loaded ? 'loading' : controller.error !== null && activeRun === null && controller.viewMode !== 'shelf' ? 'load-error' : `${controller.viewMode}:${activeRun?.runId ?? 'none'}`}
       <div class="hs-enter">
         {#if startupError !== null}
-          <Alert tone="danger" title="Hot Seat could not start">
+          <Alert tone="danger" title={`${FRANCHISE_UNIVERSE_NAME} could not start`}>
             {startupError}
           </Alert>
         {:else if controller === null || !controller.loaded}
@@ -187,17 +180,12 @@
             <LoadingState
               variant="skeleton"
               lines={5}
-              title={isMyNba ? `Opening ${FRANCHISE_UNIVERSE_NAME}` : 'Opening Hot Seat'}
+              title={`Opening ${FRANCHISE_UNIVERSE_NAME}`}
               message="Loading saved franchise state and records."
             />
           </div>
         {:else if controller.error !== null && activeRun === null && controller.viewMode !== 'shelf'}
-          <Alert
-            tone="danger"
-            title={isMyNba
-              ? `${FRANCHISE_UNIVERSE_NAME} failed to load`
-              : 'Hot Seat failed to load'}
-          >
+          <Alert tone="danger" title={`${FRANCHISE_UNIVERSE_NAME} failed to load`}>
             {controller.error}
             {#snippet actions()}
               <Button size="sm" tone="secondary" onclick={() => void controller?.load()}>
@@ -208,19 +196,19 @@
         {:else if controller.viewMode === 'report' && activeRun !== null}
           <div class="grid min-w-0 gap-3">
             {@render shellFeedback()}
-            <HotSeatReport
+            <FranchiseUniverseReport
               run={activeRun}
               onBackToShelf={() => controller?.backToShelf()}
               onReplay={() => {
                 const meta = scenarioMetaForId(activeRun.header.scenarioId);
-                if (meta !== null) void startHotSeatSlot(meta.id);
+                if (meta !== null) void startUniverseSlot(meta.id);
               }}
               onReturnToHub={() => controller?.openActiveRun()}
             />
           </div>
         {:else if controller.viewMode === 'hub' && activeRun !== null}
-          <HotSeatHub run={activeRun} />
-          <HotSeatAwardsNight run={activeRun} />
+          <FranchiseUniverseHub run={activeRun} />
+          <FranchiseUniverseAwardsNight run={activeRun} />
           {#if playback !== null}
             <DialogShell
               open={true}
@@ -246,7 +234,7 @@
                   </h3>
                 </div>
               {/snippet}
-              <HotSeatGamecast
+              <FranchiseUniverseGamecast
                 game={playback.game}
                 userTeamId={activeRun.userTeamId}
                 label={playback.label}
@@ -257,28 +245,13 @@
               />
             </DialogShell>
           {/if}
-        {:else if isMyNba}
-          <MyNbaEntry {controller} {initialVariant} />
         {:else}
-          <HotSeatEntry
-            {activeRun}
-            selectedId={controller.selectedScenarioId}
-            records={controller.records}
-            busy={controller.busy}
-            error={controller.error}
-            notice={controller.notice}
-            onDismissError={() => controller?.clearError()}
-            onDismissNotice={() => controller?.clearNotice()}
-            onSelect={(id) => controller?.selectScenario(id)}
-            onStart={(id) => void startHotSeatSlot(id)}
-            onResume={() => controller?.openActiveRun()}
-            onOpenFrozenReport={() => controller?.openFrozenReport()}
-          />
+          <FranchiseUniverseEntry {controller} {initialVariant} />
         {/if}
       </div>
     {/key}
     {#if perfEnabled}
-      <HotSeatPerfPanel />
+      <FranchiseUniversePerfPanel />
     {/if}
   </div>
 </PageShell>

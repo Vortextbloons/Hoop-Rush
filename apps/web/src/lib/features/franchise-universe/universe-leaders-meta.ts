@@ -1,4 +1,4 @@
-import type { HotSeatPlayer } from '@hoop-rush/data-contracts';
+import type { UniversePlayer } from '@hoop-rush/data-contracts';
 import leadersMetaJson from './data/leaders-meta.json';
 
 export type LeaderScope = 'players' | 'teams' | 'games' | 'rookies' | 'sophomores' | 'records';
@@ -65,7 +65,7 @@ export interface LeaderBoardEntry {
   readonly displayValue: string;
   readonly barPercent: number;
   readonly isUserTeam: boolean;
-  readonly player: HotSeatPlayer | null;
+  readonly player: UniversePlayer | null;
 }
 
 export interface LeaderBoardView {

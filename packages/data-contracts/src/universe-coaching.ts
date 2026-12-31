@@ -4,32 +4,32 @@ import { franchiseIdSchema, playerIdSchema, seasonKeySchema } from './ids.ts';
 import { _idString } from './universe-core.ts';
 import { franchisePrepIdSchema, franchiseSchemeIdSchema } from './universe-systems.ts';
 
-export const hotSeatTrainingIntensitySchema = z.enum(['light', 'standard', 'heavy']);
-export type HotSeatTrainingIntensity = z.infer<typeof hotSeatTrainingIntensitySchema>;
+export const universeTrainingIntensitySchema = z.enum(['light', 'standard', 'heavy']);
+export type UniverseTrainingIntensity = z.infer<typeof universeTrainingIntensitySchema>;
 
-export const HOT_SEAT_ROLE_EXPECTATIONS = [
+export const UNIVERSE_ROLE_EXPECTATIONS = [
   'star',
   'starter',
   'sixth-man',
   'rotation',
   'development',
 ] as const;
-export const hotSeatRoleExpectationSchema = z.enum(HOT_SEAT_ROLE_EXPECTATIONS);
-export type HotSeatRoleExpectation = z.infer<typeof hotSeatRoleExpectationSchema>;
+export const universeRoleExpectationSchema = z.enum(UNIVERSE_ROLE_EXPECTATIONS);
+export type UniverseRoleExpectation = z.infer<typeof universeRoleExpectationSchema>;
 
 /** A role/minutes promise made to a player (e.g. on signing). Keyed by playerId on the state. */
-export const HOT_SEAT_STARTING_FIVE_SIZE = 5 as const;
-export const HOT_SEAT_MAX_PLAYER_MINUTES = 48 as const;
-export const HOT_SEAT_MINUTE_TOTAL = 240 as const;
+export const UNIVERSE_STARTING_FIVE_SIZE = 5 as const;
+export const UNIVERSE_MAX_PLAYER_MINUTES = 48 as const;
+export const UNIVERSE_MINUTE_TOTAL = 240 as const;
 
-export const hotSeatRolePromiseSchema = z.object({
+export const universeRolePromiseSchema = z.object({
   teamId: franchiseIdSchema,
-  role: hotSeatRoleExpectationSchema,
-  minutes: z.number().int().min(0).max(HOT_SEAT_MAX_PLAYER_MINUTES).optional(),
+  role: universeRoleExpectationSchema,
+  minutes: z.number().int().min(0).max(UNIVERSE_MAX_PLAYER_MINUTES).optional(),
 });
-export type HotSeatRolePromise = z.infer<typeof hotSeatRolePromiseSchema>;
+export type UniverseRolePromise = z.infer<typeof universeRolePromiseSchema>;
 
-export const HOT_SEAT_TRAINING_FOCUSES = [
+export const UNIVERSE_TRAINING_FOCUSES = [
   'shooting',
   'defense',
   'playmaking',
@@ -37,23 +37,23 @@ export const HOT_SEAT_TRAINING_FOCUSES = [
   'athleticism',
   'iq',
 ] as const;
-export const hotSeatTrainingFocusSchema = z.enum(HOT_SEAT_TRAINING_FOCUSES);
-export type HotSeatTrainingFocus = z.infer<typeof hotSeatTrainingFocusSchema>;
+export const universeTrainingFocusSchema = z.enum(UNIVERSE_TRAINING_FOCUSES);
+export type UniverseTrainingFocus = z.infer<typeof universeTrainingFocusSchema>;
 
-export const HOT_SEAT_OFFSEASON_PROGRAMS = ['skills', 'strength', 'recovery', 'chemistry'] as const;
-export const hotSeatOffseasonProgramSchema = z.enum(HOT_SEAT_OFFSEASON_PROGRAMS);
-export type HotSeatOffseasonProgram = z.infer<typeof hotSeatOffseasonProgramSchema>;
+export const UNIVERSE_OFFSEASON_PROGRAMS = ['skills', 'strength', 'recovery', 'chemistry'] as const;
+export const universeOffseasonProgramSchema = z.enum(UNIVERSE_OFFSEASON_PROGRAMS);
+export type UniverseOffseasonProgram = z.infer<typeof universeOffseasonProgramSchema>;
 
-export const hotSeatCoachingSchema = z
+export const universeCoachingSchema = z
   .object({
-    startingFive: z.array(playerIdSchema).max(HOT_SEAT_STARTING_FIVE_SIZE).optional(),
+    startingFive: z.array(playerIdSchema).max(UNIVERSE_STARTING_FIVE_SIZE).optional(),
     minuteTargets: z
-      .record(_idString, z.number().int().min(0).max(HOT_SEAT_MAX_PLAYER_MINUTES))
+      .record(_idString, z.number().int().min(0).max(UNIVERSE_MAX_PLAYER_MINUTES))
       .optional(),
     developmentPlayerId: playerIdSchema.nullable().optional(),
-    trainingIntensity: hotSeatTrainingIntensitySchema.optional(),
-    trainingFocus: hotSeatTrainingFocusSchema.nullable().optional(),
-    offseasonProgram: hotSeatOffseasonProgramSchema.nullable().optional(),
+    trainingIntensity: universeTrainingIntensitySchema.optional(),
+    trainingFocus: universeTrainingFocusSchema.nullable().optional(),
+    offseasonProgram: universeOffseasonProgramSchema.nullable().optional(),
     /** Installed team system; omitted on legacy saves until the user saves a plan. */
     schemeId: franchiseSchemeIdSchema.optional(),
     /** Pre-game opponent prep; omitted means the staff chooses automatically. */
@@ -67,9 +67,9 @@ export const hotSeatCoachingSchema = z
       addIssue(ctx, ['startingFive'], 'startingFive cannot repeat a player');
     }
   });
-export type HotSeatCoaching = z.infer<typeof hotSeatCoachingSchema>;
+export type FranchiseUniverseCoaching = z.infer<typeof universeCoachingSchema>;
 
-export const HOT_SEAT_MANDATE_KINDS = [
+export const UNIVERSE_MANDATE_KINDS = [
   'win-championship',
   'reach-conference-finals',
   'win-total',
@@ -78,7 +78,7 @@ export const HOT_SEAT_MANDATE_KINDS = [
   'win-playoff-series',
   'reach-finals',
 ] as const;
-export const hotSeatMandateKindSchema = z.enum(HOT_SEAT_MANDATE_KINDS);
+export const hotSeatMandateKindSchema = z.enum(UNIVERSE_MANDATE_KINDS);
 export type HotSeatMandateKind = z.infer<typeof hotSeatMandateKindSchema>;
 
 export const hotSeatMandateSchema = z.object({
@@ -92,24 +92,24 @@ export const hotSeatMandateSchema = z.object({
 });
 export type HotSeatMandate = z.infer<typeof hotSeatMandateSchema>;
 
-export const hotSeatStretchBadgeSchema = z.object({
+export const universeStretchBadgeSchema = z.object({
   id: z.string().min(1).max(64),
   label: z.string().min(1).max(48),
   detail: z.string().min(1).max(160),
   earnedSeasonKey: seasonKeySchema,
 });
-export type HotSeatStretchBadge = z.infer<typeof hotSeatStretchBadgeSchema>;
+export type UniverseStretchBadge = z.infer<typeof universeStretchBadgeSchema>;
 
-export const hotSeatHeaderSchema = z.object({
+export const universeHeaderSchema = z.object({
   clockYears: z.number().int().min(1).max(5),
   startedSeasonYear: z.number().int().min(1900).max(2100),
   tradeDeadlineSlot: z.number().int().min(50).max(55),
   ownerMandate: hotSeatMandateSchema,
-  stretchBadge: hotSeatStretchBadgeSchema.nullable(),
-  stretchBadges: z.array(hotSeatStretchBadgeSchema).max(20).default([]),
+  stretchBadge: universeStretchBadgeSchema.nullable(),
+  stretchBadges: z.array(universeStretchBadgeSchema).max(20).default([]),
   scenarioId: z.string().min(1).max(64).optional(),
 });
-export type HotSeatHeader = z.infer<typeof hotSeatHeaderSchema>;
+export type UniverseHeader = z.infer<typeof universeHeaderSchema>;
 
 export const _ledgerEntryBase = {
   entryId: z.string().min(1).max(96),

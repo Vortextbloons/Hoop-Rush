@@ -2,7 +2,7 @@ import type {
   FranchiseSchemeId,
   FullCourtOffensiveHierarchy,
   FullCourtTactics,
-  HotSeatPlayer,
+  UniversePlayer,
 } from '@hoop-rush/data-contracts';
 import type { HistoricalIdentityProfile } from '../prospect-identity.ts';
 import { clamp, projectMinutes, round1 } from './util.ts';
@@ -105,7 +105,7 @@ function weightedAverage(
   return parts.reduce((sum, part) => sum + part.value * Math.max(0, part.weight), 0) / totalWeight;
 }
 
-function playerRatings(player: HotSeatPlayer) {
+function playerRatings(player: UniversePlayer) {
   return {
     r: player.detailedRatings,
     t: player.tendencies,
@@ -117,7 +117,7 @@ function playerRatings(player: HotSeatPlayer) {
   };
 }
 
-export function playerSchemeFit(player: HotSeatPlayer, schemeId: FranchiseSchemeId): number {
+export function playerSchemeFit(player: UniversePlayer, schemeId: FranchiseSchemeId): number {
   const { r, t, age, potentialHeadroom, big } = playerRatings(player);
   let score = 52;
   switch (schemeId) {
@@ -234,14 +234,14 @@ export interface TeamSchemeFitOptions {
 }
 
 export function teamSchemeFit(
-  roster: readonly HotSeatPlayer[],
+  roster: readonly UniversePlayer[],
   schemeId: FranchiseSchemeId,
   options: TeamSchemeFitOptions = {},
 ): SchemeFitBreakdown {
   if (roster.length === 0) {
     return { fit: 50, offenseFit: 50, defenseFit: 50, spacing: 50, youth: 50, starPower: 50 };
   }
-  const minutesOf = (player: HotSeatPlayer): number =>
+  const minutesOf = (player: UniversePlayer): number =>
     options.minutesByPlayer?.[player.playerId] ?? projectMinutes(player);
   const ordered = [...roster].sort(
     (left, right) =>
@@ -349,7 +349,7 @@ export function teamSchemeFit(
 }
 
 export function buildSchemeHierarchy(
-  selected: readonly HotSeatPlayer[],
+  selected: readonly UniversePlayer[],
   schemeId: FranchiseSchemeId,
 ): FullCourtOffensiveHierarchy | undefined {
   if (selected.length < 5) return undefined;
@@ -395,7 +395,7 @@ export function buildSchemeHierarchy(
         : { floorGeneralPlayerId: handler.playerId }),
       passingReads: Object.fromEntries(
         [primary, secondary]
-          .filter((player): player is HotSeatPlayer => player !== undefined)
+          .filter((player): player is UniversePlayer => player !== undefined)
           .map((player) => {
             const targets = shooters
               .filter((candidate) => candidate.playerId !== player.playerId)
@@ -479,7 +479,7 @@ export interface SchemeEffectsProfile {
 export function schemeEffectsProfile(
   schemeId: FranchiseSchemeId,
   fit: number,
-  selected: readonly HotSeatPlayer[],
+  selected: readonly UniversePlayer[],
   coachSchemeLevel = 0,
 ): SchemeEffectsProfile {
   const fitSigned = clamp((fit - 50) / 50, -1, 1);
@@ -571,7 +571,7 @@ export function schemeEffectsProfile(
 export function initialSchemeFitState(
   teamId: string,
   schemeId: FranchiseSchemeId,
-  roster: readonly HotSeatPlayer[],
+  roster: readonly UniversePlayer[],
   seasonYear: number,
   coachSchemeLevel = 0,
 ): SchemeFitState {
@@ -591,7 +591,7 @@ export function initialSchemeFitState(
 
 export function growSchemeFit(
   current: SchemeFitState,
-  roster: readonly HotSeatPlayer[],
+  roster: readonly UniversePlayer[],
   input: {
     readonly seasonYear: number;
     readonly minutesByPlayer: Readonly<Record<string, number>>;

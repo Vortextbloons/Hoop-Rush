@@ -1,42 +1,42 @@
 import { describe, expect, test } from 'bun:test';
 import {
-  HOT_SEAT_DEFAULT_AUTOMATION_SETTINGS,
+  UNIVERSE_DEFAULT_AUTOMATION_SETTINGS,
   commandIdSchema,
   franchiseIdSchema,
-  hotSeatStateSchema,
+  universeStateSchema,
   playerIdSchema,
   playerVersionId,
   seedFromString,
   seedSchema,
-  type HotSeatAutomationSettings,
-  type HotSeatCommand,
-  type HotSeatIncomingTradeOffer,
-  type HotSeatPlayer,
-  type HotSeatState,
+  type UniverseAutomationSettings,
+  type UniverseCommand,
+  type UniverseIncomingTradeOffer,
+  type UniversePlayer,
+  type UniverseState,
   type Seed,
   type TradeProposal,
 } from '@hoop-rush/data-contracts';
 import { DEFAULT_ERA_SIM_PROFILE } from '@hoop-rush/test-fixtures';
 import { createEngineContext } from '../sim/kernel.ts';
 import {
-  applyHotSeatCommand,
-  applyHotSeatStaffAutomation,
-  autoCompleteHotSeatOffseason,
-  createHotSeatState,
-  createSyntheticHotSeatPlayer,
-  defaultHotSeatStartingFive,
-  hotSeatAutomationSettingsOf,
-  hotSeatOffseasonBoard,
-  hotSeatScheduleForState,
+  applyUniverseCommand,
+  applyUniverseStaffAutomation,
+  autoCompleteUniverseOffseason,
+  createUniverseBaseState,
+  createSyntheticUniversePlayer,
+  defaultUniverseStartingFive,
+  universeAutomationSettingsOf,
+  universeOffseasonBoard,
+  universeScheduleForState,
   seasonKeyForYear,
-  startHotSeatOffseason,
-  type HotSeatCommandEnvironment,
-  type HotSeatInitialTeam,
+  startUniverseOffseason,
+  type UniverseCommandEnvironment,
+  type UniverseInitialTeam,
 } from './index.ts';
 
 const RUN_SEED: Seed = seedSchema.parse('0123456789abcdef0123456789abcdef');
 const NOW = '2026-01-01T00:00:00.000Z';
-const ENV: HotSeatCommandEnvironment = {
+const ENV: UniverseCommandEnvironment = {
   nowIso: NOW,
   profile: DEFAULT_ERA_SIM_PROFILE,
   context: createEngineContext(),
@@ -46,10 +46,10 @@ function testSeed(label: string): Seed {
   return seedSchema.parse(seedFromString(`hot-seat-automation-test:${label}`));
 }
 
-function buildLeague(input: { readonly variant?: HotSeatState['variant'] } = {}): HotSeatState {
+function buildLeague(input: { readonly variant?: UniverseState['variant'] } = {}): UniverseState {
   const seasonYear = 2026;
   const seasonKey = seasonKeyForYear(seasonYear);
-  const teams: HotSeatInitialTeam[] = Array.from({ length: 6 }, (_, teamIndex) => ({
+  const teams: UniverseInitialTeam[] = Array.from({ length: 6 }, (_, teamIndex) => ({
     teamId: franchiseIdSchema.parse(`team-0${String(teamIndex)}`),
     displayName: `Team ${String(teamIndex)}`,
     abbreviation: `T${String(teamIndex)}`,
@@ -58,7 +58,7 @@ function buildLeague(input: { readonly variant?: HotSeatState['variant'] } = {})
   const userOveralls = [88, 84, 82, 68, 67, 65, 66, 69];
   const userYears = [4, 1, 2, 3, 3, 2, 2, 2];
   const primaryPositions = ['PG', 'SG', 'SF', 'PF', 'C', 'PG', 'SG', 'SF'] as const;
-  const players: HotSeatPlayer[] = [];
+  const players: UniversePlayer[] = [];
   for (const team of teams) {
     for (let playerIndex = 0; playerIndex < 8; playerIndex += 1) {
       const playerId = playerIdSchema.parse(`player-${team.teamId}-${String(playerIndex)}`);
@@ -68,7 +68,7 @@ function buildLeague(input: { readonly variant?: HotSeatState['variant'] } = {})
         ? (userOveralls[playerIndex] ?? 65)
         : 68 + ((playerIndex + Number(team.teamId.slice(-1))) % 14);
       players.push(
-        createSyntheticHotSeatPlayer({
+        createSyntheticUniversePlayer({
           playerId,
           playerVersionId: playerVersionId(playerId, team.teamId, 'hot-seat', seasonKey),
           displayName: `Team ${team.teamId.slice(-1)} Player ${String(playerIndex)}`,
@@ -93,7 +93,7 @@ function buildLeague(input: { readonly variant?: HotSeatState['variant'] } = {})
       );
     }
   }
-  return createHotSeatState({
+  return createUniverseBaseState({
     runId: 'hot-seat-automation-test',
     runSeed: RUN_SEED,
     nowIso: NOW,
@@ -106,29 +106,29 @@ function buildLeague(input: { readonly variant?: HotSeatState['variant'] } = {})
 }
 
 let commandCounter = 0;
-function apply(state: HotSeatState, payload: Record<string, unknown>) {
+function apply(state: UniverseState, payload: Record<string, unknown>) {
   commandCounter += 1;
   const command = {
     ...payload,
     commandId: commandIdSchema.parse(`automation-cmd-${String(commandCounter)}`),
     runId: state.runId,
     expectedRevision: state.revision,
-  } as unknown as HotSeatCommand;
-  return applyHotSeatCommand(state, command, ENV);
+  } as unknown as UniverseCommand;
+  return applyUniverseCommand(state, command, ENV);
 }
 
-function settings(patch: Partial<HotSeatAutomationSettings> = {}): HotSeatAutomationSettings {
-  return { ...HOT_SEAT_DEFAULT_AUTOMATION_SETTINGS, ...patch };
+function settings(patch: Partial<UniverseAutomationSettings> = {}): UniverseAutomationSettings {
+  return { ...UNIVERSE_DEFAULT_AUTOMATION_SETTINGS, ...patch };
 }
 
-function setSettings(state: HotSeatState, patch: Partial<HotSeatAutomationSettings>) {
+function setSettings(state: UniverseState, patch: Partial<UniverseAutomationSettings>) {
   return apply(state, {
     type: 'set-hot-seat-automation-settings',
     settings: settings(patch),
   });
 }
 
-function userPlayer(state: HotSeatState, index: number): HotSeatPlayer {
+function userPlayer(state: UniverseState, index: number): UniversePlayer {
   const player = state.players.find(
     (entry) => entry.playerId === `player-${state.userTeamId}-${String(index)}`,
   );
@@ -137,10 +137,10 @@ function userPlayer(state: HotSeatState, index: number): HotSeatPlayer {
 }
 
 function partnerPlayer(
-  state: HotSeatState,
+  state: UniverseState,
   partnerIndex: number,
   playerIndex: number,
-): HotSeatPlayer {
+): UniversePlayer {
   const partner = state.teams[partnerIndex];
   if (partner === undefined) throw new Error('missing partner');
   const player = state.players.find(
@@ -151,14 +151,14 @@ function partnerPlayer(
 }
 
 function offerFor(
-  state: HotSeatState,
+  state: UniverseState,
   input: {
-    readonly outgoing: HotSeatPlayer;
-    readonly incoming: HotSeatPlayer;
+    readonly outgoing: UniversePlayer;
+    readonly incoming: UniversePlayer;
     readonly partnerIndex: number;
     readonly offerId?: string;
   },
-): HotSeatIncomingTradeOffer {
+): UniverseIncomingTradeOffer {
   const partner = state.teams[input.partnerIndex];
   if (partner === undefined) throw new Error('missing partner');
   const proposal: TradeProposal = {
@@ -196,12 +196,12 @@ function offerFor(
 describe('hot seat run-level staff automation settings', () => {
   test('older saves default to manual staff duties and review-all offers', () => {
     const state = buildLeague();
-    expect(state.automation).toEqual(HOT_SEAT_DEFAULT_AUTOMATION_SETTINGS);
-    const legacy = structuredClone(state) as HotSeatState & { automation?: unknown };
+    expect(state.automation).toEqual(UNIVERSE_DEFAULT_AUTOMATION_SETTINGS);
+    const legacy = structuredClone(state) as UniverseState & { automation?: unknown };
     delete legacy.automation;
-    const parsed = hotSeatStateSchema.parse(legacy);
+    const parsed = universeStateSchema.parse(legacy);
     expect(parsed.automation).toBeUndefined();
-    expect(hotSeatAutomationSettingsOf(parsed)).toEqual(HOT_SEAT_DEFAULT_AUTOMATION_SETTINGS);
+    expect(universeAutomationSettingsOf(parsed)).toEqual(UNIVERSE_DEFAULT_AUTOMATION_SETTINGS);
     const oldPolicy = structuredClone(state);
     oldPolicy.automation = {
       offseasonOptions: true,
@@ -212,9 +212,9 @@ describe('hot seat run-level staff automation settings', () => {
       autoNextSeason: false,
       incomingOffers: 'review',
       pauseOnLiveOffer: true,
-    } as unknown as HotSeatState['automation'];
-    const parsedOldPolicy = hotSeatStateSchema.parse(oldPolicy);
-    expect(hotSeatAutomationSettingsOf(parsedOldPolicy)).toMatchObject({
+    } as unknown as UniverseState['automation'];
+    const parsedOldPolicy = universeStateSchema.parse(oldPolicy);
+    expect(universeAutomationSettingsOf(parsedOldPolicy)).toMatchObject({
       autoDraft: false,
       autoRotation: false,
       autoHealth: false,
@@ -240,7 +240,7 @@ describe('hot seat run-level staff automation settings', () => {
     expect(outcome.result.summary).toContain('rookie draft');
     expect(outcome.result.summary).toContain('rotation & game plan');
     expect(outcome.result.summary).toContain('health & rest');
-    expect(hotSeatAutomationSettingsOf(outcome.state)).toEqual(
+    expect(universeAutomationSettingsOf(outcome.state)).toEqual(
       settings({
         offseasonOptions: true,
         offseasonFreeAgency: true,
@@ -254,7 +254,7 @@ describe('hot seat run-level staff automation settings', () => {
         autoHealth: true,
       }),
     );
-    expect(hotSeatStateSchema.parse(outcome.state)).toEqual(outcome.state);
+    expect(universeStateSchema.parse(outcome.state)).toEqual(outcome.state);
   });
 
   test('decline-all auto-declines pending offers, logs the staff reason, and leaves rosters untouched', () => {
@@ -278,7 +278,7 @@ describe('hot seat run-level staff automation settings', () => {
       expect(before.get(String(player.playerId))).toBe(String(player.teamId));
     }
     expect(outcome.result.summary).toContain('auto-declined 1 incoming offer');
-    expect(hotSeatStateSchema.parse(outcome.state)).toEqual(outcome.state);
+    expect(universeStateSchema.parse(outcome.state)).toEqual(outcome.state);
   });
 
   test('decline-unneeded keeps need-fillers and declines offers that miss a roster hole', () => {
@@ -316,7 +316,7 @@ describe('hot seat run-level staff automation settings', () => {
     expect(afterNoNeed?.resolutionNote).toContain('need');
     expect(afterNeed?.status).toBe('pending');
     expect(afterNeed?.resolvedBy).toBeUndefined();
-    expect(hotSeatStateSchema.parse(outcome.state)).toEqual(outcome.state);
+    expect(universeStateSchema.parse(outcome.state)).toEqual(outcome.state);
   });
 
   test('delegating team options resolves them when the offseason opens, without advancing the rest', () => {
@@ -334,7 +334,7 @@ describe('hot seat run-level staff automation settings', () => {
         (entry) => entry.teamId === outcome.state.userTeamId,
       ),
     ).toHaveLength(0);
-    const board = hotSeatOffseasonBoard(outcome.state);
+    const board = universeOffseasonBoard(outcome.state);
     expect(board?.pendingOptions).toHaveLength(0);
     expect(
       board?.extensionCandidates.some(
@@ -371,7 +371,7 @@ describe('hot seat run-level staff automation settings', () => {
     expect(advanced.state.phase).toBe('progression-and-retirements');
     expect(advanced.result.notes.some((note) => note.includes('Staff resolved'))).toBe(true);
     expect(advanced.result.summary).toContain('Staff completed the offseason');
-    expect(hotSeatStateSchema.parse(advanced.state)).toEqual(advanced.state);
+    expect(universeStateSchema.parse(advanced.state)).toEqual(advanced.state);
   });
 
   test('full offseason delegation chains through progression and rolls the next season', () => {
@@ -394,19 +394,19 @@ describe('hot seat run-level staff automation settings', () => {
     expect(outcome.state.progression).toBeNull();
     expect(outcome.state.history).toHaveLength(1);
     expect(outcome.result.summary).toContain('Staff rolled into');
-    expect(hotSeatStateSchema.parse(outcome.state)).toEqual(outcome.state);
+    expect(universeStateSchema.parse(outcome.state)).toEqual(outcome.state);
   });
 
   test('a live offer holds a staff-completed offseason while the offer pause is on', () => {
     const base = buildLeague();
     base.phase = 'options-extensions-fa';
-    startHotSeatOffseason(base);
-    autoCompleteHotSeatOffseason(base);
+    startUniverseOffseason(base);
+    autoCompleteUniverseOffseason(base);
     expect(base.offseason?.completed).toBe(true);
     base.season.completedRegularSlots = 0;
     const outgoing = userPlayer(base, 6);
     const incoming = partnerPlayer(base, 1, 4);
-    const liveOffer: HotSeatIncomingTradeOffer = {
+    const liveOffer: UniverseIncomingTradeOffer = {
       ...offerFor(base, { outgoing, incoming, partnerIndex: 1, offerId: 'offer-live' }),
       marketWindow: 'offseason',
       createdSlot: null,
@@ -468,7 +468,7 @@ describe('hot seat run-level staff automation settings', () => {
         outcome.state.draft?.lottery.reveal.length ?? -1,
       );
       expect(outcome.result.summary).toContain('Staff ran the draft');
-      expect(hotSeatStateSchema.parse(outcome.state)).toEqual(outcome.state);
+      expect(universeStateSchema.parse(outcome.state)).toEqual(outcome.state);
     }
     expect(first.state.draft).toEqual(second.state.draft);
 
@@ -494,7 +494,7 @@ describe('hot seat run-level staff automation settings', () => {
     state.phase = 'lottery-and-draft';
     state.status = 'completed';
     state.automation = settings({ autoDraft: true });
-    const outcome = applyHotSeatStaffAutomation(state);
+    const outcome = applyUniverseStaffAutomation(state);
     expect(outcome.notes).toHaveLength(0);
     expect(state.phase).toBe('lottery-and-draft');
     expect(state.draft).toBeNull();
@@ -518,7 +518,7 @@ describe('hot seat run-level staff automation settings', () => {
     const first = setSettings(state, { autoRotation: true });
     const second = setSettings(structuredClone(state), { autoRotation: true });
     expect(first.result.status).toBe('accepted');
-    expect(first.state.coaching.startingFive).toEqual(defaultHotSeatStartingFive(roster));
+    expect(first.state.coaching.startingFive).toEqual(defaultUniverseStartingFive(roster));
     expect(
       Object.values(first.state.coaching.minuteTargets ?? {}).reduce(
         (sum, minutes) => sum + minutes,
@@ -548,7 +548,7 @@ describe('hot seat run-level staff automation settings', () => {
       ...teamHealth.players[star.playerId]!,
       fatigue: 90,
     };
-    const nextGame = hotSeatScheduleForState(state).find(
+    const nextGame = universeScheduleForState(state).find(
       (game) =>
         game.slot > state.season.completedRegularSlots &&
         (game.homeTeamId === state.userTeamId || game.awayTeamId === state.userTeamId),
@@ -571,7 +571,7 @@ describe('hot seat run-level staff automation settings', () => {
         outcome.state.season.health[state.userTeamId]?.players[star.playerId]?.restUntilDay,
       ).toBe(nextGame.dayOffset);
       expect(outcome.result.summary).toContain('Staff scheduled rest');
-      expect(hotSeatStateSchema.parse(outcome.state)).toEqual(outcome.state);
+      expect(universeStateSchema.parse(outcome.state)).toEqual(outcome.state);
     }
     expect(first.state.coaching).toEqual(second.state.coaching);
     expect(first.state.season.health[state.userTeamId]).toEqual(

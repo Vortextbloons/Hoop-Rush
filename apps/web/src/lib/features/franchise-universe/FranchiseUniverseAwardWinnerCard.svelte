@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { HotSeatAwardWinner } from '@hoop-rush/data-contracts';
+  import type { UniverseAwardWinner } from '@hoop-rush/data-contracts';
   import AwardCard from '#lib/components/screens/AwardCard.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
 
@@ -16,7 +16,7 @@
     index = 0,
     portraitClass = 'h-9 w-9',
   }: {
-    award: HotSeatAwardWinner;
+    award: UniverseAwardWinner;
     seasonKey: string;
     subtitle?: string | null;
     userHighlight?: boolean;

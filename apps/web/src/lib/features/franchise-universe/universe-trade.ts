@@ -1,4 +1,4 @@
-export { offseasonPrimaryActionOf, type HotSeatOffseasonPrimaryAction } from '@hoop-rush/engine';
+export { offseasonPrimaryActionOf, type UniverseOffseasonPrimaryAction } from '@hoop-rush/engine';
 export type {
   TradePieceKind,
   TradePieceOptionView,
@@ -19,7 +19,7 @@ export {
   formatSignedTradeMoney,
   formatSignedValue,
   incomingOfferExpiryLabel,
-  liveHotSeatIncomingOffers,
+  liveUniverseIncomingOffers,
   packageCountLabel,
   playerTradePieceOf,
   sortAndFilterRosterPlayers,
@@ -32,7 +32,7 @@ export {
   tradeMarketWindowOf,
   tradeSalaryImpact,
   tradeValueLabelOf,
-  type HotSeatTradeRoomView,
+  type UniverseTradeRoomView,
   type TeamRecord,
   type TradeAssetLine,
   type TradeHeadline,

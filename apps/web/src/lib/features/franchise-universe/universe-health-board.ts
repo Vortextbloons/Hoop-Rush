@@ -1,17 +1,17 @@
 import type {
-  HotSeatInjurySeverity,
-  HotSeatPlayer,
-  HotSeatPlayerHealth,
-  HotSeatState,
-  HotSeatTrainingStaffQuality,
+  UniverseInjurySeverity,
+  UniversePlayer,
+  UniversePlayerHealth,
+  UniverseState,
+  UniverseTrainingStaffQuality,
 } from '@hoop-rush/data-contracts';
 import {
-  hotSeatDurabilityProfile,
-  hotSeatHealthSettingsOf,
-  hotSeatInjurySeverityFromGames,
-  hotSeatInjurySeverityOf,
-  hotSeatLoadProfileFor,
-  hotSeatTrainingProfileOf,
+  universeDurabilityProfile,
+  universeHealthSettingsOf,
+  universeInjurySeverityFromGames,
+  universeInjurySeverityOf,
+  universeLoadProfileFor,
+  universeTrainingProfileOf,
 } from '@hoop-rush/engine';
 import {
   durabilityHistoryLabel,
@@ -24,10 +24,10 @@ import { userRosterOf, userTeamOf } from './universe-presentation.js';
 export type MeterTone = 'positive' | 'warning' | 'negative';
 
 export interface HealthBoardRow {
-  readonly player: HotSeatPlayer;
-  readonly health: HotSeatPlayerHealth | null;
+  readonly player: UniversePlayer;
+  readonly health: UniversePlayerHealth | null;
   readonly status: HealthStatus;
-  readonly severity: HotSeatInjurySeverity | null;
+  readonly severity: UniverseInjurySeverity | null;
   readonly durabilityRating: number;
   readonly durabilityBase: number;
   readonly historyTier: string;
@@ -63,39 +63,39 @@ export function durabilityRecordLabel(
   return `${label} · ${row.historyNote}`;
 }
 
-export function returningConditionLabel(health: HotSeatPlayerHealth): string {
+export function returningConditionLabel(health: UniversePlayerHealth): string {
   const rust = Math.round(health.returnRust ?? 0);
   const limit = health.minutesLimit ?? 0;
   const games = health.returnGamesRemaining ?? 0;
   return `Return rust ${String(rust)} · ${String(limit)}m limit · ${String(games)}G left`;
 }
 
-export function staffCardProfile(quality: HotSeatTrainingStaffQuality) {
-  return hotSeatTrainingProfileOf({
+export function staffCardProfile(quality: UniverseTrainingStaffQuality) {
+  return universeTrainingProfileOf({
     coaching: { trainingIntensity: 'standard' },
     healthSettings: { injuryFrequency: 100, trainingStaffQuality: quality },
   });
 }
 
 export function severityOfInjuryEvent(event: {
-  readonly severity?: HotSeatInjurySeverity | undefined;
+  readonly severity?: UniverseInjurySeverity | undefined;
   readonly seasonEnding?: boolean | undefined;
   readonly gamesOut: number;
-}): HotSeatInjurySeverity {
+}): UniverseInjurySeverity {
   if (event.severity !== undefined) return event.severity;
   if (event.seasonEnding === true) return 'season-ending';
-  return hotSeatInjurySeverityFromGames(event.gamesOut);
+  return universeInjurySeverityFromGames(event.gamesOut);
 }
 
-export function healthReferenceDayOf(run: HotSeatState): number {
+export function healthReferenceDayOf(run: UniverseState): number {
   let latest = 0;
   for (const game of run.season.games) latest = Math.max(latest, game.dayOffset);
   return latest + 3;
 }
 
 export function buildHealthBoardRows(
-  roster: readonly HotSeatPlayer[],
-  healthPlayers: Readonly<Record<string, HotSeatPlayerHealth>>,
+  roster: readonly UniversePlayer[],
+  healthPlayers: Readonly<Record<string, UniversePlayerHealth>>,
   referenceDay: number,
 ): HealthBoardRow[] {
   const statusRank: Record<HealthStatus, number> = {
@@ -107,9 +107,9 @@ export function buildHealthBoardRows(
   };
   const list = roster.map((player): HealthBoardRow => {
     const health = healthPlayers[player.playerId] ?? null;
-    const durability = hotSeatDurabilityProfile(player);
-    const load = hotSeatLoadProfileFor(player, health ?? undefined, referenceDay);
-    const severity = health === null ? null : hotSeatInjurySeverityOf(health);
+    const durability = universeDurabilityProfile(player);
+    const load = universeLoadProfileFor(player, health ?? undefined, referenceDay);
+    const severity = health === null ? null : universeInjurySeverityOf(health);
     return {
       player,
       health,
@@ -151,19 +151,19 @@ export function summarizeHealthBoard(rows: readonly HealthBoardRow[]): HealthSum
     }));
 }
 
-export function recentUserInjuriesOf(run: HotSeatState, limit = 5) {
+export function recentUserInjuriesOf(run: UniverseState, limit = 5) {
   return [...run.injuryEvents]
     .filter((event) => event.teamId === run.userTeamId)
     .reverse()
     .slice(0, limit);
 }
 
-export function buildHotSeatHealthBoardModel(run: HotSeatState) {
+export function buildUniverseHealthBoardModel(run: UniverseState) {
   const team = userTeamOf(run);
   const roster = userRosterOf(run);
   const teamHealth = run.season.health[run.userTeamId];
   const healthPlayers = teamHealth?.players ?? {};
-  const savedSettings = hotSeatHealthSettingsOf(run);
+  const savedSettings = universeHealthSettingsOf(run);
   const staffSnapshot = run.franchiseSystems?.staff;
   const staffControlled = staffSnapshot !== undefined;
   const userStaffTeam = staffSnapshot?.teams.find((entry) => entry.teamId === run.userTeamId);

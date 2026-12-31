@@ -1,41 +1,41 @@
 import {
-  HOT_SEAT_MAX_HISTORY_SEASONS,
-  hotSeatReportCardSchema,
-  type HotSeatPlayerLeader,
-  type HotSeatReportCard,
-  type HotSeatSeasonArchive,
-  type HotSeatState,
-  type HotSeatStandingRow,
+  UNIVERSE_MAX_HISTORY_SEASONS,
+  universeReportCardSchema,
+  type UniversePlayerLeader,
+  type UniverseReportCard,
+  type UniverseSeasonArchive,
+  type UniverseState,
+  type UniverseStandingRow,
   type HotSeatScoreComponent,
   type StarPlayoffResult,
 } from '@hoop-rush/data-contracts';
 import {
-  buildHotSeatAwardsView,
-  ensureHotSeatAwardsLocks,
-  hotSeatRegularStatsRows,
+  buildUniverseAwardsView,
+  ensureUniverseAwardsLocks,
+  universeRegularStatsRows,
 } from './awards.ts';
-import { computeHotSeatStandings } from './projections.ts';
+import { computeUniverseStandings } from './projections.ts';
 import {
-  addHotSeatCareerTotals,
+  addUniverseCareerTotals,
   applyHotSeatMandateGradePolicy,
-  buildHotSeatCapSummary,
-  collectHotSeatRunMetrics,
+  buildUniverseCapSummary,
+  collectUniverseRunMetrics,
   describeTradePieces,
   draftLedgerStats,
   evaluateHotSeatMandate,
-  hotSeatArchiveTotalsOf,
+  universeArchiveTotalsOf,
   tradeLedgerStats,
 } from './insights.ts';
 import { hotSeatDisplayDollars } from './variants/hot-seat/scenarios/economics.ts';
-import { buildHotSeatSeasonRecordBook } from './records.ts';
+import { buildUniverseSeasonRecordBook } from './records.ts';
 import { getHotSeatScenarioRule } from './variants/hot-seat/scenario-rules.ts';
 import { compareIds, round1 } from './util.ts';
 
-function leadersForState(state: HotSeatState): HotSeatPlayerLeader[] {
+function leadersForState(state: UniverseState): UniversePlayerLeader[] {
   const teamsById = new Map(state.teams.map((team) => [team.teamId, team]));
   const playersById = new Map(state.players.map((player) => [player.playerId, player]));
-  const rows = hotSeatRegularStatsRows(state).filter((row) => row.gamesPlayed > 0);
-  const leaders: HotSeatPlayerLeader[] = [];
+  const rows = universeRegularStatsRows(state).filter((row) => row.gamesPlayed > 0);
+  const leaders: UniversePlayerLeader[] = [];
   for (const category of ['points', 'rebounds', 'assists'] as const) {
     const field =
       category === 'points' ? 'points' : category === 'rebounds' ? 'rebounds' : 'assists';
@@ -60,10 +60,10 @@ function leadersForState(state: HotSeatState): HotSeatPlayerLeader[] {
   return leaders;
 }
 
-export function buildHotSeatSeasonArchive(state: HotSeatState): HotSeatSeasonArchive {
-  const standings = computeHotSeatStandings(state);
-  const standingRows: HotSeatStandingRow[] = [...standings.east, ...standings.west].map((row) => ({
-    teamId: row.teamId as HotSeatStandingRow['teamId'],
+export function buildUniverseSeasonArchive(state: UniverseState): UniverseSeasonArchive {
+  const standings = computeUniverseStandings(state);
+  const standingRows: UniverseStandingRow[] = [...standings.east, ...standings.west].map((row) => ({
+    teamId: row.teamId as UniverseStandingRow['teamId'],
     displayName: row.displayName,
     abbreviation: row.abbreviation,
     conference: row.conference,
@@ -81,7 +81,7 @@ export function buildHotSeatSeasonArchive(state: HotSeatState): HotSeatSeasonArc
       ? undefined
       : state.teams.find((team) => team.teamId === championTeamId);
   const userPlayoffFinish = state.playoffs?.userFinish ?? 'missed';
-  const awardsView = buildHotSeatAwardsView(state);
+  const awardsView = buildUniverseAwardsView(state);
   return {
     seasonKey: state.seasonKey,
     seasonYear: state.seasonYear,
@@ -96,26 +96,26 @@ export function buildHotSeatSeasonArchive(state: HotSeatState): HotSeatSeasonArc
     awards: awardsView.winners,
     honorTeams: awardsView.teams,
     leaders: leadersForState(state),
-    records: buildHotSeatSeasonRecordBook(state),
+    records: buildUniverseSeasonRecordBook(state),
     retirements: state.progression?.retirements ?? [],
   };
 }
 
-export function archiveHotSeatSeason(state: HotSeatState): HotSeatSeasonArchive {
+export function archiveUniverseSeason(state: UniverseState): UniverseSeasonArchive {
   const existing = state.history.find((entry) => entry.seasonKey === state.seasonKey);
   if (existing !== undefined) return existing;
-  ensureHotSeatAwardsLocks(state);
-  const archive = buildHotSeatSeasonArchive(state);
+  ensureUniverseAwardsLocks(state);
+  const archive = buildUniverseSeasonArchive(state);
   state.history.push(archive);
   // Endless runs can outlive the detailed archive window. Fold evicted
   // seasons into durable career totals before dropping their detail.
-  if (state.history.length > HOT_SEAT_MAX_HISTORY_SEASONS) {
-    const overflow = state.history.length - HOT_SEAT_MAX_HISTORY_SEASONS;
+  if (state.history.length > UNIVERSE_MAX_HISTORY_SEASONS) {
+    const overflow = state.history.length - UNIVERSE_MAX_HISTORY_SEASONS;
     const dropped = state.history.splice(0, overflow);
     for (const entry of dropped) {
-      state.careerTotals = addHotSeatCareerTotals(
+      state.careerTotals = addUniverseCareerTotals(
         state.careerTotals,
-        hotSeatArchiveTotalsOf(entry),
+        universeArchiveTotalsOf(entry),
       );
     }
   }
@@ -143,10 +143,10 @@ function tradeSidesDetail(entry: {
   };
 }
 
-export function buildHotSeatReportCard(state: HotSeatState): HotSeatReportCard {
+export function buildUniverseReportCard(state: UniverseState): UniverseReportCard {
   if (state.frozenOutcome !== null) return structuredClone(state.frozenOutcome.reportCard);
   const rule = getHotSeatScenarioRule(state.header.scenarioId);
-  const metrics = collectHotSeatRunMetrics(state);
+  const metrics = collectUniverseRunMetrics(state);
   const mandate = evaluateHotSeatMandate(state, metrics);
   const games = metrics.totalWins + metrics.totalLosses;
   const winPct = games === 0 ? 0 : metrics.totalWins / games;
@@ -245,7 +245,7 @@ export function buildHotSeatReportCard(state: HotSeatState): HotSeatReportCard {
   const score = policy.score;
   const grade = policy.grade;
   const scenarioId = state.header.scenarioId;
-  const receipts: HotSeatReportCard['receipts'] = [];
+  const receipts: UniverseReportCard['receipts'] = [];
   receipts.push({
     id: 'mandate',
     label: mandate.met ? 'Mandate Met' : 'Mandate Missed',
@@ -328,7 +328,7 @@ export function buildHotSeatReportCard(state: HotSeatState): HotSeatReportCard {
       stat: '—',
     });
   }
-  const cap = buildHotSeatCapSummary(state);
+  const cap = buildUniverseCapSummary(state);
   receipts.push({
     id: 'cap-sheet',
     label: 'Cap Sheet',
@@ -355,7 +355,7 @@ export function buildHotSeatReportCard(state: HotSeatState): HotSeatReportCard {
     });
   }
   const summary = `${String(metrics.totalWins)}-${String(metrics.totalLosses)} across ${String(metrics.seasonsAssessed)} season(s), ${String(metrics.playoffBerths)} playoff berth(s), ${String(metrics.seriesWins)} series win(s), ${String(metrics.titles)} title(s).`;
-  return hotSeatReportCardSchema.parse({
+  return universeReportCardSchema.parse({
     grade,
     score,
     mandateMet: mandate.met,
@@ -368,7 +368,7 @@ export function buildHotSeatReportCard(state: HotSeatState): HotSeatReportCard {
   });
 }
 
-export function championHistoryOf(state: HotSeatState): Array<{
+export function championHistoryOf(state: UniverseState): Array<{
   seasonKey: string;
   teamId: string;
   teamName: string;

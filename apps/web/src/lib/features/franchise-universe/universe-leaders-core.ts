@@ -1,8 +1,8 @@
 import type {
-  HotSeatPlayer,
-  HotSeatPlayerSeasonStats,
-  HotSeatState,
-  HotSeatTeam,
+  UniversePlayer,
+  UniversePlayerSeasonStats,
+  UniverseState,
+  FranchiseUniverseTeam,
 } from '@hoop-rush/data-contracts';
 import { isRookiePlayer, isSophomorePlayer } from './universe-classes.ts';
 import {
@@ -33,9 +33,9 @@ export function fallbackAbbreviation(teamId: string): string {
   return teamId.slice(0, 3).toUpperCase();
 }
 
-export function teamMaps(state: HotSeatState): {
-  readonly playerById: ReadonlyMap<string, HotSeatPlayer>;
-  readonly teamById: ReadonlyMap<string, HotSeatTeam>;
+export function teamMaps(state: UniverseState): {
+  readonly playerById: ReadonlyMap<string, UniversePlayer>;
+  readonly teamById: ReadonlyMap<string, FranchiseUniverseTeam>;
 } {
   return {
     playerById: new Map(state.players.map((player) => [player.playerId, player])),
@@ -58,7 +58,7 @@ export function attemptsLabel(category: LeaderCategory): string | null {
 }
 
 export function meetsAttemptMinimum(
-  row: HotSeatPlayerSeasonStats,
+  row: UniversePlayerSeasonStats,
   category: LeaderCategory,
   minimum: number | null,
 ): boolean {
@@ -69,7 +69,7 @@ export function meetsAttemptMinimum(
   return true;
 }
 
-function efficiencyOf(row: HotSeatPlayerSeasonStats): number {
+function efficiencyOf(row: UniversePlayerSeasonStats): number {
   return (
     row.points +
     row.rebounds +
@@ -83,7 +83,7 @@ function efficiencyOf(row: HotSeatPlayerSeasonStats): number {
 }
 
 export function playerMetricTotal(
-  row: HotSeatPlayerSeasonStats,
+  row: UniversePlayerSeasonStats,
   category: LeaderCategory,
 ): number | null {
   switch (category) {
@@ -124,7 +124,7 @@ export interface LeaderDraft {
   readonly value: number;
   readonly displayValueOverride?: string;
   readonly isUserTeam: boolean;
-  readonly player: HotSeatPlayer | null;
+  readonly player: UniversePlayer | null;
 }
 
 export function sortLeaderDrafts(drafts: LeaderDraft[], meta: LeaderCategoryMeta): void {
@@ -186,9 +186,9 @@ export function finalizeEntries(
 }
 
 export function classFilterForScope(
-  state: HotSeatState,
+  state: UniverseState,
   scope: LeaderScope,
-): ((player: HotSeatPlayer) => boolean) | null {
+): ((player: UniversePlayer) => boolean) | null {
   if (scope === 'rookies') return isRookiePlayer;
   if (scope === 'sophomores') return (player) => isSophomorePlayer(player, state.seasonYear);
   return null;

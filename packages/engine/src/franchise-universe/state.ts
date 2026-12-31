@@ -1,25 +1,25 @@
 import {
-  HOT_SEAT_DEFAULT_AUTOMATION_SETTINGS,
-  HOT_SEAT_DEFAULT_HEALTH_SETTINGS,
-  HOT_SEAT_MAX_ROSTER_SIZE,
-  HOT_SEAT_MIN_ROSTER_SIZE,
-  HOT_SEAT_STATE_SCHEMA_VERSION,
-  HOT_SEAT_TRADE_DEADLINE_SLOT,
-  hotSeatStateSchema,
+  UNIVERSE_DEFAULT_AUTOMATION_SETTINGS,
+  UNIVERSE_DEFAULT_HEALTH_SETTINGS,
+  UNIVERSE_MAX_ROSTER_SIZE,
+  UNIVERSE_MIN_ROSTER_SIZE,
+  UNIVERSE_STATE_SCHEMA_VERSION,
+  UNIVERSE_TRADE_DEADLINE_SLOT,
+  universeStateSchema,
   type FranchiseId,
-  type HotSeatCoaching,
-  type HotSeatDraftAsset,
-  type HotSeatHeader,
-  type HotSeatHealthSettings,
+  type FranchiseUniverseCoaching,
+  type UniverseDraftAsset,
+  type UniverseHeader,
+  type UniverseHealthSettings,
   type HotSeatMandate,
-  type HotSeatPlayer,
-  type HotSeatPlayerHealth,
+  type UniversePlayer,
+  type UniversePlayerHealth,
   type HotSeatScenarioId,
-  type HotSeatSeasonState,
-  type HotSeatState,
-  type HotSeatTeam,
-  type HotSeatTeamHealth,
-  type MyNbaRunVariant,
+  type UniverseSeasonState,
+  type UniverseState,
+  type FranchiseUniverseTeam,
+  type UniverseTeamHealth,
+  type UniverseRunVariant,
   type PickProtection,
   type Seed,
   type TradeDraftAsset,
@@ -30,36 +30,36 @@ import {
 } from '@hoop-rush/data-contracts';
 import { assignTradeGmPersonalities } from '../trade/gm.ts';
 import { createRng } from '../sim/rng.ts';
-import { emptyHotSeatPlayerHealth } from './health.ts';
+import { emptyUniversePlayerHealth } from './health.ts';
 import { scenarioMandateFor } from './variants/hot-seat/scenario-rules.ts';
-import { hotSeatGmSeed, hotSeatScheduleSeed } from './seeds.ts';
+import { universeGmSeed, universeScheduleSeed } from './seeds.ts';
 import { compareIds, seasonKeyForYear } from './util.ts';
-import { defaultHotSeatStartingFive, resolveHotSeatRotation } from './rotation.ts';
+import { defaultUniverseStartingFive, resolveUniverseRotation } from './rotation.ts';
 import { emptyPersistedMoraleStore } from './persisted-morale.ts';
-import { recommendedHotSeatScheme } from './game-plan.ts';
+import { recommendedUniverseScheme } from './game-plan.ts';
 import { twoWayGamesPlayedForTeam } from './roster.ts';
 
-export interface HotSeatInitialTeam {
+export interface UniverseInitialTeam {
   readonly teamId: FranchiseId;
   readonly displayName: string;
   readonly abbreviation: string;
   readonly conference: 'east' | 'west';
 }
 
-export interface CreateHotSeatStateInput {
+export interface CreateUniverseBaseStateInput {
   readonly runId: string;
   readonly runSeed: Seed;
   readonly nowIso: string;
   readonly seasonYear: number;
   readonly userTeamId: FranchiseId;
   readonly clockYears?: number;
-  readonly variant?: MyNbaRunVariant;
+  readonly variant?: UniverseRunVariant;
   readonly scenarioId?: HotSeatScenarioId;
   readonly tradeDeadlineSlot?: number;
-  readonly teams: readonly HotSeatInitialTeam[];
-  readonly players: readonly HotSeatPlayer[];
+  readonly teams: readonly UniverseInitialTeam[];
+  readonly players: readonly UniversePlayer[];
   readonly ownerMandate?: HotSeatMandate;
-  readonly healthSettings?: HotSeatHealthSettings;
+  readonly healthSettings?: UniverseHealthSettings;
   /**
    * Persisted mood/chemistry + demand pipeline. Defaults on for new runs;
    * pass false to reproduce legacy derived-only behavior (headless lab
@@ -72,9 +72,9 @@ export interface CreateHotSeatStateInput {
  * Health settings seeded from a setup's optional injury-frequency preset;
  * league defaults when the player did not choose one.
  */
-export function hotSeatHealthSettingsForSetup(injuryFrequency?: number): HotSeatHealthSettings {
+export function universeHealthSettingsForSetup(injuryFrequency?: number): UniverseHealthSettings {
   return {
-    ...HOT_SEAT_DEFAULT_HEALTH_SETTINGS,
+    ...UNIVERSE_DEFAULT_HEALTH_SETTINGS,
     ...(injuryFrequency === undefined ? {} : { injuryFrequency }),
   };
 }
@@ -90,14 +90,14 @@ export function buildInitialDraftAssets(
   teams: readonly { readonly teamId: FranchiseId }[],
   seasonYear: number,
   runSeed: Seed,
-): HotSeatDraftAsset[] {
-  const assets: HotSeatDraftAsset[] = [];
+): UniverseDraftAsset[] {
+  const assets: UniverseDraftAsset[] = [];
   for (const team of teams) {
     for (let offset = 1; offset <= 5; offset += 1) {
       const draftYear = seasonYear + offset;
       for (const round of [1, 2] as const) {
         const rng = createRng(
-          `${String(hotSeatScheduleSeed(runSeed, draftYear))}:picks:${team.teamId}:${String(round)}`,
+          `${String(universeScheduleSeed(runSeed, draftYear))}:picks:${team.teamId}:${String(round)}`,
         );
         assets.push({
           pickId: `pick-${team.teamId}-${String(draftYear)}-r${String(round)}`,
@@ -116,10 +116,10 @@ export function buildInitialDraftAssets(
 
 export function ensureFutureDraftAssets(
   teams: readonly { readonly teamId: FranchiseId }[],
-  existing: readonly HotSeatDraftAsset[],
+  existing: readonly UniverseDraftAsset[],
   seasonYear: number,
   runSeed: Seed,
-): HotSeatDraftAsset[] {
+): UniverseDraftAsset[] {
   const retained = existing
     .filter((asset) => asset.draftYear > seasonYear)
     .map((asset) => ({ ...asset }));
@@ -137,7 +137,7 @@ export function ensureFutureDraftAssets(
         const pickId = `pick-${team.teamId}-${String(draftYear)}-r${String(round)}`;
         if (present.has(pickId) || originalKeys.has(key)) continue;
         const rng = createRng(
-          `${String(hotSeatScheduleSeed(runSeed, draftYear))}:picks:${team.teamId}:${String(round)}`,
+          `${String(universeScheduleSeed(runSeed, draftYear))}:picks:${team.teamId}:${String(round)}`,
         );
         retained.push({
           pickId,
@@ -157,11 +157,11 @@ export function ensureFutureDraftAssets(
 }
 
 function assignGmPersonalities(
-  teams: readonly HotSeatInitialTeam[],
-  players: readonly HotSeatPlayer[],
+  teams: readonly UniverseInitialTeam[],
+  players: readonly UniversePlayer[],
   seasonYear: number,
   runSeed: Seed,
-  draftAssets: readonly HotSeatDraftAsset[],
+  draftAssets: readonly UniverseDraftAsset[],
 ): Map<string, TradeGmAssignment['personality']> {
   const assetsByTeam = new Map<string, TradeDraftAsset[]>();
   for (const team of teams) assetsByTeam.set(team.teamId, []);
@@ -240,13 +240,13 @@ function assignGmPersonalities(
     }),
     players: tradePlayers,
   });
-  const assignments = assignTradeGmPersonalities(snapshot, hotSeatGmSeed(runSeed));
+  const assignments = assignTradeGmPersonalities(snapshot, universeGmSeed(runSeed));
   return new Map(assignments.map((assignment) => [assignment.teamId, assignment.personality]));
 }
 
 export function chooseOwnerMandate(input: {
-  readonly teams: readonly HotSeatInitialTeam[];
-  readonly players: readonly HotSeatPlayer[];
+  readonly teams: readonly UniverseInitialTeam[];
+  readonly players: readonly UniversePlayer[];
   readonly userTeamId: string;
   readonly clockYears: number;
 }): HotSeatMandate {
@@ -307,20 +307,20 @@ export function chooseOwnerMandate(input: {
 }
 
 export function createDefaultCoaching(
-  players: readonly HotSeatPlayer[],
+  players: readonly UniversePlayer[],
   userTeamId: string,
-): HotSeatCoaching {
+): FranchiseUniverseCoaching {
   const roster = players
     .filter((player) => player.teamId === userTeamId)
     .sort((left, right) => compareIds(left.playerId, right.playerId));
   return {
-    startingFive: defaultHotSeatStartingFive(roster),
+    startingFive: defaultUniverseStartingFive(roster),
     trainingIntensity: 'standard',
-    schemeId: recommendedHotSeatScheme(roster),
+    schemeId: recommendedUniverseScheme(roster),
   };
 }
 
-export function syncHotSeatCoaching(state: HotSeatState): void {
+export function syncUniverseCoaching(state: UniverseState): void {
   const userRoster = state.players
     .filter((player) => player.teamId === state.userTeamId)
     .sort((left, right) => compareIds(left.playerId, right.playerId));
@@ -333,7 +333,7 @@ export function syncHotSeatCoaching(state: HotSeatState): void {
           Object.entries(coaching.minuteTargets).filter(([playerId]) => userIds.has(playerId)),
         );
   const hasTargets = filteredTargets !== undefined && Object.keys(filteredTargets).length > 0;
-  const resolution = resolveHotSeatRotation(
+  const resolution = resolveUniverseRotation(
     userRoster,
     {
       ...(coaching.startingFive === undefined ? {} : { startingFive: coaching.startingFive }),
@@ -388,17 +388,17 @@ export function syncHotSeatCoaching(state: HotSeatState): void {
 export function emptySeasonState(
   teams: readonly { readonly teamId: string }[],
   players: readonly { readonly playerId: string; readonly teamId: string }[],
-): HotSeatSeasonState {
-  const health: Record<string, HotSeatTeamHealth> = {};
+): UniverseSeasonState {
+  const health: Record<string, UniverseTeamHealth> = {};
   for (const team of teams) {
-    const teamPlayers: Record<string, HotSeatPlayerHealth> = {};
+    const teamPlayers: Record<string, UniversePlayerHealth> = {};
     for (const player of players) {
       if (player.teamId !== team.teamId) continue;
-      const playerId = player.playerId as HotSeatPlayerHealth['playerId'];
-      teamPlayers[playerId] = emptyHotSeatPlayerHealth(playerId);
+      const playerId = player.playerId as UniversePlayerHealth['playerId'];
+      teamPlayers[playerId] = emptyUniversePlayerHealth(playerId);
     }
     health[team.teamId] = {
-      teamId: team.teamId as HotSeatTeamHealth['teamId'],
+      teamId: team.teamId as UniverseTeamHealth['teamId'],
       players: teamPlayers,
       trainingLoad: 20,
     };
@@ -406,7 +406,7 @@ export function emptySeasonState(
   return { completedRegularSlots: 0, games: [], playerStats: [], health };
 }
 
-export function createHotSeatState(input: CreateHotSeatStateInput): HotSeatState {
+export function createUniverseBaseState(input: CreateUniverseBaseStateInput): UniverseState {
   const seasonKey = seasonKeyForYear(input.seasonYear);
   const variant = input.variant;
   const legacyScenarioRun =
@@ -454,14 +454,14 @@ export function createHotSeatState(input: CreateHotSeatStateInput): HotSeatState
     input.runSeed,
     draftAssets,
   );
-  const teams: HotSeatTeam[] = teamsInitial.map((team) => ({
+  const teams: FranchiseUniverseTeam[] = teamsInitial.map((team) => ({
     ...team,
     gmPersonality: gmByTeam.get(team.teamId) ?? 'balanced',
   }));
-  const header: HotSeatHeader = {
+  const header: UniverseHeader = {
     clockYears,
     startedSeasonYear: input.seasonYear,
-    tradeDeadlineSlot: input.tradeDeadlineSlot ?? HOT_SEAT_TRADE_DEADLINE_SLOT,
+    tradeDeadlineSlot: input.tradeDeadlineSlot ?? UNIVERSE_TRADE_DEADLINE_SLOT,
     ownerMandate:
       input.ownerMandate ??
       (legacyScenarioRun
@@ -476,9 +476,9 @@ export function createHotSeatState(input: CreateHotSeatStateInput): HotSeatState
     stretchBadges: [],
     ...(input.scenarioId === undefined ? {} : { scenarioId: input.scenarioId }),
   };
-  const state: HotSeatState = {
-    schemaVersion: HOT_SEAT_STATE_SCHEMA_VERSION,
-    runId: input.runId as HotSeatState['runId'],
+  const state: UniverseState = {
+    schemaVersion: UNIVERSE_STATE_SCHEMA_VERSION,
+    runId: input.runId as UniverseState['runId'],
     runSeed: input.runSeed,
     ...(variant === undefined ? {} : { variant }),
     status: 'active',
@@ -509,8 +509,8 @@ export function createHotSeatState(input: CreateHotSeatStateInput): HotSeatState
     leagueTransactions: [],
     leagueStories: [],
     injuryEvents: [],
-    healthSettings: input.healthSettings ?? { ...HOT_SEAT_DEFAULT_HEALTH_SETTINGS },
-    automation: { ...HOT_SEAT_DEFAULT_AUTOMATION_SETTINGS },
+    healthSettings: input.healthSettings ?? { ...UNIVERSE_DEFAULT_HEALTH_SETTINGS },
+    automation: { ...UNIVERSE_DEFAULT_AUTOMATION_SETTINGS },
     buyouts: [],
     freeAgentPlayers: [],
     hardCapLocks: [],
@@ -519,9 +519,9 @@ export function createHotSeatState(input: CreateHotSeatStateInput): HotSeatState
       ? { persistedMorale: emptyPersistedMoraleStore(teamsInitial.map((team) => team.teamId)) }
       : {}),
   };
-  return hotSeatStateSchema.parse(state);
+  return universeStateSchema.parse(state);
 }
 
 export function initialRosterBounds(): { min: number; max: number } {
-  return { min: HOT_SEAT_MIN_ROSTER_SIZE, max: HOT_SEAT_MAX_ROSTER_SIZE };
+  return { min: UNIVERSE_MIN_ROSTER_SIZE, max: UNIVERSE_MAX_ROSTER_SIZE };
 }

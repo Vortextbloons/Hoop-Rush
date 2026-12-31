@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { HotSeatTeam, WirePersona } from '@hoop-rush/data-contracts';
+  import type { FranchiseUniverseTeam, WirePersona } from '@hoop-rush/data-contracts';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import { teamIdentityOf } from './universe-presentation.js';
 
@@ -12,7 +12,7 @@
     size = 'md',
   }: {
     persona?: WirePersona | null;
-    team?: HotSeatTeam | null;
+    team?: FranchiseUniverseTeam | null;
     seasonKey?: string | undefined;
     initials?: string;
     color?: string | undefined;

@@ -1,13 +1,13 @@
 import {
-  HOT_SEAT_MAX_ROSTER_SIZE,
+  UNIVERSE_MAX_ROSTER_SIZE,
   OFFSEASON_ROOKIE_SCALE_MAX_AGE,
   OFFSEASON_VETERAN_MINIMUM_MAX_YEARS,
 } from '@hoop-rush/data-contracts';
 import type {
-  HotSeatOffseasonFreeAgent,
-  HotSeatOffseasonState,
-  HotSeatRolePromise,
-  HotSeatState,
+  UniverseOffseasonFreeAgent,
+  UniverseOffseasonState,
+  UniverseRolePromise,
+  UniverseState,
   OffseasonContractOffer,
   OffseasonContractOption,
   OffseasonContractType,
@@ -35,8 +35,8 @@ import type {
   ProjectedRole,
 } from '../offseason/index.ts';
 import { rosterNeedFor } from '../offseason/market.ts';
-import { hotSeatOffseasonSessionSeed } from './seeds.ts';
-import { hotSeatHardCapViolationMessage } from './hard-cap.ts';
+import { universeOffseasonSessionSeed } from './seeds.ts';
+import { universeHardCapViolationMessage } from './hard-cap.ts';
 import { clamp } from './util.ts';
 import {
   _betterOffer,
@@ -52,9 +52,9 @@ import {
 } from './offseason-session-support.ts';
 
 export function _generateOfferForTeam(input: {
-  state: HotSeatState;
-  session: HotSeatOffseasonState;
-  fa: HotSeatOffseasonFreeAgent;
+  state: UniverseState;
+  session: UniverseOffseasonState;
+  fa: UniverseOffseasonFreeAgent;
   wave: OffseasonWave;
   teamId: string;
   personality: TradeGmPersonality;
@@ -63,7 +63,7 @@ export function _generateOfferForTeam(input: {
   const team = _teamOf(state, teamId);
   const rules = offseasonCapRulesFor(state.seasonYear, state.header.startedSeasonYear);
   const { roster, payrollDollars, capSheet, usedTools } = _payscaleForTeam(state, session, teamId);
-  if (_standardSlotCountFor(state, teamId) >= HOT_SEAT_MAX_ROSTER_SIZE) return null;
+  if (_standardSlotCountFor(state, teamId) >= UNIVERSE_MAX_ROSTER_SIZE) return null;
   const tradePlayer = _toTradePlayer(_freeAgentPlayerOf(fa));
   const roleRoster = _rosterRolePlayers(roster);
   const need = rosterNeedFor(
@@ -90,7 +90,7 @@ export function _generateOfferForTeam(input: {
     state.seasonYear,
     state.header.startedSeasonYear,
   );
-  const seed = hotSeatOffseasonSessionSeed(
+  const seed = universeOffseasonSessionSeed(
     state.runSeed,
     state.seasonYear,
     `bid:${wave}:${teamId}:${fa.player.playerId}`,
@@ -139,10 +139,10 @@ export function _generateOfferForTeam(input: {
       baseSeasonYear: state.header.startedSeasonYear,
       usedTools,
       rosterSize: _standardSlotCountFor(state, teamId),
-      rosterMaxSize: HOT_SEAT_MAX_ROSTER_SIZE,
+      rosterMaxSize: UNIVERSE_MAX_ROSTER_SIZE,
     });
     if (!legality.legal) return null;
-    const hardCapMessage = hotSeatHardCapViolationMessage(
+    const hardCapMessage = universeHardCapViolationMessage(
       state,
       teamId,
       payrollDollars + offer.firstYearSalaryDollars,
@@ -311,7 +311,7 @@ export function _generateOfferForTeam(input: {
   return best;
 }
 
-export function _tradePlayerFromEntry(entry: HotSeatOffseasonFreeAgent): TradePlayer {
+export function _tradePlayerFromEntry(entry: UniverseOffseasonFreeAgent): TradePlayer {
   return _toTradePlayer(_freeAgentPlayerOf(entry));
 }
 
@@ -324,8 +324,8 @@ interface TeamPitchScores {
 
 /** Deterministic non-money pitch a club can make to one camp (0-100 each). */
 export function _pitchScoresForTeam(
-  state: HotSeatState,
-  fa: HotSeatOffseasonFreeAgent,
+  state: UniverseState,
+  fa: UniverseOffseasonFreeAgent,
   teamId: string,
 ): TeamPitchScores {
   const record = _standingsRecord(state, teamId);
@@ -354,11 +354,11 @@ export function _pitchScoresForTeam(
 }
 
 export function _pitchForTeam(
-  state: HotSeatState,
-  fa: HotSeatOffseasonFreeAgent,
+  state: UniverseState,
+  fa: UniverseOffseasonFreeAgent,
   teamId: string,
   role: ProjectedRole,
-  promise?: HotSeatRolePromise,
+  promise?: UniverseRolePromise,
   providedScores?: TeamPitchScores,
 ): FreeAgentPitch {
   const scores = providedScores ?? _pitchScoresForTeam(state, fa, teamId);
@@ -378,11 +378,11 @@ export function _pitchForTeam(
 }
 
 export function _offerEvaluationCandidate(input: {
-  state: HotSeatState;
-  fa: HotSeatOffseasonFreeAgent;
+  state: UniverseState;
+  fa: UniverseOffseasonFreeAgent;
   offer: OffseasonContractOffer;
   teamId: string;
-  promise?: HotSeatRolePromise;
+  promise?: UniverseRolePromise;
 }): FreeAgentOfferCandidate {
   const { state, fa, offer, teamId, promise } = input;
   const roster = state.players.filter((player) => player.teamId === teamId);

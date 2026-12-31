@@ -2,10 +2,10 @@
   import { tick } from 'svelte';
   import { Dialog } from 'bits-ui';
   import type {
-    HotSeatGameBoxScoreLine,
-    HotSeatGameSummary,
-    HotSeatState,
-    HotSeatTeam,
+    UniverseGameBoxScoreLine,
+    UniverseGameSummary,
+    UniverseState,
+    FranchiseUniverseTeam,
     LeaguePlayoffSeries,
   } from '@hoop-rush/data-contracts';
   import SeriesRecap from '#lib/components/screens/SeriesRecap.svelte';
@@ -17,13 +17,13 @@
   import Panel from '#lib/components/ui/Panel.svelte';
   import Tabs from '#lib/components/ui/Tabs.svelte';
   import type { SeriesRecapGame } from '#lib/components/ui/types.js';
-  import HotSeatAroundLeague from './FranchiseUniverseAroundLeague.svelte';
-  import HotSeatBoxScore from './FranchiseUniverseBoxScore.svelte';
-  import HotSeatBracket from './FranchiseUniverseBracket.svelte';
-  import HotSeatLeaders from './FranchiseUniverseLeaders.svelte';
-  import HotSeatStandings from './FranchiseUniverseStandings.svelte';
-  import HotSeatTeamSheet from './FranchiseUniverseTeamSheet.svelte';
-  import { useHotSeatController } from './universe-context.js';
+  import FranchiseUniverseAroundLeague from './FranchiseUniverseAroundLeague.svelte';
+  import FranchiseUniverseBoxScore from './FranchiseUniverseBoxScore.svelte';
+  import FranchiseUniverseBracket from './FranchiseUniverseBracket.svelte';
+  import FranchiseUniverseLeaders from './FranchiseUniverseLeaders.svelte';
+  import FranchiseUniverseStandings from './FranchiseUniverseStandings.svelte';
+  import FranchiseUniverseTeamSheet from './FranchiseUniverseTeamSheet.svelte';
+  import { useUniverseController } from './universe-context.js';
   import { defaultLeagueSection, type LeagueSection } from './universe-league.ts';
   import { teamMapOf, teamOf } from './universe-presentation-teams.js';
   import { revealTabPanel } from './universe-motion.js';
@@ -39,12 +39,12 @@
     section: sectionProp = null,
     onSectionChange = null,
   }: {
-    run: HotSeatState;
+    run: UniverseState;
     section?: LeagueSection | null;
     onSectionChange?: ((section: LeagueSection) => void) | null;
   } = $props();
 
-  const controller = useHotSeatController();
+  const controller = useUniverseController();
 
   // Open on the bracket when this season's playoffs are seeded; otherwise standings.
   let internalSection = $state<LeagueSection>(
@@ -126,7 +126,7 @@
   });
 
   const playoffSummaryByKey = $derived.by(() => {
-    const map = new Map<string, HotSeatGameSummary>();
+    const map = new Map<string, UniverseGameSummary>();
     if (!viewingCurrentPlayoffs) return map;
     for (const game of run.season.games) {
       if (game.phase !== 'playoff') continue;
@@ -161,13 +161,13 @@
   });
 
   let boxModal = $state<{
-    readonly awayTeam: HotSeatTeam;
-    readonly homeTeam: HotSeatTeam;
+    readonly awayTeam: FranchiseUniverseTeam;
+    readonly homeTeam: FranchiseUniverseTeam;
     readonly awayPoints: number;
     readonly homePoints: number;
     readonly overtimePeriods: number;
     readonly gameLabel: string;
-    readonly boxScore: readonly HotSeatGameBoxScoreLine[] | null;
+    readonly boxScore: readonly UniverseGameBoxScoreLine[] | null;
   } | null>(null);
 
   function handleSeriesSelect(entry: BracketSeries): void {
@@ -215,7 +215,7 @@
     {#key section}
       <div class="hs-enter min-w-0">
         {#if section === 'leaders'}
-          <HotSeatLeaders {run} onTeamSelect={openTeam} />
+          <FranchiseUniverseLeaders {run} onTeamSelect={openTeam} />
         {:else if section === 'standings'}
           {#if standingsLoading && standings === null}
             <LoadingState variant="skeleton" lines={6} title="Loading standings" />
@@ -233,7 +233,7 @@
               {/snippet}
             </Alert>
           {:else if standings !== null}
-            <HotSeatStandings
+            <FranchiseUniverseStandings
               {run}
               east={standings.east}
               west={standings.west}
@@ -245,7 +245,7 @@
           <div class="grid gap-4">
             <Panel as="section" padding="md" class="hs-glass">
               {#if latestPlayoffs !== null && latestPlayoffs.series.length > 0}
-                <HotSeatBracket
+                <FranchiseUniverseBracket
                   teams={run.teams}
                   seasonKey={viewingCurrentPlayoffs
                     ? run.seasonKey
@@ -284,7 +284,7 @@
             {/if}
           </div>
         {:else if section === 'news'}
-          <HotSeatAroundLeague {run} />
+          <FranchiseUniverseAroundLeague {run} />
         {/if}
       </div>
     {/key}
@@ -316,7 +316,7 @@
   {#if selectedTeam !== null}
     {#key selectedTeam.teamId}
       <div class="hs-enter-fast hs-team-sheet-wrap min-w-0">
-        <HotSeatTeamSheet
+        <FranchiseUniverseTeamSheet
           {run}
           team={selectedTeam}
           standing={selectedStanding}
@@ -355,7 +355,7 @@
   {#if boxModal !== null}
     {#key `${boxModal.gameLabel}:${boxModal.awayTeam.teamId}@${boxModal.homeTeam.teamId}`}
       <div class="hs-enter-fast min-w-0">
-        <HotSeatBoxScore
+        <FranchiseUniverseBoxScore
           awayTeam={boxModal.awayTeam}
           homeTeam={boxModal.homeTeam}
           awayPoints={boxModal.awayPoints}

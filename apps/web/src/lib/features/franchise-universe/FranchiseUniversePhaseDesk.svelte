@@ -1,10 +1,10 @@
 <script lang="ts">
-  import type { HotSeatState } from '@hoop-rush/data-contracts';
+  import type { UniverseState } from '@hoop-rush/data-contracts';
   import { ArrowRight } from '@lucide/svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import StepIndicator from '#lib/components/ui/StepIndicator.svelte';
-  import { useHotSeatController } from './universe-context.js';
-  import HotSeatProgressionPanel from './FranchiseUniverseProgressionPanel.svelte';
+  import { useUniverseController } from './universe-context.js';
+  import FranchiseUniverseProgressionPanel from './FranchiseUniverseProgressionPanel.svelte';
   import {
     clockLabelForRun,
     phaseLabel,
@@ -17,10 +17,10 @@
   let {
     run,
   }: {
-    run: HotSeatState;
+    run: UniverseState;
   } = $props();
 
-  const controller = useHotSeatController();
+  const controller = useUniverseController();
 
   const team = $derived(userTeamOf(run));
   const variant = $derived(variantOfRun(run));
@@ -97,7 +97,7 @@
             Process player growth, aging curves, and league retirements before rolling the calendar
             into the next season.
           </p>
-          <HotSeatProgressionPanel {run} />
+          <FranchiseUniverseProgressionPanel {run} />
           <div class="hs-phase-actions">
             <Button
               tone="secondary"
@@ -121,7 +121,7 @@
               next year.
             {/if}
           </p>
-          <HotSeatProgressionPanel {run} />
+          <FranchiseUniverseProgressionPanel {run} />
           <div class="hs-phase-actions">
             <Button
               tone="secondary"

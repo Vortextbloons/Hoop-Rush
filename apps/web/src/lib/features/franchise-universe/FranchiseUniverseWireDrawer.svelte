@@ -7,9 +7,9 @@
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import LoadingState from '#lib/components/ui/LoadingState.svelte';
   import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
-  import HotSeatWirePost from './FranchiseUniverseWirePost.svelte';
-  import HotSeatWireSection from './FranchiseUniverseWireSection.svelte';
-  import { useHotSeatController } from './universe-context.js';
+  import FranchiseUniverseWirePost from './FranchiseUniverseWirePost.svelte';
+  import FranchiseUniverseWireSection from './FranchiseUniverseWireSection.svelte';
+  import { useUniverseController } from './universe-context.js';
   import {
     moodDotColor,
     patienceBandLabel,
@@ -18,7 +18,7 @@
   } from './universe-presentation.js';
   import { findWireTeam } from './universe-wire-social.js';
 
-  const controller = useHotSeatController();
+  const controller = useUniverseController();
 
   type WireFilter = 'all' | 'wire' | 'rumors' | 'ledger' | 'patience';
   let filter = $state<WireFilter>('all');
@@ -100,7 +100,7 @@
     {#key filter}
       <div class="hs-enter-fast grid min-w-0 content-start gap-3">
         {#if filter === 'all' || filter === 'wire'}
-          <HotSeatWireSection
+          <FranchiseUniverseWireSection
             ariaLabel="League headlines"
             gapClass="gap-2.5"
             title={`Feed · ${feed ? feed.era : 'classic'} wire`}
@@ -124,7 +124,7 @@
               />
             {:else}
               {#each feed.posts as post, idx (`${post.sparkId ?? 'p'}-${idx}`)}
-                <HotSeatWirePost
+                <FranchiseUniverseWirePost
                   {post}
                   team={run === null ? null : findWireTeam(run.teams, post.teamName)}
                   seasonKey={run?.seasonKey}
@@ -132,11 +132,11 @@
                 />
               {/each}
             {/if}
-          </HotSeatWireSection>
+          </FranchiseUniverseWireSection>
         {/if}
 
         {#if filter === 'all' || filter === 'rumors'}
-          <HotSeatWireSection
+          <FranchiseUniverseWireSection
             ariaLabel="Trade rumors"
             title={`Rumor mill · ${rumors.filter((r) => r.status === 'open').length} open`}
           >
@@ -179,11 +179,11 @@
                 </article>
               {/each}
             {/if}
-          </HotSeatWireSection>
+          </FranchiseUniverseWireSection>
         {/if}
 
         {#if filter === 'all' || filter === 'patience'}
-          <HotSeatWireSection ariaLabel="Star patience alerts" title="Patience & locker room">
+          <FranchiseUniverseWireSection ariaLabel="Star patience alerts" title="Patience & locker room">
             {#if patienceEvents.length === 0}
               <p class="m-0 text-xs text-[var(--hs-muted)]">No patience incidents logged yet.</p>
             {:else}
@@ -208,11 +208,11 @@
                 </article>
               {/each}
             {/if}
-          </HotSeatWireSection>
+          </FranchiseUniverseWireSection>
         {/if}
 
         {#if filter === 'all' || filter === 'ledger'}
-          <HotSeatWireSection
+          <FranchiseUniverseWireSection
             ariaLabel="Front-office receipts"
             title={`GM ledger (${ledger.length})`}
           >
@@ -246,7 +246,7 @@
                 </article>
               {/each}
             {/if}
-          </HotSeatWireSection>
+          </FranchiseUniverseWireSection>
         {/if}
       </div>
     {/key}

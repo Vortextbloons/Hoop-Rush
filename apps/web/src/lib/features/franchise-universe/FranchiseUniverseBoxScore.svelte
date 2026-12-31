@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { HotSeatGameBoxScoreLine, HotSeatTeam } from '@hoop-rush/data-contracts';
+  import type { UniverseGameBoxScoreLine, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
   import PlayerStatsSection from '#lib/components/basketball/PlayerStatsSection.svelte';
   import {
     nextPlayerStatsSort,
@@ -25,15 +25,15 @@
     boxScore = null,
     surface = 'none',
   }: {
-    awayTeam: HotSeatTeam;
-    homeTeam: HotSeatTeam;
+    awayTeam: FranchiseUniverseTeam;
+    homeTeam: FranchiseUniverseTeam;
     awayPoints: number;
     homePoints: number;
     overtimePeriods?: number;
     userTeamId: string;
     seasonKey: string;
     gameLabel: string;
-    boxScore?: readonly HotSeatGameBoxScoreLine[] | null;
+    boxScore?: readonly UniverseGameBoxScoreLine[] | null;
     surface?: 'panel' | 'none';
   } = $props();
 
@@ -68,7 +68,7 @@
     return `${String(made)}–${String(attempts)}`;
   }
 
-  const columns: readonly PlayerStatColumn<HotSeatGameBoxScoreLine>[] = [
+  const columns: readonly PlayerStatColumn<UniverseGameBoxScoreLine>[] = [
     {
       key: 'min',
       label: 'MIN',
@@ -191,7 +191,7 @@
     return sum;
   });
 
-  const totalsRow = $derived<PlayerStatsTotals<HotSeatGameBoxScoreLine>>({
+  const totalsRow = $derived<PlayerStatsTotals<UniverseGameBoxScoreLine>>({
     label: `${activeTeam.abbreviation} Totals`,
     value: (column) => {
       switch (column.key) {
@@ -224,7 +224,7 @@
   const awayAccent = $derived(teamColorsOf(awayTeam.teamId).primary);
   const homeAccent = $derived(teamColorsOf(homeTeam.teamId).primary);
 
-  function handleSort(column: PlayerStatColumn<HotSeatGameBoxScoreLine>): void {
+  function handleSort(column: PlayerStatColumn<UniverseGameBoxScoreLine>): void {
     sort = nextPlayerStatsSort(columns, sort, column.key);
   }
 </script>

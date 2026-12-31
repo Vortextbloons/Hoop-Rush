@@ -1,13 +1,13 @@
 import {
-  HOT_SEAT_MAX_ROSTER_SIZE,
-  hotSeatOffseasonOfferResultSchema,
+  UNIVERSE_MAX_ROSTER_SIZE,
+  universeOffseasonOfferResultSchema,
   offseasonSigningSchema,
 } from '@hoop-rush/data-contracts';
 import type {
   FranchiseId,
-  HotSeatOffseasonOfferResult,
-  HotSeatRoleExpectation,
-  HotSeatState,
+  UniverseOffseasonOfferResult,
+  UniverseRoleExpectation,
+  UniverseState,
   OffseasonContractOffer,
   OffseasonContractOption,
   OffseasonContractType,
@@ -24,17 +24,17 @@ import {
   offseasonCapRulesFor,
   yearsOfServiceForPlayer,
 } from '../offseason/index.ts';
-import { hotSeatTradeVerdict } from './trade-tools.ts';
-import { hotSeatPatienceAfterTeamMove } from './patience.ts';
+import { universeTradeVerdict } from './trade-tools.ts';
+import { universePatienceAfterTeamMove } from './patience.ts';
 import { ensureHealthForRoster } from './phases/game-sim.ts';
-import { syncHotSeatCoaching } from './state.ts';
+import { syncUniverseCoaching } from './state.ts';
 import {
-  hotSeatTeamPayrollDollars,
+  universeTeamPayrollDollars,
   signAndTradeHardCapLock,
   upsertHardCapLock,
 } from './hard-cap.ts';
 import { compareIds } from './util.ts';
-import { _ensureSession, _nextSeasonKeyOf, hotSeatOffseasonBoard } from './offseason-session.ts';
+import { _ensureSession, _nextSeasonKeyOf, universeOffseasonBoard } from './offseason-session.ts';
 import {
   _freeAgencyDayOf,
   _negotiationOf,
@@ -46,23 +46,23 @@ import {
   _upsertNegotiation,
   _usedToolsForTeam,
 } from './offseason-session-support.ts';
-import type { HotSeatFreeAgentOfferInput } from './offseason-session-support.ts';
+import type { UniverseFreeAgentOfferInput } from './offseason-session-support.ts';
 import { _offerEvaluationCandidate, _tradePlayerFromEntry } from './offseason-offers.ts';
-import { evaluateHotSeatFreeAgentOffer } from './offseason-user-offer.ts';
+import { evaluateUniverseFreeAgentOffer } from './offseason-user-offer.ts';
 import { _computeSignedPlayer, _processedIdsOf } from './offseason-signing.ts';
 
-export interface HotSeatSignAndTradeInput {
+export interface UniverseSignAndTradeInput {
   readonly playerId: string;
   readonly firstYearSalaryDollars: number;
   readonly years: number;
   readonly option: OffseasonContractOption;
   readonly outgoingPlayerIds: readonly string[];
   readonly outgoingAssetIds: readonly string[];
-  readonly role?: HotSeatRoleExpectation;
+  readonly role?: UniverseRoleExpectation;
   readonly minutes?: number;
 }
 
-export interface HotSeatSignAndTradeEvaluation {
+export interface UniverseSignAndTradeEvaluation {
   readonly legal: boolean;
   readonly violations: readonly { code: string; message: string }[];
   readonly incumbentTeamId: string;
@@ -80,10 +80,10 @@ export interface HotSeatSignAndTradeEvaluation {
  * club is hard-capped at the first apron and the incumbent stays under the
  * second. The new deal itself must be option-free.
  */
-export function evaluateHotSeatSignAndTrade(
-  state: HotSeatState,
-  input: HotSeatSignAndTradeInput,
-): HotSeatSignAndTradeEvaluation {
+export function evaluateUniverseSignAndTrade(
+  state: UniverseState,
+  input: UniverseSignAndTradeInput,
+): UniverseSignAndTradeEvaluation {
   const session = state.offseason;
   if (session === null) {
     throw new Error('hot seat offseason: start the offseason session before sign-and-trades');
@@ -194,7 +194,7 @@ export function evaluateHotSeatSignAndTrade(
       baseSeasonYear: state.header.startedSeasonYear,
       usedTools: incumbentScale.usedTools,
       rosterSize: incumbentScale.roster.length + 1,
-      rosterMaxSize: HOT_SEAT_MAX_ROSTER_SIZE,
+      rosterMaxSize: UNIVERSE_MAX_ROSTER_SIZE,
     });
     for (const violation of legality.violations) add(violation.code, violation.message);
   }
@@ -202,7 +202,7 @@ export function evaluateHotSeatSignAndTrade(
   const outgoingSalary = userPlayers
     .filter((player) => outgoingPlayerIds.includes(player.playerId))
     .reduce((sum, player) => sum + player.contract.salaryDollars, 0);
-  const userPayroll = hotSeatTeamPayrollDollars(state, state.userTeamId);
+  const userPayroll = universeTeamPayrollDollars(state, state.userTeamId);
   const incumbentPayroll = incumbentScale.payrollDollars;
   const userPayrollAfter = userPayroll - outgoingSalary + input.firstYearSalaryDollars;
   if (userPayrollAfter > rules.firstApronDollars) {
@@ -221,16 +221,16 @@ export function evaluateHotSeatSignAndTrade(
   const incumbentRosterCount = incumbentScale.roster.length;
   const userCountAfter = userPlayers.length - outgoingPlayerIds.length + 1;
   const incumbentCountAfter = incumbentRosterCount + outgoingPlayerIds.length - 1;
-  if (userCountAfter < 5 || userCountAfter > HOT_SEAT_MAX_ROSTER_SIZE) {
+  if (userCountAfter < 5 || userCountAfter > UNIVERSE_MAX_ROSTER_SIZE) {
     add(
       'snt-roster',
-      `Your roster would sit at ${String(userCountAfter)} after the deal (needs 5-${String(HOT_SEAT_MAX_ROSTER_SIZE)}).`,
+      `Your roster would sit at ${String(userCountAfter)} after the deal (needs 5-${String(UNIVERSE_MAX_ROSTER_SIZE)}).`,
     );
   }
-  if (incumbentCountAfter < 5 || incumbentCountAfter > HOT_SEAT_MAX_ROSTER_SIZE) {
+  if (incumbentCountAfter < 5 || incumbentCountAfter > UNIVERSE_MAX_ROSTER_SIZE) {
     add(
       'snt-roster',
-      `${incumbentTeamName} would sit at ${String(incumbentCountAfter)} after the deal (needs 5-${String(HOT_SEAT_MAX_ROSTER_SIZE)}).`,
+      `${incumbentTeamName} would sit at ${String(incumbentCountAfter)} after the deal (needs 5-${String(UNIVERSE_MAX_ROSTER_SIZE)}).`,
     );
   }
 
@@ -308,7 +308,7 @@ export function evaluateHotSeatSignAndTrade(
         },
       ],
     };
-    const verdict = hotSeatTradeVerdict(clone, proposal);
+    const verdict = universeTradeVerdict(clone, proposal);
     if (!verdict.legal) {
       for (const violation of verdict.violations) add(violation.code, violation.message);
     } else if (!verdict.executable && verdict.rejection !== null) {
@@ -327,15 +327,15 @@ export function evaluateHotSeatSignAndTrade(
   };
 }
 
-export function executeHotSeatSignAndTrade(
-  state: HotSeatState,
-  input: HotSeatSignAndTradeInput,
-): { signing: OffseasonSigning; evaluation: HotSeatSignAndTradeEvaluation } {
+export function executeUniverseSignAndTrade(
+  state: UniverseState,
+  input: UniverseSignAndTradeInput,
+): { signing: OffseasonSigning; evaluation: UniverseSignAndTradeEvaluation } {
   const session = _ensureSession(state);
   if (session.stage !== 'free-agency') {
     throw new Error('hot seat offseason: open free agency before sign-and-trades');
   }
-  const evaluation = evaluateHotSeatSignAndTrade(state, input);
+  const evaluation = evaluateUniverseSignAndTrade(state, input);
   if (!evaluation.legal) {
     throw new Error(
       evaluation.violations[0]?.message ?? 'hot seat offseason: sign-and-trade is not legal',
@@ -369,7 +369,7 @@ export function executeHotSeatSignAndTrade(
   for (const playerId of outgoingPlayerIds) {
     const player = state.players.find((entry) => entry.playerId === playerId);
     if (player !== undefined) {
-      player.starPatience = hotSeatPatienceAfterTeamMove(player.starPatience);
+      player.starPatience = universePatienceAfterTeamMove(player.starPatience);
       player.teamId = incumbentTeamId as FranchiseId;
     }
   }
@@ -441,26 +441,26 @@ export function executeHotSeatSignAndTrade(
   if (promise !== undefined) {
     _persistRolePromise(state, fa.player.playerId, promise);
   }
-  syncHotSeatCoaching(state);
+  syncUniverseCoaching(state);
   ensureHealthForRoster(state);
   return { signing, evaluation };
 }
 
-export function hotSeatOffseasonOfferPreview(
-  state: HotSeatState,
+export function universeOffseasonOfferPreview(
+  state: UniverseState,
   playerId: string,
-  offerInput: HotSeatFreeAgentOfferInput,
-): HotSeatOffseasonOfferResult {
-  const board = hotSeatOffseasonBoard(state);
+  offerInput: UniverseFreeAgentOfferInput,
+): UniverseOffseasonOfferResult {
+  const board = universeOffseasonBoard(state);
   if (board === null) throw new Error('hot seat offseason: no active offseason session');
-  const evaluated = evaluateHotSeatFreeAgentOffer(state, playerId, offerInput);
-  return hotSeatOffseasonOfferResultSchema.parse({
+  const evaluated = evaluateUniverseFreeAgentOffer(state, playerId, offerInput);
+  return universeOffseasonOfferResultSchema.parse({
     board,
     interest: evaluated.interest,
   });
 }
 
-export function hotSeatUsedToolsForSession(state: HotSeatState): OffseasonContractType[] {
+export function universeUsedToolsForSession(state: UniverseState): OffseasonContractType[] {
   if (state.offseason === null) return [];
   return _usedToolsForTeam(state.offseason, state.userTeamId);
 }

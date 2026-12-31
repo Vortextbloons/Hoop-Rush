@@ -1,26 +1,26 @@
 <script lang="ts">
   import Button from '#lib/components/ui/Button.svelte';
-  import type { HotSeatPlayerGameRecordCategory, HotSeatState } from '@hoop-rush/data-contracts';
+  import type { UniversePlayerGameRecordCategory, UniverseState } from '@hoop-rush/data-contracts';
   import { Flame, Trophy, TrendingDown, TrendingUp } from '@lucide/svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
-  import HotSeatPlayerProfileDialog from './FranchiseUniversePlayerProfileDialog.svelte';
-  import HotSeatSectionPanel from './FranchiseUniverseSectionPanel.svelte';
+  import FranchiseUniversePlayerProfileDialog from './FranchiseUniversePlayerProfileDialog.svelte';
+  import FranchiseUniverseSectionPanel from './FranchiseUniverseSectionPanel.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import {
-    buildHotSeatRecordBookView,
+    buildUniverseRecordBookView,
     recentGameLabel,
     type RecordBookPlayerGameEntry,
     type RecordBookSeasonLeaderCategory,
     type RecordBookSeasonLeaderEntry,
   } from './universe-record-book.ts';
   import { teamColorsOf, teamIdentityOf } from './universe-presentation.js';
-  import type { HotSeatTeam } from '@hoop-rush/data-contracts';
+  import type { FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
 
-  let { run }: { run: HotSeatState } = $props();
+  let { run }: { run: UniverseState } = $props();
 
-  const view = $derived(buildHotSeatRecordBookView(run));
+  const view = $derived(buildUniverseRecordBookView(run));
   const comeback = $derived(view.franchiseGames.biggestComeback);
   const blowout = $derived(view.franchiseGames.largestBlowout);
   const winStreak = $derived(view.franchiseStreaks.longestWinStreak);
@@ -29,7 +29,7 @@
   const fewestAllowed = $derived(view.franchiseGames.fewestPointsAllowed);
   const highestScoring = $derived(view.franchiseGames.highestScoringGame);
   const teamById = $derived(
-    new Map<string, HotSeatTeam>(run.teams.map((team) => [team.teamId, team])),
+    new Map<string, FranchiseUniverseTeam>(run.teams.map((team) => [team.teamId, team])),
   );
   let profilePlayerId = $state<string | null>(null);
   const profilePlayer = $derived(
@@ -39,7 +39,7 @@
   );
 
   const categories: readonly {
-    readonly key: HotSeatPlayerGameRecordCategory;
+    readonly key: UniversePlayerGameRecordCategory;
     readonly label: string;
     readonly short: string;
   }[] = [
@@ -72,7 +72,7 @@
     const team = teamById.get(teamId);
     if (team !== undefined) return teamIdentityOf(team);
     return {
-      teamId: teamId as HotSeatTeam['teamId'],
+      teamId: teamId as FranchiseUniverseTeam['teamId'],
       abbreviation: fallbackAbbreviation,
       colors: teamColorsOf(teamId),
     };
@@ -132,7 +132,7 @@
 {/snippet}
 
 <div class="hs-record-book grid min-w-0 gap-4">
-  <HotSeatSectionPanel
+  <FranchiseUniverseSectionPanel
     class="hs-glass hs-record-wall"
     aria-label="Franchise record wall"
     eyebrow="Franchise record book"
@@ -253,10 +253,10 @@
         </p>
       </article>
     </div>
-  </HotSeatSectionPanel>
+  </FranchiseUniverseSectionPanel>
 
   <div class="hs-record-columns">
-    <HotSeatSectionPanel
+    <FranchiseUniverseSectionPanel
       class="hs-glass grid content-start gap-3"
       aria-label="Team game records"
       eyebrow="Team single-game marks"
@@ -309,9 +309,9 @@
           </p>
         </article>
       </div>
-    </HotSeatSectionPanel>
+    </FranchiseUniverseSectionPanel>
 
-    <HotSeatSectionPanel
+    <FranchiseUniverseSectionPanel
       class="hs-glass grid content-start gap-3"
       aria-label="All-time season leaders"
       eyebrow="All-time single-season leaders"
@@ -365,10 +365,10 @@
           </div>
         {/each}
       </div>
-    </HotSeatSectionPanel>
+    </FranchiseUniverseSectionPanel>
   </div>
 
-  <HotSeatSectionPanel
+  <FranchiseUniverseSectionPanel
     class="hs-glass grid content-start gap-3"
     aria-label="Franchise single-game player highs"
     eyebrow="Franchise single-game highs"
@@ -449,10 +449,10 @@
         message="Sim regular-season games to populate the record wall and all-time leaderboards."
       />
     {/if}
-  </HotSeatSectionPanel>
+  </FranchiseUniverseSectionPanel>
 </div>
 
-<HotSeatPlayerProfileDialog {run} player={profilePlayer} onClose={() => (profilePlayerId = null)} />
+<FranchiseUniversePlayerProfileDialog {run} player={profilePlayer} onClose={() => (profilePlayerId = null)} />
 
 <style>
   :global(.hs-record-wall) {

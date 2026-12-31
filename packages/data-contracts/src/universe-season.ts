@@ -10,26 +10,26 @@ import {
 } from './draft-lab.ts';
 import { leaguePlayoffFinishSchema, leaguePlayoffSeriesSchema } from './league-playoffs.ts';
 import {
-  HOT_SEAT_MAX_INJURY_GAMES,
-  hotSeatInjurySeveritySchema,
-  hotSeatRecentLoadSchema,
+  UNIVERSE_MAX_INJURY_GAMES,
+  universeInjurySeveritySchema,
+  universeRecentLoadSchema,
 } from './universe-health.ts';
 import { _assetIdSchema, _idString, _nonnegativeInt, _shortName } from './universe-core.ts';
-import { hotSeatProspectSchema } from './universe-roster.ts';
+import { universeProspectSchema } from './universe-roster.ts';
 import {
-  hotSeatAwardWinnerSchema,
-  hotSeatAwardsLockSchema,
-  hotSeatGameSummarySchema,
-  hotSeatHonorTeamSchema,
-  hotSeatPlayerSeasonStatsSchema,
+  universeAwardWinnerSchema,
+  universeAwardsLockSchema,
+  universeGameSummarySchema,
+  universeHonorTeamSchema,
+  universePlayerSeasonStatsSchema,
 } from './universe-game.ts';
 
-export const hotSeatPlayerHealthSchema = z.object({
+export const universePlayerHealthSchema = z.object({
   playerId: playerIdSchema,
   fatigue: z.number().min(0).max(100),
-  injuryGamesRemaining: _nonnegativeInt.max(HOT_SEAT_MAX_INJURY_GAMES),
+  injuryGamesRemaining: _nonnegativeInt.max(UNIVERSE_MAX_INJURY_GAMES),
   injuryLabel: z.string().min(1).max(64).nullable(),
-  injurySeverity: hotSeatInjurySeveritySchema.nullable().optional(),
+  injurySeverity: universeInjurySeveritySchema.nullable().optional(),
   careerEnding: z.boolean().optional(),
   gamesMissed: _nonnegativeInt,
   totalMinutes: z.number().min(0),
@@ -38,56 +38,56 @@ export const hotSeatPlayerHealthSchema = z.object({
   returnRust: z.number().min(0).max(100).optional(),
   minutesLimit: z.number().int().min(0).max(48).nullable().optional(),
   restUntilDay: _nonnegativeInt.max(400).nullable().optional(),
-  recentLoads: z.array(hotSeatRecentLoadSchema).max(30).optional(),
+  recentLoads: z.array(universeRecentLoadSchema).max(30).optional(),
 });
-export type HotSeatPlayerHealth = z.infer<typeof hotSeatPlayerHealthSchema>;
+export type UniversePlayerHealth = z.infer<typeof universePlayerHealthSchema>;
 
-export const hotSeatTeamHealthSchema = z.object({
+export const universeTeamHealthSchema = z.object({
   teamId: franchiseIdSchema,
-  players: z.record(_idString, hotSeatPlayerHealthSchema),
+  players: z.record(_idString, universePlayerHealthSchema),
   trainingLoad: z.number().min(0).max(100),
 });
-export type HotSeatTeamHealth = z.infer<typeof hotSeatTeamHealthSchema>;
+export type UniverseTeamHealth = z.infer<typeof universeTeamHealthSchema>;
 
-export const hotSeatSeasonStateSchema = z.object({
+export const universeSeasonStateSchema = z.object({
   completedRegularSlots: z.number().int().min(0).max(82),
-  games: z.array(hotSeatGameSummarySchema),
-  playerStats: z.array(hotSeatPlayerSeasonStatsSchema),
-  health: z.record(_idString, hotSeatTeamHealthSchema),
-  regularPlayerStats: z.array(hotSeatPlayerSeasonStatsSchema).optional(),
-  priorRegularStats: z.array(hotSeatPlayerSeasonStatsSchema).optional(),
-  allStarTeams: z.array(hotSeatHonorTeamSchema).max(4).optional(),
-  regularAwards: hotSeatAwardsLockSchema.optional(),
-  finalsPlayerStats: z.array(hotSeatPlayerSeasonStatsSchema).optional(),
-  finalsMvp: hotSeatAwardWinnerSchema.optional(),
+  games: z.array(universeGameSummarySchema),
+  playerStats: z.array(universePlayerSeasonStatsSchema),
+  health: z.record(_idString, universeTeamHealthSchema),
+  regularPlayerStats: z.array(universePlayerSeasonStatsSchema).optional(),
+  priorRegularStats: z.array(universePlayerSeasonStatsSchema).optional(),
+  allStarTeams: z.array(universeHonorTeamSchema).max(4).optional(),
+  regularAwards: universeAwardsLockSchema.optional(),
+  finalsPlayerStats: z.array(universePlayerSeasonStatsSchema).optional(),
+  finalsMvp: universeAwardWinnerSchema.optional(),
 });
-export type HotSeatSeasonState = z.infer<typeof hotSeatSeasonStateSchema>;
+export type UniverseSeasonState = z.infer<typeof universeSeasonStateSchema>;
 
-export const hotSeatPlayoffStateSchema = z.object({
+export const universePlayoffStateSchema = z.object({
   totalRounds: z.number().int().min(1).max(4),
   series: z.array(leaguePlayoffSeriesSchema).max(15),
   championTeamId: franchiseIdSchema.nullable(),
   userFinish: leaguePlayoffFinishSchema.nullable(),
 });
-export type HotSeatPlayoffState = z.infer<typeof hotSeatPlayoffStateSchema>;
+export type UniversePlayoffState = z.infer<typeof universePlayoffStateSchema>;
 
-export const hotSeatLotteryResultSchema = z.object({
+export const universeLotteryResultSchema = z.object({
   reveal: z.array(lotteryRevealEntrySchema).min(1).max(14),
   conveyances: z.array(pickConveyanceSchema),
   resolvedPicks: z.array(resolvedLotteryPickSchema).min(1).max(14),
 });
-export type HotSeatLotteryResult = z.infer<typeof hotSeatLotteryResultSchema>;
+export type UniverseLotteryResult = z.infer<typeof universeLotteryResultSchema>;
 
-export const hotSeatDraftOrderSlotSchema = z.object({
+export const universeDraftOrderSlotSchema = z.object({
   pickNumber: z.number().int().min(1).max(60),
   round: z.union([z.literal(1), z.literal(2)]),
   pickId: _assetIdSchema,
   originalTeamId: franchiseIdSchema,
   teamId: franchiseIdSchema,
 });
-export type HotSeatDraftOrderSlot = z.infer<typeof hotSeatDraftOrderSlotSchema>;
+export type UniverseDraftOrderSlot = z.infer<typeof universeDraftOrderSlotSchema>;
 
-export const hotSeatDraftPickResultSchema = z.object({
+export const universeDraftPickResultSchema = z.object({
   pickId: _assetIdSchema,
   pickNumber: z.number().int().min(1).max(60),
   round: z.union([z.literal(1), z.literal(2)]),
@@ -101,10 +101,10 @@ export const hotSeatDraftPickResultSchema = z.object({
   trueOverall: z.number().int().min(40).max(99),
   historicalPlayerId: z.string().min(1).max(80).optional(),
 });
-export type HotSeatDraftPickResult = z.infer<typeof hotSeatDraftPickResultSchema>;
+export type UniverseDraftPickResult = z.infer<typeof universeDraftPickResultSchema>;
 
 /** One summer-league line for an invited prospect (deterministic showcase). */
-export const hotSeatSummerLeagueLineSchema = z.object({
+export const universeSummerLeagueLineSchema = z.object({
   prospectId: _assetIdSchema,
   displayName: _shortName,
   primaryPosition: positionSchema,
@@ -114,21 +114,21 @@ export const hotSeatSummerLeagueLineSchema = z.object({
   standout: z.boolean(),
   note: z.string().min(1).max(240),
 });
-export type HotSeatSummerLeagueLine = z.infer<typeof hotSeatSummerLeagueLineSchema>;
+export type UniverseSummerLeagueLine = z.infer<typeof universeSummerLeagueLineSchema>;
 
-export const hotSeatDraftStateSchema = z
+export const universeDraftStateSchema = z
   .object({
     draftYear: z.number().int().min(1900).max(2100),
     classSeed: seedSchema,
     scoutingLevel: scoutingLevelSchema,
-    lottery: hotSeatLotteryResultSchema,
-    order: z.array(hotSeatDraftOrderSlotSchema).min(2).max(60),
-    picks: z.array(hotSeatDraftPickResultSchema),
+    lottery: universeLotteryResultSchema,
+    order: z.array(universeDraftOrderSlotSchema).min(2).max(60),
+    picks: z.array(universeDraftPickResultSchema),
     completed: z.boolean(),
     lotteryRevealCount: z.number().int().min(0).max(14).optional(),
     workoutProspectIds: z.array(_assetIdSchema).max(3).optional(),
     summerLeagueInviteIds: z.array(_assetIdSchema).max(10).optional(),
-    summerLeagueLines: z.array(hotSeatSummerLeagueLineSchema).max(10).optional(),
+    summerLeagueLines: z.array(universeSummerLeagueLineSchema).max(10).optional(),
     udfaSignedProspectIds: z.array(_assetIdSchema).max(3).optional(),
     /**
      * UDFA pool frozen at draft completion. Persisting the pool keeps every
@@ -137,7 +137,7 @@ export const hotSeatDraftStateSchema = z
      * (signed UDFAs excluded from name collisions) and freeze it on the
      * next signing or summer-league invite.
      */
-    udfaProspects: z.array(hotSeatProspectSchema).max(15).optional(),
+    udfaProspects: z.array(universeProspectSchema).max(15).optional(),
   })
   .superRefine((draft, ctx) => {
     if (
@@ -163,4 +163,4 @@ export const hotSeatDraftStateSchema = z
     summerLeagueLines: draft.summerLeagueLines ?? [],
     udfaSignedProspectIds: draft.udfaSignedProspectIds ?? [],
   }));
-export type HotSeatDraftState = z.infer<typeof hotSeatDraftStateSchema>;
+export type UniverseDraftState = z.infer<typeof universeDraftStateSchema>;

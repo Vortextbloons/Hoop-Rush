@@ -1,9 +1,9 @@
 import type {
   FranchiseId,
-  HotSeatDraftBoardEntry,
-  HotSeatDraftBoardView,
-  HotSeatDraftPickResult,
-  HotSeatState,
+  UniverseDraftBoardEntry,
+  UniverseDraftBoardView,
+  UniverseDraftPickResult,
+  UniverseState,
   Position,
 } from '@hoop-rush/data-contracts';
 import { ownerAbbrOf } from './universe-presentation-teams.ts';
@@ -13,10 +13,10 @@ export type PositionFilter = 'ALL' | Position;
 type TeamIdentityLike = Parameters<typeof ownerAbbrOf>[1];
 
 export function filterDraftProspects(
-  entries: readonly HotSeatDraftBoardEntry[],
+  entries: readonly UniverseDraftBoardEntry[],
   search: string,
   position: PositionFilter,
-): HotSeatDraftBoardEntry[] {
+): UniverseDraftBoardEntry[] {
   const query = search.trim().toLowerCase();
   return entries.filter((entry) => {
     if (entry.drafted) return false;
@@ -27,10 +27,10 @@ export function filterDraftProspects(
 }
 
 export function selectDraftProspect(
-  entries: readonly HotSeatDraftBoardEntry[],
+  entries: readonly UniverseDraftBoardEntry[],
   selectedProspectId: string | null,
-  filteredProspects: readonly HotSeatDraftBoardEntry[],
-): HotSeatDraftBoardEntry | null {
+  filteredProspects: readonly UniverseDraftBoardEntry[],
+): UniverseDraftBoardEntry | null {
   if (selectedProspectId !== null) {
     const chosen = entries.find(
       (entry) => entry.scouted.prospectId === selectedProspectId && !entry.drafted,
@@ -41,7 +41,7 @@ export function selectDraftProspect(
 }
 
 export function draftSlotForPick(
-  draftBoard: Pick<HotSeatDraftBoardView, 'order'>,
+  draftBoard: Pick<UniverseDraftBoardView, 'order'>,
   pickNumber: number | null,
 ) {
   if (pickNumber === null) return null;
@@ -49,7 +49,7 @@ export function draftSlotForPick(
 }
 
 export function userPickCountOf(
-  draftBoard: Pick<HotSeatDraftBoardView, 'picks'>,
+  draftBoard: Pick<UniverseDraftBoardView, 'picks'>,
   userTeamId: string,
 ): number {
   return draftBoard.picks.filter((pick) => pick.teamId === userTeamId).length;
@@ -61,17 +61,17 @@ export function scoutingLabel(scoutingLevel: string, workedOut: boolean): string
   return 'Basic scouting';
 }
 
-export function portraitIdForEntry(entry: HotSeatDraftBoardEntry): string {
+export function portraitIdForEntry(entry: UniverseDraftBoardEntry): string {
   return entry.historicalPlayerId ?? entry.scouted.prospectId;
 }
 
-export function portraitIdForPick(pick: HotSeatDraftPickResult): string {
+export function portraitIdForPick(pick: UniverseDraftPickResult): string {
   return pick.historicalPlayerId ?? pick.prospectId;
 }
 
 export function portraitDescriptorForPick(
-  entries: readonly HotSeatDraftBoardEntry[],
-  pick: HotSeatDraftPickResult,
+  entries: readonly UniverseDraftBoardEntry[],
+  pick: UniverseDraftPickResult,
 ) {
   return entries.find((entry) => entry.scouted.prospectId === pick.prospectId)?.portrait;
 }
@@ -94,36 +94,36 @@ export function scoreLabel(score: number | null | undefined): string {
 }
 
 export function summerInviteCountOf(
-  draftBoard: Pick<HotSeatDraftBoardView, 'summerLeagueInviteIds'>,
+  draftBoard: Pick<UniverseDraftBoardView, 'summerLeagueInviteIds'>,
 ) {
   return draftBoard.summerLeagueInviteIds?.length ?? 0;
 }
 
 export function summerInvitesRemainingOf(
-  draftBoard: Pick<HotSeatDraftBoardView, 'summerLeagueInviteIds'>,
+  draftBoard: Pick<UniverseDraftBoardView, 'summerLeagueInviteIds'>,
 ): number {
   return Math.max(0, 10 - summerInviteCountOf(draftBoard));
 }
 
 export function udfaSignedCountOf(
-  draftBoard: Pick<HotSeatDraftBoardView, 'udfaSignedProspectIds'>,
+  draftBoard: Pick<UniverseDraftBoardView, 'udfaSignedProspectIds'>,
 ) {
   return draftBoard.udfaSignedProspectIds?.length ?? 0;
 }
 
 export function undraftedEntriesOf(
-  entries: readonly HotSeatDraftBoardEntry[],
-): HotSeatDraftBoardEntry[] {
+  entries: readonly UniverseDraftBoardEntry[],
+): UniverseDraftBoardEntry[] {
   return entries.filter((entry) => entry.undrafted);
 }
 
 export function summerLineByProspectIdOf(
-  draftBoard: Pick<HotSeatDraftBoardView, 'summerLeagueLines'>,
+  draftBoard: Pick<UniverseDraftBoardView, 'summerLeagueLines'>,
 ) {
   return new Map((draftBoard.summerLeagueLines ?? []).map((line) => [line.prospectId, line]));
 }
 
-export function userTwoWayCountOf(run: Pick<HotSeatState, 'players' | 'userTeamId'>): number {
+export function userTwoWayCountOf(run: Pick<UniverseState, 'players' | 'userTeamId'>): number {
   return run.players.filter(
     (player) => player.teamId === run.userTeamId && player.rosterSlot === 'two-way',
   ).length;

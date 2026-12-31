@@ -1,6 +1,6 @@
 import {
   tradeLeagueSnapshotSchema,
-  type HotSeatState,
+  type UniverseState,
   type TradeDraftAsset,
   type TradeGmAssignment,
   type TradeLeagueSnapshot,
@@ -23,15 +23,15 @@ export function playoffTeamsPerConferenceFor(
   return Math.min(8, Math.max(2, 2 ** Math.floor(Math.log2(smallest - 1))));
 }
 
-export function computeHotSeatStandings(
-  state: HotSeatState,
+export function computeUniverseStandings(
+  state: UniverseState,
   qualifiedPerConference = playoffTeamsPerConferenceFor(state.teams),
 ): { east: LeagueStandingRow[]; west: LeagueStandingRow[] } {
   return computeLeagueStandings(state.teams, state.season.games, { qualifiedPerConference });
 }
 
 function projectedTeamRecord(
-  state: HotSeatState,
+  state: UniverseState,
   teamId: string,
   standingsByTeam: ReadonlyMap<string, LeagueStandingRow>,
 ): { wins: number; losses: number } {
@@ -53,8 +53,8 @@ function projectedTeamRecord(
   return { wins: 41, losses: 41 };
 }
 
-export function toTradeLeagueSnapshot(state: HotSeatState): TradeLeagueSnapshot {
-  const standings = computeHotSeatStandings(state);
+export function toTradeLeagueSnapshot(state: UniverseState): TradeLeagueSnapshot {
+  const standings = computeUniverseStandings(state);
   const standingsByTeam = new Map<string, LeagueStandingRow>(
     [...standings.east, ...standings.west].map((row) => [row.teamId, row]),
   );
@@ -143,13 +143,13 @@ export function toTradeLeagueSnapshot(state: HotSeatState): TradeLeagueSnapshot 
   });
 }
 
-export function toTradeGmAssignments(state: HotSeatState): TradeGmAssignment[] {
+export function toTradeGmAssignments(state: UniverseState): TradeGmAssignment[] {
   return [...state.teams]
     .sort((left, right) => compareIds(left.teamId, right.teamId))
     .map((team) => ({ teamId: team.teamId, personality: team.gmPersonality }));
 }
 
-export function toTradeLeagueIndex(state: HotSeatState): TradeLeagueIndex {
+export function toTradeLeagueIndex(state: UniverseState): TradeLeagueIndex {
   return createTradeLeagueIndex(
     toTradeLeagueSnapshot(state),
     toTradeGmAssignments(state),

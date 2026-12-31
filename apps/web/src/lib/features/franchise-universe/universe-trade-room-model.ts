@@ -1,10 +1,10 @@
 import type {
   FranchiseId,
-  HotSeatCapSummary,
-  HotSeatIncomingTradeOffer,
-  HotSeatState,
-  HotSeatTradeBlock,
-  HotSeatTradeEvaluationView,
+  UniverseCapSummary,
+  UniverseIncomingTradeOffer,
+  UniverseState,
+  UniverseTradeBlock,
+  UniverseTradeEvaluationView,
   PlayerId,
   TradeOffer,
   TradeProposal,
@@ -12,7 +12,7 @@ import type {
 import {
   capTierFor,
   draftAssetTradeValue,
-  hotSeatAutomationSettingsOf,
+  universeAutomationSettingsOf,
   playerTradeValue,
   toTradeLeagueIndex,
 } from '@hoop-rush/engine';
@@ -29,7 +29,7 @@ import { ownerAbbrOf } from './universe-presentation-teams.ts';
 import { flavorMapOf } from './universe-flavor.js';
 import {
   incomingOfferExpiryLabel,
-  liveHotSeatIncomingOffers,
+  liveUniverseIncomingOffers,
   sortOffersByValue,
   sumTradeSalaries,
   teamRecordsMapOf,
@@ -44,10 +44,10 @@ import {
   type TradeCapLineDisplay,
 } from './universe-trade.js';
 
-export interface HotSeatTradeRoomModelInput {
-  readonly run: HotSeatState;
-  readonly capSummary: HotSeatCapSummary | null;
-  readonly tradeBlock: HotSeatTradeBlock | null;
+export interface UniverseTradeRoomModelInput {
+  readonly run: UniverseState;
+  readonly capSummary: UniverseCapSummary | null;
+  readonly tradeBlock: UniverseTradeBlock | null;
   readonly queryLoading: Readonly<Record<string, boolean>>;
   readonly queryErrors: Readonly<Record<string, string | null>>;
   readonly busy: boolean;
@@ -65,7 +65,7 @@ export interface HotSeatTradeRoomModelInput {
   readonly shopOffers: readonly TradeOffer[] | null;
   readonly shopOffersRevision: number;
   readonly shoppedLabel: string;
-  readonly evaluation: HotSeatTradeEvaluationView | null;
+  readonly evaluation: UniverseTradeEvaluationView | null;
   readonly evalKey: string;
   readonly evalBusy: boolean;
   readonly evalError: string | null;
@@ -76,9 +76,9 @@ interface TradeValueMaps {
   readonly assetValues: Map<string, number>;
 }
 
-const tradeValueCache = new WeakMap<HotSeatState, TradeValueMaps>();
+const tradeValueCache = new WeakMap<UniverseState, TradeValueMaps>();
 
-function tradeValuesFor(run: HotSeatState, tradeBlock: HotSeatTradeBlock | null): TradeValueMaps {
+function tradeValuesFor(run: UniverseState, tradeBlock: UniverseTradeBlock | null): TradeValueMaps {
   const cached = tradeValueCache.get(run);
   if (cached !== undefined) return cached;
   try {
@@ -113,7 +113,7 @@ function tradeValuesFor(run: HotSeatState, tradeBlock: HotSeatTradeBlock | null)
   }
 }
 
-export function buildHotSeatTradeRoomModel(input: HotSeatTradeRoomModelInput) {
+export function buildUniverseTradeRoomModel(input: UniverseTradeRoomModelInput) {
   const {
     run,
     capSummary,
@@ -174,9 +174,9 @@ export function buildHotSeatTradeRoomModel(input: HotSeatTradeRoomModelInput) {
     tradeDeadlineSlot: run.header.tradeDeadlineSlot,
   });
   const direction = tradeBlock?.direction ?? null;
-  const pendingOffers: readonly HotSeatIncomingTradeOffer[] = liveHotSeatIncomingOffers(run);
+  const pendingOffers: readonly UniverseIncomingTradeOffer[] = liveUniverseIncomingOffers(run);
   const incomingOfferCount = pendingOffers.length;
-  const offerPolicy = hotSeatAutomationSettingsOf(run).incomingOffers;
+  const offerPolicy = universeAutomationSettingsOf(run).incomingOffers;
   const staffDeclinedLog = [...(run.incomingTradeOffers ?? [])]
     .filter((offer) => offer.status === 'declined' && offer.resolvedBy === 'staff')
     .reverse()
@@ -606,4 +606,4 @@ export function buildHotSeatTradeRoomModel(input: HotSeatTradeRoomModelInput) {
   };
 }
 
-export type HotSeatTradeRoomModel = ReturnType<typeof buildHotSeatTradeRoomModel>;
+export type UniverseTradeRoomModel = ReturnType<typeof buildUniverseTradeRoomModel>;

@@ -1,11 +1,11 @@
-export interface HotSeatAwardsNightReplayRequest {
+export interface UniverseAwardsNightReplayRequest {
   readonly runId: string;
   readonly seasonKey: string;
   readonly nonce: number;
 }
 
 class AwardsNightReplayBus {
-  request = $state.raw<HotSeatAwardsNightReplayRequest | null>(null);
+  request = $state.raw<UniverseAwardsNightReplayRequest | null>(null);
   private counter = 0;
 
   trigger(runId: string, seasonKey: string): void {
@@ -24,8 +24,8 @@ class AwardsNightReplayBus {
   }
 }
 
-export const hotSeatAwardsNightReplay = new AwardsNightReplayBus();
+export const universeAwardsNightReplay = new AwardsNightReplayBus();
 
-export function requestHotSeatAwardsNightReplay(runId: string, seasonKey: string): void {
-  hotSeatAwardsNightReplay.trigger(runId, seasonKey);
+export function requestUniverseAwardsNightReplay(runId: string, seasonKey: string): void {
+  universeAwardsNightReplay.trigger(runId, seasonKey);
 }

@@ -1,13 +1,13 @@
 import type {
-  HotSeatPlayer,
+  UniversePlayer,
   HotSeatSeatStatus,
-  HotSeatState,
-  HotSeatTeam,
+  UniverseState,
+  FranchiseUniverseTeam,
 } from '@hoop-rush/data-contracts';
 import { getHotSeatScenarioRule, userRosterOf } from '@hoop-rush/engine';
 import { scenarioMetaForId } from './universe-presentation-theme.ts';
 
-export function userRecordOf(state: HotSeatState): {
+export function userRecordOf(state: UniverseState): {
   readonly wins: number;
   readonly losses: number;
 } {
@@ -26,7 +26,7 @@ export function userRecordOf(state: HotSeatState): {
   return { wins, losses };
 }
 
-export function userTeamOf(state: HotSeatState): HotSeatTeam {
+export function userTeamOf(state: UniverseState): FranchiseUniverseTeam {
   const found = state.teams.find((team) => team.teamId === state.userTeamId);
   if (found !== undefined) return found;
   // Defensive only (real runs always carry their user team): stay neutral
@@ -40,21 +40,21 @@ export function userTeamOf(state: HotSeatState): HotSeatTeam {
   };
 }
 
-export function seasonIndexOf(state: HotSeatState): number {
+export function seasonIndexOf(state: UniverseState): number {
   return state.seasonYear - state.header.startedSeasonYear + 1;
 }
 
-export function titlesWonByUser(state: HotSeatState): number {
+export function titlesWonByUser(state: UniverseState): number {
   return state.history.filter((archive) => archive.championTeamId === state.userTeamId).length;
 }
 
-export function finalsMadeByUser(state: HotSeatState): number {
+export function finalsMadeByUser(state: UniverseState): number {
   return state.history.filter(
     (archive) => archive.userPlayoffFinish === 'finals' || archive.userPlayoffFinish === 'champion',
   ).length;
 }
 
-export function seriesWinsByUser(state: HotSeatState): number {
+export function seriesWinsByUser(state: UniverseState): number {
   let total = 0;
   for (const archive of state.history) {
     for (const s of archive.playoffs?.series ?? []) {
@@ -73,7 +73,7 @@ export function seriesWinsByUser(state: HotSeatState): number {
   return total;
 }
 
-export function mandateProgressOf(state: HotSeatState): {
+export function mandateProgressOf(state: UniverseState): {
   readonly label: string;
   readonly current: number;
   readonly target: number;
@@ -112,13 +112,13 @@ export function mandateProgressOf(state: HotSeatState): {
   };
 }
 
-export function scenarioCoreCards(state: HotSeatState): {
+export function scenarioCoreCards(state: UniverseState): {
   readonly label: string;
   readonly mandatory: boolean;
   readonly cards: readonly {
     readonly name: string;
     readonly onTeam: boolean;
-    readonly player: HotSeatPlayer | null;
+    readonly player: UniversePlayer | null;
   }[];
 } {
   const roster = userRosterOf(state);
@@ -240,7 +240,7 @@ export function isDarkLogoTeam(teamId: string): boolean {
   return teamId === 'spurs' || teamId === 'nets';
 }
 
-export function formatPlayerStatsShort(state: HotSeatState, playerId: string): string {
+export function formatPlayerStatsShort(state: UniverseState, playerId: string): string {
   const line = state.season.playerStats.find((entry) => entry.playerId === playerId);
   if (line === undefined || line.gamesPlayed === 0) return '0 GP';
   const g = line.gamesPlayed;
@@ -255,7 +255,7 @@ export function prospectInitials(name: string): string {
 }
 
 export function assetShortLabel(
-  asset: HotSeatState['draftAssets'][number],
+  asset: UniverseState['draftAssets'][number],
   teamAbbr: (id: string) => string,
 ): string {
   const round = asset.round === 1 ? '1st' : '2nd';

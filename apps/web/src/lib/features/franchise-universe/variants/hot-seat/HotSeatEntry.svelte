@@ -1,6 +1,6 @@
 <script lang="ts">
-  import type { HotSeatScenarioRecord } from '@hoop-rush/application/hot-seat';
-  import type { HotSeatScenarioId, HotSeatState } from '@hoop-rush/data-contracts';
+  import type { HotSeatScenarioRecord } from '@hoop-rush/application/franchise-universe';
+  import type { HotSeatScenarioId, UniverseState } from '@hoop-rush/data-contracts';
   import {
     ArrowRight,
     CheckCircle2,
@@ -18,7 +18,7 @@
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
-  import type { HotSeatNotice } from '../../universe-controller-storage.js';
+  import type { UniverseNotice } from '../../universe-controller-storage.js';
   import {
     HOT_SEAT_SCENARIO_UI_LIST,
     isDarkLogoTeam,
@@ -49,7 +49,7 @@
     onDismissError = undefined,
     onDismissNotice = undefined,
   }: {
-    activeRun: HotSeatState | null;
+    activeRun: UniverseState | null;
     selectedId: HotSeatScenarioId;
     records: readonly HotSeatScenarioRecord[];
     busy: boolean;
@@ -60,12 +60,12 @@
     /** Hide the standalone page header when hosted inside the Franchise Universe setup stage. */
     embedded?: boolean;
     error?: string | null;
-    notice?: HotSeatNotice | null;
+    notice?: UniverseNotice | null;
     onDismissError?: () => void;
     onDismissNotice?: () => void;
   } = $props();
 
-  const heroArtUrl = staticAsset('images/modes/hot-seat.png');
+  const heroArtUrl = staticAsset('images/modes/franchise-universe.png');
   // Retired scenarios (legacy phi-2013 saves) are not on the shelf: show the
   // first startable scenario's hero; the saved-run banner above still
   // describes and resumes the actual run.

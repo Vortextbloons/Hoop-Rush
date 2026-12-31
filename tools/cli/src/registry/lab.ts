@@ -215,7 +215,7 @@ export const labCommands: CommandSpec[] = [
                                               are never shopped by the hands-off auto GM)
                          --scenario-catalog <path>
                                               Historical catalog JSON (default
-                                              apps/web/static/data/hot-seat/catalog.json)
+                                              apps/web/static/data/franchise-universe/catalog.json)
                          --verbose            Print living-AI plans and extra diagnostics
                          Hands-off audit sweep (5 seeds per scenario, deterministic):
                            for s in 1 2 3 4 5; do
@@ -224,8 +224,8 @@ export const labCommands: CommandSpec[] = [
                          (repeat with bkn-2013, sas-2023, det-2023; a fired outcome is a
                          legitimate terminal result, not a lab failure)`,
     run: async (args) => {
-      const { labHotSeat } = await import('../commands/lab-franchise-universe.ts');
-      return labHotSeat({
+      const { labUniverse } = await import('../commands/lab-franchise-universe.ts');
+      return labUniverse({
         seed: s(args, 'seed'),
         years: s(args, 'years'),
         teams: s(args, 'teams'),

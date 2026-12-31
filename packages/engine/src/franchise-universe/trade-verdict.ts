@@ -1,32 +1,32 @@
-import { HOT_SEAT_TWO_WAY_MAX } from '@hoop-rush/data-contracts';
+import { UNIVERSE_TWO_WAY_MAX } from '@hoop-rush/data-contracts';
 import type {
-  HotSeatCommandRejection,
-  HotSeatState,
+  UniverseCommandRejection,
+  UniverseState,
   TradeProposal,
 } from '@hoop-rush/data-contracts';
 import { tradeIncomingRefs, validateTrade } from '../trade/legality.ts';
 import { toTradeLeagueIndex } from './projections.ts';
-import { hotSeatHardCapViolationMessage, hotSeatTeamPayrollDollars } from './hard-cap.ts';
+import { universeHardCapViolationMessage, universeTeamPayrollDollars } from './hard-cap.ts';
 import { rosterSlotOf } from './roster.ts';
-import { hotSeatTradeRosterBoundsForPhase } from './trade-tools.ts';
+import { universeTradeRosterBoundsForPhase } from './trade-tools.ts';
 import { _standardSlotCounts, _twoWayCounts } from './trade-support.ts';
 import { _teamTradeAcceptanceWithIndex } from './trade-acceptance.ts';
-import type { HotSeatTeamTradeAcceptance } from './trade-acceptance.ts';
+import type { UniverseTeamTradeAcceptance } from './trade-acceptance.ts';
 
-export interface HotSeatTradeViolation {
+export interface UniverseTradeViolation {
   readonly code: string;
   readonly teamId: string | null;
   readonly message: string;
 }
 
-export interface HotSeatRosterCountAfterTrade {
+export interface UniverseRosterCountAfterTrade {
   readonly teamId: string;
   readonly count: number;
 }
 
 /**
  * Pure Hot Seat trade verdict shared by preview, shop offers, counters,
- * and execution. `rejection` is the first gate `executeHotSeatTrade`
+ * and execution. `rejection` is the first gate `executeUniverseTrade`
  * would reject on (in execution precedence order) and `executable` is
  * true exactly when execution would accept; `reasons` and `violations`
  * list every applicable gate failure for display. `legal` folds the
@@ -39,22 +39,22 @@ export interface HotSeatRosterCountAfterTrade {
  * that alone: only the user *fleecing* the partner (raw return above
  * the gain-ratio limit) blocks.
  */
-export interface HotSeatTradeVerdict {
+export interface UniverseTradeVerdict {
   readonly executable: boolean;
   readonly legal: boolean;
   readonly genericLegal: boolean;
   readonly partnerAccepted: boolean;
   readonly partnerTeamId: string | null;
-  readonly violations: readonly HotSeatTradeViolation[];
+  readonly violations: readonly UniverseTradeViolation[];
   readonly reasons: readonly string[];
-  readonly rejection: HotSeatCommandRejection | null;
-  readonly userAcceptance: HotSeatTeamTradeAcceptance | null;
-  readonly partnerAcceptance: HotSeatTeamTradeAcceptance | null;
-  readonly partnerAcceptances: readonly HotSeatTeamTradeAcceptance[];
-  readonly rosterCountsAfter: readonly HotSeatRosterCountAfterTrade[];
+  readonly rejection: UniverseCommandRejection | null;
+  readonly userAcceptance: UniverseTeamTradeAcceptance | null;
+  readonly partnerAcceptance: UniverseTeamTradeAcceptance | null;
+  readonly partnerAcceptances: readonly UniverseTeamTradeAcceptance[];
+  readonly rosterCountsAfter: readonly UniverseRosterCountAfterTrade[];
 }
 
-export function _hotSeatTradePhaseRejection(state: HotSeatState): HotSeatCommandRejection | null {
+export function _universeTradePhaseRejection(state: UniverseState): UniverseCommandRejection | null {
   if (state.phase === 'regular-season') {
     if (state.season.completedRegularSlots >= state.header.tradeDeadlineSlot) {
       return {
@@ -74,10 +74,10 @@ export function _hotSeatTradePhaseRejection(state: HotSeatState): HotSeatCommand
 }
 
 function rosterCountsAfterTrade(
-  state: HotSeatState,
+  state: UniverseState,
   proposal: TradeProposal,
   index: ReturnType<typeof toTradeLeagueIndex>,
-): HotSeatRosterCountAfterTrade[] {
+): UniverseRosterCountAfterTrade[] {
   void index;
   const counts = _standardSlotCounts(state);
   const slotByPlayer = new Map(
@@ -99,7 +99,7 @@ function rosterCountsAfterTrade(
   return [...counts.entries()].map(([teamId, count]) => ({ teamId, count }));
 }
 
-function twoWayCountsAfterTrade(state: HotSeatState, proposal: TradeProposal): Map<string, number> {
+function twoWayCountsAfterTrade(state: UniverseState, proposal: TradeProposal): Map<string, number> {
   const counts = _twoWayCounts(state);
   const slotByPlayer = new Map(
     state.players.map((player) => [player.playerId as string, rosterSlotOf(player)]),
@@ -121,10 +121,10 @@ function twoWayCountsAfterTrade(state: HotSeatState, proposal: TradeProposal): M
 }
 
 export function _hardCapViolationsForProposal(
-  state: HotSeatState,
+  state: UniverseState,
   proposal: TradeProposal,
-): HotSeatTradeViolation[] {
-  const violations: HotSeatTradeViolation[] = [];
+): UniverseTradeViolation[] {
+  const violations: UniverseTradeViolation[] = [];
   const salaryOf = (playerId: string): number =>
     state.players.find((player) => player.playerId === playerId)?.contract.salaryDollars ?? 0;
   for (let sideIndex = 0; sideIndex < proposal.sides.length; sideIndex += 1) {
@@ -134,8 +134,8 @@ export function _hardCapViolationsForProposal(
     const outgoingSalary = side.playerIds.reduce((sum, id) => sum + salaryOf(id), 0);
     const incomingSalary = incoming.playerIds.reduce((sum, id) => sum + salaryOf(id), 0);
     const projectedPayrollDollars =
-      hotSeatTeamPayrollDollars(state, side.teamId) - outgoingSalary + incomingSalary;
-    const message = hotSeatHardCapViolationMessage(state, side.teamId, projectedPayrollDollars);
+      universeTeamPayrollDollars(state, side.teamId) - outgoingSalary + incomingSalary;
+    const message = universeHardCapViolationMessage(state, side.teamId, projectedPayrollDollars);
     if (message !== null) {
       violations.push({ code: 'hard-cap-exceeded', teamId: side.teamId, message });
     }
@@ -143,13 +143,13 @@ export function _hardCapViolationsForProposal(
   return violations;
 }
 
-export function _hotSeatTradeVerdictWithIndex(
-  state: HotSeatState,
+export function _universeTradeVerdictWithIndex(
+  state: UniverseState,
   proposal: TradeProposal,
   index: ReturnType<typeof toTradeLeagueIndex>,
-): HotSeatTradeVerdict {
+): UniverseTradeVerdict {
   const legality = validateTrade(index.snapshot, proposal);
-  const phaseRejection = _hotSeatTradePhaseRejection(state);
+  const phaseRejection = _universeTradePhaseRejection(state);
   const userSide = proposal.sides.find((side) => side.teamId === state.userTeamId);
   const partnerSides = proposal.sides.filter((side) => side.teamId !== state.userTeamId);
   const partnerSide = partnerSides[0];
@@ -163,7 +163,7 @@ export function _hotSeatTradeVerdictWithIndex(
       side.playerIds.every((playerId) => index.playerById.has(playerId)) &&
       side.assetIds.every((assetId) => index.assetById.has(assetId)),
   );
-  const partnerAcceptances: HotSeatTeamTradeAcceptance[] = refsExist
+  const partnerAcceptances: UniverseTeamTradeAcceptance[] = refsExist
     ? partnerSides.flatMap((side) => {
         const acceptance = _teamTradeAcceptanceWithIndex(index, proposal, side.teamId);
         return acceptance === null ? [] : [acceptance];
@@ -175,21 +175,21 @@ export function _hotSeatTradeVerdictWithIndex(
       ? _teamTradeAcceptanceWithIndex(index, proposal, state.userTeamId)
       : null;
   const rosterCountsAfter = rosterCountsAfterTrade(state, proposal, index);
-  const rosterBounds = hotSeatTradeRosterBoundsForPhase(state.phase);
+  const rosterBounds = universeTradeRosterBoundsForPhase(state.phase);
   const baselineStandard = _standardSlotCounts(state);
   const effectiveMinFor = (teamId: string): number =>
     Math.min(rosterBounds.min, baselineStandard.get(teamId) ?? rosterBounds.min);
   const rosterViolations = rosterCountsAfter.filter(
     (entry) => entry.count < effectiveMinFor(entry.teamId) || entry.count > rosterBounds.max,
   );
-  const rosterMessage = (entry: HotSeatRosterCountAfterTrade): string =>
+  const rosterMessage = (entry: UniverseRosterCountAfterTrade): string =>
     `Trade would leave ${entry.teamId} with ${String(entry.count)} standard-slot players (needs ${String(effectiveMinFor(entry.teamId))}-${String(rosterBounds.max)}).`;
   const twoWayViolations = [...twoWayCountsAfterTrade(state, proposal).entries()]
-    .filter(([, count]) => count > HOT_SEAT_TWO_WAY_MAX)
+    .filter(([, count]) => count > UNIVERSE_TWO_WAY_MAX)
     .map(([teamId, count]) => ({
       teamId,
       count,
-      message: `Trade would leave ${teamId} with ${String(count)} two-way players (max ${String(HOT_SEAT_TWO_WAY_MAX)}).`,
+      message: `Trade would leave ${teamId} with ${String(count)} two-way players (max ${String(UNIVERSE_TWO_WAY_MAX)}).`,
     }));
 
   const fleecedAcceptance = partnerAcceptances.find((entry) => entry.fleeced) ?? null;
@@ -218,7 +218,7 @@ export function _hotSeatTradeVerdictWithIndex(
       ? 'Trade needs your team and at least one partner team.'
       : null;
 
-  let rejection: HotSeatCommandRejection | null = phaseRejection;
+  let rejection: UniverseCommandRejection | null = phaseRejection;
   if (rejection === null && sidesMessage !== null) {
     rejection = { code: 'trade-invalid', message: sidesMessage };
   }
@@ -284,7 +284,7 @@ export function _hotSeatTradeVerdictWithIndex(
   for (const entry of rosterViolations) addReason(rosterMessage(entry));
   for (const entry of twoWayViolations) addReason(entry.message);
 
-  const violations: HotSeatTradeViolation[] = legality.violations.map((violation) => ({
+  const violations: UniverseTradeViolation[] = legality.violations.map((violation) => ({
     code: violation.code,
     teamId: violation.teamId,
     message: violation.message.slice(0, 320),
@@ -366,9 +366,9 @@ export function _hotSeatTradeVerdictWithIndex(
   };
 }
 
-export function hotSeatTradeVerdict(
-  state: HotSeatState,
+export function universeTradeVerdict(
+  state: UniverseState,
   proposal: TradeProposal,
-): HotSeatTradeVerdict {
-  return _hotSeatTradeVerdictWithIndex(state, proposal, toTradeLeagueIndex(state));
+): UniverseTradeVerdict {
+  return _universeTradeVerdictWithIndex(state, proposal, toTradeLeagueIndex(state));
 }

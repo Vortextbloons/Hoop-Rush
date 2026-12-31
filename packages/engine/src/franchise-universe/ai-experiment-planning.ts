@@ -1,16 +1,16 @@
 import type {
-  HotSeatPlayer,
-  HotSeatState,
-  HotSeatTrainingFocus,
+  UniversePlayer,
+  UniverseState,
+  UniverseTrainingFocus,
   TradeGmPersonality,
 } from '@hoop-rush/data-contracts';
 import { minutesBaselineOf } from '../league/rotation.ts';
 import { createRng } from '../sim/rng.ts';
 import { compareIds } from './util.ts';
-import { HOT_SEAT_TEAM_TIMELINES, type HotSeatTeamTimeline } from './ai-experiment-model.ts';
+import { UNIVERSE_TEAM_TIMELINES, type UniverseTeamTimeline } from './ai-experiment-model.ts';
 import { mean, teamRoster } from './ai-experiment-roles.ts';
 
-function rotationCoreOf(roster: readonly HotSeatPlayer[]): HotSeatPlayer[] {
+function rotationCoreOf(roster: readonly UniversePlayer[]): UniversePlayer[] {
   return [...roster]
     .sort(
       (left, right) =>
@@ -21,7 +21,7 @@ function rotationCoreOf(roster: readonly HotSeatPlayer[]): HotSeatPlayer[] {
     .slice(0, 8);
 }
 
-function focusMetricsForPlayer(player: HotSeatPlayer): Record<HotSeatTrainingFocus, number> & {
+function focusMetricsForPlayer(player: UniversePlayer): Record<UniverseTrainingFocus, number> & {
   turnoverRate: number;
   postUpRate: number;
   isolationRate: number;
@@ -43,8 +43,8 @@ function focusMetricsForPlayer(player: HotSeatPlayer): Record<HotSeatTrainingFoc
 }
 
 export interface FocusLeagueProfile {
-  readonly mean: Record<HotSeatTrainingFocus, number>;
-  readonly sd: Record<HotSeatTrainingFocus, number>;
+  readonly mean: Record<UniverseTrainingFocus, number>;
+  readonly sd: Record<UniverseTrainingFocus, number>;
   readonly tendencyMean: {
     readonly turnoverRate: number;
     readonly postUpRate: number;
@@ -53,14 +53,14 @@ export interface FocusLeagueProfile {
   };
 }
 
-export function buildFocusLeagueProfile(initialState: HotSeatState): FocusLeagueProfile {
+export function buildFocusLeagueProfile(initialState: UniverseState): FocusLeagueProfile {
   const samples: Array<ReturnType<typeof focusMetricsForPlayer>> = [];
   for (const team of initialState.teams) {
     for (const player of rotationCoreOf(teamRoster(initialState, team.teamId))) {
       samples.push(focusMetricsForPlayer(player));
     }
   }
-  const keys: readonly HotSeatTrainingFocus[] = [
+  const keys: readonly UniverseTrainingFocus[] = [
     'shooting',
     'defense',
     'playmaking',
@@ -68,8 +68,8 @@ export function buildFocusLeagueProfile(initialState: HotSeatState): FocusLeague
     'athleticism',
     'iq',
   ];
-  const mean = {} as Record<HotSeatTrainingFocus, number>;
-  const sd = {} as Record<HotSeatTrainingFocus, number>;
+  const mean = {} as Record<UniverseTrainingFocus, number>;
+  const sd = {} as Record<UniverseTrainingFocus, number>;
   for (const key of keys) {
     const values = samples.map((sample) => sample[key]);
     const average = meanOf(values);
@@ -95,19 +95,19 @@ function meanOf(values: readonly number[]): number {
 }
 
 export function chooseTrainingFocusForTeam(input: {
-  readonly roster: readonly HotSeatPlayer[];
-  readonly timeline: HotSeatTeamTimeline;
+  readonly roster: readonly UniversePlayer[];
+  readonly timeline: UniverseTeamTimeline;
   readonly gmPersonality: TradeGmPersonality;
   readonly runSeed: string;
   readonly seasonYear: number;
   readonly teamId: string;
   readonly week: number;
   readonly profile: FocusLeagueProfile;
-  readonly focusShares: Readonly<Record<HotSeatTrainingFocus, number>>;
-}): HotSeatTrainingFocus {
+  readonly focusShares: Readonly<Record<UniverseTrainingFocus, number>>;
+}): UniverseTrainingFocus {
   const rotation = rotationCoreOf(input.roster);
   if (rotation.length === 0) return 'defense';
-  const keys: readonly HotSeatTrainingFocus[] = [
+  const keys: readonly UniverseTrainingFocus[] = [
     'shooting',
     'defense',
     'playmaking',
@@ -116,7 +116,7 @@ export function chooseTrainingFocusForTeam(input: {
     'iq',
   ];
   const metrics = rotation.map((player) => focusMetricsForPlayer(player));
-  const avg = {} as Record<HotSeatTrainingFocus, number> & {
+  const avg = {} as Record<UniverseTrainingFocus, number> & {
     turnoverRate: number;
     postUpRate: number;
     isolationRate: number;
@@ -127,7 +127,7 @@ export function chooseTrainingFocusForTeam(input: {
   avg.postUpRate = meanOf(metrics.map((metric) => metric.postUpRate));
   avg.isolationRate = meanOf(metrics.map((metric) => metric.isolationRate));
   avg.transitionRate = meanOf(metrics.map((metric) => metric.transitionRate));
-  const scores = {} as Record<HotSeatTrainingFocus, number>;
+  const scores = {} as Record<UniverseTrainingFocus, number>;
   for (const key of keys) {
     const deficiency = (input.profile.mean[key] - avg[key]) / input.profile.sd[key];
     scores[key] = deficiency;
@@ -189,7 +189,7 @@ export function chooseTrainingFocusForTeam(input: {
     const overuse = Math.max(0, (input.focusShares[key] ?? 0) - fairShare);
     scores[key] -= overuse * 1.6;
   }
-  let best: HotSeatTrainingFocus = keys[0] ?? 'defense';
+  let best: UniverseTrainingFocus = keys[0] ?? 'defense';
   let bestScore = -Infinity;
   for (const key of keys) {
     if (scores[key] > bestScore + 1e-9) {
@@ -200,7 +200,7 @@ export function chooseTrainingFocusForTeam(input: {
   return best;
 }
 
-export function talentScoreOf(roster: readonly HotSeatPlayer[]): number {
+export function talentScoreOf(roster: readonly UniversePlayer[]): number {
   const overalls = roster
     .map((player) => player.summaryRatings.overallRating)
     .sort((left, right) => right - left);
@@ -251,7 +251,7 @@ export function timelineCountsFor(teamCount: number): {
 export function tierForRank(
   rank: number,
   counts: ReturnType<typeof timelineCountsFor>,
-): HotSeatTeamTimeline {
+): UniverseTeamTimeline {
   if (rank <= counts.contender) return 'all-in-contender';
   if (rank <= counts.contender + counts.hopeful) return 'playoff-hopeful';
   if (rank <= counts.contender + counts.hopeful + counts.stuck) return 'stuck-in-the-middle';
@@ -262,7 +262,7 @@ export function tierForRank(
 }
 
 export function rankRangeForTier(
-  timeline: HotSeatTeamTimeline,
+  timeline: UniverseTeamTimeline,
   counts: ReturnType<typeof timelineCountsFor>,
 ): { min: number; max: number } {
   const contenderMin = 1;
@@ -287,8 +287,8 @@ export function rankRangeForTier(
   }
 }
 
-export function timelineIndex(timeline: HotSeatTeamTimeline): number {
-  return HOT_SEAT_TEAM_TIMELINES.indexOf(timeline);
+export function timelineIndex(timeline: UniverseTeamTimeline): number {
+  return UNIVERSE_TEAM_TIMELINES.indexOf(timeline);
 }
 
 export function tradeWindowForSlot(
@@ -308,7 +308,7 @@ export function tradeCheckpointSlots(deadline: number): readonly number[] {
 }
 
 export function teamRecordFromGames(
-  state: HotSeatState,
+  state: UniverseState,
   teamId: string,
 ): { wins: number; losses: number } {
   let wins = 0;
@@ -327,7 +327,7 @@ export function teamRecordFromGames(
 }
 
 export function recentFormByTeam(
-  state: HotSeatState,
+  state: UniverseState,
 ): Map<string, { wins: number; games: number }> {
   const byTeam = new Map<string, Array<{ slot: number; dayOffset: number; won: boolean }>>();
   for (const game of state.season.games) {

@@ -1,5 +1,5 @@
-import type { FranchiseId, HotSeatPlayer, HotSeatState } from '@hoop-rush/data-contracts';
-import { hotSeatRegularStatsRows } from '@hoop-rush/engine';
+import type { FranchiseId, UniversePlayer, UniverseState } from '@hoop-rush/data-contracts';
+import { universeRegularStatsRows } from '@hoop-rush/engine';
 import { formatHeightLabel } from '#lib/components/basketball/player-hero.ts';
 import {
   buildPlayerProfileReferences,
@@ -45,7 +45,7 @@ export interface PlayerIdentityFlavor {
   readonly injuryHistoryNote: string;
 }
 
-export interface HotSeatPlayerFlavor {
+export interface UniversePlayerFlavor {
   readonly archetype: string;
   readonly archetypeIsIdentity: boolean;
   readonly summary: string;
@@ -92,7 +92,7 @@ function capitalize(value: string): string {
 
 
 export function leagueSamplesOf(
-  state: Pick<HotSeatState, 'players' | 'freeAgentPlayers'>,
+  state: Pick<UniverseState, 'players' | 'freeAgentPlayers'>,
 ): ProfileSample[] {
   return [...state.players, ...(state.freeAgentPlayers ?? [])].map((player) => ({
     positions: player.positions.playable,
@@ -105,14 +105,14 @@ export function leagueSamplesOf(
 
 /** Slot-group percentile references over the live league (same builder the source catalogs use). */
 export function leagueReferencesOf(
-  state: Pick<HotSeatState, 'players' | 'freeAgentPlayers'>,
+  state: Pick<UniverseState, 'players' | 'freeAgentPlayers'>,
 ): PlayerProfileReferences {
   return buildPlayerProfileReferences(leagueSamplesOf(state));
 }
 
-const referencesCache = new WeakMap<HotSeatState, PlayerProfileReferences>();
+const referencesCache = new WeakMap<UniverseState, PlayerProfileReferences>();
 
-function referencesForState(state: HotSeatState): PlayerProfileReferences {
+function referencesForState(state: UniverseState): PlayerProfileReferences {
   const cached = referencesCache.get(state);
   if (cached !== undefined) return cached;
   const references = leagueReferencesOf(state);
@@ -136,12 +136,12 @@ interface FlavorContext {
 }
 
 function buildFlavorContext(
-  state: HotSeatState,
+  state: UniverseState,
   references: PlayerProfileReferences,
   projectionByPlayerId: FlavorContext['projectionByPlayerId'],
 ): FlavorContext {
   const payrollByTeamId = new Map<string, number>();
-  const playersByTeam = new Map<string, HotSeatPlayer[]>();
+  const playersByTeam = new Map<string, UniversePlayer[]>();
   for (const player of state.players) {
     payrollByTeamId.set(
       player.teamId,
@@ -187,7 +187,7 @@ function buildFlavorContext(
   };
 }
 
-function roleTellOf(player: HotSeatPlayer, context: FlavorContext): string | null {
+function roleTellOf(player: UniversePlayer, context: FlavorContext): string | null {
   if (player.teamId !== context.userTeamId) return null;
   const projection = context.projectionByPlayerId.get(player.playerId);
   if (projection === undefined) return null;
@@ -199,7 +199,7 @@ function roleTellOf(player: HotSeatPlayer, context: FlavorContext): string | nul
   return 'Out of rotation';
 }
 
-function optionTellOf(player: HotSeatPlayer, context: FlavorContext): string | null {
+function optionTellOf(player: UniversePlayer, context: FlavorContext): string | null {
   const rank = context.usageRankByPlayerId.get(player.playerId);
   if (rank === undefined) return null;
   const usage = player.tendencies.usageRate;
@@ -208,7 +208,7 @@ function optionTellOf(player: HotSeatPlayer, context: FlavorContext): string | n
   return null;
 }
 
-function contractTellsOf(player: HotSeatPlayer, context: FlavorContext): string[] {
+function contractTellsOf(player: UniversePlayer, context: FlavorContext): string[] {
   const contract = player.contract;
   const tells: string[] = [];
   if (contract.rookieScale && contract.rookieScalePick !== undefined) {
@@ -239,13 +239,13 @@ function contractTellsOf(player: HotSeatPlayer, context: FlavorContext): string[
   return tells.slice(0, 3);
 }
 
-function moodTellOf(player: HotSeatPlayer, context: FlavorContext): string | null {
+function moodTellOf(player: UniversePlayer, context: FlavorContext): string | null {
   if (player.teamId !== context.userTeamId) return null;
   if (player.starPatience >= 65) return null;
   return player.starPatience >= 45 ? 'Restless' : 'Losing patience';
 }
 
-function developmentTellsOf(player: HotSeatPlayer): {
+function developmentTellsOf(player: UniversePlayer): {
   readonly tell: string | null;
   readonly short: string | null;
 } {
@@ -274,7 +274,7 @@ function developmentTellsOf(player: HotSeatPlayer): {
   };
 }
 
-function physicalTellOf(player: HotSeatPlayer): string | null {
+function physicalTellOf(player: UniversePlayer): string | null {
   const identity = player.identity;
   if (identity !== undefined && identity.wingspanInches !== null && player.heightInches !== null) {
     if (identity.wingspanInches - player.heightInches >= 3) {
@@ -295,7 +295,7 @@ function physicalTellOf(player: HotSeatPlayer): string | null {
   return null;
 }
 
-function rosterSlotTellOf(player: HotSeatPlayer, context: FlavorContext): string | null {
+function rosterSlotTellOf(player: UniversePlayer, context: FlavorContext): string | null {
   if (player.rosterSlot === 'two-way') return 'Two-Way';
   if (player.rosterSlot === 'ten-day') {
     if (player.tenDayExpiresAtSlot !== null && player.tenDayExpiresAtSlot !== undefined) {
@@ -307,7 +307,7 @@ function rosterSlotTellOf(player: HotSeatPlayer, context: FlavorContext): string
   return null;
 }
 
-export function playerFlavorOf(player: HotSeatPlayer, context: FlavorContext): HotSeatPlayerFlavor {
+export function playerFlavorOf(player: UniversePlayer, context: FlavorContext): UniversePlayerFlavor {
   const slot = defaultSlotForPositions(player.positions.playable, player.heightInches);
   const reference: PlayerProfileReference | null = context.references.forSlot(slot);
   const traitContext: TraitContext = {
@@ -377,8 +377,8 @@ export function playerFlavorOf(player: HotSeatPlayer, context: FlavorContext): H
 
 const EMPTY_PROJECTION: FlavorContext['projectionByPlayerId'] = new Map();
 const flavorMapCache = new WeakMap<
-  HotSeatState,
-  Map<FlavorContext['projectionByPlayerId'], Map<string, HotSeatPlayerFlavor>>
+  UniverseState,
+  Map<FlavorContext['projectionByPlayerId'], Map<string, UniversePlayerFlavor>>
 >();
 
 /**
@@ -386,10 +386,10 @@ const flavorMapCache = new WeakMap<
  * save state (`$derived`) and share the map across rows, profile, and trade.
  */
 export function flavorMapOf(
-  state: HotSeatState,
+  state: UniverseState,
   projectionByPlayerId?: FlavorContext['projectionByPlayerId'],
   references?: PlayerProfileReferences,
-): Map<string, HotSeatPlayerFlavor> {
+): Map<string, UniversePlayerFlavor> {
   const projection = projectionByPlayerId ?? EMPTY_PROJECTION;
   const cacheable = references === undefined;
   if (cacheable) {
@@ -397,7 +397,7 @@ export function flavorMapOf(
     if (cached !== undefined) return cached;
   }
   const context = buildFlavorContext(state, references ?? referencesForState(state), projection);
-  const map = new Map<string, HotSeatPlayerFlavor>();
+  const map = new Map<string, UniversePlayerFlavor>();
   for (const player of state.players) map.set(player.playerId, playerFlavorOf(player, context));
   if (cacheable) {
     let byProjection = flavorMapCache.get(state);
@@ -412,10 +412,10 @@ export function flavorMapOf(
 
 /** Single-player flavor for detail surfaces that already hold one player's projection. */
 export function playerFlavorForState(
-  state: HotSeatState,
-  player: HotSeatPlayer,
+  state: UniverseState,
+  player: UniversePlayer,
   projectionByPlayerId?: FlavorContext['projectionByPlayerId'],
-): HotSeatPlayerFlavor {
+): UniversePlayerFlavor {
   const context = buildFlavorContext(
     state,
     referencesForState(state),
@@ -447,7 +447,7 @@ interface TeamRateLine {
   readonly allowedPerGame: number;
 }
 
-function teamRateLinesOf(state: HotSeatState): TeamRateLine[] {
+function teamRateLinesOf(state: UniverseState): TeamRateLine[] {
   const totals = new Map<
     string,
     {
@@ -461,7 +461,7 @@ function teamRateLinesOf(state: HotSeatState): TeamRateLine[] {
       assists: number;
     }
   >();
-  for (const row of hotSeatRegularStatsRows(state)) {
+  for (const row of universeRegularStatsRows(state)) {
     const line = totals.get(row.teamId) ?? {
       fga: 0,
       fta: 0,
@@ -528,9 +528,9 @@ function rankOf(
   return sorted.findIndex((line) => line.teamId === teamId) + 1;
 }
 
-const teamFlavorCache = new WeakMap<HotSeatState, Map<string, TeamFlavor>>();
+const teamFlavorCache = new WeakMap<UniverseState, Map<string, TeamFlavor>>();
 
-export function teamFlavorOf(state: HotSeatState, teamId: string): TeamFlavor {
+export function teamFlavorOf(state: UniverseState, teamId: string): TeamFlavor {
   const cached = teamFlavorCache.get(state)?.get(teamId);
   if (cached !== undefined) return cached;
   const flavor = computeTeamFlavorOf(state, teamId);
@@ -543,7 +543,7 @@ export function teamFlavorOf(state: HotSeatState, teamId: string): TeamFlavor {
   return flavor;
 }
 
-function computeTeamFlavorOf(state: HotSeatState, teamId: string): TeamFlavor {
+function computeTeamFlavorOf(state: UniverseState, teamId: string): TeamFlavor {
   const lines = teamRateLinesOf(state);
   const leagueSize = lines.length;
   const mine = lines.find((line) => line.teamId === teamId);

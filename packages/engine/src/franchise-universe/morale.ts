@@ -1,12 +1,12 @@
 import type {
-  HotSeatPlayer,
-  HotSeatPlayerSeasonStats,
-  HotSeatRoleExpectation,
-  HotSeatRolePromise,
-  HotSeatState,
+  UniversePlayer,
+  UniversePlayerSeasonStats,
+  UniverseRoleExpectation,
+  UniverseRolePromise,
+  UniverseState,
 } from '@hoop-rush/data-contracts';
 import { minutesBaselineOf } from '../league/rotation.ts';
-import { resolveHotSeatRotation } from './rotation.ts';
+import { resolveUniverseRotation } from './rotation.ts';
 import { clamp, compareIds, round1 } from './util.ts';
 
 /**
@@ -20,7 +20,7 @@ import { clamp, compareIds, round1 } from './util.ts';
  * progression growth — while health/fatigue stays owned by game-sim.
  */
 
-export const ROLE_EXPECTED_MINUTES: Readonly<Record<HotSeatRoleExpectation, number>> = {
+export const ROLE_EXPECTED_MINUTES: Readonly<Record<UniverseRoleExpectation, number>> = {
   star: 34,
   starter: 29,
   'sixth-man': 24,
@@ -28,7 +28,7 @@ export const ROLE_EXPECTED_MINUTES: Readonly<Record<HotSeatRoleExpectation, numb
   development: 14,
 };
 
-export const ROLE_EXPECTED_USAGE: Readonly<Record<HotSeatRoleExpectation, number>> = {
+export const ROLE_EXPECTED_USAGE: Readonly<Record<UniverseRoleExpectation, number>> = {
   star: 0.28,
   starter: 0.2,
   'sixth-man': 0.18,
@@ -36,7 +36,7 @@ export const ROLE_EXPECTED_USAGE: Readonly<Record<HotSeatRoleExpectation, number
   development: 0.1,
 };
 
-const ROLE_RANK: Readonly<Record<HotSeatRoleExpectation, number>> = {
+const ROLE_RANK: Readonly<Record<UniverseRoleExpectation, number>> = {
   star: 4,
   starter: 3,
   'sixth-man': 2,
@@ -44,7 +44,7 @@ const ROLE_RANK: Readonly<Record<HotSeatRoleExpectation, number>> = {
   development: 0,
 };
 
-export function roleExpectationLabel(role: HotSeatRoleExpectation): string {
+export function roleExpectationLabel(role: UniverseRoleExpectation): string {
   switch (role) {
     case 'star':
       return 'Star';
@@ -60,17 +60,17 @@ export function roleExpectationLabel(role: HotSeatRoleExpectation): string {
 }
 
 export interface RoleExpectation {
-  readonly role: HotSeatRoleExpectation;
+  readonly role: UniverseRoleExpectation;
   readonly expectedMinutes: number;
   readonly expectedUsage: number;
   /** 1-based overall rank on the roster (ties by playerId). */
   readonly overallRank: number;
 }
 
-function expectedRoleForRankedPlayer(player: HotSeatPlayer, overallRank: number): RoleExpectation {
+function expectedRoleForRankedPlayer(player: UniversePlayer, overallRank: number): RoleExpectation {
   const overall = Math.round(player.summaryRatings.overallRating);
   const headroom = Math.round(player.potentialOverall) - overall;
-  let role: HotSeatRoleExpectation;
+  let role: UniverseRoleExpectation;
   if (overall >= 86) role = 'star';
   else if (overall >= 78) role = 'starter';
   else if (overall >= 72) role = 'sixth-man';
@@ -91,9 +91,9 @@ function expectedRoleForRankedPlayer(player: HotSeatPlayer, overallRank: number)
 }
 
 /** What a player of this talent/age/potential should expect to play. */
-export function expectedRoleForHotSeatPlayer(
-  player: HotSeatPlayer,
-  roster: readonly HotSeatPlayer[],
+export function expectedRoleForUniversePlayer(
+  player: UniversePlayer,
+  roster: readonly UniversePlayer[],
 ): RoleExpectation {
   const byOverall = [...roster].sort(
     (left, right) =>
@@ -123,11 +123,11 @@ export interface PlayerMoraleAssessment {
   readonly teamId: string;
   readonly overall: number;
   readonly age: number;
-  readonly expectedRole: HotSeatRoleExpectation;
+  readonly expectedRole: UniverseRoleExpectation;
   readonly expectedMinutes: number;
   readonly expectedUsage: number;
   readonly overallRank: number;
-  readonly promise: HotSeatRolePromise | null;
+  readonly promise: UniverseRolePromise | null;
   readonly promiseStatus: PromiseStatus;
   readonly promisedMinutes: number | null;
   /** Minutes this player is actually averaging (or, pre-season, projected to average). */
@@ -145,7 +145,7 @@ export interface PlayerMoraleAssessment {
   readonly actualUsage: number | null;
   readonly minutesRatio: number;
   /** Role tier actually being played, by minutes and starter status. */
-  readonly actualRole: HotSeatRoleExpectation;
+  readonly actualRole: UniverseRoleExpectation;
   readonly morale: number;
   readonly teammateChemistry: number;
   readonly coachChemistry: number;
@@ -157,7 +157,7 @@ export interface PlayerMoraleAssessment {
   readonly publicDemand: boolean;
   readonly demandDestinationTeamId: string | null;
   readonly demandDestinationTeamName: string | null;
-  readonly preferredRole: HotSeatRoleExpectation;
+  readonly preferredRole: UniverseRoleExpectation;
   readonly reasons: readonly string[];
 }
 
@@ -177,7 +177,7 @@ function actualRoleFor(
   minutesRank: number,
   age: number,
   headroom: number,
-): HotSeatRoleExpectation {
+): UniverseRoleExpectation {
   if (minutes >= 30) return 'star';
   if (minutes >= 24 || starter)
     return minutes >= 24 ? (starter ? 'starter' : 'sixth-man') : 'starter';
@@ -192,22 +192,22 @@ function actualRoleFor(
  * everything in `state.season` still belongs to the pre-signing season, so
  * none of it can judge a promise made for next year.
  */
-function signedForFutureSeason(state: HotSeatState, player: HotSeatPlayer): boolean {
+function signedForFutureSeason(state: UniverseState, player: UniversePlayer): boolean {
   const signedSeasonKey = player.contract.signedSeasonKey;
   return signedSeasonKey !== undefined && signedSeasonKey > state.seasonKey;
 }
 
-export interface HotSeatMoraleContext {
-  readonly state: HotSeatState;
-  readonly rosters: Map<string, HotSeatPlayer[]>;
-  readonly statsByPlayer: Map<string, HotSeatPlayerSeasonStats>;
+export interface UniverseMoraleContext {
+  readonly state: UniverseState;
+  readonly rosters: Map<string, UniversePlayer[]>;
+  readonly statsByPlayer: Map<string, UniversePlayerSeasonStats>;
   readonly teamUsagePerGame: Map<string, number>;
   readonly winPctByTeam: Map<string, number>;
   readonly teamGamesPlayed: Map<string, number>;
 }
 
-export function buildHotSeatMoraleContext(state: HotSeatState): HotSeatMoraleContext {
-  const rosters = new Map<string, HotSeatPlayer[]>();
+export function buildUniverseMoraleContext(state: UniverseState): UniverseMoraleContext {
+  const rosters = new Map<string, UniversePlayer[]>();
   for (const player of state.players) {
     let roster = rosters.get(player.teamId);
     if (roster === undefined) {
@@ -219,7 +219,7 @@ export function buildHotSeatMoraleContext(state: HotSeatState): HotSeatMoraleCon
   for (const roster of rosters.values()) {
     roster.sort((left, right) => compareIds(left.playerId, right.playerId));
   }
-  const statsByPlayer = new Map<string, HotSeatPlayerSeasonStats>();
+  const statsByPlayer = new Map<string, UniversePlayerSeasonStats>();
   const teamUsagePerGame = new Map<string, number>();
   for (const row of state.season.playerStats) {
     statsByPlayer.set(row.playerId, row);
@@ -255,7 +255,7 @@ export function buildHotSeatMoraleContext(state: HotSeatState): HotSeatMoraleCon
   return { state, rosters, statsByPlayer, teamUsagePerGame, winPctByTeam, teamGamesPlayed };
 }
 
-function teamStrength(context: HotSeatMoraleContext, teamId: string): number {
+function teamStrength(context: UniverseMoraleContext, teamId: string): number {
   const top = (context.rosters.get(teamId) ?? [])
     .map((player) => player.summaryRatings.overallRating)
     .sort((left, right) => right - left)
@@ -265,14 +265,14 @@ function teamStrength(context: HotSeatMoraleContext, teamId: string): number {
 
 /** Best plausible destination for a public demand: winningest strong team that is not home. */
 export function demandDestinationFor(
-  state: HotSeatState,
+  state: UniverseState,
   fromTeamId: string,
 ): { teamId: string; teamName: string } | null {
-  return demandDestinationWithContext(buildHotSeatMoraleContext(state), fromTeamId);
+  return demandDestinationWithContext(buildUniverseMoraleContext(state), fromTeamId);
 }
 
 function demandDestinationWithContext(
-  context: HotSeatMoraleContext,
+  context: UniverseMoraleContext,
   fromTeamId: string,
 ): { teamId: string; teamName: string } | null {
   const { state } = context;
@@ -315,12 +315,12 @@ export function moralePatienceAdjustment(assessment: PlayerMoraleAssessment): nu
   return Math.max(-16, Math.min(6, adjustment));
 }
 
-export function evaluateHotSeatMorale(state: HotSeatState, teamId: string): TeamMoraleBoard {
-  return evaluateHotSeatMoraleWithContext(buildHotSeatMoraleContext(state), teamId);
+export function evaluateUniverseMorale(state: UniverseState, teamId: string): TeamMoraleBoard {
+  return evaluateUniverseMoraleWithContext(buildUniverseMoraleContext(state), teamId);
 }
 
-export function evaluateHotSeatMoraleWithContext(
-  context: HotSeatMoraleContext,
+export function evaluateUniverseMoraleWithContext(
+  context: UniverseMoraleContext,
   teamId: string,
 ): TeamMoraleBoard {
   const { state } = context;
@@ -334,17 +334,17 @@ export function evaluateHotSeatMoraleWithContext(
   // another team, or in the season before a next-season signing, never
   // count as minutes under the current promise — they are projected away.
   const statsByPlayer = context.statsByPlayer;
-  const resolution = isUser ? resolveHotSeatRotation(roster, state.coaching, health ?? null) : null;
+  const resolution = isUser ? resolveUniverseRotation(roster, state.coaching, health ?? null) : null;
   const projected = new Map<string, number>(Object.entries(resolution?.minuteTargets ?? {}));
   const starterIds = new Set<string>(resolution?.starters ?? []);
   const teamGamesPlayed = context.teamGamesPlayed.get(teamId) ?? 0;
-  const currentRowOf = (player: HotSeatPlayer) => {
+  const currentRowOf = (player: UniversePlayer) => {
     if (signedForFutureSeason(state, player)) return null;
     const row = statsByPlayer.get(player.playerId);
     return row !== undefined && row.teamId === teamId ? row : null;
   };
   const minutesOf = (
-    player: HotSeatPlayer,
+    player: UniversePlayer,
   ): { readonly minutes: number; readonly source: MinutesSource } => {
     const row = currentRowOf(player);
     if (row !== null && row.gamesPlayed > 0) {
@@ -360,8 +360,8 @@ export function evaluateHotSeatMoraleWithContext(
       source: 'projected',
     };
   };
-  const actualMinutesOf = (player: HotSeatPlayer): number => minutesOf(player).minutes;
-  const opportunityGamesOf = (player: HotSeatPlayer): number => {
+  const actualMinutesOf = (player: UniversePlayer): number => minutesOf(player).minutes;
+  const opportunityGamesOf = (player: UniversePlayer): number => {
     if (signedForFutureSeason(state, player)) return 0;
     const gamesMissed = health?.players[player.playerId]?.gamesMissed ?? 0;
     if (teamGamesPlayed > 0) return Math.max(0, teamGamesPlayed - gamesMissed);
@@ -370,7 +370,7 @@ export function evaluateHotSeatMoraleWithContext(
     // were never chances to earn minutes, so they must not inflate the sample.
     return currentRowOf(player)?.gamesPlayed ?? 0;
   };
-  const usageOf = (player: HotSeatPlayer): number | null => {
+  const usageOf = (player: UniversePlayer): number | null => {
     const row = currentRowOf(player);
     if (row === null || row.gamesPlayed === 0) return null;
     // Per-game usage share (opponent possessions cancel out at team level).
@@ -399,7 +399,7 @@ export function evaluateHotSeatMoraleWithContext(
   sortedByOverall.forEach((entry, index) => overallRankByPlayer.set(entry.playerId, index + 1));
   const topEight = sortedByOverall.slice(0, 8);
   const distinctPrimary = new Set(topEight.map((entry) => entry.positions.primary)).size;
-  const groupOf = (entry: HotSeatPlayer): string =>
+  const groupOf = (entry: UniversePlayer): string =>
     entry.positions.playable.includes('C')
       ? 'C'
       : entry.positions.playable.some((pos) => pos === 'PG' || pos === 'SG')
@@ -411,7 +411,7 @@ export function evaluateHotSeatMoraleWithContext(
     const group = groupOf(entry);
     starGroupCounts.set(group, (starGroupCounts.get(group) ?? 0) + 1);
   }
-  const starCongestion = (player: HotSeatPlayer): boolean =>
+  const starCongestion = (player: UniversePlayer): boolean =>
     (starGroupCounts.get(groupOf(player)) ?? 0) >= 3;
   const intensity = isUser ? (state.coaching.trainingIntensity ?? 'standard') : 'standard';
   const devPlayerId = isUser ? (state.coaching.developmentPlayerId ?? null) : null;
@@ -441,7 +441,7 @@ export function evaluateHotSeatMoraleWithContext(
     const developmentFocus = devPlayerId === player.playerId;
 
     const rawPromise = state.rolePromises?.[player.playerId] ?? null;
-    const promise: HotSeatRolePromise | null =
+    const promise: UniverseRolePromise | null =
       rawPromise !== null && rawPromise.teamId === teamId ? rawPromise : null;
     const promiseStatusBase: PromiseStatus =
       rawPromise === null ? 'none' : rawPromise.teamId !== teamId ? 'void' : 'none'; // resolved below when a live promise exists
@@ -637,6 +637,6 @@ export function evaluateHotSeatMoraleWithContext(
   };
 }
 
-export function evaluateUserMoraleBoard(state: HotSeatState): TeamMoraleBoard {
-  return evaluateHotSeatMorale(state, state.userTeamId);
+export function evaluateUserMoraleBoard(state: UniverseState): TeamMoraleBoard {
+  return evaluateUniverseMorale(state, state.userTeamId);
 }

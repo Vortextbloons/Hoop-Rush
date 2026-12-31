@@ -1,7 +1,7 @@
 import type {
-  HotSeatGamePlayback,
-  HotSeatIncomingTradeOffer,
-  HotSeatState,
+  UniverseGamePlayback,
+  UniverseIncomingTradeOffer,
+  UniverseState,
 } from '@hoop-rush/data-contracts';
 import { canOpenFrozenReport } from './universe-presentation.js';
 
@@ -10,14 +10,14 @@ export interface _RevisionCache<T> {
   readonly value: T;
 }
 
-export interface HotSeatNotice {
+export interface UniverseNotice {
   readonly tone: 'positive' | 'negative' | 'neutral';
   readonly text: string;
 }
 
 export type SaveIndicator = 'idle' | 'saving' | 'saved' | 'error';
 
-const SIM_PREFERENCE_KEY = 'hoop-rush.hot-seat.sim-preference';
+const SIM_PREFERENCE_KEY = 'hoop-rush.franchise-universe.sim-preference';
 
 export function _loadSimPreference(): 'stepped' | 'quick' {
   try {
@@ -36,7 +36,7 @@ export function _saveSimPreference(value: 'stepped' | 'quick'): void {
   }
 }
 
-const WIRE_SEEN_KEY_PREFIX = 'hoop-rush.hot-seat.wire-seen:';
+const WIRE_SEEN_KEY_PREFIX = 'hoop-rush.franchise-universe.wire-seen:';
 
 /** Ledger+patience total the player has already seen in the Wire drawer, per run. */
 export function _loadWireSeenCount(runId: string): number {
@@ -65,11 +65,11 @@ export function _saveWireSeenCount(runId: string, count: number): void {
  * runs land on their frozen report (which carries Continue ungraded and the
  * way back), while continued runs and live runs land in the hub.
  */
-export function _initialViewModeFor(state: HotSeatState): 'report' | 'hub' {
+export function _initialViewModeFor(state: UniverseState): 'report' | 'hub' {
   return canOpenFrozenReport(state) && state.status !== 'continued' ? 'report' : 'hub';
 }
 
-export function _pendingOfferIdsOf(state: HotSeatState): ReadonlySet<string> {
+export function _pendingOfferIdsOf(state: UniverseState): ReadonlySet<string> {
   return new Set(
     state.incomingTradeOffers
       .filter((offer) => offer.status === 'pending')
@@ -79,14 +79,14 @@ export function _pendingOfferIdsOf(state: HotSeatState): ReadonlySet<string> {
 
 export function _newPendingOffers(
   beforeIds: ReadonlySet<string>,
-  state: HotSeatState,
-): readonly HotSeatIncomingTradeOffer[] {
+  state: UniverseState,
+): readonly UniverseIncomingTradeOffer[] {
   return state.incomingTradeOffers.filter(
     (offer) => offer.status === 'pending' && !beforeIds.has(offer.offerId),
   );
 }
 
-export function _newOfferPauseText(offers: readonly HotSeatIncomingTradeOffer[]): string {
+export function _newOfferPauseText(offers: readonly UniverseIncomingTradeOffer[]): string {
   const first = offers[0];
   const partner = first?.partnerTeamName ?? 'A rival GM';
   const clock =
@@ -99,7 +99,7 @@ export function _newOfferPauseText(offers: readonly HotSeatIncomingTradeOffer[])
 }
 
 /** A just-simmed user game recorded for read-only GameCast replay. */
-export interface HotSeatPlaybackRequest {
-  readonly game: HotSeatGamePlayback;
+export interface UniversePlaybackRequest {
+  readonly game: UniverseGamePlayback;
   readonly label: string;
 }

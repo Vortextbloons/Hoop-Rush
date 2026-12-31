@@ -1,6 +1,6 @@
 import type {
   FranchiseId,
-  HotSeatContract,
+  UniverseContract,
   HotSeatMandate,
   PickProtection,
   SeasonDraftCandidate,
@@ -8,7 +8,7 @@ import type {
 } from '@hoop-rush/data-contracts';
 
 /**
- * Startable scenario ids. This mirrors `HOT_SEAT_STARTABLE_SCENARIO_IDS` in
+ * Startable scenario ids. This mirrors `UNIVERSE_STARTABLE_SCENARIO_IDS` in
  * data-contracts. The `HotSeatScenarioId` type additionally keeps the
  * retired `phi-2013` (matching the save-carried union in data-contracts) so
  * the legacy definition still types; it cannot be started because it is
@@ -17,7 +17,7 @@ import type {
 export const HOT_SEAT_SCENARIO_IDS = ['okc-2012', 'bkn-2013', 'sas-2023', 'det-2023'] as const;
 export type HotSeatScenarioId = (typeof HOT_SEAT_SCENARIO_IDS)[number] | 'phi-2013';
 
-export interface HotSeatHistoricalPlayer extends SeasonDraftCandidate {
+export interface UniverseHistoricalPlayer extends SeasonDraftCandidate {
   readonly age?: number;
   readonly isRookie?: boolean;
   readonly draftYear?: number | null;
@@ -26,25 +26,25 @@ export interface HotSeatHistoricalPlayer extends SeasonDraftCandidate {
   readonly contractOption?: 'none' | 'team' | 'player' | null;
 }
 
-export interface HotSeatHistoricalTeam {
+export interface UniverseHistoricalTeam {
   readonly teamId: FranchiseId;
   readonly displayName: string;
   readonly abbreviation: string;
   readonly conference: 'east' | 'west';
-  readonly roster: readonly HotSeatHistoricalPlayer[];
+  readonly roster: readonly UniverseHistoricalPlayer[];
 }
 
-export interface HotSeatHistoricalSeason {
+export interface UniverseHistoricalSeason {
   readonly seasonKey: SeasonKey;
   readonly seasonYear: number;
-  readonly teams: readonly HotSeatHistoricalTeam[];
+  readonly teams: readonly UniverseHistoricalTeam[];
 }
 
-export interface HotSeatHistoricalCatalog {
+export interface UniverseHistoricalCatalog {
   readonly schemaVersion: 1;
   readonly catalogVersion: string;
   readonly dataVersion?: string;
-  readonly seasons: readonly HotSeatHistoricalSeason[];
+  readonly seasons: readonly UniverseHistoricalSeason[];
 }
 
 export interface HotSeatScenarioContractSpec {
@@ -52,10 +52,10 @@ export interface HotSeatScenarioContractSpec {
   readonly playerId?: string;
   readonly salaryDollars: number;
   readonly yearsRemaining: number;
-  readonly optionType: HotSeatContract['optionType'];
+  readonly optionType: UniverseContract['optionType'];
   readonly rookieScale: boolean;
   readonly birdRights: boolean;
-  readonly contractType?: HotSeatContract['contractType'];
+  readonly contractType?: UniverseContract['contractType'];
 }
 
 export interface HotSeatScenarioRosterMove {
@@ -124,7 +124,7 @@ export interface HotSeatScenarioDefinition {
 export interface CreateHotSeatScenarioStateInput {
   readonly scenarioId: HotSeatScenarioId;
   readonly runId: string;
-  readonly catalog: HotSeatHistoricalCatalog;
+  readonly catalog: UniverseHistoricalCatalog;
   readonly runSeed: import('@hoop-rush/data-contracts').Seed;
   readonly nowIso: string;
   readonly injuryFrequency?: number;

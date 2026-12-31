@@ -1,11 +1,11 @@
 <script lang="ts">
   import Button from '#lib/components/ui/Button.svelte';
-  import type { HotSeatState, HotSeatTeam } from '@hoop-rush/data-contracts';
-  import { buildHotSeatPowerBoard } from '@hoop-rush/engine';
+  import type { UniverseState, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
+  import { buildUniversePowerBoard } from '@hoop-rush/engine';
   import { ChevronRight } from '@lucide/svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
-  import HotSeatSectionPanel from './FranchiseUniverseSectionPanel.svelte';
+  import FranchiseUniverseSectionPanel from './FranchiseUniverseSectionPanel.svelte';
   import { formatSigned, recordLabel } from '#lib/format.js';
   import { teamColorsOf } from './universe-presentation.js';
   import { identityForTeam } from './universe-presentation-teams.js';
@@ -14,14 +14,14 @@
     run,
     onTeamSelect,
   }: {
-    run: HotSeatState;
+    run: UniverseState;
     onTeamSelect: (teamId: string) => void;
   } = $props();
 
-  const board = $derived(buildHotSeatPowerBoard(run));
+  const board = $derived(buildUniversePowerBoard(run));
   type PowerRow = (typeof board.rows)[number];
   type OddsRow = (typeof board.odds)[number];
-  const teamById = $derived(new Map<string, HotSeatTeam>(run.teams.map((t) => [t.teamId, t])));
+  const teamById = $derived(new Map<string, FranchiseUniverseTeam>(run.teams.map((t) => [t.teamId, t])));
   const oddsByTeam = $derived(new Map<string, OddsRow>(board.odds.map((o) => [o.teamId, o])));
 
   // Dual-sided board: both conferences always visible, every team ranked —
@@ -221,7 +221,7 @@
 {/snippet}
 
 <div class="hs-power-board">
-  <HotSeatSectionPanel
+  <FranchiseUniverseSectionPanel
     class="hs-glass hs-power-panel"
     aria-label="Power rankings and playoff odds"
     eyebrow={`League pulse · ${run.seasonKey}`}
@@ -333,7 +333,7 @@
         ? 'Regular season complete — the projected records are final and seeding is locked.'
         : `${board.remainingGames.toLocaleString()} games remain. Odds and projections are simulated from roster strength and point differential — a forecast, not a guarantee.`}
     </p>
-  </HotSeatSectionPanel>
+  </FranchiseUniverseSectionPanel>
 </div>
 
 <style>

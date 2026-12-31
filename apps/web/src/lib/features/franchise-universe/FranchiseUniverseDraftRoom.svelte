@@ -1,8 +1,8 @@
 <script lang="ts">
   import type {
-    HotSeatDraftBoardView,
-    HotSeatLotteryRevealView,
-    HotSeatState,
+    UniverseDraftBoardView,
+    UniverseLotteryRevealView,
+    UniverseState,
   } from '@hoop-rush/data-contracts';
   import { onDestroy, untrack } from 'svelte';
   import { ArrowRight, Check, FastForward, Lock, Sparkles } from '@lucide/svelte';
@@ -12,19 +12,19 @@
   import LoadingState from '#lib/components/ui/LoadingState.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import type { CeremonyDeck } from '#lib/ui/ceremony.svelte.js';
-  import HotSeatDraftBoard from './FranchiseUniverseDraftBoard.svelte';
-  import HotSeatDraftClassShowcase from './FranchiseUniverseDraftClassShowcase.svelte';
-  import HotSeatLotteryResultsDialog from './FranchiseUniverseLotteryResultsDialog.svelte';
-  import HotSeatLotteryStage from './FranchiseUniverseLotteryStage.svelte';
-  import { useHotSeatController } from './universe-context.js';
+  import FranchiseUniverseDraftBoard from './FranchiseUniverseDraftBoard.svelte';
+  import FranchiseUniverseDraftClassShowcase from './FranchiseUniverseDraftClassShowcase.svelte';
+  import FranchiseUniverseLotteryResultsDialog from './FranchiseUniverseLotteryResultsDialog.svelte';
+  import FranchiseUniverseLotteryStage from './FranchiseUniverseLotteryStage.svelte';
+  import { useUniverseController } from './universe-context.js';
   import {
-    HOT_SEAT_DRAFT_STAGES,
+    UNIVERSE_DRAFT_STAGES,
     draftBoardHasStarted,
-    hotSeatDraftStageUnlocked,
-    initialHotSeatDraftStage,
+    universeDraftStageUnlocked,
+    initialUniverseDraftStage,
     lotteryDrawDurationMs,
     lotteryRevealHoldMs,
-    type HotSeatDraftStage,
+    type UniverseDraftStage,
   } from './universe-draft-flow.js';
   import { userTeamOf } from './universe-presentation.js';
   import {
@@ -35,25 +35,25 @@
     writeViewPrefs,
   } from './universe-view-prefs.js';
 
-  let { run }: { run: HotSeatState } = $props();
+  let { run }: { run: UniverseState } = $props();
 
-  const controller = useHotSeatController();
+  const controller = useUniverseController();
 
   // Keep the last rendered lottery / board alive while the worker answers a new
   // revision so reveals animate in place instead of unmounting behind a skeleton.
-  let retainedLottery = $state.raw<HotSeatLotteryRevealView | null>(null);
-  let retainedDraftBoard = $state.raw<HotSeatDraftBoardView | null>(null);
+  let retainedLottery = $state.raw<UniverseLotteryRevealView | null>(null);
+  let retainedDraftBoard = $state.raw<UniverseDraftBoardView | null>(null);
 
   // The lottery is choreographed: the worker result is held behind a short
   // envelope-draw beat and only then moved onto the stage and order board.
-  let displayedLottery = $state.raw<HotSeatLotteryRevealView | null>(null);
+  let displayedLottery = $state.raw<UniverseLotteryRevealView | null>(null);
   let drawingPick = $state<number | null>(null);
   let autoRunning = $state(false);
   let skipPending = $state(false);
   let revealMode = $state<'initial' | 'single' | 'bulk'>('initial');
   let resultsOpen = $state(false);
 
-  let chosenStage = $state<HotSeatDraftStage | null>(null);
+  let chosenStage = $state<UniverseDraftStage | null>(null);
   // Only the landing tab (board vs trade builder) is a view pref. The
   // stage itself stays derived/unlock-gated so a restored preference can
   // never jump the lottery queue.
@@ -80,7 +80,7 @@
   let revealBaseline = 0;
   let orchestrating = false;
   let suspenseDone = false;
-  let pendingLottery: HotSeatLotteryRevealView | null = null;
+  let pendingLottery: UniverseLotteryRevealView | null = null;
   let revealTimer: ReturnType<typeof setTimeout> | null = null;
   let autoTimer: ReturnType<typeof setTimeout> | null = null;
   let pendingSkip = false;
@@ -186,8 +186,8 @@
   const draftYear = $derived(lottery?.draftYear ?? draftBoard?.draftYear ?? run.seasonYear + 1);
   const lotteryComplete = $derived(lottery?.fullyRevealed === true && drawingPick === null);
   const totalEntries = $derived(lottery?.totalEntries ?? 14);
-  const initialStage = $derived(initialHotSeatDraftStage(lottery, draftBoard));
-  const stage = $derived<HotSeatDraftStage>(chosenStage ?? initialStage);
+  const initialStage = $derived(initialUniverseDraftStage(lottery, draftBoard));
+  const stage = $derived<UniverseDraftStage>(chosenStage ?? initialStage);
 
   // Adapter so the shared CeremonyControls drive the worker-paced lottery
   // without changing engine commands or reveal choreography.
@@ -327,7 +327,7 @@
     const draftInProgress =
       draftBoard !== null && !draftBoard.completed && draftBoard.picks.length > 0;
     const reachedDraft = visitedDraft || stage === 'draft' || draftBoardHasStarted(draftBoard);
-    return HOT_SEAT_DRAFT_STAGES.map((id) => {
+    return UNIVERSE_DRAFT_STAGES.map((id) => {
       let meta: string;
       if (id === 'lottery') {
         if (drawingPick !== null) meta = `Opening Pick #${String(drawingPick)}`;
@@ -357,7 +357,7 @@
         id,
         label: id === 'lottery' ? 'Lottery' : id === 'prospects' ? 'First round' : 'Draft',
         meta,
-        unlocked: hotSeatDraftStageUnlocked(id, lottery),
+        unlocked: universeDraftStageUnlocked(id, lottery),
         done:
           id === 'lottery'
             ? lotteryComplete
@@ -403,7 +403,7 @@
     return view === null ? null : { count: view.revealCount, total: view.totalEntries };
   }
 
-  function maybeOpenLotteryResults(view: HotSeatLotteryRevealView): void {
+  function maybeOpenLotteryResults(view: UniverseLotteryRevealView): void {
     if (!view.fullyRevealed || !lotteryAwaitingFinish) return;
     lotteryAwaitingFinish = false;
     resultsOpen = true;
@@ -601,9 +601,9 @@
     void tryRunPendingSkip();
   }
 
-  function selectStage(next: HotSeatDraftStage): void {
+  function selectStage(next: UniverseDraftStage): void {
     if (drawingPick !== null || (autoRunning && next !== 'lottery')) return;
-    if (!hotSeatDraftStageUnlocked(next, lottery)) return;
+    if (!universeDraftStageUnlocked(next, lottery)) return;
     if (next === 'draft') {
       visitedDraft = true;
       if (stage !== 'draft') draftLandingView = 'board';
@@ -800,7 +800,7 @@
       {#key stage}
         <div class="hs-draft-page hs-enter min-w-0">
           {#if stage === 'lottery'}
-            <HotSeatLotteryStage
+            <FranchiseUniverseLotteryStage
               {lottery}
               {draftYear}
               {run}
@@ -815,7 +815,7 @@
             />
           {:else if stage === 'prospects'}
             {#if draftBoard !== null}
-              <HotSeatDraftClassShowcase
+              <FranchiseUniverseDraftClassShowcase
                 {run}
                 {draftBoard}
                 {draftYear}
@@ -839,7 +839,7 @@
               />
             {/if}
           {:else if draftBoard !== null}
-            <HotSeatDraftBoard
+            <FranchiseUniverseDraftBoard
               {run}
               {draftBoard}
               initialView={draftLandingView}
@@ -866,7 +866,7 @@
   {/if}
 </Panel>
 
-<HotSeatLotteryResultsDialog
+<FranchiseUniverseLotteryResultsDialog
   open={resultsOpen}
   lottery={displayedLottery ?? liveLottery}
   {draftYear}

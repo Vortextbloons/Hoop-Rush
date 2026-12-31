@@ -1,8 +1,8 @@
 <script lang="ts">
-  import type { HotSeatTeam } from '@hoop-rush/data-contracts';
+  import type { FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
   import { ArrowLeftRight } from '@lucide/svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
-  import HotSeatTradeAssetLine from './FranchiseUniverseTradeAssetLine.svelte';
+  import FranchiseUniverseTradeAssetLine from './FranchiseUniverseTradeAssetLine.svelte';
   import { teamIdentityOf } from './universe-presentation.js';
   import type { TradeAssetLine } from './universe-trade.js';
 
@@ -18,8 +18,8 @@
     received: readonly TradeAssetLine[];
     compact?: boolean;
     /** Team logos for the side headers, when the caller knows both clubs. */
-    sentTeam?: HotSeatTeam | null;
-    receivedTeam?: HotSeatTeam | null;
+    sentTeam?: FranchiseUniverseTeam | null;
+    receivedTeam?: FranchiseUniverseTeam | null;
     seasonKey?: string | undefined;
   } = $props();
 </script>
@@ -52,7 +52,7 @@
     {:else}
       <ul class="trade-package-lines">
         {#each sent as line (`${line.kind}:${line.id}`)}
-          <HotSeatTradeAssetLine {line} {compact} />
+          <FranchiseUniverseTradeAssetLine {line} {compact} />
         {/each}
       </ul>
     {/if}
@@ -82,7 +82,7 @@
     {:else}
       <ul class="trade-package-lines">
         {#each received as line (`${line.kind}:${line.id}`)}
-          <HotSeatTradeAssetLine {line} {compact} />
+          <FranchiseUniverseTradeAssetLine {line} {compact} />
         {/each}
       </ul>
     {/if}

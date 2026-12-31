@@ -1,14 +1,14 @@
 <script lang="ts">
-  import type { HotSeatState } from '@hoop-rush/data-contracts';
+  import type { UniverseState } from '@hoop-rush/data-contracts';
   import { flip } from 'svelte/animate';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
-  import HotSeatGameDay from './FranchiseUniverseGameDay.svelte';
-  import HotSeatOverviewMarquee from './FranchiseUniverseOverviewMarquee.svelte';
-  import HotSeatOverviewSchedule from './FranchiseUniverseOverviewSchedule.svelte';
-  import HotSeatOverviewStakes from './FranchiseUniverseOverviewStakes.svelte';
-  import HotSeatPhaseDesk from './FranchiseUniversePhaseDesk.svelte';
-  import { useHotSeatController } from './universe-context.js';
+  import FranchiseUniverseGameDay from './FranchiseUniverseGameDay.svelte';
+  import FranchiseUniverseOverviewMarquee from './FranchiseUniverseOverviewMarquee.svelte';
+  import FranchiseUniverseOverviewSchedule from './FranchiseUniverseOverviewSchedule.svelte';
+  import FranchiseUniverseOverviewStakes from './FranchiseUniverseOverviewStakes.svelte';
+  import FranchiseUniversePhaseDesk from './FranchiseUniversePhaseDesk.svelte';
+  import { useUniverseController } from './universe-context.js';
   import {
     canOpenFrozenReport,
     isGoldGrade,
@@ -24,10 +24,10 @@
   let {
     run,
   }: {
-    run: HotSeatState;
+    run: UniverseState;
   } = $props();
 
-  const controller = useHotSeatController();
+  const controller = useUniverseController();
   const ownerPressure = $derived(showsOwnerPressure(variantOfRun(run)));
 </script>
 
@@ -37,20 +37,20 @@
       {#key run.phase}
         <div class="hs-enter grid min-w-0 gap-[0.9rem]">
           {#if run.phase === 'regular-season'}
-            <HotSeatOverviewMarquee {run} />
-            <HotSeatOverviewSchedule {run} />
+            <FranchiseUniverseOverviewMarquee {run} />
+            <FranchiseUniverseOverviewSchedule {run} />
           {:else if run.phase === 'playoffs'}
             <div class="hs-overview-playoffs">
-              <HotSeatGameDay {run} />
+              <FranchiseUniverseGameDay {run} />
             </div>
           {:else}
-            <HotSeatPhaseDesk {run} />
+            <FranchiseUniversePhaseDesk {run} />
           {/if}
         </div>
       {/key}
     </div>
 
-    <HotSeatOverviewStakes {run} />
+    <FranchiseUniverseOverviewStakes {run} />
   </div>
 
   {#if ownerPressure && run.seatAssessments.length > 0}

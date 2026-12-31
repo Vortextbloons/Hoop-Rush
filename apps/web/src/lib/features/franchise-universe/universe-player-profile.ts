@@ -1,8 +1,8 @@
 import type {
-  HotSeatDevelopmentStats,
-  HotSeatGameSummary,
-  HotSeatPlayer,
-  HotSeatTeam,
+  UniverseDevelopmentStats,
+  UniverseGameSummary,
+  UniversePlayer,
+  FranchiseUniverseTeam,
   SimulationRatings,
 } from '@hoop-rush/data-contracts';
 import type { PlayerHeroTag, PlayerHeroVital } from '#lib/components/basketball/player-hero.ts';
@@ -19,7 +19,7 @@ import type { PlayerPerGame } from './universe-league.ts';
 /**
  * The one Hot Seat player-profile mapping. Every surface that shows a full
  * player profile (Roster dialog, team sheet, spotlight actions) renders
- * `HotSeatPlayerProfile`, which consumes these helpers, so tags, ratings,
+ * `FranchiseUniversePlayerProfile`, which consumes these helpers, so tags, ratings,
  * production, contract, and outlook read identically everywhere.
  */
 
@@ -94,7 +94,7 @@ const RATING_GROUPS: readonly {
 ];
 
 export function playerProfileRatingGroupsOf(
-  player: Pick<HotSeatPlayer, 'detailedRatings'>,
+  player: Pick<UniversePlayer, 'detailedRatings'>,
 ): PlayerProfileRatingGroup[] {
   return RATING_GROUPS.map((group) => {
     const rows: PlayerProfileRatingRow[] = group.rows.map(([key, label]) => ({
@@ -288,7 +288,7 @@ export interface PlayerProfileContract {
 }
 
 export function playerProfileContractOf(
-  player: Pick<HotSeatPlayer, 'contract'>,
+  player: Pick<UniversePlayer, 'contract'>,
   scenarioId: string | undefined,
 ): PlayerProfileContract {
   const contract = player.contract;
@@ -340,7 +340,7 @@ export function playerProfileContractOf(
 
 export interface PlayerProfileRecentGame {
   readonly key: string;
-  readonly game: HotSeatGameSummary;
+  readonly game: UniverseGameSummary;
   readonly label: string;
   readonly opponentAbbreviation: string;
   readonly won: boolean;
@@ -356,9 +356,9 @@ export interface PlayerProfileRecentGame {
  * recorded user-team games), newest first — the profile's recent-form log.
  */
 export function playerProfileRecentGamesOf(
-  games: readonly HotSeatGameSummary[],
-  teams: readonly Pick<HotSeatTeam, 'teamId' | 'abbreviation'>[],
-  playerId: HotSeatPlayer['playerId'],
+  games: readonly UniverseGameSummary[],
+  teams: readonly Pick<FranchiseUniverseTeam, 'teamId' | 'abbreviation'>[],
+  playerId: UniversePlayer['playerId'],
   limit = 5,
 ): PlayerProfileRecentGame[] {
   const abbreviationOf = (teamId: string): string =>
@@ -408,7 +408,7 @@ export interface PlayerProfileOutlook {
 
 export function playerProfileOutlookOf(
   player: Pick<
-    HotSeatPlayer,
+    UniversePlayer,
     | 'summaryRatings'
     | 'potentialOverall'
     | 'peakOverall'
@@ -433,7 +433,7 @@ export function playerProfileOutlookOf(
 }
 
 export function playerProfileTagsOf(
-  player: HotSeatPlayer,
+  player: UniversePlayer,
   options: {
     readonly starter?: boolean | null;
     readonly injuryGamesRemaining?: number;
@@ -479,7 +479,7 @@ export interface PlayerProfileDevelopmentRow {
   readonly defense: number;
   readonly potentialOverall: number;
   /** Stat-line snapshot for the season; null on rating-only historical rows. */
-  readonly stats: HotSeatDevelopmentStats | null;
+  readonly stats: UniverseDevelopmentStats | null;
   /** Overall change vs the previous season shown; null for the first row. */
   readonly overallDelta: number | null;
   readonly isCurrent: boolean;
@@ -507,10 +507,10 @@ export function previousSeasonKeyOf(seasonKey: string): string | null {
 }
 
 export function playerProfileDevelopmentOf(
-  player: Pick<HotSeatPlayer, 'developmentHistory' | 'summaryRatings' | 'potentialOverall' | 'age'>,
+  player: Pick<UniversePlayer, 'developmentHistory' | 'summaryRatings' | 'potentialOverall' | 'age'>,
   currentSeasonKey: string,
-  currentStats: HotSeatDevelopmentStats | null = null,
-  historicalStatsBySeason: ReadonlyMap<string, HotSeatDevelopmentStats> = new Map(),
+  currentStats: UniverseDevelopmentStats | null = null,
+  historicalStatsBySeason: ReadonlyMap<string, UniverseDevelopmentStats> = new Map(),
 ): PlayerProfileDevelopment {
   const snapshots = (player.developmentHistory ?? []).map((entry) => ({
     seasonKey: entry.seasonKey,
@@ -560,7 +560,7 @@ export function playerProfileDeltaLabel(delta: number | null): string {
   return '±0';
 }
 
-export function playerProfileVitalsOf(player: HotSeatPlayer): PlayerHeroVital[] {
+export function playerProfileVitalsOf(player: UniversePlayer): PlayerHeroVital[] {
   const vitals: PlayerHeroVital[] = [{ label: 'AGE', value: String(player.age) }];
   if (player.heightInches !== null) {
     vitals.push({ label: 'HT', value: formatHeightLabel(player.heightInches) });

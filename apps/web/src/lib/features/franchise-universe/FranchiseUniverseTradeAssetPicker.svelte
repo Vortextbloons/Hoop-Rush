@@ -1,8 +1,8 @@
 <script lang="ts">
   import type {
-    HotSeatDraftAsset,
-    HotSeatPlayer,
-    HotSeatTeam,
+    UniverseDraftAsset,
+    UniversePlayer,
+    FranchiseUniverseTeam,
     Position,
   } from '@hoop-rush/data-contracts';
   import { Lock, Search } from '@lucide/svelte';
@@ -13,14 +13,14 @@
   import PickIcon from '#lib/components/basketball/trade/PickIcon.svelte';
   import TradePieceOptionRow from '#lib/components/basketball/trade/TradePieceOptionRow.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
-  import HotSeatTradeValueRing from './FranchiseUniverseTradeValueRing.svelte';
+  import FranchiseUniverseTradeValueRing from './FranchiseUniverseTradeValueRing.svelte';
   import {
     assetShortLabel,
     formatMoneyForScenario,
     teamColorsOf,
   } from './universe-presentation.js';
   import { draftAssetTradePieceOf, playerTradePieceOf } from './universe-trade.js';
-  import type { HotSeatPlayerFlavor } from './universe-flavor.js';
+  import type { UniversePlayerFlavor } from './universe-flavor.js';
 
   type PositionFilter = 'ALL' | Position;
 
@@ -53,13 +53,13 @@
     onShop,
   }: {
     kind: 'player' | 'draft-asset';
-    flavorByPlayerId?: ReadonlyMap<string, HotSeatPlayerFlavor>;
-    players: readonly HotSeatPlayer[];
-    assets: readonly HotSeatDraftAsset[];
+    flavorByPlayerId?: ReadonlyMap<string, UniversePlayerFlavor>;
+    players: readonly UniversePlayer[];
+    assets: readonly UniverseDraftAsset[];
     selectedPlayerId: string;
     selectedAssetId: string;
     scenarioId: string | undefined;
-    team: HotSeatTeam;
+    team: FranchiseUniverseTeam;
     teamColors: { readonly primary: string; readonly secondary: string };
     abbrOf: (id: string) => string;
     busy: boolean;
@@ -131,7 +131,7 @@
     positionFilter = 'ALL';
   }
 
-  function shopPlayerPiece(player: HotSeatPlayer) {
+  function shopPlayerPiece(player: UniversePlayer) {
     const flavor = flavorByPlayerId?.get(player.playerId) ?? null;
     return {
       ...playerTradePieceOf(
@@ -144,7 +144,7 @@
     };
   }
 
-  function shopPickPiece(asset: HotSeatDraftAsset) {
+  function shopPickPiece(asset: UniverseDraftAsset) {
     return {
       ...draftAssetTradePieceOf(asset, abbrOf),
       trailingLabel: `${String(asset.draftYear)} R${String(asset.round)}`,
@@ -289,7 +289,7 @@
                 Age {player.age} · Pot {Math.round(player.potentialOverall)}
               </p>
             </div>
-            <HotSeatTradeValueRing
+            <FranchiseUniverseTradeValueRing
               overall={selectedPlayerOvr}
               size="lg"
               accent={teamColors.primary}

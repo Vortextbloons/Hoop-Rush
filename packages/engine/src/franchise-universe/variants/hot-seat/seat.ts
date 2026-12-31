@@ -10,16 +10,16 @@ import {
   type HotSeatSeatOutlook,
   type HotSeatSeatStatus,
   type HotSeatScoreComponent,
-  type HotSeatState,
+  type UniverseState,
   type HotSeatRequirementResult,
 } from '@hoop-rush/data-contracts';
-import { awardHotSeatBadge } from '../../badges.ts';
-import { archiveHotSeatSeason, buildHotSeatReportCard } from '../../history.ts';
-import { isUngradedMyNbaRun } from '../../run-variant.ts';
+import { awardUniverseBadge } from '../../badges.ts';
+import { archiveUniverseSeason, buildUniverseReportCard } from '../../history.ts';
+import { isUngradedUniverseRun } from '../../run-variant.ts';
 import {
   applyHotSeatMandateGradePolicy,
-  buildHotSeatCapSummary,
-  collectHotSeatRunMetrics,
+  buildUniverseCapSummary,
+  collectUniverseRunMetrics,
   describeTradePieces,
   draftLedgerStats,
   evaluateHotSeatMandate,
@@ -31,9 +31,9 @@ import { hotSeatDisplayDollars } from './scenarios/economics.ts';
 import {
   getHotSeatScenarioRule,
   scenarioMandateReachable,
-  type HotSeatRunTotals,
+  type UniverseRunTotals,
 } from './scenario-rules.ts';
-import { hotSeatLedgerEntryId } from '../../seeds.ts';
+import { universeLedgerEntryId } from '../../seeds.ts';
 import { clamp, compareIds, round1 } from '../../util.ts';
 
 const SEVERE_FAILURE_SCORE = 35;
@@ -42,22 +42,22 @@ export interface HotSeatSeatAssessmentOptions {
   readonly includeCurrentSeason?: boolean;
 }
 
-function historyHasCurrentSeason(state: HotSeatState): boolean {
+function historyHasCurrentSeason(state: UniverseState): boolean {
   return state.history.some((entry) => entry.seasonKey === state.seasonKey);
 }
 
 function runTotalsForAssessment(
-  state: HotSeatState,
+  state: UniverseState,
   options: HotSeatSeatAssessmentOptions,
-): HotSeatRunTotals {
+): UniverseRunTotals {
   const includeCurrent = options.includeCurrentSeason ?? !historyHasCurrentSeason(state);
-  return collectHotSeatRunMetrics(state, { includeCurrentSeason: includeCurrent });
+  return collectUniverseRunMetrics(state, { includeCurrentSeason: includeCurrent });
 }
 
 function defaultRequirements(
-  state: HotSeatState,
+  state: UniverseState,
   seasonIndex: number,
-  totals: HotSeatRunTotals,
+  totals: UniverseRunTotals,
 ): HotSeatRequirementResult[] {
   const mandate = state.header.ownerMandate;
   const clockYears = Math.max(1, state.header.clockYears);
@@ -123,7 +123,7 @@ function defaultRequirements(
 }
 
 function currentSeasonFinishWeight(
-  state: HotSeatState,
+  state: UniverseState,
   ruleBuildThroughDraft: boolean,
   seasonIndex: number,
 ): number {
@@ -133,7 +133,7 @@ function currentSeasonFinishWeight(
   return 62;
 }
 
-function currentSeasonPlayoffBonus(state: HotSeatState): number {
+function currentSeasonPlayoffBonus(state: UniverseState): number {
   const finish = state.playoffs?.userFinish ?? null;
   if (finish === 'champion') return 12;
   if (finish === 'finals') return 7;
@@ -144,9 +144,9 @@ function currentSeasonPlayoffBonus(state: HotSeatState): number {
 }
 
 function scoreAssessment(input: {
-  state: HotSeatState;
+  state: UniverseState;
   requirements: readonly HotSeatRequirementResult[];
-  totals: HotSeatRunTotals;
+  totals: UniverseRunTotals;
   seasonIndex: number;
   buildThroughDraft: boolean;
   isScenario: boolean;
@@ -243,11 +243,11 @@ function formatMoneyCompact(dollars: number, scenarioId?: string): string {
 }
 
 function assessmentReceipts(input: {
-  state: HotSeatState;
+  state: UniverseState;
   requirements: readonly HotSeatRequirementResult[];
   met: boolean;
   expectationLabel: string;
-  totals: HotSeatRunTotals;
+  totals: UniverseRunTotals;
 }): HotSeatSeatAssessment['receipts'] {
   const { state, requirements, met, expectationLabel, totals } = input;
   const scenarioId = state.header.scenarioId;
@@ -325,7 +325,7 @@ function assessmentReceipts(input: {
       stat: `${tradeStats.worst.netValueGain >= 0 ? '+' : ''}${round1(tradeStats.worst.netValueGain).toFixed(1)}`,
     });
   }
-  const cap = buildHotSeatCapSummary(state);
+  const cap = buildUniverseCapSummary(state);
   receipts.push({
     id: 'cap-sheet',
     label: 'Cap Sheet',
@@ -346,7 +346,7 @@ function assessmentReceipts(input: {
 }
 
 export function buildHotSeatSeatAssessment(
-  state: HotSeatState,
+  state: UniverseState,
   options: HotSeatSeatAssessmentOptions = {},
 ): HotSeatSeatAssessment {
   const rule = getHotSeatScenarioRule(state.header.scenarioId);
@@ -431,7 +431,7 @@ export function buildHotSeatSeatAssessment(
     }
   }
   const seatStatus = seatStatusForWarning(warningLevel, fired);
-  const assessmentId = hotSeatLedgerEntryId(
+  const assessmentId = universeLedgerEntryId(
     state.runSeed,
     'seat',
     state.seasonYear,
@@ -482,11 +482,11 @@ export function buildHotSeatSeatAssessment(
 }
 
 function frozenOutcomeSnapshot(
-  state: HotSeatState,
-  reportCard: ReturnType<typeof buildHotSeatReportCard>,
+  state: UniverseState,
+  reportCard: ReturnType<typeof buildUniverseReportCard>,
 ): {
   finalRoster: HotSeatFrozenRosterPlayer[];
-  finalMandate: HotSeatState['header']['ownerMandate'];
+  finalMandate: UniverseState['header']['ownerMandate'];
   finalFinancials: HotSeatFrozenFinancials;
   finalGrade: HotSeatFrozenOutcome['finalGrade'];
 } {
@@ -500,7 +500,7 @@ function frozenOutcomeSnapshot(
     optionType: player.contract.optionType,
     isRookie: player.isRookie,
   }));
-  const cap = buildHotSeatCapSummary(state);
+  const cap = buildUniverseCapSummary(state);
   return {
     finalRoster: roster,
     finalMandate: structuredClone(state.header.ownerMandate),
@@ -514,7 +514,7 @@ function frozenOutcomeSnapshot(
   };
 }
 
-function scoredSeasonsOf(state: HotSeatState): HotSeatFrozenOutcome['scoredSeasons'] {
+function scoredSeasonsOf(state: UniverseState): HotSeatFrozenOutcome['scoredSeasons'] {
   const limit = state.header.startedSeasonYear + state.header.clockYears - 1;
   const seasons = state.history
     .filter((entry) => entry.seasonYear <= limit)
@@ -523,11 +523,11 @@ function scoredSeasonsOf(state: HotSeatState): HotSeatFrozenOutcome['scoredSeaso
   return seasons.length > 0 ? seasons : [state.seasonKey];
 }
 
-export function applyHotSeatPostseasonAssessment(state: HotSeatState): {
+export function applyHotSeatPostseasonAssessment(state: UniverseState): {
   assessment: HotSeatSeatAssessment;
   fired: boolean;
 } {
-  if (isUngradedMyNbaRun(state)) {
+  if (isUngradedUniverseRun(state)) {
     throw new Error(
       `hot seat: ungraded ${state.variant ?? 'open'} runs do not take seat assessments`,
     );
@@ -539,8 +539,8 @@ export function applyHotSeatPostseasonAssessment(state: HotSeatState): {
   }
   if (assessment.fired) {
     state.status = 'fired';
-    if (!historyHasCurrentSeason(state)) archiveHotSeatSeason(state);
-    const finalCard = buildHotSeatReportCard(state);
+    if (!historyHasCurrentSeason(state)) archiveUniverseSeason(state);
+    const finalCard = buildUniverseReportCard(state);
     state.frozenOutcome = {
       kind: 'fired',
       seasonKey: state.seasonKey,
@@ -553,7 +553,7 @@ export function applyHotSeatPostseasonAssessment(state: HotSeatState): {
     };
   } else {
     if (assessment.warningLevel > 0) {
-      awardHotSeatBadge(state, {
+      awardUniverseBadge(state, {
         id: `seat-warning-${String(assessment.warningLevel)}`,
         label:
           assessment.warningLevel === 1
@@ -565,7 +565,7 @@ export function applyHotSeatPostseasonAssessment(state: HotSeatState): {
         earnedSeasonKey: state.seasonKey,
       });
     } else {
-      awardHotSeatBadge(state, {
+      awardUniverseBadge(state, {
         id: 'owner-confidence',
         label: 'Owner Confidence',
         detail: `${assessment.expectationLabel} met with a ${assessment.grade} review.`,
@@ -576,7 +576,7 @@ export function applyHotSeatPostseasonAssessment(state: HotSeatState): {
       getHotSeatScenarioRule(state.header.scenarioId) !== null &&
       assessment.seasonIndex >= state.header.clockYears
     ) {
-      if (!historyHasCurrentSeason(state)) archiveHotSeatSeason(state);
+      if (!historyHasCurrentSeason(state)) archiveUniverseSeason(state);
       freezeCompletedHotSeatOutcome(state, assessment);
     }
   }
@@ -584,13 +584,13 @@ export function applyHotSeatPostseasonAssessment(state: HotSeatState): {
 }
 
 export function freezeCompletedHotSeatOutcome(
-  state: HotSeatState,
+  state: UniverseState,
   finalAssessment?: HotSeatSeatAssessment | null,
 ): void {
-  if (isUngradedMyNbaRun(state)) return;
+  if (isUngradedUniverseRun(state)) return;
   if (state.frozenOutcome !== null) return;
-  if (!historyHasCurrentSeason(state)) archiveHotSeatSeason(state);
-  const reportCard = buildHotSeatReportCard(state);
+  if (!historyHasCurrentSeason(state)) archiveUniverseSeason(state);
+  const reportCard = buildUniverseReportCard(state);
   const assessment =
     finalAssessment ??
     [...state.seatAssessments]
@@ -609,7 +609,7 @@ export function freezeCompletedHotSeatOutcome(
   };
   state.status = 'completed';
   if (reportCard.mandateMet) {
-    awardHotSeatBadge(state, {
+    awardUniverseBadge(state, {
       id: 'mandate-fulfilled',
       label: 'Mandate Fulfilled',
       detail: `${state.header.ownerMandate.label} — ${reportCard.grade} final review.`,
@@ -618,9 +618,9 @@ export function freezeCompletedHotSeatOutcome(
   }
 }
 
-export function buildHotSeatSeatOutlook(state: HotSeatState): HotSeatSeatOutlook {
+export function buildHotSeatSeatOutlook(state: UniverseState): HotSeatSeatOutlook {
   const rule = getHotSeatScenarioRule(state.header.scenarioId);
-  const totals = collectHotSeatRunMetrics(state, {
+  const totals = collectUniverseRunMetrics(state, {
     includeCurrentSeason: !historyHasCurrentSeason(state),
   });
   const previous = state.seatAssessments[state.seatAssessments.length - 1];
@@ -662,8 +662,8 @@ export function buildHotSeatSeatOutlook(state: HotSeatState): HotSeatSeatOutlook
   });
 }
 
-export function buildHotSeatOutcomeView(state: HotSeatState): HotSeatOutcomeView {
-  const reportCard = buildHotSeatReportCard(state);
+export function buildHotSeatOutcomeView(state: UniverseState): HotSeatOutcomeView {
+  const reportCard = buildUniverseReportCard(state);
   const lastAssessment =
     state.frozenOutcome?.finalAssessment ??
     [...state.seatAssessments]
@@ -678,7 +678,7 @@ export function buildHotSeatOutcomeView(state: HotSeatState): HotSeatOutcomeView
   const finalGrade = state.frozenOutcome?.finalGrade ?? fallbackSnapshot?.finalGrade;
   return hotSeatOutcomeViewSchema.parse({
     frozen: state.status !== 'active',
-    graded: !isUngradedMyNbaRun(state) && state.status !== 'continued',
+    graded: !isUngradedUniverseRun(state) && state.status !== 'continued',
     reportCard,
     frozenOutcome: state.frozenOutcome,
     finalAssessment: lastAssessment,

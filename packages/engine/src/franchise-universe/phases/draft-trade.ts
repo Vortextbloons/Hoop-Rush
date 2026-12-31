@@ -1,57 +1,57 @@
 import {
-  HOT_SEAT_MAX_ROSTER_SIZE,
-  HOT_SEAT_MIN_ROSTER_SIZE,
-  HOT_SEAT_TWO_WAY_MAX,
+  UNIVERSE_MAX_ROSTER_SIZE,
+  UNIVERSE_MIN_ROSTER_SIZE,
+  UNIVERSE_TWO_WAY_MAX,
 } from '@hoop-rush/data-contracts';
 import type {
   FranchiseId,
-  HotSeatDraftState,
-  HotSeatState,
+  UniverseDraftState,
+  UniverseState,
   TradeProposal,
 } from '@hoop-rush/data-contracts';
 import { toTradeLeagueIndex } from '../projections.ts';
 import { evaluateTradeProposal } from '../../trade/gm.ts';
 import { validateTrade } from '../../trade/legality.ts';
-import { hotSeatHardCapViolationMessage, hotSeatTeamPayrollDollars } from '../hard-cap.ts';
+import { universeHardCapViolationMessage, universeTeamPayrollDollars } from '../hard-cap.ts';
 import { rosterCountsForTeam, rosterSlotOf } from '../roster.ts';
-import { ensureHotSeatDraftStarted } from './draft.ts';
+import { ensureUniverseDraftStarted } from './draft.ts';
 
-export interface HotSeatDraftTradeRosterCount {
+export interface UniverseDraftTradeRosterCount {
   readonly teamId: FranchiseId;
   readonly standard: number;
   readonly twoWay: number;
 }
 
-export interface HotSeatDraftTradeViolation {
+export interface UniverseDraftTradeViolation {
   readonly code: string;
   readonly message: string;
 }
 
 /** Read-only verdict for one draft-night package (same gates as execution). */
-export interface HotSeatDraftTradePreview {
+export interface UniverseDraftTradePreview {
   readonly legal: boolean;
   readonly executable: boolean;
   readonly partnerAccepted: boolean | null;
   readonly partnerTeamId: FranchiseId | null;
   readonly reasons: readonly string[];
-  readonly violations: readonly HotSeatDraftTradeViolation[];
-  readonly rosterCountsAfter: readonly HotSeatDraftTradeRosterCount[];
+  readonly violations: readonly UniverseDraftTradeViolation[];
+  readonly rosterCountsAfter: readonly UniverseDraftTradeRosterCount[];
 }
 
 interface PreparedDraftTrade {
-  readonly draft: HotSeatDraftState;
+  readonly draft: UniverseDraftState;
   readonly userSide: TradeProposal['sides'][number];
   readonly partnerSide: TradeProposal['sides'][number];
   readonly partnerTeamId: FranchiseId;
-  readonly rosterCountsAfter: HotSeatDraftTradeRosterCount[];
-  readonly rosterViolations: HotSeatDraftTradeViolation[];
+  readonly rosterCountsAfter: UniverseDraftTradeRosterCount[];
+  readonly rosterViolations: UniverseDraftTradeViolation[];
 }
 
 function draftTradeRosterCounts(
-  state: HotSeatState,
+  state: UniverseState,
   userSide: TradeProposal['sides'][number],
   partnerSide: TradeProposal['sides'][number],
-): { counts: HotSeatDraftTradeRosterCount[]; violations: HotSeatDraftTradeViolation[] } {
+): { counts: UniverseDraftTradeRosterCount[]; violations: UniverseDraftTradeViolation[] } {
   const deltaFor = (playerIds: readonly string[]): { standard: number; twoWay: number } => {
     let standard = 0;
     let twoWay = 0;
@@ -62,8 +62,8 @@ function draftTradeRosterCounts(
     }
     return { standard, twoWay };
   };
-  const counts: HotSeatDraftTradeRosterCount[] = [];
-  const violations: HotSeatDraftTradeViolation[] = [];
+  const counts: UniverseDraftTradeRosterCount[] = [];
+  const violations: UniverseDraftTradeViolation[] = [];
   for (const [side, other] of [
     [userSide, partnerSide],
     [partnerSide, userSide],
@@ -74,23 +74,23 @@ function draftTradeRosterCounts(
     const standard = baseline.standardSlotsUsed - outgoing.standard + incoming.standard;
     const twoWay = baseline.twoWay - outgoing.twoWay + incoming.twoWay;
     counts.push({ teamId: side.teamId, standard, twoWay });
-    const effectiveMin = Math.min(HOT_SEAT_MIN_ROSTER_SIZE, baseline.standardSlotsUsed);
-    if (standard > HOT_SEAT_MAX_ROSTER_SIZE) {
+    const effectiveMin = Math.min(UNIVERSE_MIN_ROSTER_SIZE, baseline.standardSlotsUsed);
+    if (standard > UNIVERSE_MAX_ROSTER_SIZE) {
       violations.push({
         code: 'roster-invalid',
-        message: `hot seat draft: trade would leave ${side.teamId} with ${String(standard)} standard-slot players (max ${String(HOT_SEAT_MAX_ROSTER_SIZE)})`,
+        message: `hot seat draft: trade would leave ${side.teamId} with ${String(standard)} standard-slot players (max ${String(UNIVERSE_MAX_ROSTER_SIZE)})`,
       });
     }
     if (standard < effectiveMin) {
       violations.push({
         code: 'roster-invalid',
-        message: `hot seat draft: trade would leave ${side.teamId} with ${String(standard)} standard-slot players (needs ${String(effectiveMin)}-${String(HOT_SEAT_MAX_ROSTER_SIZE)})`,
+        message: `hot seat draft: trade would leave ${side.teamId} with ${String(standard)} standard-slot players (needs ${String(effectiveMin)}-${String(UNIVERSE_MAX_ROSTER_SIZE)})`,
       });
     }
-    if (twoWay > HOT_SEAT_TWO_WAY_MAX) {
+    if (twoWay > UNIVERSE_TWO_WAY_MAX) {
       violations.push({
         code: 'roster-invalid',
-        message: `hot seat draft: trade would leave ${side.teamId} with ${String(twoWay)} two-way players (max ${String(HOT_SEAT_TWO_WAY_MAX)})`,
+        message: `hot seat draft: trade would leave ${side.teamId} with ${String(twoWay)} two-way players (max ${String(UNIVERSE_TWO_WAY_MAX)})`,
       });
     }
   }
@@ -106,13 +106,13 @@ function draftTradeRosterCounts(
  * the side sending it — there is no draft-night bypass around either rule.
  */
 function prepareDraftTrade(
-  state: HotSeatState,
+  state: UniverseState,
   proposal: TradeProposal,
 ): PreparedDraftTrade & {
   readonly legality: ReturnType<typeof validateTrade>;
   readonly evaluation: ReturnType<typeof evaluateTradeProposal>;
 } {
-  const draft = ensureHotSeatDraftStarted(state);
+  const draft = ensureUniverseDraftStarted(state);
   if (draft.completed) throw new Error('hot seat draft: the draft is already complete');
   if (draft.lotteryRevealCount < draft.lottery.reveal.length) {
     throw new Error('hot seat draft: reveal the full lottery before trading on draft night');
@@ -220,10 +220,10 @@ function prepareDraftTrade(
   ] as const) {
     const outgoingSalary = side.playerIds.reduce((sum, id) => sum + salaryOf(id), 0);
     const incomingSalary = other.playerIds.reduce((sum, id) => sum + salaryOf(id), 0);
-    const hardCapMessage = hotSeatHardCapViolationMessage(
+    const hardCapMessage = universeHardCapViolationMessage(
       state,
       side.teamId,
-      hotSeatTeamPayrollDollars(state, side.teamId) - outgoingSalary + incomingSalary,
+      universeTeamPayrollDollars(state, side.teamId) - outgoingSalary + incomingSalary,
     );
     if (hardCapMessage !== null) throw new Error(`hot seat draft: ${hardCapMessage}`);
   }
@@ -240,10 +240,10 @@ function prepareDraftTrade(
 }
 
 /** Price a draft-night package without executing it (never mutates state). */
-export function evaluateHotSeatDraftTrade(
-  state: HotSeatState,
+export function evaluateUniverseDraftTrade(
+  state: UniverseState,
   proposal: TradeProposal,
-): HotSeatDraftTradePreview {
+): UniverseDraftTradePreview {
   if (state.draft === null) {
     const message = 'hot seat draft: the draft has not started';
     return {
@@ -257,7 +257,7 @@ export function evaluateHotSeatDraftTrade(
       rosterCountsAfter: [],
     };
   }
-  const fallbackCounts = (): HotSeatDraftTradeRosterCount[] => {
+  const fallbackCounts = (): UniverseDraftTradeRosterCount[] => {
     const userSide = proposal.sides.find((side) => side.teamId === state.userTeamId);
     const partnerSide = proposal.sides.find((side) => side.teamId !== state.userTeamId);
     if (userSide === undefined || partnerSide === undefined) return [];
@@ -291,7 +291,7 @@ export function evaluateHotSeatDraftTrade(
     (entry) => entry.teamId === prepared.partnerTeamId,
   );
   const partnerAccepted = partnerEval?.accepted ?? false;
-  const violations: HotSeatDraftTradeViolation[] = [
+  const violations: UniverseDraftTradeViolation[] = [
     ...prepared.legality.violations.map((violation) => ({
       code: violation.code,
       message: violation.message,
@@ -322,8 +322,8 @@ export function evaluateHotSeatDraftTrade(
  * state once the prepared package clears legality, roster bounds, and
  * the partner GM.
  */
-export function executeHotSeatDraftTrade(
-  state: HotSeatState,
+export function executeUniverseDraftTrade(
+  state: UniverseState,
   proposal: TradeProposal,
 ): { summary: string; partnerTeamId: FranchiseId } {
   const prepared = prepareDraftTrade(state, proposal);

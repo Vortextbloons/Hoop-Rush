@@ -1,13 +1,13 @@
-import type { HotSeatCommand, HotSeatState } from '@hoop-rush/data-contracts';
+import type { UniverseCommand, UniverseState } from '@hoop-rush/data-contracts';
 import { scheduleForState } from '../phases/game-sim.ts';
-import { emptyHotSeatPlayerHealth, hotSeatHealthSettingsOf } from '../health.ts';
+import { emptyUniversePlayerHealth, universeHealthSettingsOf } from '../health.ts';
 import {
   convertRosterSlot,
   rosterMovePhaseError,
   signFreeAgentToTeam,
   waivePlayerFromTeam,
 } from '../roster.ts';
-import { syncHotSeatCoaching } from '../state.ts';
+import { syncUniverseCoaching } from '../state.ts';
 import { prepLabel } from '../systems/coaching.ts';
 import { SCHEME_DEFINITIONS } from '../systems/schemes.ts';
 import {
@@ -20,7 +20,7 @@ import {
   type CommandHandlerResult,
 } from './command-support.ts';
 
-export function nextUserGameDayOffset(state: HotSeatState): number | null {
+export function nextUserGameDayOffset(state: UniverseState): number | null {
   if (state.phase === 'regular-season') {
     const next = scheduleForState(state).find(
       (game) =>
@@ -52,7 +52,7 @@ function staffQualityLabel(quality: string): string {
 }
 
 export function handleSetRotation(
-  ctx: CommandContext<Extract<HotSeatCommand, { type: 'set-hot-seat-rotation' }>>,
+  ctx: CommandContext<Extract<UniverseCommand, { type: 'set-hot-seat-rotation' }>>,
 ): CommandHandlerResult {
   const { next, command } = ctx;
   const roster = next.players.filter((player) => player.teamId === next.userTeamId);
@@ -80,7 +80,7 @@ export function handleSetRotation(
     }
     next.coaching.minuteTargets = { ...command.minuteTargets };
   }
-  syncHotSeatCoaching(next);
+  syncUniverseCoaching(next);
   const total = Object.values(next.coaching.minuteTargets ?? {}).reduce(
     (sum, minutes) => sum + minutes,
     0,
@@ -95,7 +95,7 @@ export function handleSetRotation(
 }
 
 export function handleSetCoaching(
-  ctx: CommandContext<Extract<HotSeatCommand, { type: 'set-hot-seat-coaching' }>>,
+  ctx: CommandContext<Extract<UniverseCommand, { type: 'set-hot-seat-coaching' }>>,
 ): CommandHandlerResult {
   const { next, command } = ctx;
   if (command.developmentPlayerId !== undefined) {
@@ -155,10 +155,10 @@ export function handleSetCoaching(
 }
 
 export function handleSetHealthSettings(
-  ctx: CommandContext<Extract<HotSeatCommand, { type: 'set-hot-seat-health-settings' }>>,
+  ctx: CommandContext<Extract<UniverseCommand, { type: 'set-hot-seat-health-settings' }>>,
 ): CommandHandlerResult {
   const { next, command } = ctx;
-  const current = hotSeatHealthSettingsOf(next);
+  const current = universeHealthSettingsOf(next);
   const staffControlled = next.franchiseSystems?.staff !== undefined;
   const updated = {
     injuryFrequency: command.injuryFrequency ?? current.injuryFrequency,
@@ -179,7 +179,7 @@ export function handleSetHealthSettings(
 }
 
 export function handleSetRest(
-  ctx: CommandContext<Extract<HotSeatCommand, { type: 'set-hot-seat-rest' }>>,
+  ctx: CommandContext<Extract<UniverseCommand, { type: 'set-hot-seat-rest' }>>,
 ): CommandHandlerResult {
   const { next, command } = ctx;
   const player = next.players.find(
@@ -193,7 +193,7 @@ export function handleSetRest(
     teamHealth = { teamId: next.userTeamId, players: {}, trainingLoad: 20 };
     next.season.health[next.userTeamId] = teamHealth;
   }
-  const entry = teamHealth.players[player.playerId] ?? emptyHotSeatPlayerHealth(player.playerId);
+  const entry = teamHealth.players[player.playerId] ?? emptyUniversePlayerHealth(player.playerId);
   teamHealth.players[player.playerId] = entry;
   if (command.restDays <= 0) {
     entry.restUntilDay = null;
@@ -214,7 +214,7 @@ export function handleSetRest(
 }
 
 export function handleWaivePlayer(
-  ctx: CommandContext<Extract<HotSeatCommand, { type: 'waive-hot-seat-player' }>>,
+  ctx: CommandContext<Extract<UniverseCommand, { type: 'waive-hot-seat-player' }>>,
 ): CommandHandlerResult {
   const { next, command } = ctx;
   const phaseMessage = rosterMovePhaseError(next);
@@ -234,7 +234,7 @@ export function handleWaivePlayer(
 }
 
 export function handleSignFreeAgent(
-  ctx: CommandContext<Extract<HotSeatCommand, { type: 'sign-hot-seat-free-agent' }>>,
+  ctx: CommandContext<Extract<UniverseCommand, { type: 'sign-hot-seat-free-agent' }>>,
 ): CommandHandlerResult {
   const { next, command } = ctx;
   const phaseMessage = rosterMovePhaseError(next);
@@ -271,7 +271,7 @@ export function handleSignFreeAgent(
 }
 
 export function handleConvertRosterSlot(
-  ctx: CommandContext<Extract<HotSeatCommand, { type: 'convert-hot-seat-roster-slot' }>>,
+  ctx: CommandContext<Extract<UniverseCommand, { type: 'convert-hot-seat-roster-slot' }>>,
 ): CommandHandlerResult {
   const { next, command } = ctx;
   const phaseMessage = rosterMovePhaseError(next);

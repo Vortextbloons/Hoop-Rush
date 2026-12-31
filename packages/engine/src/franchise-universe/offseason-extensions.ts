@@ -1,7 +1,7 @@
 import type {
-  HotSeatOffseasonState,
-  HotSeatPlayer,
-  HotSeatState,
+  UniverseOffseasonState,
+  UniversePlayer,
+  UniverseState,
   OffseasonExtension,
   OffseasonOptionDecision,
 } from '@hoop-rush/data-contracts';
@@ -12,14 +12,14 @@ import {
   isEarlyExtensionEligible,
   isNoTradeClauseEligible,
 } from '../offseason/index.ts';
-import { hotSeatOffseasonSeed } from './seeds.ts';
+import { universeOffseasonSeed } from './seeds.ts';
 import { compareIds } from './util.ts';
 import { _createFreeAgentEntry, _teamNameOf, _toTradePlayer } from './offseason-session-support.ts';
 
 export function _expirePlayerToFreeAgency(
-  state: HotSeatState,
-  session: HotSeatOffseasonState,
-  player: HotSeatPlayer,
+  state: UniverseState,
+  session: UniverseOffseasonState,
+  player: UniversePlayer,
 ): void {
   const teamId = player.teamId;
   const teamName = _teamNameOf(state, teamId);
@@ -34,11 +34,11 @@ export function _expirePlayerToFreeAgency(
 }
 
 export function _applyOptionDecisionToPlayer(
-  state: HotSeatState,
-  session: HotSeatOffseasonState,
-  player: HotSeatPlayer,
+  state: UniverseState,
+  session: UniverseOffseasonState,
+  player: UniversePlayer,
   decision: OffseasonOptionDecision,
-  nextSeasonKey: HotSeatState['seasonKey'],
+  nextSeasonKey: UniverseState['seasonKey'],
 ): void {
   session.optionDecisions.push(decision);
   if (decision.exercised) {
@@ -57,11 +57,11 @@ export function _applyOptionDecisionToPlayer(
 }
 
 export function _applyExtensionRecord(
-  state: HotSeatState,
-  session: HotSeatOffseasonState,
-  player: HotSeatPlayer,
+  state: UniverseState,
+  session: UniverseOffseasonState,
+  player: UniversePlayer,
   extension: OffseasonExtension,
-  nextSeasonKey: HotSeatState['seasonKey'],
+  nextSeasonKey: UniverseState['seasonKey'],
 ): void {
   session.extensions.push(extension);
   if (!extension.accepted) return;
@@ -95,11 +95,11 @@ export function _applyExtensionRecord(
 }
 
 export function _resolveAiExtensions(
-  state: HotSeatState,
-  session: HotSeatOffseasonState,
-  nextSeasonKey: HotSeatState['seasonKey'],
+  state: UniverseState,
+  session: UniverseOffseasonState,
+  nextSeasonKey: UniverseState['seasonKey'],
 ): void {
-  const seed = hotSeatOffseasonSeed(state.runSeed, state.seasonYear);
+  const seed = universeOffseasonSeed(state.runSeed, state.seasonYear);
   for (const team of [...state.teams].sort((left, right) =>
     compareIds(left.teamId, right.teamId),
   )) {

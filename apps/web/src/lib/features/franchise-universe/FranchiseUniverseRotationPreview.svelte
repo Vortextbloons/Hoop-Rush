@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { HotSeatRotationProjection } from '@hoop-rush/data-contracts';
+  import type { UniverseRotationProjection } from '@hoop-rush/data-contracts';
   import RotationPreview from '#lib/components/basketball/RotationPreview.svelte';
   import type { RotationPreviewModel, RotationPreviewRow } from '#lib/ui/player-view.js';
 
@@ -8,13 +8,13 @@
   let {
     projection,
   }: {
-    projection: HotSeatRotationProjection;
+    projection: UniverseRotationProjection;
   } = $props();
 
   const starterSet = $derived(new Set(projection.starters));
 
   function toRow(
-    player: HotSeatRotationProjection['players'][number],
+    player: UniverseRotationProjection['players'][number],
     slotIndex: number | null,
   ): RotationPreviewRow {
     return {
@@ -42,7 +42,7 @@
         return player === undefined ? null : { player, index };
       })
       .filter(
-        (entry): entry is { player: HotSeatRotationProjection['players'][number]; index: number } =>
+        (entry): entry is { player: UniverseRotationProjection['players'][number]; index: number } =>
           entry !== null,
       )
       .map(({ player, index }) => toRow(player, index));

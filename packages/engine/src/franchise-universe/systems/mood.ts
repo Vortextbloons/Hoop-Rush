@@ -1,6 +1,6 @@
 import {
-  HOT_SEAT_DEMAND_STAGES,
-  type HotSeatDemandStage,
+  UNIVERSE_DEMAND_STAGES,
+  type UniverseDemandStage,
   type SimulationRatings,
   type SimulationTendencies,
 } from '@hoop-rush/data-contracts';
@@ -20,9 +20,9 @@ import { clamp, round1 } from '../../domain/math.ts';
  */
 
 
-export type DemandStage = HotSeatDemandStage;
+export type DemandStage = UniverseDemandStage;
 
-export const DEMAND_STAGE_ORDER: readonly DemandStage[] = HOT_SEAT_DEMAND_STAGES;
+export const DEMAND_STAGE_ORDER: readonly DemandStage[] = UNIVERSE_DEMAND_STAGES;
 
 export interface MoodNudge {
   readonly ratings: Partial<SimulationRatings>;

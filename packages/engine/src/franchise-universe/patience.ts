@@ -1,8 +1,8 @@
 import type {
-  HotSeatPatienceAlert,
-  HotSeatPatienceBoard,
-  HotSeatPatiencePlayer,
-  HotSeatState,
+  UniversePatienceAlert,
+  UniversePatienceBoard,
+  UniversePatiencePlayer,
+  UniverseState,
   StarPatienceBand,
   StarPatienceEvent,
   StarPatienceEventKind,
@@ -19,23 +19,23 @@ import {
 import { OFFSEASON_MAX_SALARY_DOLLARS, STAR_PATIENCE_INITIAL } from '@hoop-rush/data-contracts';
 import { fairSalaryDollarsFor } from '../trade/valuation.ts';
 import {
-  buildHotSeatMoraleContext,
-  evaluateHotSeatMoraleWithContext,
+  buildUniverseMoraleContext,
+  evaluateUniverseMoraleWithContext,
   moralePatienceAdjustment,
 } from './morale.ts';
-import { resolveHotSeatRotation } from './rotation.ts';
-import { computeHotSeatStandings } from './projections.ts';
+import { resolveUniverseRotation } from './rotation.ts';
+import { computeUniverseStandings } from './projections.ts';
 import { finishForLostRoundForTotal } from './phases/playoffs.ts';
 import { compareIds, round1 } from './util.ts';
 
 const USER_USAGE_BY_RANK = [0.3, 0.24, 0.19, 0.14, 0.08] as const;
 
-function userCoachingRoles(state: HotSeatState): Map<string, ProjectedRole> {
+function userCoachingRoles(state: UniverseState): Map<string, ProjectedRole> {
   const roster = state.players
     .filter((player) => player.teamId === state.userTeamId)
     .sort((left, right) => compareIds(left.playerId, right.playerId));
   if (roster.length === 0) return new Map();
-  const resolution = resolveHotSeatRotation(
+  const resolution = resolveUniverseRotation(
     roster,
     state.coaching,
     state.season.health[state.userTeamId],
@@ -57,7 +57,7 @@ function userCoachingRoles(state: HotSeatState): Map<string, ProjectedRole> {
   return roles;
 }
 
-export function starPlayoffResultForTeam(state: HotSeatState, teamId: string): StarPlayoffResult {
+export function starPlayoffResultForTeam(state: UniverseState, teamId: string): StarPlayoffResult {
   const playoffs = state.playoffs;
   if (playoffs === null) return 'missed-playoffs';
   if (playoffs.championTeamId === teamId) return 'champion';
@@ -95,8 +95,8 @@ function starPlayoffResultForRound(round: number, totalRounds: number): StarPlay
   return 'missed-playoffs';
 }
 
-export function hotSeatPlayoffResultsByTeam(
-  state: HotSeatState,
+export function universePlayoffResultsByTeam(
+  state: UniverseState,
 ): Record<string, StarPlayoffResult> {
   const map: Record<string, StarPlayoffResult> = {};
   for (const team of state.teams) {
@@ -105,7 +105,7 @@ export function hotSeatPlayoffResultsByTeam(
   return map;
 }
 
-export interface HotSeatPatienceUpdate {
+export interface UniversePatienceUpdate {
   readonly playerId: string;
   readonly previousPatience: number;
   readonly patience: number;
@@ -190,7 +190,7 @@ export function moderatedStarPatienceDelta(input: StarPatienceModerationInput): 
   return round1(result);
 }
 
-export function hotSeatPatienceAfterTeamMove(patience: number): number {
+export function universePatienceAfterTeamMove(patience: number): number {
   const previous = Math.max(0, Math.min(100, Math.round(patience)));
   const recovered = previous + (STAR_PATIENCE_INITIAL - previous) * 0.5;
   return Math.max(0, Math.min(100, Math.round(recovered)));
@@ -203,7 +203,7 @@ function bandSeverityFor(band: StarPatienceBand): number {
   return 0;
 }
 
-function actualMinutesByPlayer(state: HotSeatState): Map<string, number> {
+function actualMinutesByPlayer(state: UniverseState): Map<string, number> {
   const minutes = new Map<string, number>();
   for (const row of state.season.playerStats) {
     if (row.gamesPlayed <= 0) continue;
@@ -212,15 +212,15 @@ function actualMinutesByPlayer(state: HotSeatState): Map<string, number> {
   return minutes;
 }
 
-export function evaluateHotSeatStarPatience(state: HotSeatState): {
-  updates: HotSeatPatienceUpdate[];
+export function evaluateUniverseStarPatience(state: UniverseState): {
+  updates: UniversePatienceUpdate[];
   events: StarPatienceEvent[];
 } {
-  const standings = computeHotSeatStandings(state);
+  const standings = computeUniverseStandings(state);
   const rows = [...standings.east, ...standings.west];
   const rowByTeam = new Map(rows.map((row) => [row.teamId, row]));
-  const playoffResults = hotSeatPlayoffResultsByTeam(state);
-  const updates: HotSeatPatienceUpdate[] = [];
+  const playoffResults = universePlayoffResultsByTeam(state);
+  const updates: UniversePatienceUpdate[] = [];
   const allEvents: StarPatienceEvent[] = [];
   const userRoles = userCoachingRoles(state);
   const minutesByPlayer = actualMinutesByPlayer(state);
@@ -345,19 +345,19 @@ export function evaluateHotSeatStarPatience(state: HotSeatState): {
   return { updates, events: allEvents };
 }
 
-export function applyHotSeatStarPatience(state: HotSeatState): {
-  updates: HotSeatPatienceUpdate[];
+export function applyUniverseStarPatience(state: UniverseState): {
+  updates: UniversePatienceUpdate[];
   events: StarPatienceEvent[];
 } {
-  const result = evaluateHotSeatStarPatience(state);
+  const result = evaluateUniverseStarPatience(state);
   const updateById = new Map(result.updates.map((entry) => [entry.playerId, entry]));
   // Promise consequences only: saves without role promises keep the
   // historically calibrated patience numbers above untouched.
   const moraleByPlayer = new Map<string, number>();
   if (state.rolePromises !== undefined && Object.keys(state.rolePromises).length > 0) {
-    const moraleContext = buildHotSeatMoraleContext(state);
+    const moraleContext = buildUniverseMoraleContext(state);
     for (const team of state.teams) {
-      for (const assessment of evaluateHotSeatMoraleWithContext(moraleContext, team.teamId)
+      for (const assessment of evaluateUniverseMoraleWithContext(moraleContext, team.teamId)
         .players) {
         moraleByPlayer.set(assessment.playerId, moralePatienceAdjustment(assessment));
       }
@@ -389,10 +389,10 @@ function eventKindForBand(band: StarPatienceBand): StarPatienceEventKind | null 
   return null;
 }
 
-export function buildHotSeatPatienceBoard(state: HotSeatState): HotSeatPatienceBoard {
+export function buildUniversePatienceBoard(state: UniverseState): UniversePatienceBoard {
   const teamById = new Map(state.teams.map((team) => [team.teamId, team]));
-  const players: HotSeatPatiencePlayer[] = [];
-  const alerts: HotSeatPatienceAlert[] = [];
+  const players: UniversePatiencePlayer[] = [];
+  const alerts: UniversePatienceAlert[] = [];
   const corePlayers = state.players
     .filter((player) => player.summaryRatings.overallRating >= OFFSEASON_CORE_MIN_OVERALL)
     .sort(
@@ -446,7 +446,7 @@ export function buildHotSeatPatienceBoard(state: HotSeatState): HotSeatPatienceB
   return { players, alerts };
 }
 
-export function recentPatienceEvents(state: HotSeatState, limit = 8): StarPatienceEvent[] {
+export function recentPatienceEvents(state: UniverseState, limit = 8): StarPatienceEvent[] {
   return state.patienceEvents.slice(-limit).reverse();
 }
 

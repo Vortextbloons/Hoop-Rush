@@ -1,31 +1,31 @@
 <script lang="ts">
-  import type { HotSeatState, PlayerId } from '@hoop-rush/data-contracts';
+  import type { UniverseState, PlayerId } from '@hoop-rush/data-contracts';
   import { ArrowLeftRight, ArrowRight, Clock, X } from '@lucide/svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import IconButton from '#lib/components/ui/IconButton.svelte';
-  import { useHotSeatController } from './universe-context.js';
+  import { useUniverseController } from './universe-context.js';
   import { teamColorsOf, teamIdentityOf } from './universe-presentation.js';
   import {
     incomingOfferExpiryLabel,
-    liveHotSeatIncomingOffers,
+    liveUniverseIncomingOffers,
     tradeProposalLines,
   } from './universe-trade.js';
 
   let {
     run,
   }: {
-    run: HotSeatState;
+    run: UniverseState;
   } = $props();
 
-  const controller = useHotSeatController();
+  const controller = useUniverseController();
 
   const inTradeRoom = $derived(
     controller.activeTab === 'office' && controller.frontOfficeSection === 'trade',
   );
   // Real inbox offers only (engine-owned expiry/ownership). Derived market
   // pitches from the trade block carry no clock and never alert here.
-  const liveOffers = $derived(liveHotSeatIncomingOffers(run));
+  const liveOffers = $derived(liveUniverseIncomingOffers(run));
   // Dismissing parks this exact set of offers: the banner stays gone until
   // a genuinely new offer lands (its id is not in the dismissed set). The
   // offers themselves stay live in the inbox either way.

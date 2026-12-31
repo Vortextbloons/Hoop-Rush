@@ -1,6 +1,6 @@
 <script lang="ts">
   import Button from '#lib/components/ui/Button.svelte';
-  import type { HotSeatDraftPickResult, HotSeatState } from '@hoop-rush/data-contracts';
+  import type { UniverseDraftPickResult, UniverseState } from '@hoop-rush/data-contracts';
   import { MousePointerClick, Sparkles } from '@lucide/svelte';
   import DialogShell from '#lib/components/DialogShell.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
@@ -12,7 +12,7 @@
   import { SPARKS, ordinal, pickTierLabel } from './universe-draft-pick-theater.js';
   import { teamMetaFromMap } from './universe-presentation-teams.js';
 
-  let { run }: { run: HotSeatState } = $props();
+  let { run }: { run: UniverseState } = $props();
 
   // Reduced motion: no slam choreography and no auto-advance — the player
   // clicks through each pick at their own pace.
@@ -24,7 +24,7 @@
 
   // Append-only first-round reveal queue; the shared ceremony deck owns the
   // active index, autoplay holds, manual override, skip, and timers.
-  let queue = $state.raw<HotSeatDraftPickResult[]>([]);
+  let queue = $state.raw<UniverseDraftPickResult[]>([]);
 
   // Non-reactive queue bookkeeping so the run effect only fires on real state updates.
   let trackedRunId = '';

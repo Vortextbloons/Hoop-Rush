@@ -1,9 +1,9 @@
 import { z } from 'zod';
 import { franchiseIdSchema, playerIdSchema, seasonKeySchema } from './ids.ts';
-import { hotSeatStartableScenarioIdSchema } from './universe.ts';
+import { universeStartableScenarioIdSchema } from './universe.ts';
 import { addIssue } from './validation-issue.ts';
 
-export const MYNBA_SETUP_KINDS = ['franchise', 'hot-seat', 'fantasy-draft'] as const;
+export const UNIVERSE_SETUP_KINDS = ['franchise', 'hot-seat', 'fantasy-draft'] as const;
 
 /** Optional injury-frequency preset (0–150, league default 100) seeded at run creation. */
 const injuryFrequencySchema = z.number().int().min(0).max(150).optional();
@@ -12,7 +12,7 @@ const injuryFrequencySchema = z.number().int().min(0).max(150).optional();
  * How a MyNBA run starts. Every variant shares the Hot Seat league state and
  * gameplay; `kind` selects the starting conditions and challenge rules.
  */
-export const myNbaSetupSchema = z
+export const universeSetupSchema = z
   .discriminatedUnion('kind', [
     z.object({
       kind: z.literal('franchise'),
@@ -22,7 +22,7 @@ export const myNbaSetupSchema = z
     }),
     z.object({
       kind: z.literal('hot-seat'),
-      scenarioId: hotSeatStartableScenarioIdSchema,
+      scenarioId: universeStartableScenarioIdSchema,
       injuryFrequency: injuryFrequencySchema,
     }),
     z.object({
@@ -40,8 +40,8 @@ export const myNbaSetupSchema = z
     }
   });
 
-export type MyNbaSetup = z.infer<typeof myNbaSetupSchema>;
-export type MyNbaSetupKind = MyNbaSetup['kind'];
-export type MyNbaFranchiseSetup = Extract<MyNbaSetup, { kind: 'franchise' }>;
-export type MyNbaHotSeatSetup = Extract<MyNbaSetup, { kind: 'hot-seat' }>;
-export type MyNbaFantasyDraftSetup = Extract<MyNbaSetup, { kind: 'fantasy-draft' }>;
+export type UniverseSetup = z.infer<typeof universeSetupSchema>;
+export type UniverseSetupKind = UniverseSetup['kind'];
+export type UniverseFranchiseSetup = Extract<UniverseSetup, { kind: 'franchise' }>;
+export type UniverseUniverseSetup = Extract<UniverseSetup, { kind: 'hot-seat' }>;
+export type UniverseFantasyDraftSetup = Extract<UniverseSetup, { kind: 'fantasy-draft' }>;

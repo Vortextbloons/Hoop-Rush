@@ -1,16 +1,16 @@
 <script lang="ts">
   import type {
-    HotSeatStandingRowView,
-    HotSeatState,
-    HotSeatTeam,
+    UniverseStandingRowView,
+    UniverseState,
+    FranchiseUniverseTeam,
   } from '@hoop-rush/data-contracts';
   import { NBA_CONFERENCE_PLAYOFF_TEAMS } from '@hoop-rush/data-contracts';
   import { ArrowLeftRight } from '@lucide/svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
-  import HotSeatPlayerProfileDialog from './FranchiseUniversePlayerProfileDialog.svelte';
-  import HotSeatPlayerProduction from './FranchiseUniversePlayerProduction.svelte';
+  import FranchiseUniversePlayerProfileDialog from './FranchiseUniversePlayerProfileDialog.svelte';
+  import FranchiseUniversePlayerProduction from './FranchiseUniversePlayerProduction.svelte';
   import {
     cutoffContextOf,
     formatGamesBehind,
@@ -40,10 +40,10 @@
     conferenceRows = [],
     onTradeWithTeam = undefined,
   }: {
-    run: HotSeatState;
-    team: HotSeatTeam;
-    standing?: HotSeatStandingRowView | null;
-    conferenceRows?: readonly HotSeatStandingRowView[];
+    run: UniverseState;
+    team: FranchiseUniverseTeam;
+    standing?: UniverseStandingRowView | null;
+    conferenceRows?: readonly UniverseStandingRowView[];
     /** Opens the Trade Room with this team preselected as the partner (rival sheets only). */
     onTradeWithTeam?: (teamId: string) => void;
   } = $props();
@@ -224,7 +224,7 @@
       </div>
     </div>
 
-    <HotSeatPlayerProduction
+    <FranchiseUniversePlayerProduction
       {run}
       players={roster}
       {healthPlayers}
@@ -236,7 +236,7 @@
   </section>
 </div>
 
-<HotSeatPlayerProfileDialog
+<FranchiseUniversePlayerProfileDialog
   {run}
   player={profilePlayer}
   zLayer="top"

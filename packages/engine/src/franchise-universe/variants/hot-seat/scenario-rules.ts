@@ -10,7 +10,7 @@ export interface HotSeatScenarioCorePlayer {
   readonly tokens: readonly string[];
 }
 
-export interface HotSeatRunTotals {
+export interface UniverseRunTotals {
   readonly seasonsAssessed: number;
   readonly titles: number;
   readonly finals: number;
@@ -51,10 +51,10 @@ export interface HotSeatScenarioRule {
   requirementsFor(
     seasonIndex: number,
     seasonsRemaining: number,
-    totals: HotSeatRunTotals,
+    totals: UniverseRunTotals,
   ): HotSeatRequirementResult[];
-  mandateMet(totals: HotSeatRunTotals): boolean;
-  mandateEvidence(totals: HotSeatRunTotals): string;
+  mandateMet(totals: UniverseRunTotals): boolean;
+  mandateEvidence(totals: UniverseRunTotals): string;
 }
 
 function requirement(
@@ -68,7 +68,7 @@ function requirement(
 
 function coreRequirement(
   rule: HotSeatScenarioRule,
-  totals: HotSeatRunTotals,
+  totals: UniverseRunTotals,
 ): HotSeatRequirementResult {
   return requirement(
     'keep-core',
@@ -80,7 +80,7 @@ function coreRequirement(
   );
 }
 
-function finalsCount(totals: HotSeatRunTotals): number {
+function finalsCount(totals: UniverseRunTotals): number {
   return Math.max(totals.finals, totals.titles);
 }
 
@@ -606,7 +606,7 @@ export function scenarioCoreStatus(
  */
 export function scenarioMandateReachable(
   rule: HotSeatScenarioRule,
-  totals: HotSeatRunTotals,
+  totals: UniverseRunTotals,
   remainingSeasons: number,
 ): boolean {
   if (rule.mandateMet(totals)) return true;

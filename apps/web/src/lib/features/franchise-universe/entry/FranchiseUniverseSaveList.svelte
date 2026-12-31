@@ -11,22 +11,22 @@
   import TextField from '#lib/components/ui/TextField.svelte';
   import { isDarkLogoTeam, phaseLabel } from '../universe-presentation.js';
   import { franchiseTeamIdentity, franchiseTeamVars } from './franchise-team-style.js';
-  import { MYNBA_KIND_LABELS, MYNBA_KINDS } from './universe-setup.js';
-  import type { MyNbaKind, MyNbaSaveSummary, MyNbaSlotController } from './universe-types.js';
+  import { UNIVERSE_KIND_LABELS, UNIVERSE_KINDS } from './universe-setup.js';
+  import type { UniverseKind, UniverseSaveSummary, UniverseSlotController } from './universe-types.js';
 
-  let { controller }: { controller: MyNbaSlotController } = $props();
+  let { controller }: { controller: UniverseSlotController } = $props();
 
   let editingRunId = $state<string | null>(null);
   let draftName = $state('');
-  let pendingDelete = $state<MyNbaSaveSummary | null>(null);
+  let pendingDelete = $state<UniverseSaveSummary | null>(null);
   let actionError = $state<string | null>(null);
 
   const slots = $derived(controller.slots);
   const sorted = $derived([...slots].sort((a, b) => b.updatedAtIso.localeCompare(a.updatedAtIso)));
 
-  let kindFilter = $state<'all' | MyNbaKind>('all');
+  let kindFilter = $state<'all' | UniverseKind>('all');
   const kindCounts = $derived.by(() => {
-    const counts = new Map<MyNbaKind, number>();
+    const counts = new Map<UniverseKind, number>();
     for (const slot of slots) counts.set(slot.kind, (counts.get(slot.kind) ?? 0) + 1);
     return counts;
   });
@@ -34,7 +34,7 @@
     kindFilter === 'all' ? sorted : sorted.filter((slot) => slot.kind === kindFilter),
   );
 
-  function statusLabel(status: MyNbaSaveSummary['status']): string | null {
+  function statusLabel(status: UniverseSaveSummary['status']): string | null {
     switch (status) {
       case 'completed':
         return 'Completed';
@@ -47,7 +47,7 @@
     }
   }
 
-  async function branchSlot(slot: MyNbaSaveSummary): Promise<void> {
+  async function branchSlot(slot: UniverseSaveSummary): Promise<void> {
     actionError = null;
     const ok = await controller.branchSlot(slot.runId);
     if (!ok) actionError = controller.error ?? 'That save could not be branched.';
@@ -59,7 +59,7 @@
     return date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
   }
 
-  function startRename(slot: MyNbaSaveSummary): void {
+  function startRename(slot: UniverseSaveSummary): void {
     editingRunId = slot.runId;
     draftName = slot.name;
     actionError = null;
@@ -70,7 +70,7 @@
     draftName = '';
   }
 
-  async function saveRename(slot: MyNbaSaveSummary): Promise<void> {
+  async function saveRename(slot: UniverseSaveSummary): Promise<void> {
     const next = draftName.trim();
     if (next.length === 0) {
       actionError = 'Give the save a name first.';
@@ -96,18 +96,18 @@
     }
   }
 
-  async function continueSlot(slot: MyNbaSaveSummary): Promise<void> {
+  async function continueSlot(slot: UniverseSaveSummary): Promise<void> {
     actionError = null;
     const ok = await controller.selectSlot(slot.runId);
     if (!ok) actionError = controller.error ?? 'That save could not be opened.';
   }
 </script>
 
-<section aria-labelledby="mynba-saves-heading" class="fu-saves grid gap-3">
+<section aria-labelledby="universe-saves-heading" class="fu-saves grid gap-3">
   <div class="fu-saves-head">
     <div>
       <p class="hs-label m-0">Your archive</p>
-      <h2 id="mynba-saves-heading" class="hs-heading mt-0.5 mb-0">Saved franchises</h2>
+      <h2 id="universe-saves-heading" class="hs-heading mt-0.5 mb-0">Saved franchises</h2>
     </div>
     <span
       class="fu-save-count inline-flex items-center rounded-full text-[var(--hs-muted)] hs-type-label font-semibold whitespace-nowrap"
@@ -127,7 +127,7 @@
       >
         All · {sorted.length}
       </Button>
-      {#each MYNBA_KINDS as kind (kind)}
+      {#each UNIVERSE_KINDS as kind (kind)}
         {@const count = kindCounts.get(kind) ?? 0}
         <Button
           variant="chip"
@@ -135,7 +135,7 @@
           disabled={count === 0}
           onclick={() => (kindFilter = kind)}
         >
-          {MYNBA_KIND_LABELS[kind]} · {count}
+          {UNIVERSE_KIND_LABELS[kind]} · {count}
         </Button>
       {/each}
     </div>
@@ -157,7 +157,7 @@
     />
   {:else if filtered.length === 0}
     <EmptyState
-      title={`No ${kindFilter === 'all' ? '' : `${MYNBA_KIND_LABELS[kindFilter]} `}saves`}
+      title={`No ${kindFilter === 'all' ? '' : `${UNIVERSE_KIND_LABELS[kindFilter]} `}saves`}
       message="No saved runs match this filter yet. Your other saves are untouched."
       class="fu-saves-empty"
     >
@@ -222,7 +222,7 @@
               </div>
             {/if}
             <div class="fu-save-meta">
-              <Badge tone="neutral">{MYNBA_KIND_LABELS[slot.kind]}</Badge>
+              <Badge tone="neutral">{UNIVERSE_KIND_LABELS[slot.kind]}</Badge>
               <span class="fu-save-meta-text text-[var(--hs-muted)] hs-type-label">
                 {abbreviation} · {slot.seasonKey} · Updated {updatedLabel(slot.updatedAtIso)}
               </span>

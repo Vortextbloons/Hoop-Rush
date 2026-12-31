@@ -1,4 +1,4 @@
-import type { FullCourtTapeEvent, HotSeatGamePlayback } from '@hoop-rush/data-contracts';
+import type { FullCourtTapeEvent, UniverseGamePlayback } from '@hoop-rush/data-contracts';
 import { formatClock } from '#lib/format.js';
 
 export type GamecastMomentSide = 'user' | 'opponent';
@@ -33,7 +33,7 @@ export interface GamecastMomentState {
   readonly final: GamecastFinal | null;
 }
 
-export interface HotSeatGamecastTimeline {
+export interface UniverseGamecastTimeline {
   stateAt(cursor: number, finished: boolean): GamecastMomentState;
 }
 
@@ -125,10 +125,10 @@ function isQuarterFinalTrip(
   );
 }
 
-export function buildHotSeatGamecastTimeline(
-  game: Pick<HotSeatGamePlayback, 'result' | 'tape'>,
+export function buildUniverseGamecastTimeline(
+  game: Pick<UniverseGamePlayback, 'result' | 'tape'>,
   userSide: 'home' | 'away',
-): HotSeatGamecastTimeline {
+): UniverseGamecastTimeline {
   const events = game.tape;
   const lastTripByPeriod = new Map<number, number>();
   for (let index = 0; index < events.length; index += 1) {

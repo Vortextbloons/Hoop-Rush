@@ -1,6 +1,6 @@
 import type {
   FranchiseId,
-  HotSeatState,
+  UniverseState,
   PlayerId,
   TradeOffer,
   TradeProposal,
@@ -11,8 +11,8 @@ import { shopTradeDraftAsset, shopTradePlayer } from '../trade/finder.ts';
 import { validateTrade } from '../trade/legality.ts';
 import { draftAssetTradeValue, playerTradeValue } from '../trade/valuation.ts';
 import {
-  hotSeatTeamTradeAcceptanceForIndex,
-  hotSeatTradeRosterBoundsForPhase,
+  universeTeamTradeAcceptanceForIndex,
+  universeTradeRosterBoundsForPhase,
 } from './trade-tools.ts';
 import { toTradeLeagueIndex } from './projections.ts';
 import { compareIds } from './util.ts';
@@ -34,7 +34,7 @@ import type { _FoundProposal, _MarketCandidate } from './ai-gm-market.ts';
  * and buyer willingness.
  */
 function findStarDemandBlockbuster(
-  state: HotSeatState,
+  state: UniverseState,
   sellerTeamId: FranchiseId,
   playerId: PlayerId,
   rng: Rng,
@@ -44,7 +44,7 @@ function findStarDemandBlockbuster(
   const star = index.playerById.get(playerId);
   if (star === undefined || star.teamId !== sellerTeamId) return null;
   const starValue = playerTradeValue(index, playerId, sellerTeamId);
-  const bounds = hotSeatTradeRosterBoundsForPhase(state.phase);
+  const bounds = universeTradeRosterBoundsForPhase(state.phase);
   const baseline = _baselineStandardCounts(state);
   const starSalary = star.contract.salaryDollars;
   const contenders = [...state.teams]
@@ -138,7 +138,7 @@ function findStarDemandBlockbuster(
           if (count < effectiveMin || count > bounds.max) withinBounds = false;
         }
         if (!withinBounds) continue;
-        const buyerAcceptance = hotSeatTeamTradeAcceptanceForIndex(index, proposal, buyer.teamId);
+        const buyerAcceptance = universeTeamTradeAcceptanceForIndex(index, proposal, buyer.teamId);
         if (
           buyerAcceptance === null ||
           buyerAcceptance.fleeced ||
@@ -171,7 +171,7 @@ function findStarDemandBlockbuster(
 }
 
 export function _findProposalForCandidate(
-  state: HotSeatState,
+  state: UniverseState,
   candidate: _MarketCandidate,
   rng: Rng,
   options: { readonly allowThreeTeam: boolean; readonly includeUserTeamAsAi?: boolean },
@@ -216,7 +216,7 @@ export function _findProposalForCandidate(
     }
   }
   if (options.allowThreeTeam && candidate.playerId !== null) {
-    const threeTeam = findHotSeatThreeTeamProposal(
+    const threeTeam = findUniverseThreeTeamProposal(
       state,
       candidate.sellerTeamId,
       candidate.playerId,
@@ -242,8 +242,8 @@ export function _findProposalForCandidate(
  * C sends a single piece back to A. First passing cycle in seeded partner
  * order wins (sorted order when no rng is supplied).
  */
-export function findHotSeatThreeTeamProposal(
-  state: HotSeatState,
+export function findUniverseThreeTeamProposal(
+  state: UniverseState,
   sellerTeamId: FranchiseId,
   playerId: PlayerId,
   includeUserTeamAsAi = false,
@@ -316,7 +316,7 @@ export function findHotSeatThreeTeamProposal(
             ],
           };
           if (!_proposalPassesSafeguards(index, proposal)) continue;
-          const bounds = hotSeatTradeRosterBoundsForPhase(state.phase);
+          const bounds = universeTradeRosterBoundsForPhase(state.phase);
           const baseline = _baselineStandardCounts(state);
           const counts = _rosterCountsAfter(state, proposal);
           let withinBounds = true;

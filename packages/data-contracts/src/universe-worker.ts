@@ -1,29 +1,29 @@
 import { z } from 'zod';
 import { franchiseIdSchema, idSchema, playerIdSchema, seasonKeySchema, seedSchema } from './ids.ts';
-import { myNbaSetupSchema } from './franchise-universe-setup.ts';
+import { universeSetupSchema } from './franchise-universe-setup.ts';
 import { positionSchema } from './positions.ts';
-import { hotSeatCommandResultSchema, hotSeatCommandSchema } from './universe-commands.ts';
+import { universeCommandResultSchema, universeCommandSchema } from './universe-commands.ts';
 import {
-  HOT_SEAT_MAX_PLAYER_MINUTES,
-  hotSeatDraftOrderSlotSchema,
-  hotSeatDraftPickResultSchema,
-  hotSeatRoleExpectationSchema,
-  hotSeatScoutReportSchema,
-  hotSeatStateSchema,
-  hotSeatSummerLeagueLineSchema,
+  UNIVERSE_MAX_PLAYER_MINUTES,
+  universeDraftOrderSlotSchema,
+  universeDraftPickResultSchema,
+  universeRoleExpectationSchema,
+  universeScoutReportSchema,
+  universeStateSchema,
+  universeSummerLeagueLineSchema,
 } from './universe.ts';
 import {
-  hotSeatCapSummarySchema,
-  hotSeatLotteryRevealViewSchema,
-  hotSeatOffseasonBoardSchema,
-  hotSeatOffseasonOfferResultSchema,
+  universeCapSummarySchema,
+  universeLotteryRevealViewSchema,
+  universeOffseasonBoardSchema,
+  universeOffseasonOfferResultSchema,
   hotSeatOutcomeViewSchema,
-  hotSeatPatienceBoardSchema,
-  hotSeatRotationProjectionSchema,
+  universePatienceBoardSchema,
+  universeRotationProjectionSchema,
   hotSeatSeatOutlookSchema,
-  hotSeatTradeBlockSchema,
-  hotSeatTradeCounterSchema,
-  hotSeatTradeShopRequestSchema,
+  universeTradeBlockSchema,
+  universeTradeCounterSchema,
+  universeTradeShopRequestSchema,
 } from './universe-gameplay.ts';
 import { tradeGmPersonalitySchema, tradeOfferSchema, tradeProposalSchema } from './trade.ts';
 import { scoutedProspectSchema, scoutingLevelSchema } from './draft-lab.ts';
@@ -32,14 +32,14 @@ import { prospectHypeTagSchema } from './prospect-gen.ts';
 import { wireFeedSchema } from './story-sparks.ts';
 import { offseasonContractOptionSchema, offseasonContractTypeSchema } from './offseason.ts';
 
-export const HOT_SEAT_WORKER_WIRE_SCHEMA_VERSION = 1 as const;
+export const UNIVERSE_WORKER_WIRE_SCHEMA_VERSION = 1 as const;
 
 const boundedRequestId = z.string().min(1).max(64);
 const assetUrl = z.string().min(1).max(2048);
 const isoDateTime = z.string().min(1).max(64);
 const stateTokenSchema = z.string().min(1).max(128);
 const stateRefFields = {
-  state: hotSeatStateSchema.optional(),
+  state: universeStateSchema.optional(),
   stateToken: stateTokenSchema.optional(),
 };
 
@@ -57,49 +57,49 @@ function requireStateRef<T extends z.ZodObject<z.ZodRawShape>>(schema: T): T {
 }
 
 const workerBase = z.object({
-  schemaVersion: z.literal(HOT_SEAT_WORKER_WIRE_SCHEMA_VERSION),
+  schemaVersion: z.literal(UNIVERSE_WORKER_WIRE_SCHEMA_VERSION),
   requestId: boundedRequestId,
   catalogUrl: assetUrl,
   manifestUrl: assetUrl,
 });
 
-export const hotSeatCreateMyNbaRunRequestSchema = workerBase.extend({
+export const universeCreateUniverseRunRequestSchema = workerBase.extend({
   type: z.literal('hot-seat-create-my-nba-run'),
-  setup: myNbaSetupSchema,
+  setup: universeSetupSchema,
   runId: idSchema,
   runSeed: seedSchema,
   nowIso: isoDateTime,
 });
-export type HotSeatCreateMyNbaRunWorkerRequest = z.infer<typeof hotSeatCreateMyNbaRunRequestSchema>;
+export type UniverseCreateUniverseRunWorkerRequest = z.infer<typeof universeCreateUniverseRunRequestSchema>;
 
 /** Stateless catalog lists for the MyNBA setup pickers (worker-loaded). */
-export const hotSeatStartingSeasonsRequestSchema = workerBase.extend({
+export const universeStartingSeasonsRequestSchema = workerBase.extend({
   type: z.literal('hot-seat-starting-seasons-query'),
 });
-export type HotSeatStartingSeasonsQuery = z.infer<typeof hotSeatStartingSeasonsRequestSchema>;
+export type UniverseStartingSeasonsQuery = z.infer<typeof universeStartingSeasonsRequestSchema>;
 
-export const hotSeatDraftPlayersRequestSchema = workerBase.extend({
+export const universeDraftPlayersRequestSchema = workerBase.extend({
   type: z.literal('hot-seat-draft-players-query'),
   seasonKey: seasonKeySchema,
 });
-export type HotSeatDraftPlayersQuery = z.infer<typeof hotSeatDraftPlayersRequestSchema>;
+export type UniverseDraftPlayersQuery = z.infer<typeof universeDraftPlayersRequestSchema>;
 
-export const hotSeatWarmRequestSchema = workerBase.extend({
+export const universeWarmRequestSchema = workerBase.extend({
   type: z.literal('hot-seat-warm'),
   seasonYear: z.number().int().min(1900).max(2100).optional(),
   loadCatalog: z.boolean().optional(),
 });
-export type HotSeatWarmWorkerRequest = z.infer<typeof hotSeatWarmRequestSchema>;
+export type UniverseWarmWorkerRequest = z.infer<typeof universeWarmRequestSchema>;
 
-export const hotSeatDispatchRequestSchema = requireStateRef(
+export const universeDispatchRequestSchema = requireStateRef(
   workerBase.extend({
     type: z.literal('hot-seat-dispatch'),
     ...stateRefFields,
-    command: hotSeatCommandSchema,
+    command: universeCommandSchema,
     nowIso: isoDateTime,
   }),
 );
-export type HotSeatDispatchWorkerRequest = z.infer<typeof hotSeatDispatchRequestSchema>;
+export type UniverseDispatchWorkerRequest = z.infer<typeof universeDispatchRequestSchema>;
 
 const queryBase = workerBase;
 
@@ -120,42 +120,42 @@ function queryRequest(type: string, shape?: z.ZodRawShape): unknown {
   );
 }
 
-export const hotSeatDraftBoardQuerySchema = queryRequest('hot-seat-draft-board-query');
-export type HotSeatDraftBoardQuery = z.infer<typeof hotSeatDraftBoardQuerySchema>;
+export const universeDraftBoardQuerySchema = queryRequest('hot-seat-draft-board-query');
+export type UniverseDraftBoardQuery = z.infer<typeof universeDraftBoardQuerySchema>;
 
-export const hotSeatLotteryViewQuerySchema = queryRequest('hot-seat-lottery-view-query');
+export const universeLotteryViewQuerySchema = queryRequest('hot-seat-lottery-view-query');
 
-export const hotSeatTradeBlockQuerySchema = queryRequest('hot-seat-trade-block-query');
+export const universeTradeBlockQuerySchema = queryRequest('hot-seat-trade-block-query');
 
-export const hotSeatShopTradeQuerySchema = queryRequest('hot-seat-shop-trade-query', {
-  shopRequest: hotSeatTradeShopRequestSchema,
+export const universeShopTradeQuerySchema = queryRequest('hot-seat-shop-trade-query', {
+  shopRequest: universeTradeShopRequestSchema,
 });
 
-export const hotSeatTradeEvaluationQuerySchema = queryRequest('hot-seat-trade-evaluation-query', {
+export const universeTradeEvaluationQuerySchema = queryRequest('hot-seat-trade-evaluation-query', {
   proposal: tradeProposalSchema,
 });
 
 /** Draft-aware preview: prices live slots and future assets like execution would. */
-export const hotSeatDraftTradePreviewQuerySchema = queryRequest(
+export const universeDraftTradePreviewQuerySchema = queryRequest(
   'hot-seat-draft-trade-preview-query',
   { proposal: tradeProposalSchema },
 );
-export type HotSeatDraftTradePreviewQuery = z.infer<typeof hotSeatDraftTradePreviewQuerySchema>;
+export type UniverseDraftTradePreviewQuery = z.infer<typeof universeDraftTradePreviewQuerySchema>;
 
-export const hotSeatTradeCountersQuerySchema = queryRequest('hot-seat-trade-counters-query', {
+export const universeTradeCountersQuerySchema = queryRequest('hot-seat-trade-counters-query', {
   proposal: tradeProposalSchema,
   maxCounters: z.number().int().min(1).max(10).optional(),
 });
 
-export const hotSeatRotationQuerySchema = queryRequest('hot-seat-rotation-query');
+export const universeRotationQuerySchema = queryRequest('hot-seat-rotation-query');
 
-export const hotSeatCapSummaryQuerySchema = queryRequest('hot-seat-cap-summary-query');
+export const universeCapSummaryQuerySchema = queryRequest('hot-seat-cap-summary-query');
 
-export const hotSeatStandingsQuerySchema = queryRequest('hot-seat-standings-query');
+export const universeStandingsQuerySchema = queryRequest('hot-seat-standings-query');
 
-export const hotSeatOffseasonBoardQuerySchema = queryRequest('hot-seat-offseason-board-query');
+export const universeOffseasonBoardQuerySchema = queryRequest('hot-seat-offseason-board-query');
 
-export const hotSeatOffseasonOfferPreviewQuerySchema = queryRequest(
+export const universeOffseasonOfferPreviewQuerySchema = queryRequest(
   'hot-seat-offseason-offer-preview-query',
   {
     playerId: playerIdSchema,
@@ -164,67 +164,67 @@ export const hotSeatOffseasonOfferPreviewQuerySchema = queryRequest(
       firstYearSalaryDollars: z.number().int().positive(),
       years: z.number().int().min(1).max(5),
       option: offseasonContractOptionSchema,
-      role: hotSeatRoleExpectationSchema.optional(),
-      minutes: z.number().int().min(0).max(HOT_SEAT_MAX_PLAYER_MINUTES).optional(),
+      role: universeRoleExpectationSchema.optional(),
+      minutes: z.number().int().min(0).max(UNIVERSE_MAX_PLAYER_MINUTES).optional(),
       raisePercent: z.number().min(0).max(8).optional(),
       noTradeClause: z.boolean().optional(),
     }),
   },
 );
-export type HotSeatOffseasonOfferPreviewQuery = z.infer<
-  typeof hotSeatOffseasonOfferPreviewQuerySchema
+export type UniverseOffseasonOfferPreviewQuery = z.infer<
+  typeof universeOffseasonOfferPreviewQuerySchema
 >;
 
-export const hotSeatPatienceBoardQuerySchema = queryRequest('hot-seat-patience-board-query');
+export const universePatienceBoardQuerySchema = queryRequest('hot-seat-patience-board-query');
 
 export const hotSeatSeatOutlookQuerySchema = queryRequest('hot-seat-seat-outlook-query');
 
 export const hotSeatOutcomeViewQuerySchema = queryRequest('hot-seat-outcome-view-query');
 
-export const hotSeatWireFeedQuerySchema = queryRequest('hot-seat-wire-feed-query', {
+export const universeWireFeedQuerySchema = queryRequest('hot-seat-wire-feed-query', {
   maxSparks: z.number().int().min(1).max(12).optional(),
 });
 
-export const hotSeatWorkerRequestSchema = z.discriminatedUnion('type', [
-  hotSeatCreateMyNbaRunRequestSchema,
-  hotSeatStartingSeasonsRequestSchema,
-  hotSeatDraftPlayersRequestSchema,
-  hotSeatWarmRequestSchema,
-  hotSeatDispatchRequestSchema,
-  hotSeatDraftBoardQuerySchema,
-  hotSeatLotteryViewQuerySchema,
-  hotSeatTradeBlockQuerySchema,
-  hotSeatShopTradeQuerySchema,
-  hotSeatTradeEvaluationQuerySchema,
-  hotSeatDraftTradePreviewQuerySchema,
-  hotSeatTradeCountersQuerySchema,
-  hotSeatRotationQuerySchema,
-  hotSeatCapSummaryQuerySchema,
-  hotSeatStandingsQuerySchema,
-  hotSeatOffseasonBoardQuerySchema,
-  hotSeatOffseasonOfferPreviewQuerySchema,
-  hotSeatPatienceBoardQuerySchema,
+export const universeWorkerRequestSchema = z.discriminatedUnion('type', [
+  universeCreateUniverseRunRequestSchema,
+  universeStartingSeasonsRequestSchema,
+  universeDraftPlayersRequestSchema,
+  universeWarmRequestSchema,
+  universeDispatchRequestSchema,
+  universeDraftBoardQuerySchema,
+  universeLotteryViewQuerySchema,
+  universeTradeBlockQuerySchema,
+  universeShopTradeQuerySchema,
+  universeTradeEvaluationQuerySchema,
+  universeDraftTradePreviewQuerySchema,
+  universeTradeCountersQuerySchema,
+  universeRotationQuerySchema,
+  universeCapSummaryQuerySchema,
+  universeStandingsQuerySchema,
+  universeOffseasonBoardQuerySchema,
+  universeOffseasonOfferPreviewQuerySchema,
+  universePatienceBoardQuerySchema,
   hotSeatSeatOutlookQuerySchema,
   hotSeatOutcomeViewQuerySchema,
-  hotSeatWireFeedQuerySchema,
+  universeWireFeedQuerySchema,
   z.object({
-    schemaVersion: z.literal(HOT_SEAT_WORKER_WIRE_SCHEMA_VERSION),
+    schemaVersion: z.literal(UNIVERSE_WORKER_WIRE_SCHEMA_VERSION),
     requestId: boundedRequestId,
     type: z.literal('hot-seat-cancel'),
     targetRequestId: boundedRequestId,
   }),
 ]);
-export type HotSeatWorkerRequest = z.infer<typeof hotSeatWorkerRequestSchema>;
-export type HotSeatWorkerCancelRequest = Extract<HotSeatWorkerRequest, { type: 'hot-seat-cancel' }>;
+export type UniverseWorkerRequest = z.infer<typeof universeWorkerRequestSchema>;
+export type UniverseWorkerCancelRequest = Extract<UniverseWorkerRequest, { type: 'hot-seat-cancel' }>;
 
 /** One scouted board row: the scouted view only, never true ratings. */
-export const hotSeatDraftBoardEntrySchema = z.object({
+export const universeDraftBoardEntrySchema = z.object({
   scouted: scoutedProspectSchema,
   historicalPlayerId: z.string().min(1).max(80).optional(),
   drafted: z.boolean(),
   draftedPickNumber: z.number().int().min(1).max(60).nullable(),
   /** Fogged identity report (strengths, character, health, combine). */
-  report: hotSeatScoutReportSchema.optional(),
+  report: universeScoutReportSchema.optional(),
   /** True once this prospect is in the post-draft UDFA pool. */
   undrafted: z.boolean().optional(),
   /** True once the user invited this prospect to summer league. */
@@ -247,9 +247,9 @@ export const hotSeatDraftBoardEntrySchema = z.object({
   redFlag: z.string().min(1).max(96).optional(),
   shadesOf: z.array(z.string().min(1).max(64)).min(1).max(2).optional(),
 });
-export type HotSeatDraftBoardEntry = z.infer<typeof hotSeatDraftBoardEntrySchema>;
+export type UniverseDraftBoardEntry = z.infer<typeof universeDraftBoardEntrySchema>;
 
-export const hotSeatDraftBoardViewSchema = z.object({
+export const universeDraftBoardViewSchema = z.object({
   draftYear: z.number().int().min(1900).max(2100),
   scoutingLevel: scoutingLevelSchema,
   completed: z.boolean(),
@@ -260,25 +260,25 @@ export const hotSeatDraftBoardViewSchema = z.object({
   nextUserPickNumber: z.number().int().min(1).max(60).nullable(),
   workoutsUsed: z.number().int().min(0).max(3),
   workoutsRemaining: z.number().int().min(0).max(3),
-  order: z.array(hotSeatDraftOrderSlotSchema).min(2).max(60),
-  picks: z.array(hotSeatDraftPickResultSchema).max(60),
-  entries: z.array(hotSeatDraftBoardEntrySchema).min(1).max(220),
+  order: z.array(universeDraftOrderSlotSchema).min(2).max(60),
+  picks: z.array(universeDraftPickResultSchema).max(60),
+  entries: z.array(universeDraftBoardEntrySchema).min(1).max(220),
   summerLeagueInviteIds: z.array(z.string().min(1).max(80)).max(10).optional(),
-  summerLeagueLines: z.array(hotSeatSummerLeagueLineSchema).max(10).optional(),
+  summerLeagueLines: z.array(universeSummerLeagueLineSchema).max(10).optional(),
   udfaSignedProspectIds: z.array(z.string().min(1).max(80)).max(3).optional(),
   /** Picks the user owns in the live order (for draft-night trades). */
   userPickIds: z.array(z.string().min(1).max(80)).max(60).optional(),
   /** Real historical prospects in this class (0 for a fully synthetic class). */
   historicalProspectCount: z.number().int().min(0).max(60).optional(),
 });
-export type HotSeatDraftBoardView = z.infer<typeof hotSeatDraftBoardViewSchema>;
+export type UniverseDraftBoardView = z.infer<typeof universeDraftBoardViewSchema>;
 
 const tradeRefsSchema = z.object({
   playerIds: z.array(playerIdSchema).max(15),
   assetIds: z.array(z.string().min(1).max(80)).max(15),
 });
 
-export const hotSeatTeamTradeEvaluationViewSchema = z.object({
+export const universeTeamTradeEvaluationViewSchema = z.object({
   teamId: franchiseIdSchema,
   personality: tradeGmPersonalitySchema,
   incoming: tradeRefsSchema,
@@ -291,9 +291,9 @@ export const hotSeatTeamTradeEvaluationViewSchema = z.object({
   accepted: z.boolean(),
   vetoes: z.array(z.string().min(1).max(320)).max(16),
 });
-export type HotSeatTeamTradeEvaluationView = z.infer<typeof hotSeatTeamTradeEvaluationViewSchema>;
+export type UniverseTeamTradeEvaluationView = z.infer<typeof universeTeamTradeEvaluationViewSchema>;
 
-export const hotSeatTradeEvaluationViewSchema = z.object({
+export const universeTradeEvaluationViewSchema = z.object({
   proposal: tradeProposalSchema,
   legal: z.boolean(),
   violations: z
@@ -305,16 +305,16 @@ export const hotSeatTradeEvaluationViewSchema = z.object({
       }),
     )
     .max(32),
-  user: hotSeatTeamTradeEvaluationViewSchema.nullable(),
-  partner: hotSeatTeamTradeEvaluationViewSchema.nullable(),
-  others: z.array(hotSeatTeamTradeEvaluationViewSchema).max(2).default([]),
+  user: universeTeamTradeEvaluationViewSchema.nullable(),
+  partner: universeTeamTradeEvaluationViewSchema.nullable(),
+  others: z.array(universeTeamTradeEvaluationViewSchema).max(2).default([]),
   partnerAccepted: z.boolean(),
   acceptedByAll: z.boolean(),
 });
-export type HotSeatTradeEvaluationView = z.infer<typeof hotSeatTradeEvaluationViewSchema>;
+export type UniverseTradeEvaluationView = z.infer<typeof universeTradeEvaluationViewSchema>;
 
 /** Read-only draft-night package verdict (same gates as execution). */
-export const hotSeatDraftTradePreviewViewSchema = z.object({
+export const universeDraftTradePreviewViewSchema = z.object({
   legal: z.boolean(),
   executable: z.boolean(),
   partnerAccepted: z.boolean().nullable(),
@@ -338,9 +338,9 @@ export const hotSeatDraftTradePreviewViewSchema = z.object({
     )
     .max(2),
 });
-export type HotSeatDraftTradePreviewView = z.infer<typeof hotSeatDraftTradePreviewViewSchema>;
+export type UniverseDraftTradePreviewView = z.infer<typeof universeDraftTradePreviewViewSchema>;
 
-export const hotSeatStandingRowViewSchema = z.object({
+export const universeStandingRowViewSchema = z.object({
   teamId: franchiseIdSchema,
   displayName: z.string().min(1).max(96),
   abbreviation: z.string().min(1).max(8),
@@ -356,10 +356,10 @@ export const hotSeatStandingRowViewSchema = z.object({
   qualified: z.boolean(),
   streak: z.number().int(),
 });
-export type HotSeatStandingRowView = z.infer<typeof hotSeatStandingRowViewSchema>;
+export type UniverseStandingRowView = z.infer<typeof universeStandingRowViewSchema>;
 
 /** One team choice in the MyNBA season/team picker. */
-export const hotSeatStartingSeasonTeamSchema = z.object({
+export const universeStartingSeasonTeamSchema = z.object({
   teamId: franchiseIdSchema,
   name: z.string().min(1).max(96),
   /** Catalog star preview so the picker choice is informed; optional for older producers. */
@@ -367,16 +367,16 @@ export const hotSeatStartingSeasonTeamSchema = z.object({
   topOverall: z.number().min(0).max(100).nullable().optional(),
   coreOverall: z.number().min(0).max(100).nullable().optional(),
 });
-export type HotSeatStartingSeasonTeam = z.infer<typeof hotSeatStartingSeasonTeamSchema>;
+export type UniverseStartingSeasonTeam = z.infer<typeof universeStartingSeasonTeamSchema>;
 
-export const hotSeatStartingSeasonSchema = z.object({
+export const universeStartingSeasonSchema = z.object({
   seasonKey: seasonKeySchema,
-  teams: z.array(hotSeatStartingSeasonTeamSchema).min(1).max(30),
+  teams: z.array(universeStartingSeasonTeamSchema).min(1).max(30),
 });
-export type HotSeatStartingSeason = z.infer<typeof hotSeatStartingSeasonSchema>;
+export type UniverseStartingSeason = z.infer<typeof universeStartingSeasonSchema>;
 
 /** One fantasy-draft pool row (primary position plus every playable slot). */
-export const hotSeatDraftPlayerViewSchema = z.object({
+export const universeDraftPlayerViewSchema = z.object({
   playerId: playerIdSchema,
   name: z.string().min(1).max(96),
   displayName: z.string().min(1).max(96),
@@ -387,10 +387,10 @@ export const hotSeatDraftPlayerViewSchema = z.object({
   /** Simulation-dollar salary the run builder will assign (fantasy preview). */
   salaryDollars: z.number().int().nonnegative().optional(),
 });
-export type HotSeatDraftPlayerView = z.infer<typeof hotSeatDraftPlayerViewSchema>;
+export type UniverseDraftPlayerView = z.infer<typeof universeDraftPlayerViewSchema>;
 
 const responseBase = z.object({
-  schemaVersion: z.literal(HOT_SEAT_WORKER_WIRE_SCHEMA_VERSION),
+  schemaVersion: z.literal(UNIVERSE_WORKER_WIRE_SCHEMA_VERSION),
   requestId: boundedRequestId,
 });
 
@@ -401,51 +401,51 @@ function queryResponse<const T extends string, S extends z.ZodRawShape>(
   return responseBase.extend({ type: z.literal(type), ...shape });
 }
 
-export const hotSeatWorkerMessageSchema = z.discriminatedUnion('type', [
+export const universeWorkerMessageSchema = z.discriminatedUnion('type', [
   queryResponse('hot-seat-warmed', {}),
   queryResponse('hot-seat-created', {
-    state: hotSeatStateSchema,
+    state: universeStateSchema,
     stateToken: stateTokenSchema.optional(),
   }),
   queryResponse('hot-seat-dispatched', {
-    state: hotSeatStateSchema,
+    state: universeStateSchema,
     stateToken: stateTokenSchema.optional(),
-    result: hotSeatCommandResultSchema,
+    result: universeCommandResultSchema,
   }),
-  queryResponse('hot-seat-draft-board', { board: hotSeatDraftBoardViewSchema.nullable() }),
-  queryResponse('hot-seat-lottery-view', { view: hotSeatLotteryRevealViewSchema.nullable() }),
-  queryResponse('hot-seat-trade-block', { block: hotSeatTradeBlockSchema }),
+  queryResponse('hot-seat-draft-board', { board: universeDraftBoardViewSchema.nullable() }),
+  queryResponse('hot-seat-lottery-view', { view: universeLotteryRevealViewSchema.nullable() }),
+  queryResponse('hot-seat-trade-block', { block: universeTradeBlockSchema }),
   queryResponse('hot-seat-shop-trade', { offers: z.array(tradeOfferSchema).max(5) }),
-  queryResponse('hot-seat-trade-evaluation', { evaluation: hotSeatTradeEvaluationViewSchema }),
-  queryResponse('hot-seat-draft-trade-preview', { preview: hotSeatDraftTradePreviewViewSchema }),
+  queryResponse('hot-seat-trade-evaluation', { evaluation: universeTradeEvaluationViewSchema }),
+  queryResponse('hot-seat-draft-trade-preview', { preview: universeDraftTradePreviewViewSchema }),
   queryResponse('hot-seat-trade-counters', {
-    counters: z.array(hotSeatTradeCounterSchema).max(10),
+    counters: z.array(universeTradeCounterSchema).max(10),
   }),
-  queryResponse('hot-seat-rotation', { projection: hotSeatRotationProjectionSchema }),
-  queryResponse('hot-seat-cap-summary', { summary: hotSeatCapSummarySchema }),
+  queryResponse('hot-seat-rotation', { projection: universeRotationProjectionSchema }),
+  queryResponse('hot-seat-cap-summary', { summary: universeCapSummarySchema }),
   queryResponse('hot-seat-standings', {
-    east: z.array(hotSeatStandingRowViewSchema).max(30),
-    west: z.array(hotSeatStandingRowViewSchema).max(30),
+    east: z.array(universeStandingRowViewSchema).max(30),
+    west: z.array(universeStandingRowViewSchema).max(30),
   }),
-  queryResponse('hot-seat-offseason-board', { board: hotSeatOffseasonBoardSchema.nullable() }),
-  queryResponse('hot-seat-offseason-offer-preview', { result: hotSeatOffseasonOfferResultSchema }),
-  queryResponse('hot-seat-patience-board', { board: hotSeatPatienceBoardSchema }),
+  queryResponse('hot-seat-offseason-board', { board: universeOffseasonBoardSchema.nullable() }),
+  queryResponse('hot-seat-offseason-offer-preview', { result: universeOffseasonOfferResultSchema }),
+  queryResponse('hot-seat-patience-board', { board: universePatienceBoardSchema }),
   queryResponse('hot-seat-seat-outlook', { outlook: hotSeatSeatOutlookSchema }),
   queryResponse('hot-seat-outcome-view', { view: hotSeatOutcomeViewSchema }),
   queryResponse('hot-seat-wire-feed', { feed: wireFeedSchema }),
   queryResponse('hot-seat-starting-seasons', {
-    seasons: z.array(hotSeatStartingSeasonSchema).max(100),
+    seasons: z.array(universeStartingSeasonSchema).max(100),
   }),
   queryResponse('hot-seat-draft-players', {
-    players: z.array(hotSeatDraftPlayerViewSchema).max(1000),
+    players: z.array(universeDraftPlayerViewSchema).max(1000),
   }),
   queryResponse('hot-seat-error', {
     code: z.enum(['cancelled', 'invalid-query', 'assets-unavailable', 'internal']),
     message: z.string().min(1).max(512),
   }),
 ]);
-export type HotSeatWorkerMessage = z.infer<typeof hotSeatWorkerMessageSchema>;
-export type HotSeatWorkerErrorCode = Extract<
-  HotSeatWorkerMessage,
+export type UniverseWorkerMessage = z.infer<typeof universeWorkerMessageSchema>;
+export type UniverseWorkerErrorCode = Extract<
+  UniverseWorkerMessage,
   { type: 'hot-seat-error' }
 >['code'];

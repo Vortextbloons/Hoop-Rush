@@ -1,27 +1,27 @@
 import type {
-  HotSeatIncomingTradeOffer,
-  HotSeatState,
-  HotSeatTradeRumor,
-  HotSeatTradeRumorKind,
+  UniverseIncomingTradeOffer,
+  UniverseState,
+  UniverseTradeRumor,
+  UniverseTradeRumorKind,
   TradeProposal,
 } from '@hoop-rush/data-contracts';
 import type { Rng } from '../sim/rng.ts';
 import { toTradeLeagueIndex } from './projections.ts';
 import {
   _neutralTradeRatiosForIndex,
-  hotSeatPendingIncomingOffers,
-  hotSeatShopTradeAsset,
-  hotSeatShopTradePlayer,
-  hotSeatTeamTradeAcceptance,
+  universePendingIncomingOffers,
+  universeShopTradeAsset,
+  universeShopTradePlayer,
+  universeTeamTradeAcceptance,
 } from './trade-tools.ts';
-import { hotSeatLedgerEntryId } from './seeds.ts';
+import { universeLedgerEntryId } from './seeds.ts';
 import { compareIds, round1 } from './util.ts';
 import { _proposalKey, _teamNameOf } from './ai-gm-support.ts';
-import type { HotSeatTradeWindow } from './ai-gm-support.ts';
+import type { UniverseTradeWindow } from './ai-gm-support.ts';
 import type { _FoundProposal, _MarketCandidate } from './ai-gm-market.ts';
 
 export function _dealSummary(
-  state: HotSeatState,
+  state: UniverseState,
   proposal: TradeProposal,
   detail?: string,
 ): string {
@@ -33,8 +33,8 @@ export function _dealSummary(
 }
 
 function rumorHeadline(
-  kind: HotSeatTradeRumorKind,
-  state: HotSeatState,
+  kind: UniverseTradeRumorKind,
+  state: UniverseState,
   candidate: _MarketCandidate,
   partnerTeamId: string | null,
 ): string {
@@ -63,11 +63,11 @@ function rumorHeadline(
   }
 }
 
-function pushRumor(state: HotSeatState, rumor: HotSeatTradeRumor): void {
+function pushRumor(state: UniverseState, rumor: UniverseTradeRumor): void {
   state.tradeRumors = [...state.tradeRumors, rumor].slice(-60);
 }
 
-function trimIncomingOffers(state: HotSeatState): void {
+function trimIncomingOffers(state: UniverseState): void {
   if (state.incomingTradeOffers.length <= 24) return;
   const pending = state.incomingTradeOffers.filter((offer) => offer.status === 'pending');
   const resolved = state.incomingTradeOffers.filter((offer) => offer.status !== 'pending');
@@ -75,13 +75,13 @@ function trimIncomingOffers(state: HotSeatState): void {
 }
 
 export function _maybeCreateIncomingOffer(
-  state: HotSeatState,
+  state: UniverseState,
   slot: number | null,
-  window: HotSeatTradeWindow,
+  window: UniverseTradeWindow,
   rng: Rng,
 ): boolean {
   const pendingCap = window === 'deadline-week' ? 3 : 2;
-  if (hotSeatPendingIncomingOffers(state).length >= pendingCap) return false;
+  if (universePendingIncomingOffers(state).length >= pendingCap) return false;
   // An offer pitched at the deadline slot itself would already be dead
   // (in-season trades lock once the deadline slot completes).
   if (slot !== null && slot >= state.header.tradeDeadlineSlot) return false;
@@ -113,7 +113,7 @@ export function _maybeCreateIncomingOffer(
       targetCounts.set(id, (targetCounts.get(id) ?? 0) + 1);
     }
   }
-  const collected: ReturnType<typeof hotSeatShopTradePlayer> = [];
+  const collected: ReturnType<typeof universeShopTradePlayer> = [];
   const playerPool = [...state.players]
     .filter((player) => player.teamId === state.userTeamId)
     .filter(
@@ -142,7 +142,7 @@ export function _maybeCreateIncomingOffer(
     .map((entry) => entry.player);
   for (const player of userPlayers) {
     try {
-      collected.push(...hotSeatShopTradePlayer(state, player.playerId, { maxOffers: 2 }));
+      collected.push(...universeShopTradePlayer(state, player.playerId, { maxOffers: 2 }));
     } catch {
       // Player may have moved since the snapshot; skip quietly.
     }
@@ -180,7 +180,7 @@ export function _maybeCreateIncomingOffer(
     .map((entry) => entry.asset);
   for (const asset of userPicks) {
     try {
-      collected.push(...hotSeatShopTradeAsset(state, asset.pickId, { maxOffers: 2 }));
+      collected.push(...universeShopTradeAsset(state, asset.pickId, { maxOffers: 2 }));
     } catch {
       continue;
     }
@@ -232,9 +232,9 @@ export function _maybeCreateIncomingOffer(
   const offer = scored[0]?.offer;
   if (offer === undefined) return false;
   const partnerName = _teamNameOf(state, offer.partnerTeamId);
-  const userAcceptance = hotSeatTeamTradeAcceptance(state, offer.proposal, state.userTeamId);
-  const partnerAcceptance = hotSeatTeamTradeAcceptance(state, offer.proposal, offer.partnerTeamId);
-  const offerId = hotSeatLedgerEntryId(
+  const userAcceptance = universeTeamTradeAcceptance(state, offer.proposal, state.userTeamId);
+  const partnerAcceptance = universeTeamTradeAcceptance(state, offer.proposal, offer.partnerTeamId);
+  const offerId = universeLedgerEntryId(
     state.runSeed,
     'incoming-offer',
     state.seasonYear,
@@ -249,7 +249,7 @@ export function _maybeCreateIncomingOffer(
           deadline,
           slot + (window === 'deadline-week' ? rng.nextInt(2, 4) : rng.nextInt(7, 12)),
         );
-  const incoming: HotSeatIncomingTradeOffer = {
+  const incoming: UniverseIncomingTradeOffer = {
     offerId,
     seasonKey: state.seasonKey,
     partnerTeamId: offer.partnerTeamId,
@@ -270,13 +270,13 @@ export function _maybeCreateIncomingOffer(
 }
 
 export function _createRumor(
-  state: HotSeatState,
+  state: UniverseState,
   slot: number | null,
-  window: HotSeatTradeWindow,
+  window: UniverseTradeWindow,
   candidate: _MarketCandidate,
   found: _FoundProposal | null,
   rng: Rng,
-): HotSeatTradeRumor {
+): UniverseTradeRumor {
   const deadline = state.header.tradeDeadlineSlot;
   const gap =
     window === 'deadline-week'
@@ -285,9 +285,9 @@ export function _createRumor(
         ? rng.nextInt(3, 7)
         : rng.nextInt(6, 13);
   const resolveSlot = slot === null ? null : Math.min(deadline, slot + gap);
-  const kind: HotSeatTradeRumorKind =
+  const kind: UniverseTradeRumorKind =
     found !== null && found.proposal.sides.length === 3 ? 'three-team' : candidate.kind;
-  const baseConfidence: Record<HotSeatTradeRumorKind, number> = {
+  const baseConfidence: Record<UniverseTradeRumorKind, number> = {
     'quiet-feeler': 45,
     'buyer-window': 60,
     'seller-window': 62,
@@ -319,7 +319,7 @@ export function _createRumor(
     found === null
       ? `${_teamNameOf(state, candidate.sellerTeamId)} is gauging the market${player === undefined ? '' : ` on ${player.displayName}`}; no framework is real yet.`
       : `${_teamNameOf(state, candidate.sellerTeamId)} and ${_teamNameOf(state, found.partnerTeamId)} built a real framework${third === null ? '' : ` with ${_teamNameOf(state, third.teamId)} brokering the math`}.`;
-  let rumorId = hotSeatLedgerEntryId(
+  let rumorId = universeLedgerEntryId(
     state.runSeed,
     'trade-rumor',
     state.seasonYear,
@@ -330,7 +330,7 @@ export function _createRumor(
     suffix += 1;
     rumorId = `${rumorId}-${String(suffix)}`;
   }
-  const rumor: HotSeatTradeRumor = {
+  const rumor: UniverseTradeRumor = {
     rumorId,
     seasonKey: state.seasonKey,
     marketWindow: window,

@@ -1,8 +1,8 @@
 import type {
-  HotSeatDraftAsset,
-  HotSeatPlayer,
-  HotSeatTeamTradeEvaluationView,
-  HotSeatTradeEvaluationView,
+  UniverseDraftAsset,
+  UniversePlayer,
+  UniverseTeamTradeEvaluationView,
+  UniverseTradeEvaluationView,
   PlayerId,
   TradeProposal,
   TradeSide,
@@ -24,14 +24,14 @@ export interface TradeVerdictInput {
   readonly deadlineOpen: boolean;
   readonly evalBusy: boolean;
   readonly evalError: string | null;
-  readonly evaluation: HotSeatTradeEvaluationView | null;
+  readonly evaluation: UniverseTradeEvaluationView | null;
   readonly busy: boolean;
 }
 
 export function buildTradeSideLines(
   side: TradeSide,
-  playerById: ReadonlyMap<PlayerId, HotSeatPlayer>,
-  assetById: ReadonlyMap<string, HotSeatDraftAsset>,
+  playerById: ReadonlyMap<PlayerId, UniversePlayer>,
+  assetById: ReadonlyMap<string, UniverseDraftAsset>,
   abbrOf: (id: string) => string,
   scenarioId: string | undefined,
   extras: TradeSideLineExtras = {},
@@ -101,8 +101,8 @@ export function buildTradeSideLines(
 export function tradeProposalLines(
   proposal: TradeProposal,
   userTeamId: string,
-  playerById: ReadonlyMap<PlayerId, HotSeatPlayer>,
-  assetById: ReadonlyMap<string, HotSeatDraftAsset>,
+  playerById: ReadonlyMap<PlayerId, UniversePlayer>,
+  assetById: ReadonlyMap<string, UniverseDraftAsset>,
   abbrOf: (id: string) => string,
   scenarioId: string | undefined,
   extras: TradeSideLineExtras = {},
@@ -140,24 +140,24 @@ export function sortOffersByValue<
 }
 
 export function headlineAssetFor(
-  roster: readonly HotSeatPlayer[],
+  roster: readonly UniversePlayer[],
   selectedPlayerIds: readonly string[],
-  assets: readonly HotSeatDraftAsset[],
+  assets: readonly UniverseDraftAsset[],
   selectedAssetIds: readonly string[],
 ): TradeHeadline {
   const selectedPlayer = selectedPlayerIds
     .map((id) => roster.find((player) => player.playerId === id))
-    .find((player): player is HotSeatPlayer => player !== undefined);
+    .find((player): player is UniversePlayer => player !== undefined);
   if (selectedPlayer !== undefined) {
     return { kind: 'player', player: selectedPlayer, selected: true };
   }
   const selectedAsset = selectedAssetIds
     .map((id) => assets.find((asset) => asset.pickId === id))
-    .find((asset): asset is HotSeatDraftAsset => asset !== undefined);
+    .find((asset): asset is UniverseDraftAsset => asset !== undefined);
   if (selectedAsset !== undefined) {
     return { kind: 'pick', asset: selectedAsset, selected: true };
   }
-  const bestPlayer = roster.reduce<HotSeatPlayer | null>((best, player) => {
+  const bestPlayer = roster.reduce<UniversePlayer | null>((best, player) => {
     if (best === null) return player;
     return player.summaryRatings.overallRating > best.summaryRatings.overallRating ? player : best;
   }, null);
@@ -325,7 +325,7 @@ export interface TradePartnerClosenessView {
 }
 
 export function tradePartnerClosenessOf(
-  team: HotSeatTeamTradeEvaluationView | null,
+  team: UniverseTeamTradeEvaluationView | null,
 ): TradePartnerClosenessView | null {
   if (team === null) return null;
   const requiredIncomingValue = Math.max(0, team.outgoingValue + team.requiredNetGain);
@@ -360,7 +360,7 @@ export interface TradeBlockerView {
  * once, in the words the engine produced it.
  */
 export function tradeEvaluationBlockersOf(
-  evaluation: HotSeatTradeEvaluationView | null,
+  evaluation: UniverseTradeEvaluationView | null,
 ): TradeBlockerView[] {
   if (evaluation === null) return [];
   const seen = new Set<string>();

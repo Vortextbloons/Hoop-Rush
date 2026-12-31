@@ -1,6 +1,6 @@
-import { franchiseAbbreviation, type MyNbaSetup } from '@hoop-rush/data-contracts';
+import { franchiseAbbreviation, type UniverseSetup } from '@hoop-rush/data-contracts';
 import { scenarioMetaForId } from '../universe-presentation.js';
-import type { MyNbaKind, MyNbaSetupTeam, MyNbaStartingSeason } from './universe-types.js';
+import type { UniverseKind, UniverseSetupTeam, UniverseStartingSeason } from './universe-types.js';
 
 export interface VariantCardMeta {
   readonly blurb: string;
@@ -8,7 +8,7 @@ export interface VariantCardMeta {
   readonly stageTitle: string;
 }
 
-export const VARIANT_CARDS: Record<MyNbaKind, VariantCardMeta> = {
+export const VARIANT_CARDS: Record<UniverseKind, VariantCardMeta> = {
   franchise: {
     blurb: 'Pick any season and any team. Build a dynasty on your own clock.',
     facts: ['Open-ended', 'Any team'],
@@ -26,23 +26,23 @@ export const VARIANT_CARDS: Record<MyNbaKind, VariantCardMeta> = {
   },
 };
 
-export const STAGE_LABELS: Record<MyNbaKind, string> = {
+export const STAGE_LABELS: Record<UniverseKind, string> = {
   franchise: 'Franchise setup',
   'hot-seat': 'Hot Seat setup',
   'fantasy-draft': 'Fantasy Draft setup',
 };
 
-export interface MyNbaVariantTeams {
-  'fantasy-draft': MyNbaSetupTeam | null;
+export interface UniverseVariantTeams {
+  'fantasy-draft': UniverseSetupTeam | null;
 }
 
-export interface MyNbaFeaturedTeamSources {
-  readonly franchise: MyNbaSetupTeam | null;
-  readonly hotSeat: MyNbaSetupTeam | null;
-  readonly variantTeams: MyNbaVariantTeams;
+export interface UniverseFeaturedTeamSources {
+  readonly franchise: UniverseSetupTeam | null;
+  readonly universe: UniverseSetupTeam | null;
+  readonly variantTeams: UniverseVariantTeams;
 }
 
-export interface MyNbaSeasonSelection {
+export interface UniverseSeasonSelection {
   readonly seasonKey: string;
   readonly userTeamId: string;
 }
@@ -51,19 +51,19 @@ export function injuryFrequencyFromPreset(preset: string): number | undefined {
   return preset === '' ? undefined : Number(preset);
 }
 
-export type MyNbaPickerTeam = MyNbaStartingSeason['teams'][number];
+export type UniversePickerTeam = UniverseStartingSeason['teams'][number];
 
 export function teamsForSeason(
-  seasons: readonly MyNbaStartingSeason[],
+  seasons: readonly UniverseStartingSeason[],
   seasonKey: string,
-): readonly MyNbaPickerTeam[] {
+): readonly UniversePickerTeam[] {
   return seasons.find((season) => season.seasonKey === seasonKey)?.teams ?? [];
 }
 
 export function selectedTeamFor(
-  teams: readonly MyNbaPickerTeam[],
+  teams: readonly UniversePickerTeam[],
   userTeamId: string,
-): MyNbaPickerTeam | null {
+): UniversePickerTeam | null {
   return teams.find((team) => team.teamId === userTeamId) ?? null;
 }
 
@@ -75,10 +75,10 @@ export function canStartFranchiseRun(
   return seasonKey.length > 0 && userTeamId.length > 0 && !busy;
 }
 
-export function filterMyNbaTeams(
-  teams: readonly MyNbaPickerTeam[],
+export function filterUniverseTeams(
+  teams: readonly UniversePickerTeam[],
   teamQuery: string,
-): readonly MyNbaPickerTeam[] {
+): readonly UniversePickerTeam[] {
   const query = teamQuery.trim().toLowerCase();
   if (query.length === 0) return teams;
   return teams.filter((team) => {
@@ -88,9 +88,9 @@ export function filterMyNbaTeams(
 }
 
 export function slotCountsByKind(
-  slots: readonly { readonly kind: MyNbaKind }[],
-): Record<MyNbaKind, number> {
-  const counts: Record<MyNbaKind, number> = {
+  slots: readonly { readonly kind: UniverseKind }[],
+): Record<UniverseKind, number> {
+  const counts: Record<UniverseKind, number> = {
     franchise: 0,
     'hot-seat': 0,
     'fantasy-draft': 0,
@@ -100,17 +100,17 @@ export function slotCountsByKind(
 }
 
 export function franchiseFeaturedTeamFor(
-  selectedTeam: MyNbaPickerTeam | null,
+  selectedTeam: UniversePickerTeam | null,
   seasonKey: string,
-): MyNbaSetupTeam | null {
+): UniverseSetupTeam | null {
   return selectedTeam !== null && seasonKey.length > 0
     ? { teamId: selectedTeam.teamId, name: selectedTeam.name, seasonKey }
     : null;
 }
 
-export function hotSeatFeaturedTeamFor(
+export function universeFeaturedTeamFor(
   scenarioId: string | null | undefined,
-): MyNbaSetupTeam | null {
+): UniverseSetupTeam | null {
   const meta = scenarioMetaForId(scenarioId);
   return meta === null
     ? null
@@ -118,21 +118,21 @@ export function hotSeatFeaturedTeamFor(
 }
 
 export function featuredTeamFor(
-  variant: MyNbaKind,
-  sources: MyNbaFeaturedTeamSources,
-): MyNbaSetupTeam | null {
+  variant: UniverseKind,
+  sources: UniverseFeaturedTeamSources,
+): UniverseSetupTeam | null {
   switch (variant) {
     case 'franchise':
       return sources.franchise;
     case 'hot-seat':
-      return sources.hotSeat;
+      return sources.universe;
     case 'fantasy-draft':
       return sources.variantTeams['fantasy-draft'];
   }
 }
 
 export function featuredDetailFor(
-  variant: MyNbaKind,
+  variant: UniverseKind,
   selectedScenarioId: string | null | undefined,
 ): string {
   switch (variant) {
@@ -160,8 +160,8 @@ export function hasCustomSaveNameInput(saveName: string): boolean {
 }
 
 export function teamNameHintForSetup(
-  setup: MyNbaSetup,
-  variantTeams: MyNbaVariantTeams,
+  setup: UniverseSetup,
+  variantTeams: UniverseVariantTeams,
 ): string | undefined {
   return setup.kind === 'fantasy-draft' ? variantTeams['fantasy-draft']?.name : undefined;
 }
@@ -176,8 +176,8 @@ export function withInjuryFrequencyForSetup(
 }
 
 export function defaultSeasonSelectionFor(
-  seasons: readonly MyNbaStartingSeason[],
-): MyNbaSeasonSelection {
+  seasons: readonly UniverseStartingSeason[],
+): UniverseSeasonSelection {
   return {
     seasonKey: seasons[0]?.seasonKey ?? '',
     userTeamId: seasons[0]?.teams[0]?.teamId ?? '',
@@ -185,15 +185,15 @@ export function defaultSeasonSelectionFor(
 }
 
 export function firstTeamIdForSeason(
-  seasons: readonly MyNbaStartingSeason[],
+  seasons: readonly UniverseStartingSeason[],
   seasonKey: string,
 ): string {
   return seasons.find((season) => season.seasonKey === seasonKey)?.teams[0]?.teamId ?? '';
 }
 
-export function sameMyNbaSetupTeam(
-  current: MyNbaSetupTeam | null,
-  next: MyNbaSetupTeam | null,
+export function sameUniverseSetupTeam(
+  current: UniverseSetupTeam | null,
+  next: UniverseSetupTeam | null,
 ): boolean {
   return (
     current?.teamId === next?.teamId &&

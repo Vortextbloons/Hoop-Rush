@@ -2,8 +2,8 @@
   import { Dialog } from 'bits-ui';
   import type {
     FranchiseId,
-    HotSeatState,
-    HotSeatTeamTradeEvaluationView,
+    UniverseState,
+    UniverseTeamTradeEvaluationView,
     PlayerId,
     TradeProposal,
   } from '@hoop-rush/data-contracts';
@@ -11,9 +11,9 @@
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
-  import HotSeatTradeCapLines from './FranchiseUniverseTradeCapLines.svelte';
-  import HotSeatTradeClosenessBar from './FranchiseUniverseTradeClosenessBar.svelte';
-  import HotSeatTradePackage from './FranchiseUniverseTradePackage.svelte';
+  import FranchiseUniverseTradeCapLines from './FranchiseUniverseTradeCapLines.svelte';
+  import FranchiseUniverseTradeClosenessBar from './FranchiseUniverseTradeClosenessBar.svelte';
+  import FranchiseUniverseTradePackage from './FranchiseUniverseTradePackage.svelte';
   import { ownerAbbrOf } from './universe-presentation-teams.ts';
   import { teamPayrollDollarsOf } from './universe-presentation.js';
   import { ArrowRight, CircleAlert, Sparkles } from '@lucide/svelte';
@@ -44,7 +44,7 @@
     statLineByPlayerId = undefined,
     onConfirm,
   }: {
-    run: HotSeatState;
+    run: UniverseState;
     open: boolean;
     onOpenChange: (open: boolean) => void;
     title: string;
@@ -54,7 +54,7 @@
     busy?: boolean;
     proposal: TradeProposal | null;
     /** Rival GM evaluation for builder deals, when the room already priced it. */
-    partnerEvaluation?: HotSeatTeamTradeEvaluationView | null;
+    partnerEvaluation?: UniverseTeamTradeEvaluationView | null;
     /** Rule violations and vetoes freezing this package, shown in review mode. */
     blockers?: readonly TradeBlockerView[];
     /** False in review mode: the confirm button stays disabled with its reasons listed. */
@@ -153,7 +153,7 @@
 
   <div class="trade-confirm-body">
     {#if proposal !== null}
-      <HotSeatTradePackage
+      <FranchiseUniverseTradePackage
         sent={lines.sent}
         received={lines.received}
         compact
@@ -178,10 +178,10 @@
       </Alert>
     {/if}
     {#if proposal !== null}
-      <HotSeatTradeCapLines lines={capLines} {scenarioId} />
+      <FranchiseUniverseTradeCapLines lines={capLines} {scenarioId} />
     {/if}
     {#if closeness !== null && partnerLabel !== null}
-      <HotSeatTradeClosenessBar {closeness} teamLabel={partnerLabel} />
+      <FranchiseUniverseTradeClosenessBar {closeness} teamLabel={partnerLabel} />
     {/if}
   </div>
 

@@ -5,9 +5,9 @@ import {
   SEASON_DURABILITY_VERSION,
   SEASON_STAMINA_VERSION,
   type BloodlineParent,
-  type HotSeatContract,
-  type HotSeatPlayer,
-  type HotSeatProspect,
+  type UniverseContract,
+  type UniversePlayer,
+  type UniverseProspect,
   type PlayerId,
   type PlayerVersionId,
   type Position,
@@ -289,8 +289,8 @@ function skillsOf(ratings: SimulationRatings) {
 }
 
 function buildHealthProfiles(input: { overall: number; primary: Position; seed: Seed }): {
-  stamina: HotSeatPlayer['stamina'];
-  durability: HotSeatPlayer['durability'];
+  stamina: UniversePlayer['stamina'];
+  durability: UniversePlayer['durability'];
 } {
   const rng = createRng(`${input.seed}:health:${input.primary}`);
   const bigPenalty = input.primary === 'C' ? 4 : input.primary === 'PF' ? 2 : 0;
@@ -320,14 +320,14 @@ export interface SyntheticPlayerInput {
   readonly playerId: PlayerId;
   readonly playerVersionId: PlayerVersionId;
   readonly displayName: string;
-  readonly teamId: HotSeatPlayer['teamId'];
+  readonly teamId: UniversePlayer['teamId'];
   readonly age: number;
   readonly primaryPosition: Position;
   readonly playablePositions: readonly Position[];
   readonly overall: number;
   readonly seed: Seed;
   readonly trajectorySeed: Seed;
-  readonly contract: HotSeatContract;
+  readonly contract: UniverseContract;
   readonly isRookie: boolean;
   readonly draftYear: number | null;
   /** Rich-profile arc from a generated prospect; drives the career trajectory. */
@@ -339,7 +339,7 @@ export interface SyntheticPlayerInput {
   readonly nickname?: string | null;
 }
 
-export function createSyntheticHotSeatPlayer(input: SyntheticPlayerInput): HotSeatPlayer {
+export function createSyntheticUniversePlayer(input: SyntheticPlayerInput): UniversePlayer {
   const playable = [...new Set([input.primaryPosition, ...input.playablePositions])].sort();
   const detailedRatings = buildRatings({
     overall: input.overall,
@@ -513,16 +513,16 @@ export function newProspectClassBuildState(
   };
 }
 
-export function createHotSeatProspect(input: {
+export function createUniverseProspect(input: {
   readonly draftYear: number;
   readonly index: number;
   readonly classSeed: Seed;
   readonly profileSeed: Seed;
-  /** Threaded class-level name/nickname uniqueness state (see createHotSeatProspectClass). */
+  /** Threaded class-level name/nickname uniqueness state (see createUniverseProspectClass). */
   readonly buildState?: ProspectClassBuildState;
   /** Name-only retry counter: same player, next name candidate. */
   readonly nameAttempt?: number;
-}): HotSeatProspect {
+}): UniverseProspect {
   const theme = themeForClass(input.classSeed, input.draftYear);
   const themeDef = CLASS_THEME_DEFINITIONS[theme];
   const isUnicorn = unicornForIndex(
@@ -865,20 +865,20 @@ export function createHotSeatProspect(input: {
  * every slot so a full board (and, with `startIndex`, a UDFA tail built on
  * the same state) carries no duplicate names or nicknames.
  */
-export function createHotSeatProspectClass(input: {
+export function createUniverseProspectClass(input: {
   readonly draftYear: number;
   readonly classSeed: Seed;
   readonly profileSeedFor: (index: number) => Seed;
   readonly count?: number;
   readonly startIndex?: number;
   readonly buildState?: ProspectClassBuildState;
-}): HotSeatProspect[] {
-  const count = input.count ?? hotSeatProspectCount();
+}): UniverseProspect[] {
+  const count = input.count ?? universeProspectCount();
   const startIndex = input.startIndex ?? 0;
   const buildState = input.buildState ?? newProspectClassBuildState();
   return Array.from({ length: count }, (_, offset) => {
     const index = startIndex + offset;
-    return createHotSeatProspect({
+    return createUniverseProspect({
       draftYear: input.draftYear,
       index,
       classSeed: input.classSeed,
@@ -888,7 +888,7 @@ export function createHotSeatProspectClass(input: {
   });
 }
 
-export function hotSeatProspectCount(): number {
+export function universeProspectCount(): number {
   return 60;
 }
 
@@ -896,21 +896,21 @@ export function hotSeatProspectCount(): number {
  * Post-draft UDFA pool: synthetic prospects at indices just past the draft
  * board, under the same class/profile seeds the draft phase uses.
  */
-export function createHotSeatUdfaProspects(input: {
+export function createUniverseUdfaProspects(input: {
   readonly draftYear: number;
   readonly classSeed: Seed;
   readonly runSeed: Seed;
   readonly count?: number;
   readonly profileSeedFor: (index: number) => Seed;
   readonly takenNames?: ReadonlySet<string>;
-}): HotSeatProspect[] {
+}): UniverseProspect[] {
   const count = input.count ?? 15;
-  return createHotSeatProspectClass({
+  return createUniverseProspectClass({
     draftYear: input.draftYear,
     classSeed: input.classSeed,
     profileSeedFor: input.profileSeedFor,
     count,
-    startIndex: hotSeatProspectCount(),
+    startIndex: universeProspectCount(),
     buildState: newProspectClassBuildState(input.takenNames),
   });
 }

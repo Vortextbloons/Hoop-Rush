@@ -1,60 +1,60 @@
 import {
-  HOT_SEAT_DRAFT_WORKOUT_LIMIT,
-  HOT_SEAT_WORKER_WIRE_SCHEMA_VERSION,
+  UNIVERSE_DRAFT_WORKOUT_LIMIT,
+  UNIVERSE_WORKER_WIRE_SCHEMA_VERSION,
   eraSimulationProfileSchema,
   seedFromString,
   seedSchema,
   hoopRushManifestSchema,
-  hotSeatStateSchema,
-  hotSeatWorkerMessageSchema,
+  universeStateSchema,
+  universeWorkerMessageSchema,
   verifySha256,
   type EraSimulationProfile,
   type HoopRushManifest,
-  type HotSeatCommand,
-  type HotSeatDraftBoardView,
-  type HotSeatState,
-  type HotSeatTeamTradeEvaluationView,
-  type HotSeatTradeEvaluationView,
-  type HotSeatWorkerErrorCode,
-  type HotSeatWorkerMessage,
-  type HotSeatWorkerRequest,
+  type UniverseCommand,
+  type UniverseDraftBoardView,
+  type UniverseState,
+  type UniverseTeamTradeEvaluationView,
+  type UniverseTradeEvaluationView,
+  type UniverseWorkerErrorCode,
+  type UniverseWorkerMessage,
+  type UniverseWorkerRequest,
   type TradeProposal,
 } from '@hoop-rush/data-contracts';
 import {
-  applyHotSeatCommand,
-  buildHotSeatCapSummary,
+  applyUniverseCommand,
+  buildUniverseCapSummary,
   buildHotSeatOutcomeView,
-  buildHotSeatPatienceBoard,
+  buildUniversePatienceBoard,
   buildHotSeatSeatOutlook,
-  buildHotSeatWireFeed,
-  computeHotSeatStandings,
+  buildUniverseWireFeed,
+  computeUniverseStandings,
   createEngineContext,
-  createHotSeatRuntimeDriver,
-  createMyNbaState,
-  ensureHotSeatDraftStarted,
-  evaluateHotSeatDraftTrade,
+  createUniverseRuntimeDriver,
+  createUniverseState,
+  ensureUniverseDraftStarted,
+  evaluateUniverseDraftTrade,
   evaluateTradeProposal,
-  hotSeatDraftBoard,
-  hotSeatEraProfileForSeason,
-  hotSeatLegalTradeCounters,
-  hotSeatLotteryRevealView,
-  hotSeatOffseasonBoard,
-  hotSeatOffseasonOfferPreview,
-  hotSeatRotationProjection,
-  hotSeatShopTradeTarget,
-  hotSeatTradeBlock,
+  universeDraftBoard,
+  universeEraProfileForSeason,
+  universeLegalTradeCounters,
+  universeLotteryRevealView,
+  universeOffseasonBoard,
+  universeOffseasonOfferPreview,
+  universeRotationProjection,
+  universeShopTradeTarget,
+  universeTradeBlock,
   historicalContractFor,
-  hotSeatTradeVerdict,
-  parseHotSeatHistoricalCatalog,
+  universeTradeVerdict,
+  parseUniverseHistoricalCatalog,
   startingTeamPreviewOf,
   toTradeLeagueIndex,
   type EngineContext,
-  type HotSeatHistoricalCatalog,
+  type UniverseHistoricalCatalog,
 } from '@hoop-rush/engine';
 
-import type { HotSeatQueryRequestType } from './universe-queries.ts';
+import type { UniverseQueryRequestType } from './universe-queries.ts';
 
-export interface HotSeatWorkerPerfReport {
+export interface UniverseWorkerPerfReport {
   readonly requestId: string;
   readonly requestType: string;
   /** Time spent executing the request (including asset awaits, excluding wire parse). */
@@ -63,7 +63,7 @@ export interface HotSeatWorkerPerfReport {
   readonly parseMs: number;
 }
 
-export interface HotSeatWorkerCoreDeps {
+export interface UniverseWorkerCoreDeps {
   /** Raw bytes for an asset URL. Defaults to `fetch` with an ok check. */
   fetchBytes?: (url: string) => Promise<ArrayBuffer>;
   /** Shared engine context for the worker lifetime. */
@@ -81,10 +81,10 @@ export interface HotSeatWorkerCoreDeps {
    * that the transport consumes before wire validation; it never touches the
    * authoritative response or save data.
    */
-  perfReporter?: ((report: HotSeatWorkerPerfReport) => void) | null;
+  perfReporter?: ((report: UniverseWorkerPerfReport) => void) | null;
 }
 
-function defaultWorkerPerfReporter(): ((report: HotSeatWorkerPerfReport) => void) | null {
+function defaultWorkerPerfReporter(): ((report: UniverseWorkerPerfReport) => void) | null {
   const scope = globalThis as {
     name?: unknown;
     postMessage?: unknown;
@@ -100,7 +100,7 @@ function defaultWorkerPerfReporter(): ((report: HotSeatWorkerPerfReport) => void
     try {
       post({
         type: 'hot-seat-perf',
-        schemaVersion: HOT_SEAT_WORKER_WIRE_SCHEMA_VERSION,
+        schemaVersion: UNIVERSE_WORKER_WIRE_SCHEMA_VERSION,
         ...report,
       });
     } catch {
@@ -113,15 +113,15 @@ function workerNowMs(): number {
   return typeof performance !== 'undefined' ? performance.now() : Date.now();
 }
 
-class HotSeatWorkerRequestError extends Error {
-  readonly code: HotSeatWorkerErrorCode;
-  constructor(code: HotSeatWorkerErrorCode, message: string) {
+class UniverseWorkerRequestError extends Error {
+  readonly code: UniverseWorkerErrorCode;
+  constructor(code: UniverseWorkerErrorCode, message: string) {
     super(message);
     this.code = code;
   }
 }
 
-const DRAFT_COMMAND_TYPES: ReadonlySet<HotSeatCommand['type']> = new Set([
+const DRAFT_COMMAND_TYPES: ReadonlySet<UniverseCommand['type']> = new Set([
   'run-hot-seat-draft',
   'make-hot-seat-draft-pick',
   'scout-hot-seat-prospect',
@@ -149,7 +149,7 @@ function seasonYearOfSeasonKey(seasonKey: string): number {
 }
 
 /** Declared run variant: top-level `state.variant` (the engine agreement). */
-function variantOf(state: HotSeatState): string | null {
+function variantOf(state: UniverseState): string | null {
   const top = (state as { readonly variant?: unknown }).variant;
   return typeof top === 'string' && top.length > 0 ? top : null;
 }
@@ -203,20 +203,20 @@ type ResponseFields = Record<string, unknown>;
 function teamEvaluationView(
   evaluation: ReturnType<typeof evaluateTradeProposal>['teams'][number],
   extraVetoes: readonly string[] = [],
-): HotSeatTeamTradeEvaluationView {
+): UniverseTeamTradeEvaluationView {
   return {
-    teamId: evaluation.teamId as HotSeatTeamTradeEvaluationView['teamId'],
+    teamId: evaluation.teamId as UniverseTeamTradeEvaluationView['teamId'],
     personality: evaluation.personality,
     incoming: {
       playerIds: [
         ...evaluation.incoming.playerIds,
-      ] as HotSeatTeamTradeEvaluationView['incoming']['playerIds'],
+      ] as UniverseTeamTradeEvaluationView['incoming']['playerIds'],
       assetIds: [...evaluation.incoming.assetIds],
     },
     outgoing: {
       playerIds: [
         ...evaluation.outgoing.playerIds,
-      ] as HotSeatTeamTradeEvaluationView['outgoing']['playerIds'],
+      ] as UniverseTeamTradeEvaluationView['outgoing']['playerIds'],
       assetIds: [...evaluation.outgoing.assetIds],
     },
     incomingValue: evaluation.incomingValue,
@@ -237,10 +237,10 @@ function teamEvaluationView(
  * starting the draft here only shapes this response; the first reveal
  * dispatch persists the same draft for real.
  */
-function ensureDraftStartedForLotteryQueries(state: HotSeatState): void {
+function ensureDraftStartedForLotteryQueries(state: UniverseState): void {
   if (state.phase !== 'lottery-and-draft' || state.draft !== null) return;
   try {
-    ensureHotSeatDraftStarted(state);
+    ensureUniverseDraftStarted(state);
   } catch {
     // Leave the projection null; the room surfaces its retry state.
   }
@@ -260,25 +260,25 @@ function ensureDraftStartedForLotteryQueries(state: HotSeatState): void {
  * The catalog is only loaded for scenario creation, draft commands, and
  * the draft board query; other requests never pay for it.
  */
-export class HotSeatWorkerCore {
+export class UniverseWorkerCore {
   private readonly fetchBytes: (url: string) => Promise<ArrayBuffer>;
   private readonly engineContext: EngineContext;
   private readonly baseOrigin: string | undefined;
-  private readonly perfReporter: ((report: HotSeatWorkerPerfReport) => void) | null;
-  private readonly catalogCache = new Map<string, Promise<HotSeatHistoricalCatalog>>();
+  private readonly perfReporter: ((report: UniverseWorkerPerfReport) => void) | null;
+  private readonly catalogCache = new Map<string, Promise<UniverseHistoricalCatalog>>();
   private readonly manifestCache = new Map<string, Promise<HoopRushManifest>>();
   private readonly profileCache = new Map<string, Promise<EraSimulationProfile>>();
   private readonly rememberedDispatches = new Map<
     string,
-    { readonly runId: string; readonly message: HotSeatWorkerMessage }
+    { readonly runId: string; readonly message: UniverseWorkerMessage }
   >();
-  private readonly cachedStates = new Map<string, HotSeatState>();
+  private readonly cachedStates = new Map<string, UniverseState>();
   private readonly cancelledRequests = new Set<string>();
   private tail: Promise<void> = Promise.resolve();
   private assetRetryCounter = 0;
   private stateTokenCounter = 0;
 
-  constructor(deps: HotSeatWorkerCoreDeps = {}) {
+  constructor(deps: UniverseWorkerCoreDeps = {}) {
     this.fetchBytes = deps.fetchBytes ?? defaultFetchBytes;
     this.engineContext = deps.engineContext ?? createEngineContext();
     this.baseOrigin = deps.baseOrigin;
@@ -290,7 +290,7 @@ export class HotSeatWorkerCore {
     return absolutizeUrl(url, this.baseOrigin);
   }
 
-  private rememberState(state: HotSeatState): string {
+  private rememberState(state: UniverseState): string {
     this.stateTokenCounter += 1;
     const token = `state-${String(this.stateTokenCounter)}`;
     this.cachedStates.set(token, state);
@@ -303,9 +303,9 @@ export class HotSeatWorkerCore {
   }
 
   private stateFor(request: {
-    readonly state?: HotSeatState;
+    readonly state?: UniverseState;
     readonly stateToken?: string;
-  }): HotSeatState {
+  }): UniverseState {
     if (request.state !== undefined) {
       if (request.stateToken !== undefined) {
         this.cachedStates.delete(request.stateToken);
@@ -327,7 +327,7 @@ export class HotSeatWorkerCore {
         return cached;
       }
     }
-    throw new HotSeatWorkerRequestError(
+    throw new UniverseWorkerRequestError(
       'invalid-query',
       'hot seat worker could not resolve the supplied state',
     );
@@ -342,7 +342,7 @@ export class HotSeatWorkerCore {
     this.cancelledRequests.add(targetRequestId);
   }
 
-  async handle(request: HotSeatWorkerRequest): Promise<HotSeatWorkerMessage | null> {
+  async handle(request: UniverseWorkerRequest): Promise<UniverseWorkerMessage | null> {
     if (request.type === 'hot-seat-cancel') {
       this.cancel(request.targetRequestId);
       return null;
@@ -356,8 +356,8 @@ export class HotSeatWorkerCore {
   }
 
   private async execute(
-    request: Exclude<HotSeatWorkerRequest, { type: 'hot-seat-cancel' }>,
-  ): Promise<HotSeatWorkerMessage> {
+    request: Exclude<UniverseWorkerRequest, { type: 'hot-seat-cancel' }>,
+  ): Promise<UniverseWorkerMessage> {
     const perf = this.perfReporter;
     const applyStart = perf === null ? 0 : workerNowMs();
     try {
@@ -365,8 +365,8 @@ export class HotSeatWorkerCore {
       const fields = await this.executeRequest(request);
       this.throwIfCancelled(request.requestId);
       const parseStart = perf === null ? 0 : workerNowMs();
-      const message = hotSeatWorkerMessageSchema.parse({
-        schemaVersion: HOT_SEAT_WORKER_WIRE_SCHEMA_VERSION,
+      const message = universeWorkerMessageSchema.parse({
+        schemaVersion: UNIVERSE_WORKER_WIRE_SCHEMA_VERSION,
         requestId: request.requestId,
         ...fields,
       });
@@ -380,7 +380,7 @@ export class HotSeatWorkerCore {
       }
       return message;
     } catch (error) {
-      if (error instanceof HotSeatWorkerRequestError) {
+      if (error instanceof UniverseWorkerRequestError) {
         return errorResponse(request.requestId, error.code, error.message);
       }
       return errorResponse(
@@ -395,12 +395,12 @@ export class HotSeatWorkerCore {
 
   private throwIfCancelled(requestId: string): void {
     if (this.cancelledRequests.has(requestId)) {
-      throw new HotSeatWorkerRequestError('cancelled', 'hot seat worker request cancelled');
+      throw new UniverseWorkerRequestError('cancelled', 'hot seat worker request cancelled');
     }
   }
 
   private async executeRequest(
-    request: Exclude<HotSeatWorkerRequest, { type: 'hot-seat-cancel' }>,
+    request: Exclude<UniverseWorkerRequest, { type: 'hot-seat-cancel' }>,
   ): Promise<ResponseFields> {
     if (request.type === 'hot-seat-warm') {
       const work: Array<Promise<unknown>> = [this.manifestFor(request.manifestUrl)];
@@ -417,16 +417,16 @@ export class HotSeatWorkerCore {
     if (request.type === 'hot-seat-create-my-nba-run') {
       const catalog = await this.catalogFor(request.catalogUrl);
       this.throwIfCancelled(request.requestId);
-      const state = createMyNbaState({
+      const state = createUniverseState({
         setup: request.setup,
         catalog,
         runId: request.runId,
         runSeed: request.runSeed,
         nowIso: request.nowIso,
       });
-      const validated = hotSeatStateSchema.parse(state);
+      const validated = universeStateSchema.parse(state);
       if (variantOf(validated) !== request.setup.kind) {
-        throw new HotSeatWorkerRequestError(
+        throw new UniverseWorkerRequestError(
           'internal',
           `hot seat MyNBA ${request.setup.kind} run did not preserve its variant on the created state`,
         );
@@ -449,9 +449,9 @@ export class HotSeatWorkerCore {
     const state = this.stateFor(request);
     if (request.type === 'hot-seat-dispatch') return this.dispatch(request, state);
     const handlers: {
-      [K in HotSeatQueryRequestType]: (
-        request: Extract<import('@hoop-rush/data-contracts').HotSeatWorkerRequest, { type: K }>,
-        state: HotSeatState,
+      [K in UniverseQueryRequestType]: (
+        request: Extract<import('@hoop-rush/data-contracts').UniverseWorkerRequest, { type: K }>,
+        state: UniverseState,
       ) => Promise<ResponseFields> | ResponseFields;
     } = {
       'hot-seat-draft-board-query': async (query, current) => {
@@ -465,24 +465,24 @@ export class HotSeatWorkerCore {
         ensureDraftStartedForLotteryQueries(current);
         return {
           type: 'hot-seat-lottery-view',
-          view: hotSeatLotteryRevealView(current),
+          view: universeLotteryRevealView(current),
         };
       },
       'hot-seat-trade-block-query': (_query, current) => ({
         type: 'hot-seat-trade-block',
-        block: hotSeatTradeBlock(current),
+        block: universeTradeBlock(current),
       }),
       'hot-seat-shop-trade-query': (query, current) => {
         const { shopRequest } = query;
         if (shopRequest.teamId !== current.userTeamId) {
-          throw new HotSeatWorkerRequestError(
+          throw new UniverseWorkerRequestError(
             'invalid-query',
             `hot seat trade shop team ${shopRequest.teamId} is not the user team ${current.userTeamId}`,
           );
         }
         return {
           type: 'hot-seat-shop-trade',
-          offers: hotSeatShopTradeTarget(current, shopRequest.target, {
+          offers: universeShopTradeTarget(current, shopRequest.target, {
             maxOffers: shopRequest.maxOffers ?? 5,
           }),
         };
@@ -493,37 +493,37 @@ export class HotSeatWorkerCore {
       }),
       'hot-seat-draft-trade-preview-query': (query, current) => ({
         type: 'hot-seat-draft-trade-preview',
-        preview: evaluateHotSeatDraftTrade(current, query.proposal),
+        preview: evaluateUniverseDraftTrade(current, query.proposal),
       }),
       'hot-seat-trade-counters-query': (query, current) => ({
         type: 'hot-seat-trade-counters',
-        counters: hotSeatLegalTradeCounters(current, query.proposal, {
+        counters: universeLegalTradeCounters(current, query.proposal, {
           maxCounters: query.maxCounters ?? 5,
         }),
       }),
       'hot-seat-rotation-query': (_query, current) => ({
         type: 'hot-seat-rotation',
-        projection: hotSeatRotationProjection(current),
+        projection: universeRotationProjection(current),
       }),
       'hot-seat-cap-summary-query': (_query, current) => ({
         type: 'hot-seat-cap-summary',
-        summary: buildHotSeatCapSummary(current),
+        summary: buildUniverseCapSummary(current),
       }),
       'hot-seat-standings-query': (_query, current) => {
-        const standings = computeHotSeatStandings(current);
+        const standings = computeUniverseStandings(current);
         return { type: 'hot-seat-standings', east: standings.east, west: standings.west };
       },
       'hot-seat-offseason-board-query': (_query, current) => ({
         type: 'hot-seat-offseason-board',
-        board: hotSeatOffseasonBoard(current),
+        board: universeOffseasonBoard(current),
       }),
       'hot-seat-offseason-offer-preview-query': (query, current) => ({
         type: 'hot-seat-offseason-offer-preview',
-        result: hotSeatOffseasonOfferPreview(current, query.playerId, query.offer),
+        result: universeOffseasonOfferPreview(current, query.playerId, query.offer),
       }),
       'hot-seat-patience-board-query': (_query, current) => ({
         type: 'hot-seat-patience-board',
-        board: buildHotSeatPatienceBoard(current),
+        board: buildUniversePatienceBoard(current),
       }),
       'hot-seat-seat-outlook-query': (_query, current) => ({
         type: 'hot-seat-seat-outlook',
@@ -535,21 +535,21 @@ export class HotSeatWorkerCore {
       }),
       'hot-seat-wire-feed-query': (query, current) => ({
         type: 'hot-seat-wire-feed',
-        feed: buildHotSeatWireFeed(current, {
+        feed: buildUniverseWireFeed(current, {
           ...(query.maxSparks === undefined ? {} : { maxSparks: query.maxSparks }),
         }),
       }),
     };
     const handler = handlers[request.type] as (
       query: typeof request,
-      current: HotSeatState,
+      current: UniverseState,
     ) => Promise<ResponseFields> | ResponseFields;
     return handler(request, state);
   }
 
   private async dispatch(
-    request: Extract<HotSeatWorkerRequest, { type: 'hot-seat-dispatch' }>,
-    state: HotSeatState,
+    request: Extract<UniverseWorkerRequest, { type: 'hot-seat-dispatch' }>,
+    state: UniverseState,
   ): Promise<ResponseFields> {
     const { command, nowIso } = request;
     const dedupeKey = `${command.runId}:${command.commandId}:${String(command.expectedRevision)}`;
@@ -571,7 +571,7 @@ export class HotSeatWorkerCore {
     }
     const baseProfile = await this.profileForSeason(request.manifestUrl, state.seasonYear);
     this.throwIfCancelled(request.requestId);
-    const profile = hotSeatEraProfileForSeason(baseProfile, {
+    const profile = universeEraProfileForSeason(baseProfile, {
       seasonYear: state.seasonYear,
       baseSeasonYear: state.header.startedSeasonYear,
     });
@@ -579,8 +579,8 @@ export class HotSeatWorkerCore {
       ? await this.catalogFor(request.catalogUrl)
       : undefined;
     this.throwIfCancelled(request.requestId);
-    const experiment = createHotSeatRuntimeDriver(state);
-    const outcome = applyHotSeatCommand(state, command, {
+    const experiment = createUniverseRuntimeDriver(state);
+    const outcome = applyUniverseCommand(state, command, {
       nowIso,
       profile,
       context: this.engineContext,
@@ -601,7 +601,7 @@ export class HotSeatWorkerCore {
     };
     if (accepted) {
       this.rememberDispatch(dedupeKey, command.runId, {
-        schemaVersion: HOT_SEAT_WORKER_WIRE_SCHEMA_VERSION,
+        schemaVersion: UNIVERSE_WORKER_WIRE_SCHEMA_VERSION,
         requestId: request.requestId,
         type: 'hot-seat-dispatched',
         state: outcome.state,
@@ -612,7 +612,7 @@ export class HotSeatWorkerCore {
     return fields;
   }
 
-  private rememberDispatch(key: string, runId: string, message: HotSeatWorkerMessage): void {
+  private rememberDispatch(key: string, runId: string, message: UniverseWorkerMessage): void {
     // A new run's outcome evicts every retained state from other runs, so
     // the cache never holds stale or cross-run snapshots.
     for (const [cachedKey, cached] of this.rememberedDispatches) {
@@ -628,14 +628,14 @@ export class HotSeatWorkerCore {
   }
 
   private async draftBoard(
-    request: Extract<HotSeatWorkerRequest, { type: 'hot-seat-draft-board-query' }>,
-    state: HotSeatState,
-  ): Promise<HotSeatDraftBoardView | null> {
+    request: Extract<UniverseWorkerRequest, { type: 'hot-seat-draft-board-query' }>,
+    state: UniverseState,
+  ): Promise<UniverseDraftBoardView | null> {
     const draft = state.draft;
     if (draft === null) return null;
     const catalog = await this.catalogFor(request.catalogUrl);
     this.throwIfCancelled(request.requestId);
-    const board = hotSeatDraftBoard(state, catalog);
+    const board = universeDraftBoard(state, catalog);
     if (board === null) return null;
     const historicalIdByProspectId = new Map(
       board.prospects.map((prospect) => [prospect.prospectId, prospect.historicalPlayerId]),
@@ -671,7 +671,7 @@ export class HotSeatWorkerCore {
       workoutsUsed: draft.workoutProspectIds.length,
       workoutsRemaining: Math.max(
         0,
-        HOT_SEAT_DRAFT_WORKOUT_LIMIT - draft.workoutProspectIds.length,
+        UNIVERSE_DRAFT_WORKOUT_LIMIT - draft.workoutProspectIds.length,
       ),
       order: draft.order,
       picks: draft.picks,
@@ -717,12 +717,12 @@ export class HotSeatWorkerCore {
   }
 
   private tradeEvaluation(
-    state: HotSeatState,
+    state: UniverseState,
     proposal: TradeProposal,
-  ): HotSeatTradeEvaluationView {
+  ): UniverseTradeEvaluationView {
     const index = toTradeLeagueIndex(state);
     const evaluation = evaluateTradeProposal(index, proposal);
-    const verdict = hotSeatTradeVerdict(state, proposal);
+    const verdict = universeTradeVerdict(state, proposal);
     const user = evaluation.teams.find((team) => team.teamId === state.userTeamId) ?? null;
     const partner = evaluation.teams.find((team) => team.teamId !== state.userTeamId) ?? null;
     const extraVetoes = (
@@ -737,7 +737,7 @@ export class HotSeatWorkerCore {
       legal: verdict.legal,
       violations: verdict.violations.slice(0, 32).map((violation) => ({
         code: violation.code,
-        teamId: violation.teamId as HotSeatTradeEvaluationView['violations'][number]['teamId'],
+        teamId: violation.teamId as UniverseTradeEvaluationView['violations'][number]['teamId'],
         message: violation.message.slice(0, 320),
       })),
       user:
@@ -764,7 +764,7 @@ export class HotSeatWorkerCore {
 
   /** Season/team rows for the setup picker, from the cached catalog. */
   private async startingSeasons(
-    request: Extract<HotSeatWorkerRequest, { type: 'hot-seat-starting-seasons-query' }>,
+    request: Extract<UniverseWorkerRequest, { type: 'hot-seat-starting-seasons-query' }>,
   ): Promise<ResponseFields['seasons']> {
     const catalog = await this.catalogFor(request.catalogUrl);
     this.throwIfCancelled(request.requestId);
@@ -782,10 +782,10 @@ export class HotSeatWorkerCore {
 
   /**
    * Fantasy-draft pool for one season, from the same catalog instance that
-   * `createMyNbaState` receives, so every listed playerId is draftable.
+   * `createUniverseState` receives, so every listed playerId is draftable.
    */
   private async draftPlayers(
-    request: Extract<HotSeatWorkerRequest, { type: 'hot-seat-draft-players-query' }>,
+    request: Extract<UniverseWorkerRequest, { type: 'hot-seat-draft-players-query' }>,
   ): Promise<ResponseFields['players']> {
     const catalog = await this.catalogFor(request.catalogUrl);
     this.throwIfCancelled(request.requestId);
@@ -816,7 +816,7 @@ export class HotSeatWorkerCore {
     return players;
   }
 
-  private catalogFor(rawUrl: string): Promise<HotSeatHistoricalCatalog> {
+  private catalogFor(rawUrl: string): Promise<UniverseHistoricalCatalog> {
     const url = this.absolute(rawUrl);
     const cached = this.catalogCache.get(url);
     if (cached !== undefined) return cached;
@@ -828,13 +828,13 @@ export class HotSeatWorkerCore {
     return promise;
   }
 
-  private async loadCatalog(url: string): Promise<HotSeatHistoricalCatalog> {
+  private async loadCatalog(url: string): Promise<UniverseHistoricalCatalog> {
     try {
       const bytes = await this.fetchBytesWithRetry(url);
       const parsed = JSON.parse(new TextDecoder().decode(bytes)) as unknown;
-      return parseHotSeatHistoricalCatalog(parsed);
+      return parseUniverseHistoricalCatalog(parsed);
     } catch (error) {
-      throw new HotSeatWorkerRequestError(
+      throw new UniverseWorkerRequestError(
         'assets-unavailable',
         `hot seat historical catalog unavailable: ${errorMessage(error, 'unknown load failure')}`,
       );
@@ -859,7 +859,7 @@ export class HotSeatWorkerCore {
       const parsed = JSON.parse(new TextDecoder().decode(bytes)) as unknown;
       return hoopRushManifestSchema.parse(parsed);
     } catch (error) {
-      throw new HotSeatWorkerRequestError(
+      throw new UniverseWorkerRequestError(
         'assets-unavailable',
         `hot seat manifest unavailable: ${errorMessage(error, 'unknown load failure')}`,
       );
@@ -890,7 +890,7 @@ export class HotSeatWorkerCore {
   ): Promise<EraSimulationProfile> {
     const entry = manifest.eraSimulationProfiles.find((profile) => profile.eraId === eraId);
     if (entry === undefined) {
-      throw new HotSeatWorkerRequestError(
+      throw new UniverseWorkerRequestError(
         'assets-unavailable',
         `hot seat era simulation profile unavailable for ${eraId}`,
       );
@@ -901,7 +901,7 @@ export class HotSeatWorkerCore {
       const parsed = JSON.parse(new TextDecoder().decode(bytes)) as unknown;
       return eraSimulationProfileSchema.parse(parsed);
     } catch (error) {
-      throw new HotSeatWorkerRequestError(
+      throw new UniverseWorkerRequestError(
         'assets-unavailable',
         `hot seat era simulation profile ${eraId} unavailable: ${errorMessage(error, 'unknown load failure')}`,
       );
@@ -916,7 +916,7 @@ export class HotSeatWorkerCore {
     } catch (firstError) {
       this.assetRetryCounter += 1;
       const separator = url.includes('?') ? '&' : '?';
-      const retryUrl = `${url}${separator}hotSeatRetry=${String(this.assetRetryCounter)}`;
+      const retryUrl = `${url}${separator}universeRetry=${String(this.assetRetryCounter)}`;
       try {
         const bytes = await this.fetchBytes(retryUrl);
         if (expectedHash !== undefined) await verifySha256(bytes, expectedHash);
@@ -950,11 +950,11 @@ function eraForSeasonYear(manifest: HoopRushManifest, seasonYear: number): { era
 
 function errorResponse(
   requestId: string,
-  code: HotSeatWorkerErrorCode,
+  code: UniverseWorkerErrorCode,
   message: string,
-): HotSeatWorkerMessage {
-  return hotSeatWorkerMessageSchema.parse({
-    schemaVersion: HOT_SEAT_WORKER_WIRE_SCHEMA_VERSION,
+): UniverseWorkerMessage {
+  return universeWorkerMessageSchema.parse({
+    schemaVersion: UNIVERSE_WORKER_WIRE_SCHEMA_VERSION,
     requestId,
     type: 'hot-seat-error',
     code,

@@ -15,7 +15,7 @@
     Trophy,
     Users,
   } from '@lucide/svelte';
-  import { franchiseAbbreviation, type MyNbaSetup } from '@hoop-rush/data-contracts';
+  import { franchiseAbbreviation, type UniverseSetup } from '@hoop-rush/data-contracts';
   import { staticAsset } from '#lib/asset-url.js';
   import { FRANCHISE_UNIVERSE_NAME } from '#lib/branding.js';
   import DraftActionBar from '#lib/components/basketball/draft/DraftActionBar.svelte';
@@ -31,7 +31,7 @@
   import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
   import Select from '#lib/components/ui/Select.svelte';
   import TextField from '#lib/components/ui/TextField.svelte';
-  import type { HotSeatController } from '../universe-controller.svelte.js';
+  import type { UniverseController } from '../universe-controller.svelte.js';
   import HotSeatEntry from '../variants/hot-seat/HotSeatEntry.svelte';
   import { isDarkLogoTeam, scenarioMetaOf } from '../universe-presentation.js';
   import FantasyDraftSetup from '../variants/fantasy-draft/FantasyDraftSetup.svelte';
@@ -40,20 +40,20 @@
     franchiseTeamNickname,
     franchiseTeamVars,
   } from './franchise-team-style.js';
-  import MyNbaSaveList from './FranchiseUniverseSaveList.svelte';
+  import FranchiseUniverseSaveList from './FranchiseUniverseSaveList.svelte';
   import {
     canStartFranchiseRun,
     defaultSeasonSelectionFor,
     featuredDetailFor,
     featuredTeamFor,
-    filterMyNbaTeams,
+    filterUniverseTeams,
     firstTeamIdForSeason,
     franchiseFeaturedTeamFor,
     hasCustomSaveNameInput,
-    hotSeatFeaturedTeamFor,
+    universeFeaturedTeamFor,
     injuryFrequencyFromPreset,
     previewSaveNameFor,
-    sameMyNbaSetupTeam,
+    sameUniverseSetupTeam,
     selectedTeamFor,
     slotCountsByKind,
     STAGE_LABELS,
@@ -61,29 +61,29 @@
     teamsForSeason,
     VARIANT_CARDS,
     withInjuryFrequencyForSetup,
-    type MyNbaVariantTeams,
+    type UniverseVariantTeams,
   } from './universe-entry-model.js';
   import {
-    MYNBA_KINDS,
-    MYNBA_KIND_BLURBS,
-    MYNBA_KIND_LABELS,
+    UNIVERSE_KINDS,
+    UNIVERSE_KIND_BLURBS,
+    UNIVERSE_KIND_LABELS,
     resolveSaveName,
-    validateMyNbaSetup,
+    validateUniverseSetup,
   } from './universe-setup.js';
-  import type { MyNbaKind, MyNbaSetupTeam, MyNbaStartingSeason } from './universe-types.js';
+  import type { UniverseKind, UniverseSetupTeam, UniverseStartingSeason } from './universe-types.js';
 
   let {
     controller,
     initialVariant = null,
   }: {
-    controller: HotSeatController;
-    initialVariant?: MyNbaKind | null;
+    controller: UniverseController;
+    initialVariant?: UniverseKind | null;
   } = $props();
 
-  const HERO_ART_URL = staticAsset('images/modes/hot-seat.png');
+  const HERO_ART_URL = staticAsset('images/modes/franchise-universe.png');
   const APP_ICON_URL = staticAsset('app-icon-96.png');
 
-  let variant = $state<MyNbaKind>(untrack(() => initialVariant) ?? 'franchise');
+  let variant = $state<UniverseKind>(untrack(() => initialVariant) ?? 'franchise');
   let saveName = $state('');
   /** Injury-frequency preset seeded into new runs ('' = league default). */
   let injuryPreset = $state('');
@@ -91,7 +91,7 @@
   let startError = $state<string | null>(null);
 
   // Franchise picker state (season/team from listStartingSeasons).
-  let seasons = $state<readonly MyNbaStartingSeason[]>([]);
+  let seasons = $state<readonly UniverseStartingSeason[]>([]);
   let seasonsLoading = $state(true);
   let seasonsError = $state<string | null>(null);
   let seasonKey = $state('');
@@ -100,7 +100,7 @@
 
   // The embedded Fantasy setup reports its current team so the hero
   // spotlight follows whichever path the player is exploring.
-  let variantTeams = $state<MyNbaVariantTeams>({ 'fantasy-draft': null });
+  let variantTeams = $state<UniverseVariantTeams>({ 'fantasy-draft': null });
 
   const teams = $derived(teamsForSeason(seasons, seasonKey));
   const selectedTeam = $derived(selectedTeamFor(teams, userTeamId));
@@ -114,18 +114,18 @@
     return 'Finish the setup above to start.';
   });
 
-  const filteredTeams = $derived(filterMyNbaTeams(teams, teamQuery));
+  const filteredTeams = $derived(filterUniverseTeams(teams, teamQuery));
 
   const slotCountByKind = $derived(slotCountsByKind(controller.slots));
 
   const franchiseFeaturedTeam = $derived(franchiseFeaturedTeamFor(selectedTeam, seasonKey));
 
-  const hotSeatFeaturedTeam = $derived(hotSeatFeaturedTeamFor(controller.selectedScenarioId));
+  const universeFeaturedTeam = $derived(universeFeaturedTeamFor(controller.selectedScenarioId));
 
   const featuredTeam = $derived(
     featuredTeamFor(variant, {
       franchise: franchiseFeaturedTeam,
-      hotSeat: hotSeatFeaturedTeam,
+      universe: universeFeaturedTeam,
       variantTeams,
     }),
   );
@@ -148,12 +148,12 @@
     return franchiseTeamNickname(name);
   }
 
-  function handleFantasyTeamChange(team: MyNbaSetupTeam | null): void {
-    if (sameMyNbaSetupTeam(variantTeams['fantasy-draft'], team)) return;
+  function handleFantasyTeamChange(team: UniverseSetupTeam | null): void {
+    if (sameUniverseSetupTeam(variantTeams['fantasy-draft'], team)) return;
     variantTeams = { ...variantTeams, 'fantasy-draft': team };
   }
 
-  function selectVariant(next: MyNbaKind): void {
+  function selectVariant(next: UniverseKind): void {
     if (next === variant) return;
     variant = next;
     startError = null;
@@ -190,7 +190,7 @@
     startError = null;
     if (controller.busy) return;
     const withOptions = withInjuryFrequencyForSetup(rawSetup, injuryFrequency);
-    const validated = validateMyNbaSetup(withOptions);
+    const validated = validateUniverseSetup(withOptions);
     if (!validated.ok) {
       startError = `Finish the setup above before starting — ${validated.message}`;
       return;
@@ -198,7 +198,7 @@
     const setup = validated.setup;
     const name = resolveSaveName(nameOverride ?? saveName, setup, teamNameHint);
     try {
-      const ok = await controller.startMyNba(setup, name);
+      const ok = await controller.startUniverse(setup, name);
       if (!ok) {
         startError =
           controller.error ?? 'That run could not be created. Your existing saves are unchanged.';
@@ -208,7 +208,7 @@
     }
   }
 
-  function startFromSetupComponent(setup: MyNbaSetup, name?: string): void {
+  function startFromSetupComponent(setup: UniverseSetup, name?: string): void {
     const teamNameHint = teamNameHintForSetup(setup, variantTeams);
     void handleStart(setup, name, teamNameHint);
   }
@@ -225,7 +225,7 @@
   }
 </script>
 
-{#snippet variantIcon(kind: MyNbaKind, size: number)}
+{#snippet variantIcon(kind: UniverseKind, size: number)}
   {#if kind === 'franchise'}
     <Building2 {size} aria-hidden="true" />
   {:else if kind === 'hot-seat'}
@@ -237,7 +237,7 @@
 
 <div
   class="fu-root hs-grid-safe grid w-full min-w-0 gap-4 sm:gap-6"
-  data-mynba-entry
+  data-universe-entry
   data-variant={variant}
   style={teamVars(featuredTeam?.teamId)}
 >
@@ -297,7 +297,7 @@
             <Trophy size={12} aria-hidden="true" /> In the spotlight
           </span>
           <span class="fu-spotlight-kind hs-type-label font-bold">
-            {MYNBA_KIND_LABELS[variant]}
+            {UNIVERSE_KIND_LABELS[variant]}
           </span>
         </div>
         <div
@@ -358,12 +358,12 @@
       </span>
     </div>
     <CardGrid columns={3} mobile={1} gap="sm">
-      {#each MYNBA_KINDS as kind (kind)}
+      {#each UNIVERSE_KINDS as kind (kind)}
         {@const meta = VARIANT_CARDS[kind]}
         {@const count = slotCountByKind[kind]}
         <div class="fu-variant-slot grid min-w-0" data-kind={kind}>
           <ModeCard
-            title={MYNBA_KIND_LABELS[kind]}
+            title={UNIVERSE_KIND_LABELS[kind]}
             description={meta.blurb}
             cta={variant === kind ? 'Selected' : 'Choose'}
             facts={meta.facts.map((label) => ({ label }))}
@@ -384,7 +384,7 @@
   <section
     class="fu-stage"
     data-variant={variant}
-    aria-label={`${MYNBA_KIND_LABELS[variant]} setup`}
+    aria-label={`${UNIVERSE_KIND_LABELS[variant]} setup`}
   >
     <header class="fu-stage-head">
       <div class="fu-stage-heading">
@@ -444,7 +444,7 @@
               >
                 Pick your era and team
               </h3>
-              <p class="hs-body m-0 max-w-[64ch]">{MYNBA_KIND_BLURBS.franchise}</p>
+              <p class="hs-body m-0 max-w-[64ch]">{UNIVERSE_KIND_BLURBS.franchise}</p>
             </div>
             <div class="fu-chip-row" aria-label="Franchise rules">
               <span
@@ -704,7 +704,7 @@
     </div>
   </section>
 
-  <MyNbaSaveList {controller} />
+  <FranchiseUniverseSaveList {controller} />
 </div>
 
 <style>

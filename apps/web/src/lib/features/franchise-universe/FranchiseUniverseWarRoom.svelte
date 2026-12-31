@@ -1,26 +1,26 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import {
-    HOT_SEAT_GAME_PLAN_PREPS,
-    HOT_SEAT_GAME_PLAN_SCHEMES,
+    UNIVERSE_GAME_PLAN_PREPS,
+    UNIVERSE_GAME_PLAN_SCHEMES,
     SCHEME_DEFINITIONS,
     bestPrepFor,
-    hotSeatCoachingIdentityFor,
-    hotSeatTeamSchemeFor,
-    hotSeatTeamSchemeFitFor,
+    universeCoachingIdentityFor,
+    universeTeamSchemeFor,
+    universeTeamSchemeFitFor,
     opponentTendencyProfile,
     prepDescription,
     prepEdgeFor,
     prepLabel,
-    recommendedHotSeatScheme,
+    recommendedUniverseScheme,
     teamSchemeFit,
-    type HotSeatGamePlanSchemeId,
+    type UniverseGamePlanSchemeId,
   } from '@hoop-rush/engine';
   import type {
     FranchisePrepId,
     FranchiseSchemeId,
-    HotSeatState,
-    HotSeatTeam,
+    UniverseState,
+    FranchiseUniverseTeam,
   } from '@hoop-rush/data-contracts';
   import {
     Brain,
@@ -40,40 +40,40 @@
   import Panel from '#lib/components/ui/Panel.svelte';
   import StatGrid from '#lib/components/ui/StatGrid.svelte';
   import StatTile from '#lib/components/ui/StatTile.svelte';
-  import { buildHotSeatCalendar } from './universe-calendar.js';
-  import { useHotSeatController } from './universe-context.js';
+  import { buildUniverseCalendar } from './universe-calendar.js';
+  import { useUniverseController } from './universe-context.js';
   import { userRosterOf } from './universe-presentation.js';
 
-  let { run }: { run: HotSeatState } = $props();
+  let { run }: { run: UniverseState } = $props();
 
-  const controller = useHotSeatController();
+  const controller = useUniverseController();
   const roster = $derived(userRosterOf(run));
 
-  const schemeIcons: Record<HotSeatGamePlanSchemeId, typeof Brain> = {
+  const schemeIcons: Record<UniverseGamePlanSchemeId, typeof Brain> = {
     'pace-and-space': Zap,
     'grit-and-grind': Shield,
     heliocentric: Brain,
     'motion-read-react': Waypoints,
     'inside-out': Dumbbell,
   };
-  const prepIcons: Record<(typeof HOT_SEAT_GAME_PLAN_PREPS)[number], typeof Brain> = {
+  const prepIcons: Record<(typeof UNIVERSE_GAME_PLAN_PREPS)[number], typeof Brain> = {
     'blitz-the-alpha': Zap,
     'stay-home-on-shooters': Shield,
     'pack-the-paint': Hand,
     'attack-weak-link': Crosshair,
   };
 
-  function asValidatedScheme(schemeId: FranchiseSchemeId | undefined): HotSeatGamePlanSchemeId {
+  function asValidatedScheme(schemeId: FranchiseSchemeId | undefined): UniverseGamePlanSchemeId {
     if (
       schemeId !== undefined &&
-      (HOT_SEAT_GAME_PLAN_SCHEMES as readonly string[]).includes(schemeId)
+      (UNIVERSE_GAME_PLAN_SCHEMES as readonly string[]).includes(schemeId)
     ) {
-      return schemeId as HotSeatGamePlanSchemeId;
+      return schemeId as UniverseGamePlanSchemeId;
     }
-    return recommendedHotSeatScheme(roster);
+    return recommendedUniverseScheme(roster);
   }
 
-  let schemeId = $state<HotSeatGamePlanSchemeId>(
+  let schemeId = $state<UniverseGamePlanSchemeId>(
     untrack(() => asValidatedScheme(run.coaching.schemeId)),
   );
   let prepId = $state<FranchisePrepId | ''>(untrack(() => run.coaching.prepId ?? ''));
@@ -81,11 +81,11 @@
   let notice = $state<string | null>(null);
   let announcement = $state('');
 
-  const recommended = $derived(recommendedHotSeatScheme(roster));
+  const recommended = $derived(recommendedUniverseScheme(roster));
   const schemeFits = $derived(
     Object.fromEntries(
-      HOT_SEAT_GAME_PLAN_SCHEMES.map((id) => [id, teamSchemeFit(roster, id).fit]),
-    ) as Record<HotSeatGamePlanSchemeId, number>,
+      UNIVERSE_GAME_PLAN_SCHEMES.map((id) => [id, teamSchemeFit(roster, id).fit]),
+    ) as Record<UniverseGamePlanSchemeId, number>,
   );
   const savedScheme = $derived(run.coaching.schemeId);
   const savedPrep = $derived(run.coaching.prepId);
@@ -94,9 +94,9 @@
   );
 
   const nextOpponent = $derived.by(
-    (): { readonly team: HotSeatTeam; readonly isHome: boolean } | null => {
+    (): { readonly team: FranchiseUniverseTeam; readonly isHome: boolean } | null => {
       if (run.phase === 'regular-season') {
-        const next = buildHotSeatCalendar(run).nextGame;
+        const next = buildUniverseCalendar(run).nextGame;
         if (next === null) return null;
         const team = run.teams.find((entry) => entry.teamId === next.opponentTeamId);
         if (team === undefined) return null;
@@ -136,14 +136,14 @@
   );
   const opponentScheme = $derived.by(() => {
     if (nextOpponent === null) return null;
-    const scheme = hotSeatTeamSchemeFor(run, nextOpponent.team.teamId);
-    const fit = hotSeatTeamSchemeFitFor(run, nextOpponent.team.teamId).fit;
-    const identity = hotSeatCoachingIdentityFor(run, nextOpponent.team.teamId);
+    const scheme = universeTeamSchemeFor(run, nextOpponent.team.teamId);
+    const fit = universeTeamSchemeFitFor(run, nextOpponent.team.teamId).fit;
+    const identity = universeCoachingIdentityFor(run, nextOpponent.team.teamId);
     return { scheme, fit, identity };
   });
   const prepRows = $derived.by(() => {
     if (opponentProfile === null) return [];
-    return HOT_SEAT_GAME_PLAN_PREPS.map((id) => ({
+    return UNIVERSE_GAME_PLAN_PREPS.map((id) => ({
       id,
       label: prepLabel(id),
       description: prepDescription(id),
@@ -152,7 +152,7 @@
     })).sort((left, right) => right.edge - left.edge || left.label.localeCompare(right.label));
   });
 
-  function selectScheme(next: HotSeatGamePlanSchemeId): void {
+  function selectScheme(next: UniverseGamePlanSchemeId): void {
     schemeId = next;
     error = null;
     announcement = `${SCHEME_DEFINITIONS[next].label} selected. Save the game plan to install it.`;
@@ -306,7 +306,7 @@
         </div>
 
         <div class="wr-scheme-grid" role="group" aria-label="Choose team scheme">
-          {#each HOT_SEAT_GAME_PLAN_SCHEMES as option (option)}
+          {#each UNIVERSE_GAME_PLAN_SCHEMES as option (option)}
             {@const definition = SCHEME_DEFINITIONS[option]}
             {@const Icon = schemeIcons[option]}
             {@const selected = schemeId === option}

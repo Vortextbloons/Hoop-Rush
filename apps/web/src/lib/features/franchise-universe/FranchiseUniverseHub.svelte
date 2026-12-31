@@ -1,22 +1,22 @@
 <script lang="ts">
-  import type { HotSeatState } from '@hoop-rush/data-contracts';
+  import type { UniverseState } from '@hoop-rush/data-contracts';
   import { tick } from 'svelte';
   import { CheckCircle2, RefreshCw, TriangleAlert, X } from '@lucide/svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Button from '#lib/components/ui/Button.svelte';
-  import HotSeatAutomationSettingsDialog from './FranchiseUniverseAutomationSettingsDialog.svelte';
-  import HotSeatDraftPickTheater from './FranchiseUniverseDraftPickTheater.svelte';
-  import HotSeatFrontOffice from './FranchiseUniverseFrontOffice.svelte';
-  import HotSeatHistory from './FranchiseUniverseHistory.svelte';
-  import HotSeatLeague from './FranchiseUniverseLeague.svelte';
-  import HotSeatLiveOfferAlert from './FranchiseUniverseLiveOfferAlert.svelte';
-  import HotSeatOverview from './FranchiseUniverseOverview.svelte';
-  import HotSeatShellHeader from './FranchiseUniverseShellHeader.svelte';
-  import HotSeatTeam from './FranchiseUniverseTeam.svelte';
-  import HotSeatTradePopups from './FranchiseUniverseTradePopups.svelte';
-  import HotSeatWireDrawer from './FranchiseUniverseWireDrawer.svelte';
+  import FranchiseUniverseAutomationSettingsDialog from './FranchiseUniverseAutomationSettingsDialog.svelte';
+  import FranchiseUniverseDraftPickTheater from './FranchiseUniverseDraftPickTheater.svelte';
+  import FranchiseUniverseFrontOffice from './FranchiseUniverseFrontOffice.svelte';
+  import FranchiseUniverseHistory from './FranchiseUniverseHistory.svelte';
+  import FranchiseUniverseLeague from './FranchiseUniverseLeague.svelte';
+  import FranchiseUniverseLiveOfferAlert from './FranchiseUniverseLiveOfferAlert.svelte';
+  import FranchiseUniverseOverview from './FranchiseUniverseOverview.svelte';
+  import FranchiseUniverseShellHeader from './FranchiseUniverseShellHeader.svelte';
+  import FranchiseUniverseTeam from './FranchiseUniverseTeam.svelte';
+  import FranchiseUniverseTradePopups from './FranchiseUniverseTradePopups.svelte';
+  import FranchiseUniverseWireDrawer from './FranchiseUniverseWireDrawer.svelte';
   import type { HistorySection, LeagueSection } from './universe-league.js';
-  import { useHotSeatController } from './universe-context.js';
+  import { useUniverseController } from './universe-context.js';
   import { revealTabPanel } from './universe-motion.js';
   import {
     brandOfRun,
@@ -31,10 +31,10 @@
   let {
     run,
   }: {
-    run: HotSeatState;
+    run: UniverseState;
   } = $props();
 
-  const controller = useHotSeatController();
+  const controller = useUniverseController();
 
   const variant = $derived(variantOfRun(run));
   const brand = $derived(brandOfRun(run));
@@ -89,7 +89,7 @@
   data-variant={variant}
   style={themeVarsForRun(run)}
 >
-  <HotSeatShellHeader {run} {primaryAction} />
+  <FranchiseUniverseShellHeader {run} {primaryAction} />
 
   {#if controller.error !== null}
     <Alert tone="danger" title={`${brand.shortLabel} action failed`}>
@@ -126,7 +126,7 @@
     </div>
   {/if}
 
-  <HotSeatLiveOfferAlert {run} />
+  <FranchiseUniverseLiveOfferAlert {run} />
 
   <div
     id={`hs-hub-panel-${shellTab}`}
@@ -137,19 +137,19 @@
     {#key shellTab}
       <div class="hs-enter min-w-0">
         {#if shellTab === 'home'}
-          <HotSeatOverview {run} />
+          <FranchiseUniverseOverview {run} />
         {:else if shellTab === 'team'}
-          <HotSeatTeam {run} />
+          <FranchiseUniverseTeam {run} />
         {:else if shellTab === 'office'}
-          <HotSeatFrontOffice {run} />
+          <FranchiseUniverseFrontOffice {run} />
         {:else if shellTab === 'league'}
-          <HotSeatLeague
+          <FranchiseUniverseLeague
             {run}
             section={leagueSection}
             onSectionChange={(next) => (leagueSection = next)}
           />
         {:else}
-          <HotSeatHistory
+          <FranchiseUniverseHistory
             {run}
             section={historySection}
             onSectionChange={(next) => (historySection = next)}
@@ -160,10 +160,10 @@
   </div>
 </div>
 
-<HotSeatWireDrawer />
-<HotSeatTradePopups {run} />
-<HotSeatDraftPickTheater {run} />
-<HotSeatAutomationSettingsDialog
+<FranchiseUniverseWireDrawer />
+<FranchiseUniverseTradePopups {run} />
+<FranchiseUniverseDraftPickTheater {run} />
+<FranchiseUniverseAutomationSettingsDialog
   {run}
   open={controller.settingsOpen}
   onOpenChange={(open) => controller.setSettingsOpen(open)}

@@ -1,10 +1,10 @@
 <script lang="ts">
   import type {
     FranchiseId,
-    HotSeatLotteryRevealedPick,
-    HotSeatLotteryRevealView,
-    HotSeatState,
-    HotSeatTeam,
+    UniverseLotteryRevealedPick,
+    UniverseLotteryRevealView,
+    UniverseState,
+    FranchiseUniverseTeam,
   } from '@hoop-rush/data-contracts';
   import {
     ArrowDownRight,
@@ -45,10 +45,10 @@
     onresults,
     oncontinue,
   }: {
-    lottery: HotSeatLotteryRevealView | null;
+    lottery: UniverseLotteryRevealView | null;
     draftYear: number;
-    run: HotSeatState;
-    teamById: ReadonlyMap<FranchiseId, HotSeatTeam>;
+    run: UniverseState;
+    teamById: ReadonlyMap<FranchiseId, FranchiseUniverseTeam>;
     drawingPick?: number | null;
     revealMode?: 'initial' | 'single' | 'bulk';
     autoRunning?: boolean;
@@ -66,7 +66,7 @@
   const remaining = $derived(Math.max(1, total - revealedCount));
   const drawing = $derived(drawingPick !== null);
 
-  const spotlight = $derived.by((): HotSeatLotteryRevealedPick | null => {
+  const spotlight = $derived.by((): UniverseLotteryRevealedPick | null => {
     if (picks.length === 0) return null;
     if (complete) return picks[0] ?? null;
     return picks[picks.length - 1] ?? null;

@@ -1,4 +1,4 @@
-import type { HotSeatState } from '@hoop-rush/data-contracts';
+import type { UniverseState } from '@hoop-rush/data-contracts';
 
 export {
   capPresentationForState,
@@ -10,10 +10,10 @@ export {
   seasonCapLinesFor,
   teamCapPresentationOf,
   teamPayrollDollarsOf,
-  type HotSeatCapPresentation,
-  type HotSeatOffseasonPrimaryAction,
-  type HotSeatSeasonCapLines,
-  type HotSeatTeamCapPresentation,
+  type UniverseCapPresentation,
+  type UniverseOffseasonPrimaryAction,
+  type UniverseSeasonCapLines,
+  type UniverseTeamCapPresentation,
 } from '@hoop-rush/engine';
 
 export {
@@ -33,12 +33,12 @@ export {
   variantBrand,
   variantOfRun,
   MY_NBA_SHELL_TABS,
-  type MyNbaControllerTab,
-  type MyNbaRunBriefing,
-  type MyNbaShellTab,
-  type MyNbaVariant,
-  type MyNbaVariantBrand,
-  type MyNbaVariantSource,
+  type UniverseControllerTab,
+  type UniverseRunBriefing,
+  type UniverseShellTab,
+  type UniverseVariant,
+  type UniverseVariantBrand,
+  type UniverseVariantSource,
 } from './entry/universe-shell.js';
 
 /**
@@ -49,7 +49,7 @@ export {
  * legacy `next-season-setup` completion path stays covered as well.
  */
 export function canOpenFrozenReport(
-  run: Pick<HotSeatState, 'phase' | 'status' | 'frozenOutcome'>,
+  run: Pick<UniverseState, 'phase' | 'status' | 'frozenOutcome'>,
 ): boolean {
   if (run.frozenOutcome === null) return false;
   return (
@@ -62,7 +62,7 @@ export function canOpenFrozenReport(
 
 export {
   HOT_SEAT_SCENARIO_UI_LIST,
-  HOT_SEAT_TEAM_COLORS,
+  UNIVERSE_TEAM_COLORS,
   scenarioMetaForId,
   scenarioMetaOf,
   teamColorsOf,
@@ -71,10 +71,10 @@ export {
   themeVarsForScenario,
 } from './universe-presentation-theme.ts';
 export type {
-  HotSeatFrontOfficeSection,
-  HotSeatHubTab,
+  UniverseFrontOfficeSection,
+  UniverseHubTab,
   HotSeatScenarioUiMeta,
-  HotSeatTeamSection,
+  UniverseTeamSection,
 } from './universe-presentation-theme.ts';
 export {
   capTierLabel,

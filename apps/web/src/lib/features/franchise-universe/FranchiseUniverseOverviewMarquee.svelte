@@ -1,10 +1,10 @@
 <script lang="ts">
-  import type { HotSeatState, HotSeatTeam } from '@hoop-rush/data-contracts';
+  import type { UniverseState, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
   import { ArrowRight } from '@lucide/svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Button from '#lib/components/ui/Button.svelte';
-  import { buildHotSeatCalendar } from './universe-calendar.js';
-  import { useHotSeatController } from './universe-context.js';
+  import { buildUniverseCalendar } from './universe-calendar.js';
+  import { useUniverseController } from './universe-context.js';
   import {
     isDarkLogoTeam,
     regularSeasonPacingOf,
@@ -16,17 +16,17 @@
   let {
     run,
   }: {
-    run: HotSeatState;
+    run: UniverseState;
   } = $props();
 
-  const controller = useHotSeatController();
+  const controller = useUniverseController();
 
   const userTeam = $derived(userTeamOf(run));
   const pacing = $derived(regularSeasonPacingOf(run));
-  const calendar = $derived(buildHotSeatCalendar(run));
+  const calendar = $derived(buildUniverseCalendar(run));
   const nextGame = $derived(calendar.nextGame);
   const teamById = $derived(
-    new Map<string, HotSeatTeam>(run.teams.map((team) => [team.teamId, team])),
+    new Map<string, FranchiseUniverseTeam>(run.teams.map((team) => [team.teamId, team])),
   );
 
   const teamRecords = $derived.by(() => {
@@ -61,14 +61,14 @@
   const nextOpponent = $derived(
     nextGame === null ? null : (teamById.get(nextGame.opponentTeamId) ?? null),
   );
-  const awayTeam = $derived.by((): HotSeatTeam | null => {
+  const awayTeam = $derived.by((): FranchiseUniverseTeam | null => {
     if (nextGame === null) return null;
     if (nextGame.isHome) {
       return nextOpponent ?? fallbackTeam(nextGame.opponentTeamId);
     }
     return userTeam;
   });
-  const homeTeam = $derived.by((): HotSeatTeam | null => {
+  const homeTeam = $derived.by((): FranchiseUniverseTeam | null => {
     if (nextGame === null) return null;
     if (nextGame.isHome) return userTeam;
     return nextOpponent ?? fallbackTeam(nextGame.opponentTeamId);
@@ -91,9 +91,9 @@
     return base;
   });
 
-  function fallbackTeam(teamId: string): HotSeatTeam {
+  function fallbackTeam(teamId: string): FranchiseUniverseTeam {
     return {
-      teamId: teamId as HotSeatTeam['teamId'],
+      teamId: teamId as FranchiseUniverseTeam['teamId'],
       displayName: teamId,
       abbreviation: teamId.slice(0, 3).toUpperCase(),
       conference: 'west',
@@ -106,7 +106,7 @@
   }
 </script>
 
-{#snippet teamSpotlight(team: HotSeatTeam, side: 'away' | 'home')}
+{#snippet teamSpotlight(team: FranchiseUniverseTeam, side: 'away' | 'home')}
   {@const rec = recordOf(team.teamId)}
   {@const seed = seedByTeamId.get(team.teamId)}
   {@const isUser = team.teamId === run.userTeamId}

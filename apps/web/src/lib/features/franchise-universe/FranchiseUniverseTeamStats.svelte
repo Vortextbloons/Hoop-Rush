@@ -1,7 +1,7 @@
 <script lang="ts">
   import Button from '#lib/components/ui/Button.svelte';
-  import type { HotSeatPlayer, HotSeatState } from '@hoop-rush/data-contracts';
-  import { buildHotSeatImpact, PLAYER_IMPACT_MIN_POSSESSIONS } from '@hoop-rush/engine';
+  import type { UniversePlayer, UniverseState } from '@hoop-rush/data-contracts';
+  import { buildUniverseImpact, PLAYER_IMPACT_MIN_POSSESSIONS } from '@hoop-rush/engine';
   import { ChevronRight } from '@lucide/svelte';
   import PlayerImpactDialog from '#lib/components/basketball/PlayerImpactDialog.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
@@ -13,9 +13,9 @@
   import StatTile from '#lib/components/ui/StatTile.svelte';
   import { formatImpact } from '#lib/player-impact.js';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
-  import HotSeatSectionPanel from './FranchiseUniverseSectionPanel.svelte';
-  import { buildHotSeatTeamStats } from './universe-team-stats.ts';
-  import HotSeatPlayerProduction from './FranchiseUniversePlayerProduction.svelte';
+  import FranchiseUniverseSectionPanel from './FranchiseUniverseSectionPanel.svelte';
+  import { buildUniverseTeamStats } from './universe-team-stats.ts';
+  import FranchiseUniversePlayerProduction from './FranchiseUniversePlayerProduction.svelte';
   import {
     teamColorsOf,
     teamIdentityOf,
@@ -27,7 +27,7 @@
     run,
     onOpenProfile,
   }: {
-    run: HotSeatState;
+    run: UniverseState;
     onOpenProfile?: (playerId: string) => void;
   } = $props();
 
@@ -37,11 +37,11 @@
 
   const team = $derived(userTeamOf(run));
   const colors = $derived(teamColorsOf(team.teamId));
-  const summary = $derived(buildHotSeatTeamStats(run));
-  const impact = $derived(buildHotSeatImpact(run));
+  const summary = $derived(buildUniverseTeamStats(run));
+  const impact = $derived(buildUniverseImpact(run));
   const roster = $derived(userRosterOf(run));
   const rosterById = $derived(
-    new Map<string, HotSeatPlayer>(roster.map((player) => [player.playerId, player])),
+    new Map<string, UniversePlayer>(roster.map((player) => [player.playerId, player])),
   );
   const impactRows = $derived.by(() => {
     const rows = impact.rows.filter((row) => rosterById.has(row.player.playerId));
@@ -153,7 +153,7 @@
     </Panel>
   {:else}
     <div class="hs-team-stats-main">
-      <HotSeatSectionPanel
+      <FranchiseUniverseSectionPanel
         class="hs-glass hs-team-stats-panel"
         aria-label="Player stats"
         eyebrow={playerView === 'impact' ? 'EPM · LEBRON · DARKO' : 'Season production'}
@@ -194,7 +194,7 @@
         {/if}
 
         {#if playerView === 'perGame'}
-          <HotSeatPlayerProduction
+          <FranchiseUniversePlayerProduction
             {run}
             players={roster}
             {healthPlayers}
@@ -277,9 +277,9 @@
             player for the model breakdown, box-score percentiles, and game-by-game net rating.
           </p>
         {/if}
-      </HotSeatSectionPanel>
+      </FranchiseUniverseSectionPanel>
 
-      <HotSeatSectionPanel
+      <FranchiseUniverseSectionPanel
         class="hs-glass hs-team-stats-panel"
         aria-label="Team stats"
         eyebrow="Team totals"
@@ -340,7 +340,7 @@
             <StatTile label={stat.label} value={stat.value} note={stat.note} size="lg" />
           {/each}
         </StatGrid>
-      </HotSeatSectionPanel>
+      </FranchiseUniverseSectionPanel>
     </div>
   {/if}
 </div>

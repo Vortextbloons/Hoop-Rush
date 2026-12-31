@@ -1,7 +1,7 @@
-import { HOT_SEAT_TWO_WAY_MAX } from '@hoop-rush/data-contracts';
+import { UNIVERSE_TWO_WAY_MAX } from '@hoop-rush/data-contracts';
 import type {
-  HotSeatState,
-  HotSeatTradeShopTarget,
+  UniverseState,
+  UniverseTradeShopTarget,
   PlayerId,
   TradeOffer,
   TradeProposal,
@@ -13,18 +13,18 @@ import { toTradeLeagueIndex } from './projections.ts';
 import { rosterSlotOf } from './roster.ts';
 import { compareIds } from './util.ts';
 import {
-  HOT_SEAT_TRADE_GAIN_RATIO_LIMIT,
-  HOT_SEAT_YOUNG_CORE_MAX_AGE,
-  HOT_SEAT_YOUNG_CORE_MIN_OVERALL,
-  HOT_SEAT_YOUNG_CORE_MIN_RETURN_RATIO,
-  hotSeatTradeRosterBoundsForPhase,
+  UNIVERSE_TRADE_GAIN_RATIO_LIMIT,
+  UNIVERSE_YOUNG_CORE_MAX_AGE,
+  UNIVERSE_YOUNG_CORE_MIN_OVERALL,
+  UNIVERSE_YOUNG_CORE_MIN_RETURN_RATIO,
+  universeTradeRosterBoundsForPhase,
 } from './trade-tools.ts';
 import { _standardSlotCounts, _twoWayCounts } from './trade-support.ts';
 import { _rawPackageValueFor } from './trade-acceptance.ts';
-import { _hardCapViolationsForProposal, _hotSeatTradePhaseRejection } from './trade-verdict.ts';
+import { _hardCapViolationsForProposal, _universeTradePhaseRejection } from './trade-verdict.ts';
 
-export function _hotSeatCandidateFilter(
-  state: HotSeatState,
+export function _universeCandidateFilter(
+  state: UniverseState,
   index: ReturnType<typeof toTradeLeagueIndex>,
   options: { readonly partnerTeamId?: string } = {},
 ): (input: {
@@ -32,8 +32,8 @@ export function _hotSeatCandidateFilter(
   readonly partnerTeamId: string;
   readonly partnerEvaluation: ReturnType<typeof evaluateTeamTradeSide>;
 }) => boolean {
-  const bounds = hotSeatTradeRosterBoundsForPhase(state.phase);
-  const phaseLocked = _hotSeatTradePhaseRejection(state) !== null;
+  const bounds = universeTradeRosterBoundsForPhase(state.phase);
+  const phaseLocked = _universeTradePhaseRejection(state) !== null;
   const baseCounts = _standardSlotCounts(state);
   const baseTwoWayCounts = _twoWayCounts(state);
   const slotByPlayer = new Map(
@@ -46,9 +46,9 @@ export function _hotSeatCandidateFilter(
   }
   const effectiveMinFor = (teamId: string): number =>
     Math.min(bounds.min, baseCounts.get(teamId) ?? bounds.min);
-  const ratioLimit = HOT_SEAT_TRADE_GAIN_RATIO_LIMIT;
+  const ratioLimit = UNIVERSE_TRADE_GAIN_RATIO_LIMIT;
   const minRatio = 1 / ratioLimit;
-  const youngReturnRatio = HOT_SEAT_YOUNG_CORE_MIN_RETURN_RATIO;
+  const youngReturnRatio = UNIVERSE_YOUNG_CORE_MIN_RETURN_RATIO;
   return ({ proposal, partnerTeamId, partnerEvaluation }) => {
     if (phaseLocked) return false;
     if (_hardCapViolationsForProposal(state, proposal).length > 0) return false;
@@ -83,12 +83,12 @@ export function _hotSeatCandidateFilter(
       (baseTwoWayCounts.get(state.userTeamId) ?? 0) -
       twoWayDelta(userSide.playerIds) +
       twoWayDelta(partnerSide.playerIds);
-    if (userTwoWayCount > HOT_SEAT_TWO_WAY_MAX) return false;
+    if (userTwoWayCount > UNIVERSE_TWO_WAY_MAX) return false;
     const partnerTwoWayCount =
       (baseTwoWayCounts.get(partnerTeamId) ?? 0) -
       twoWayDelta(partnerSide.playerIds) +
       twoWayDelta(userSide.playerIds);
-    if (partnerTwoWayCount > HOT_SEAT_TWO_WAY_MAX) return false;
+    if (partnerTwoWayCount > UNIVERSE_TWO_WAY_MAX) return false;
 
     const partnerIncomingRaw = _rawPackageValueFor(index, partnerTeamId, userSide);
     const partnerOutgoingRaw = _rawPackageValueFor(index, partnerTeamId, partnerSide);
@@ -100,8 +100,8 @@ export function _hotSeatCandidateFilter(
       const player = index.playerById.get(playerId);
       if (player === undefined) continue;
       if (
-        player.age <= HOT_SEAT_YOUNG_CORE_MAX_AGE &&
-        player.overall >= HOT_SEAT_YOUNG_CORE_MIN_OVERALL
+        player.age <= UNIVERSE_YOUNG_CORE_MAX_AGE &&
+        player.overall >= UNIVERSE_YOUNG_CORE_MIN_OVERALL
       ) {
         const value = playerTradeValue(index, playerId, partnerTeamId);
         if (value > 0 && partnerIncomingRaw < value * youngReturnRatio) return false;
@@ -116,13 +116,13 @@ export function _hotSeatCandidateFilter(
 }
 
 function shopTradeTargetWithIndex(
-  state: HotSeatState,
+  state: UniverseState,
   index: ReturnType<typeof toTradeLeagueIndex>,
-  target: HotSeatTradeShopTarget,
+  target: UniverseTradeShopTarget,
   options: { readonly maxOffers?: number } = {},
 ): TradeOffer[] {
   const maxOffers = options.maxOffers ?? 5;
-  const phaseLocked = _hotSeatTradePhaseRejection(state) !== null;
+  const phaseLocked = _universeTradePhaseRejection(state) !== null;
   if (target.kind === 'player') {
     const player = index.playerById.get(target.playerId);
     if (player === undefined || player.teamId !== state.userTeamId) {
@@ -131,7 +131,7 @@ function shopTradeTargetWithIndex(
     if (phaseLocked) return [];
     return shopTradePlayer(index, state.userTeamId, target.playerId, {
       maxOffers,
-      filterCandidate: _hotSeatCandidateFilter(state, index),
+      filterCandidate: _universeCandidateFilter(state, index),
     });
   }
   const asset = state.draftAssets.find((entry) => entry.pickId === target.assetId);
@@ -145,44 +145,44 @@ function shopTradeTargetWithIndex(
   }
   return shopTradeDraftAsset(index, state.userTeamId, target.assetId, {
     maxOffers,
-    filterCandidate: _hotSeatCandidateFilter(state, index),
+    filterCandidate: _universeCandidateFilter(state, index),
   });
 }
 
-export function hotSeatShopTradeTarget(
-  state: HotSeatState,
-  target: HotSeatTradeShopTarget,
+export function universeShopTradeTarget(
+  state: UniverseState,
+  target: UniverseTradeShopTarget,
   options: { readonly maxOffers?: number } = {},
 ): TradeOffer[] {
   return shopTradeTargetWithIndex(state, toTradeLeagueIndex(state), target, options);
 }
 
-export function hotSeatShopTradePlayer(
-  state: HotSeatState,
+export function universeShopTradePlayer(
+  state: UniverseState,
   playerId: string,
   options: { readonly maxOffers?: number } = {},
 ): TradeOffer[] {
-  return hotSeatShopTradeTarget(state, { kind: 'player', playerId: playerId as PlayerId }, options);
+  return universeShopTradeTarget(state, { kind: 'player', playerId: playerId as PlayerId }, options);
 }
 
-export function hotSeatShopTradeAsset(
-  state: HotSeatState,
+export function universeShopTradeAsset(
+  state: UniverseState,
   assetId: string,
   options: { readonly maxOffers?: number } = {},
 ): TradeOffer[] {
-  return hotSeatShopTradeTarget(state, { kind: 'draft-asset', assetId }, options);
+  return universeShopTradeTarget(state, { kind: 'draft-asset', assetId }, options);
 }
 
-export function hotSeatTradeOffersForDraftAsset(
-  state: HotSeatState,
+export function universeTradeOffersForDraftAsset(
+  state: UniverseState,
   assetId: string,
   options: { readonly maxOffers?: number } = {},
 ): TradeOffer[] {
-  return hotSeatShopTradeAsset(state, assetId, options);
+  return universeShopTradeAsset(state, assetId, options);
 }
 
-export function _hotSeatIncomingTradeOffersWithIndex(
-  state: HotSeatState,
+export function _universeIncomingTradeOffersWithIndex(
+  state: UniverseState,
   index: ReturnType<typeof toTradeLeagueIndex>,
   options: { readonly maxOffers?: number } = {},
 ): TradeOffer[] {
@@ -241,9 +241,9 @@ export function _hotSeatIncomingTradeOffersWithIndex(
   return offers;
 }
 
-export function hotSeatIncomingTradeOffers(
-  state: HotSeatState,
+export function universeIncomingTradeOffers(
+  state: UniverseState,
   options: { readonly maxOffers?: number } = {},
 ): TradeOffer[] {
-  return _hotSeatIncomingTradeOffersWithIndex(state, toTradeLeagueIndex(state), options);
+  return _universeIncomingTradeOffersWithIndex(state, toTradeLeagueIndex(state), options);
 }

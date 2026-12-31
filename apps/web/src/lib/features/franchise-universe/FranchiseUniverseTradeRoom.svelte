@@ -2,13 +2,13 @@
   import { onDestroy, onMount } from 'svelte';
   import type {
     FranchiseId,
-    HotSeatIncomingTradeOffer,
-    HotSeatPlayer,
-    HotSeatState,
-    HotSeatTradeCounter,
-    HotSeatTeamTradeEvaluationView,
-    HotSeatTradeEvaluationView,
-    HotSeatTradeShopTarget,
+    UniverseIncomingTradeOffer,
+    UniversePlayer,
+    UniverseState,
+    UniverseTradeCounter,
+    UniverseTeamTradeEvaluationView,
+    UniverseTradeEvaluationView,
+    UniverseTradeShopTarget,
     PlayerId,
     TradeOffer,
     TradeProposal,
@@ -37,14 +37,14 @@
   import StatGrid from '#lib/components/ui/StatGrid.svelte';
   import StatTile from '#lib/components/ui/StatTile.svelte';
   import Tabs from '#lib/components/ui/Tabs.svelte';
-  import HotSeatTradeAssetPicker from './FranchiseUniverseTradeAssetPicker.svelte';
-  import HotSeatTradeBoard from './FranchiseUniverseTradeBoard.svelte';
-  import HotSeatTradePartnerPicker from './FranchiseUniverseTradePartnerPicker.svelte';
-  import HotSeatTradeConfirmDialog from './FranchiseUniverseTradeConfirmDialog.svelte';
-  import HotSeatTradeCountersDialog from './FranchiseUniverseTradeCountersDialog.svelte';
-  import HotSeatPlayerProfileDialog from './FranchiseUniversePlayerProfileDialog.svelte';
-  import { useHotSeatController } from './universe-context.js';
-  import { buildHotSeatTradeRoomModel } from './universe-trade-room-model.js';
+  import FranchiseUniverseTradeAssetPicker from './FranchiseUniverseTradeAssetPicker.svelte';
+  import FranchiseUniverseTradeBoard from './FranchiseUniverseTradeBoard.svelte';
+  import FranchiseUniverseTradePartnerPicker from './FranchiseUniverseTradePartnerPicker.svelte';
+  import FranchiseUniverseTradeConfirmDialog from './FranchiseUniverseTradeConfirmDialog.svelte';
+  import FranchiseUniverseTradeCountersDialog from './FranchiseUniverseTradeCountersDialog.svelte';
+  import FranchiseUniversePlayerProfileDialog from './FranchiseUniversePlayerProfileDialog.svelte';
+  import { useUniverseController } from './universe-context.js';
+  import { buildUniverseTradeRoomModel } from './universe-trade-room-model.js';
   import {
     assetShortLabel,
     capTierLabel,
@@ -57,7 +57,7 @@
   import {
     toggleTradePieceId,
     tradeBlockTagLabel,
-    type HotSeatTradeRoomView,
+    type UniverseTradeRoomView,
     type TradeBlockerView,
   } from './universe-trade.js';
 
@@ -68,19 +68,19 @@
     onViewChange = null,
     onPartnerChange = null,
   }: {
-    run: HotSeatState;
-    view?: HotSeatTradeRoomView | null;
+    run: UniverseState;
+    view?: UniverseTradeRoomView | null;
     showHeader?: boolean;
-    onViewChange?: ((view: HotSeatTradeRoomView) => void) | null;
+    onViewChange?: ((view: UniverseTradeRoomView) => void) | null;
     onPartnerChange?: ((teamId: string) => void) | null;
   } = $props();
 
-  const controller = useHotSeatController();
+  const controller = useUniverseController();
 
-  let internalView = $state<HotSeatTradeRoomView>(viewProp ?? 'builder');
+  let internalView = $state<UniverseTradeRoomView>(viewProp ?? 'builder');
   const view = $derived(viewProp ?? internalView);
 
-  function setView(next: HotSeatTradeRoomView): void {
+  function setView(next: UniverseTradeRoomView): void {
     internalView = next;
     onViewChange?.(next);
   }
@@ -127,18 +127,18 @@
   let thirdPlayerIds = $state<string[]>([]);
   let thirdAssetIds = $state<string[]>([]);
   let editingOfferId = $state<string | null>(null);
-  let evaluation = $state.raw<HotSeatTradeEvaluationView | null>(null);
+  let evaluation = $state.raw<UniverseTradeEvaluationView | null>(null);
   let evalKey = $state('');
   let evalBusy = $state(false);
   let evalError = $state<string | null>(null);
-  let counters = $state.raw<readonly HotSeatTradeCounter[] | null>(null);
+  let counters = $state.raw<readonly UniverseTradeCounter[] | null>(null);
   let countersKey = $state('');
   let countersDialogOpen = $state(false);
   let partnerPickerOpen = $state(false);
   let thirdPickerOpen = $state(false);
   let countersBusy = $state(false);
   let countersError = $state<string | null>(null);
-  let profilePlayer = $state<HotSeatPlayer | null>(null);
+  let profilePlayer = $state<UniversePlayer | null>(null);
 
   let pendingProposal = $state<{
     readonly proposal: TradeProposal;
@@ -147,7 +147,7 @@
     readonly confirmLabel?: string;
     readonly offerId?: string;
     readonly action?: 'accept' | 'decline' | 'edit';
-    readonly partnerEvaluation?: HotSeatTeamTradeEvaluationView | null;
+    readonly partnerEvaluation?: UniverseTeamTradeEvaluationView | null;
     readonly blockers?: readonly TradeBlockerView[];
     readonly canExecute?: boolean;
     readonly canAskCounters?: boolean;
@@ -229,7 +229,7 @@
     deadlinePct,
     evalBlockers,
   } = $derived(
-    buildHotSeatTradeRoomModel({
+    buildUniverseTradeRoomModel({
       run,
       capSummary: controller.capSummary,
       tradeBlock: controller.tradeBlock,
@@ -294,7 +294,7 @@
     openShopDialog({ kind: 'player', playerId: playerId as PlayerId });
   }
 
-  function openShopDialog(target: HotSeatTradeShopTarget): void {
+  function openShopDialog(target: UniverseTradeShopTarget): void {
     void controller.openShopOffersFor(target);
   }
 
@@ -481,7 +481,7 @@
 
   async function runShop(): Promise<void> {
     if (!deadline.open || effectiveShopTargetId === '') return;
-    const target: HotSeatTradeShopTarget =
+    const target: UniverseTradeShopTarget =
       shopKind === 'player'
         ? { kind: 'player', playerId: effectiveShopTargetId as PlayerId }
         : { kind: 'draft-asset', assetId: effectiveShopTargetId };
@@ -950,7 +950,7 @@
             </Alert>
           {/if}
 
-          <HotSeatTradeBoard
+          <FranchiseUniverseTradeBoard
             {userTeam}
             {partnerTeam}
             seasonKey={run.seasonKey}
@@ -1022,7 +1022,7 @@
               </div>
             </div>
 
-            <HotSeatTradeAssetPicker
+            <FranchiseUniverseTradeAssetPicker
               kind={shopKind}
               {flavorByPlayerId}
               players={userRoster}
@@ -1063,17 +1063,17 @@
   {/key}
 </div>
 
-<HotSeatPlayerProfileDialog
+<FranchiseUniversePlayerProfileDialog
   {run}
   player={profilePlayer}
   zLayer="top"
   onClose={() => (profilePlayer = null)}
 />
 
-<!-- Shop/incoming offer decks live at hub level (HotSeatTradePopups) so
+<!-- Shop/incoming offer decks live at hub level (FranchiseUniverseTradePopups) so
      they open in place from anywhere; only "edit in builder" lands here. -->
 
-<HotSeatTradePartnerPicker
+<FranchiseUniverseTradePartnerPicker
   teams={partnerTeams}
   selectedTeamId={effectivePartnerId}
   seasonKey={run.seasonKey}
@@ -1088,7 +1088,7 @@
   onSelect={changePartner}
 />
 
-<HotSeatTradePartnerPicker
+<FranchiseUniverseTradePartnerPicker
   teams={thirdTeamOptions}
   selectedTeamId={effectiveThirdId}
   seasonKey={run.seasonKey}
@@ -1105,7 +1105,7 @@
   note="Cycle routing: you → partner → third team → you. Every front office must approve."
 />
 
-<HotSeatTradeCountersDialog
+<FranchiseUniverseTradeCountersDialog
   {run}
   open={countersDialogOpen}
   onOpenChange={(open) => (countersDialogOpen = open)}
@@ -1119,7 +1119,7 @@
   onRetry={() => void runCounters()}
 />
 
-<HotSeatTradeConfirmDialog
+<FranchiseUniverseTradeConfirmDialog
   {run}
   open={pendingProposal !== null}
   onOpenChange={(open) => {

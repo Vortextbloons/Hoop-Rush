@@ -1,7 +1,7 @@
-import { hotSeatTradeCounterSchema, tradeProposalSchema } from '@hoop-rush/data-contracts';
+import { universeTradeCounterSchema, tradeProposalSchema } from '@hoop-rush/data-contracts';
 import type {
-  HotSeatState,
-  HotSeatTradeCounter,
+  UniverseState,
+  UniverseTradeCounter,
   TradeOffer,
   TradeProposal,
 } from '@hoop-rush/data-contracts';
@@ -10,11 +10,11 @@ import { tradeIncomingRefs } from '../trade/legality.ts';
 import { findTradeOffers } from '../trade/finder.ts';
 import { draftAssetTradeValue, playerTradeValue } from '../trade/valuation.ts';
 import { toTradeLeagueIndex } from './projections.ts';
-import { hotSeatLedgerEntryId } from './seeds.ts';
+import { universeLedgerEntryId } from './seeds.ts';
 import { compareIds } from './util.ts';
 import { _assetShortLabel, _shopTargetFor } from './trade-support.ts';
-import { _hotSeatTradeVerdictWithIndex } from './trade-verdict.ts';
-import { _hotSeatCandidateFilter } from './trade-shop.ts';
+import { _universeTradeVerdictWithIndex } from './trade-verdict.ts';
+import { _universeCandidateFilter } from './trade-shop.ts';
 
 function proposalKey(proposal: TradeProposal): string {
   return JSON.stringify({
@@ -27,7 +27,7 @@ function proposalKey(proposal: TradeProposal): string {
 }
 
 function namesOf(
-  state: HotSeatState,
+  state: UniverseState,
   playerIds: readonly string[],
   assetIds: readonly string[],
 ): string {
@@ -43,11 +43,11 @@ function namesOf(
   return parts.length === 0 ? 'no assets' : parts.join(', ');
 }
 
-export function hotSeatLegalTradeCounters(
-  state: HotSeatState,
+export function universeLegalTradeCounters(
+  state: UniverseState,
   proposalInput: TradeProposal,
   options: { readonly maxCounters?: number } = {},
-): HotSeatTradeCounter[] {
+): UniverseTradeCounter[] {
   const proposal = tradeProposalSchema.parse(proposalInput);
   const maxCounters = Math.max(1, Math.min(10, options.maxCounters ?? 5));
   const index = toTradeLeagueIndex(state);
@@ -59,21 +59,21 @@ export function hotSeatLegalTradeCounters(
   const partnerName =
     state.teams.find((team) => team.teamId === partnerSide.teamId)?.displayName ??
     partnerSide.teamId;
-  const counters: HotSeatTradeCounter[] = [];
+  const counters: UniverseTradeCounter[] = [];
   const seen = new Set<string>();
   const addCounter = (input: {
-    kind: HotSeatTradeCounter['kind'];
+    kind: UniverseTradeCounter['kind'];
     proposal: TradeProposal;
   }): void => {
     const canonical = `${input.kind}:${proposalKey(input.proposal)}`;
     if (seen.has(canonical)) return;
-    if (!_hotSeatTradeVerdictWithIndex(state, input.proposal, index).executable) return;
+    if (!_universeTradeVerdictWithIndex(state, input.proposal, index).executable) return;
     const evaluation = evaluateTradeProposal(index, input.proposal);
     const partnerEval = evaluation.teams.find((entry) => entry.teamId === partnerSide.teamId);
     const userEval = evaluation.teams.find((entry) => entry.teamId === state.userTeamId);
     if (partnerEval === undefined || !partnerEval.accepted || userEval === undefined) return;
     seen.add(canonical);
-    const counterId = hotSeatLedgerEntryId(
+    const counterId = universeLedgerEntryId(
       state.runSeed,
       'trade-counter',
       state.seasonYear,
@@ -84,7 +84,7 @@ export function hotSeatLegalTradeCounters(
     const counterPartner = counterSides.find((side) => side.teamId === partnerSide.teamId);
     if (counterUser === undefined || counterPartner === undefined) return;
     counters.push(
-      hotSeatTradeCounterSchema.parse({
+      universeTradeCounterSchema.parse({
         counterId,
         kind: input.kind,
         partnerTeamId: partnerSide.teamId,
@@ -97,7 +97,7 @@ export function hotSeatLegalTradeCounters(
     );
   };
 
-  const originalPartnerAccepted = _hotSeatTradeVerdictWithIndex(
+  const originalPartnerAccepted = _universeTradeVerdictWithIndex(
     state,
     proposal,
     index,
@@ -125,7 +125,7 @@ export function hotSeatLegalTradeCounters(
     try {
       offers = findTradeOffers(index, _shopTargetFor(target, state.userTeamId), {
         maxOffers: 5,
-        filterCandidate: _hotSeatCandidateFilter(state, index, {
+        filterCandidate: _universeCandidateFilter(state, index, {
           partnerTeamId: partnerSide.teamId,
         }),
       });
@@ -280,8 +280,8 @@ export function hotSeatLegalTradeCounters(
   return counters.slice(0, maxCounters);
 }
 
-export function hotSeatUserTradeEvaluation(
-  state: HotSeatState,
+export function universeUserTradeEvaluation(
+  state: UniverseState,
   proposal: TradeProposal,
 ): ReturnType<typeof evaluateTeamTradeSide> | null {
   const index = toTradeLeagueIndex(state);

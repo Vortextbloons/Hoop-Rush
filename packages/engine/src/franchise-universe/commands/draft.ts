@@ -1,14 +1,14 @@
-import type { HotSeatCommand, HotSeatState } from '@hoop-rush/data-contracts';
+import type { UniverseCommand, UniverseState } from '@hoop-rush/data-contracts';
 import {
-  ensureHotSeatDraftStarted,
-  executeHotSeatDraftTrade,
-  inviteHotSeatSummerLeague,
-  makeHotSeatDraftPick,
-  revealHotSeatLottery,
-  runHotSeatDraft,
-  scoutHotSeatProspect,
-  signHotSeatUdfa,
-  simulateHotSeatDraftPicks,
+  ensureUniverseDraftStarted,
+  executeUniverseDraftTrade,
+  inviteUniverseSummerLeague,
+  makeUniverseDraftPick,
+  revealUniverseLottery,
+  runUniverseDraft,
+  scoutUniverseProspect,
+  signUniverseUdfa,
+  simulateUniverseDraftPicks,
 } from '../phases/draft.ts';
 import {
   counted,
@@ -19,7 +19,7 @@ import {
   requirePhase,
   type CommandContext,
   type CommandHandlerResult,
-  type HotSeatCommandEnvironment,
+  type UniverseCommandEnvironment,
 } from './command-support.ts';
 
 function draftPhaseBlocked(ctx: CommandContext): CommandHandlerResult | null {
@@ -27,13 +27,13 @@ function draftPhaseBlocked(ctx: CommandContext): CommandHandlerResult | null {
 }
 
 function transitionIfDraftComplete(
-  next: HotSeatState,
-  historicalCatalog?: HotSeatCommandEnvironment['historicalCatalog'],
+  next: UniverseState,
+  historicalCatalog?: UniverseCommandEnvironment['historicalCatalog'],
 ): boolean {
   const draft = next.draft;
   if (draft === null) return false;
   if (!draft.completed && draft.order.length > 0 && draft.picks.length >= draft.order.length) {
-    runHotSeatDraft(next, historicalCatalog);
+    runUniverseDraft(next, historicalCatalog);
   }
   if (next.draft?.completed === true) {
     next.phase = 'options-extensions-fa';
@@ -43,8 +43,8 @@ function transitionIfDraftComplete(
 }
 
 function alreadyComplete(
-  env: HotSeatCommandEnvironment,
-  next: HotSeatState,
+  env: UniverseCommandEnvironment,
+  next: UniverseState,
 ): CommandHandlerResult | null {
   if (!transitionIfDraftComplete(next, env.historicalCatalog)) return null;
   return ok('Draft already complete; advancing to the offseason.', [
@@ -55,18 +55,18 @@ function alreadyComplete(
 function prepareDraftOrComplete(ctx: CommandContext): CommandHandlerResult | null {
   const blocked = draftPhaseBlocked(ctx);
   if (blocked !== null) return blocked;
-  ensureHotSeatDraftStarted(ctx.next);
+  ensureUniverseDraftStarted(ctx.next);
   return alreadyComplete(ctx.env, ctx.next);
 }
 
 export function handleRunDraft(
-  ctx: CommandContext<Extract<HotSeatCommand, { type: 'run-hot-seat-draft' }>>,
+  ctx: CommandContext<Extract<UniverseCommand, { type: 'run-hot-seat-draft' }>>,
 ): CommandHandlerResult {
   const blocked = prepareDraftOrComplete(ctx);
   if (blocked !== null) return blocked;
   const { next, env } = ctx;
   return guard('draft-failed', 'Draft failed.', () => {
-    const result = runHotSeatDraft(next, env.historicalCatalog);
+    const result = runUniverseDraft(next, env.historicalCatalog);
     const completed = transitionIfDraftComplete(next, env.historicalCatalog);
     return ok(
       `Drafted ${counted(result.picksMade, 'prospect')}.`,
@@ -76,12 +76,12 @@ export function handleRunDraft(
 }
 
 export function handleMakeDraftPick(
-  ctx: CommandContext<Extract<HotSeatCommand, { type: 'make-hot-seat-draft-pick' }>>,
+  ctx: CommandContext<Extract<UniverseCommand, { type: 'make-hot-seat-draft-pick' }>>,
 ): CommandHandlerResult {
   const blocked = draftPhaseBlocked(ctx);
   if (blocked !== null) return blocked;
   const { next, command, env } = ctx;
-  ensureHotSeatDraftStarted(next);
+  ensureUniverseDraftStarted(next);
   const draft = next.draft;
   let autoRevealed = false;
   if (draft !== null && draft.lotteryRevealCount < draft.lottery.reveal.length) {
@@ -91,10 +91,10 @@ export function handleMakeDraftPick(
   const complete = alreadyComplete(env, next);
   if (complete !== null) return complete;
   return guard('draft-pick-invalid', 'Draft pick failed.', () => {
-    const result = makeHotSeatDraftPick(next, command.prospectId, env.historicalCatalog);
+    const result = makeUniverseDraftPick(next, command.prospectId, env.historicalCatalog);
     let autoPicks = 0;
     if (!result.completed) {
-      autoPicks = simulateHotSeatDraftPicks(next, env.historicalCatalog).picksMade;
+      autoPicks = simulateUniverseDraftPicks(next, env.historicalCatalog).picksMade;
     }
     const completed = transitionIfDraftComplete(next, env.historicalCatalog);
     return ok(
@@ -111,13 +111,13 @@ export function handleMakeDraftPick(
 }
 
 export function handleRevealLottery(
-  ctx: CommandContext<Extract<HotSeatCommand, { type: 'reveal-hot-seat-lottery' }>>,
+  ctx: CommandContext<Extract<UniverseCommand, { type: 'reveal-hot-seat-lottery' }>>,
 ): CommandHandlerResult {
   const blocked = prepareDraftOrComplete(ctx);
   if (blocked !== null) return blocked;
   const { next, command } = ctx;
   return guard('lottery-reveal-failed', 'Reveal failed.', () => {
-    const revealed = revealHotSeatLottery(next, command.entries);
+    const revealed = revealUniverseLottery(next, command.entries);
     return ok(
       `Revealed ${String(revealed.newlyRevealed)} lottery entr${revealed.newlyRevealed === 1 ? 'y' : 'ies'} (${String(revealed.revealed)}/${String(revealed.total)}).`,
       revealed.fullyRevealed ? ['Lottery fully revealed; draft board is open.'] : [],
@@ -126,13 +126,13 @@ export function handleRevealLottery(
 }
 
 export function handleScoutProspect(
-  ctx: CommandContext<Extract<HotSeatCommand, { type: 'scout-hot-seat-prospect' }>>,
+  ctx: CommandContext<Extract<UniverseCommand, { type: 'scout-hot-seat-prospect' }>>,
 ): CommandHandlerResult {
   const blocked = prepareDraftOrComplete(ctx);
   if (blocked !== null) return blocked;
   const { next, command, env } = ctx;
   return guard('scouting-failed', 'Scouting failed.', () => {
-    const scouted = scoutHotSeatProspect(next, command.prospectId, env.historicalCatalog);
+    const scouted = scoutUniverseProspect(next, command.prospectId, env.historicalCatalog);
     return ok(
       `Full workout completed for ${command.prospectId} (${String(scouted.workoutsUsed)} used, ${String(scouted.workoutsRemaining)} left).`,
     );
@@ -140,13 +140,13 @@ export function handleScoutProspect(
 }
 
 export function handleSimulateDraftPicks(
-  ctx: CommandContext<Extract<HotSeatCommand, { type: 'simulate-hot-seat-draft-picks' }>>,
+  ctx: CommandContext<Extract<UniverseCommand, { type: 'simulate-hot-seat-draft-picks' }>>,
 ): CommandHandlerResult {
   const blocked = prepareDraftOrComplete(ctx);
   if (blocked !== null) return blocked;
   const { next, env } = ctx;
   return guard('draft-simulation-failed', 'Draft simulation failed.', () => {
-    const result = simulateHotSeatDraftPicks(next, env.historicalCatalog);
+    const result = simulateUniverseDraftPicks(next, env.historicalCatalog);
     const completed = transitionIfDraftComplete(next, env.historicalCatalog);
     return ok(
       completed
@@ -160,12 +160,12 @@ export function handleSimulateDraftPicks(
 }
 
 export function handleExecuteDraftTrade(
-  ctx: CommandContext<Extract<HotSeatCommand, { type: 'execute-hot-seat-draft-trade' }>>,
+  ctx: CommandContext<Extract<UniverseCommand, { type: 'execute-hot-seat-draft-trade' }>>,
 ): CommandHandlerResult {
   const blocked = draftPhaseBlocked(ctx);
   if (blocked !== null) return blocked;
   const { next, command, env } = ctx;
-  ensureHotSeatDraftStarted(next);
+  ensureUniverseDraftStarted(next);
   if (transitionIfDraftComplete(next, env.historicalCatalog)) {
     return reject(
       'draft-complete',
@@ -173,20 +173,20 @@ export function handleExecuteDraftTrade(
     );
   }
   return guard('draft-trade-rejected', 'Draft-night trade failed.', () => {
-    const traded = executeHotSeatDraftTrade(next, command.proposal);
+    const traded = executeUniverseDraftTrade(next, command.proposal);
     return ok(traded.summary);
   });
 }
 
 export function handleInviteSummerLeague(
-  ctx: CommandContext<Extract<HotSeatCommand, { type: 'invite-hot-seat-summer-league' }>>,
+  ctx: CommandContext<Extract<UniverseCommand, { type: 'invite-hot-seat-summer-league' }>>,
 ): CommandHandlerResult {
   const blocked = requirePhase(ctx, ['lottery-and-draft', 'options-extensions-fa']);
   if (blocked !== null) return blocked;
   const { next, command, env } = ctx;
-  ensureHotSeatDraftStarted(next);
+  ensureUniverseDraftStarted(next);
   return guard('summer-league-invite-failed', 'Summer-league invite failed.', () => {
-    const invited = inviteHotSeatSummerLeague(next, command.prospectId, env.historicalCatalog);
+    const invited = inviteUniverseSummerLeague(next, command.prospectId, env.historicalCatalog);
     return ok(
       `${invited.line.displayName} invited to summer league (${String(invited.line.pointsPerGame)} pts/g).`,
       [invited.line.note, `${String(invited.invitesRemaining)} invites left.`],
@@ -195,17 +195,17 @@ export function handleInviteSummerLeague(
 }
 
 export function handleSignUdfa(
-  ctx: CommandContext<Extract<HotSeatCommand, { type: 'sign-hot-seat-udfa' }>>,
+  ctx: CommandContext<Extract<UniverseCommand, { type: 'sign-hot-seat-udfa' }>>,
 ): CommandHandlerResult {
   const blocked = requirePhase(ctx, ['lottery-and-draft', 'options-extensions-fa']);
   if (blocked !== null) return blocked;
   const { next, command, env } = ctx;
-  ensureHotSeatDraftStarted(next);
+  ensureUniverseDraftStarted(next);
   if (transitionIfDraftComplete(next, env.historicalCatalog)) {
     next.phase = 'options-extensions-fa';
   }
   return guard('udfa-signing-failed', 'UDFA signing failed.', () => {
-    const signed = signHotSeatUdfa(next, command.prospectId, env.historicalCatalog, {
+    const signed = signUniverseUdfa(next, command.prospectId, env.historicalCatalog, {
       contractKind: command.contractKind ?? 'standard',
     });
     return ok(

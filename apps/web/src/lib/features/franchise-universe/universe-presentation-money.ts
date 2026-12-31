@@ -1,8 +1,8 @@
-import type { HotSeatSeatStatus, HotSeatState } from '@hoop-rush/data-contracts';
+import type { HotSeatSeatStatus, UniverseState } from '@hoop-rush/data-contracts';
 import {
   frozenPickAssetIdsForState,
   hotSeatDisplayDollars,
-  hotSeatSimulationDollars,
+  universeSimulationDollars,
 } from '@hoop-rush/engine';
 import { formatFixed, formatMillions } from '#lib/format.js';
 import { economicsYearLabelForRun } from './entry/universe-shell.js';
@@ -19,7 +19,7 @@ export function simulationDollarsFromDisplay(
   displayDollars: number,
   scenarioId: string | undefined,
 ): number {
-  return hotSeatSimulationDollars(Math.max(0, displayDollars), scenarioId);
+  return universeSimulationDollars(Math.max(0, displayDollars), scenarioId);
 }
 
 export function salaryFromMillions(input: string, scenarioId: string | undefined): number | null {
@@ -80,7 +80,7 @@ export function formatSignedMoneyForScenario(
   return formatMoneyForScenario(signedSimulationDollars, scenarioId);
 }
 
-export function frozenAssetIdsOf(state: HotSeatState): ReadonlySet<string> {
+export function frozenAssetIdsOf(state: UniverseState): ReadonlySet<string> {
   try {
     return new Set(frozenPickAssetIdsForState(state));
   } catch {
@@ -94,7 +94,7 @@ export function displayDollarYearLabel(scenarioId: string | null | undefined): s
 }
 
 /** Era dollar label for the actual run (its starting season), any variant. */
-export function displayDollarYearLabelForRun(run: HotSeatState): string {
+export function displayDollarYearLabelForRun(run: UniverseState): string {
   const meta = scenarioMetaForId(run.header.scenarioId);
   return meta === null ? economicsYearLabelForRun(run) : `${meta.startYear}$`;
 }

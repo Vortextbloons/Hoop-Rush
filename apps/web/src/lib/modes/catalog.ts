@@ -6,12 +6,12 @@ import {
   capRushResumeLoader,
   classicResumeLoader,
   havocResumeLoader,
-  mynbaResumeLoader,
+  universeResumeLoader,
 } from './resume';
 
 export const modeCatalog: readonly ModeDefinition[] = [
   {
-    id: 'mynba',
+    id: 'franchise-universe',
     label: FRANCHISE_UNIVERSE_NAME,
     description:
       'Your franchise universe: run any team in any season, survive the Hot Seat clock, or draft a fantasy roster — each save lives in its own slot.',
@@ -19,14 +19,14 @@ export const modeCatalog: readonly ModeDefinition[] = [
       homeOrder: 0,
       navigationOrder: 0,
       cta: `Enter ${FRANCHISE_UNIVERSE_NAME}`,
-      artwork: 'images/modes/hot-seat.png',
-      heroArtwork: 'images/heroes/mynba.jpg',
+      artwork: 'images/modes/franchise-universe.png',
+      heroArtwork: 'images/heroes/franchise-universe.jpg',
       highlights: ['Franchise', 'Hot Seat', 'Fantasy Draft'],
     },
     solo: {
       href: '/franchise-universe',
       warmPlayersIndex: true,
-      loadResume: mynbaResumeLoader,
+      loadResume: universeResumeLoader,
     },
   },
   {
@@ -165,7 +165,8 @@ export const modeCatalog: readonly ModeDefinition[] = [
     },
   },
   // Hot Seat is no longer a standalone discovery — it lives inside Franchise
-  // Universe as a variant. Its /hot-seat entry route stays as a deep link (no
+  // Universe as a variant. Its /hot-seat route redirects to the variant
+  // (/franchise-universe?variant=hot-seat) as a deep link (no
   // home/navigation order). Rewrite and Full Court are removed entirely
   // (Rewrite's Historical successor variant was retired too; Full Court
   // lives on as the Franchise Universe Fantasy Draft variant).
@@ -176,7 +177,7 @@ export const modeCatalog: readonly ModeDefinition[] = [
       'Run a franchise on a four-season clock: manage the roster, survive the owner, and chase a title before the seat goes cold.',
     discovery: {
       cta: 'Take the seat',
-      artwork: 'images/modes/hot-seat.png',
+      artwork: 'images/modes/franchise-universe.png',
       highlights: ['Four-Season Clock', 'Run the Front Office', 'Survive the Owner'],
     },
     solo: {

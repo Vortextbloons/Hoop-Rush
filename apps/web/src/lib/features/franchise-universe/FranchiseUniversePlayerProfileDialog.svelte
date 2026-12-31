@@ -1,8 +1,8 @@
 <script lang="ts">
   import { Dialog } from 'bits-ui';
-  import type { HotSeatPlayer, HotSeatState } from '@hoop-rush/data-contracts';
+  import type { UniversePlayer, UniverseState } from '@hoop-rush/data-contracts';
   import DialogShell from '#lib/components/DialogShell.svelte';
-  import HotSeatPlayerProfile from './FranchiseUniversePlayerProfile.svelte';
+  import FranchiseUniversePlayerProfile from './FranchiseUniversePlayerProfile.svelte';
   import { themeVarsForScenario } from './universe-presentation.js';
 
   let {
@@ -15,8 +15,8 @@
     tierHighlight = false,
     zLayer = 'default',
   }: {
-    run: HotSeatState;
-    player: HotSeatPlayer | null;
+    run: UniverseState;
+    player: UniversePlayer | null;
     onClose: () => void;
     patienceValue?: number | null;
     starter?: boolean | null;
@@ -60,7 +60,7 @@
         data-scenario={scenarioId}
         style={themeVarsForScenario(scenarioId)}
       >
-        <HotSeatPlayerProfile
+        <FranchiseUniversePlayerProfile
           {run}
           {player}
           {patienceValue}

@@ -23,10 +23,10 @@ import {
 } from './prospect-gen.ts';
 import { offseasonMotivationSchema } from './offseason.ts';
 import { _assetIdSchema, _nonnegativeInt, _shortName } from './universe-core.ts';
-import { hotSeatPlayerIdentitySchema } from './universe-player.ts';
+import { universePlayerIdentitySchema } from './universe-player.ts';
 
 /** Dead money left behind when a team waives or buys out a rostered player. */
-export const hotSeatBuyoutSchema = z.object({
+export const universeBuyoutSchema = z.object({
   buyoutId: z.string().min(1).max(96),
   teamId: franchiseIdSchema,
   playerId: playerIdSchema,
@@ -38,16 +38,16 @@ export const hotSeatBuyoutSchema = z.object({
   buyoutDollars: _nonnegativeInt,
   dueThisSeasonDollars: _nonnegativeInt,
 });
-export type HotSeatBuyout = z.infer<typeof hotSeatBuyoutSchema>;
+export type UniverseBuyout = z.infer<typeof universeBuyoutSchema>;
 
-export const hotSeatTeamSchema = z.object({
+export const universeTeamSchema = z.object({
   teamId: franchiseIdSchema,
   displayName: _shortName,
   abbreviation: z.string().min(1).max(8),
   conference: z.enum(['east', 'west']),
   gmPersonality: tradeGmPersonalitySchema,
 });
-export type HotSeatTeam = z.infer<typeof hotSeatTeamSchema>;
+export type FranchiseUniverseTeam = z.infer<typeof universeTeamSchema>;
 
 const draftAssetBaseShape = {
   pickId: _assetIdSchema,
@@ -57,27 +57,27 @@ const draftAssetBaseShape = {
   ownerTeamId: franchiseIdSchema,
 };
 
-export const hotSeatDraftPickAssetSchema = z.object({
+export const universeDraftPickAssetSchema = z.object({
   ...draftAssetBaseShape,
   kind: z.literal('pick'),
   originalTeamId: franchiseIdSchema,
 });
-export type HotSeatDraftPickAsset = z.infer<typeof hotSeatDraftPickAssetSchema>;
+export type UniverseDraftPickAsset = z.infer<typeof universeDraftPickAssetSchema>;
 
-export const hotSeatDraftSwapAssetSchema = z.object({
+export const universeDraftSwapAssetSchema = z.object({
   ...draftAssetBaseShape,
   kind: z.literal('swap'),
   counterpartyTeamId: franchiseIdSchema,
 });
-export type HotSeatDraftSwapAsset = z.infer<typeof hotSeatDraftSwapAssetSchema>;
+export type UniverseDraftSwapAsset = z.infer<typeof universeDraftSwapAssetSchema>;
 
-export const hotSeatDraftAssetSchema = z.discriminatedUnion('kind', [
-  hotSeatDraftPickAssetSchema,
-  hotSeatDraftSwapAssetSchema,
+export const universeDraftAssetSchema = z.discriminatedUnion('kind', [
+  universeDraftPickAssetSchema,
+  universeDraftSwapAssetSchema,
 ]);
-export type HotSeatDraftAsset = z.infer<typeof hotSeatDraftAssetSchema>;
+export type UniverseDraftAsset = z.infer<typeof universeDraftAssetSchema>;
 
-export const hotSeatProspectSchema = z
+export const universeProspectSchema = z
   .object({
     prospectId: _assetIdSchema,
     displayName: _shortName,
@@ -97,7 +97,7 @@ export const hotSeatProspectSchema = z
     heightInches: z.number().int().min(60).max(96).nullable(),
     weightLbs: z.number().int().min(120).max(400).nullable(),
     historicalPlayerId: z.string().min(1).max(80).optional(),
-    identity: hotSeatPlayerIdentitySchema.optional(),
+    identity: universePlayerIdentitySchema.optional(),
     /** Dealt portrait for synthetic prospects; historical prospects use photos. */
     portrait: prospectPortraitDescriptorSchema.optional(),
     /**
@@ -133,4 +133,4 @@ export const hotSeatProspectSchema = z
       addIssue(ctx, ['playablePositions'], 'playable positions must include the primary position');
     }
   });
-export type HotSeatProspect = z.infer<typeof hotSeatProspectSchema>;
+export type UniverseProspect = z.infer<typeof universeProspectSchema>;

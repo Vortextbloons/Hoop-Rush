@@ -3,8 +3,8 @@ import type {
   FranchiseSchemeId,
   FranchiseStaffMember,
   FranchiseTimeline,
-  HotSeatPlayer,
-  HotSeatState,
+  UniversePlayer,
+  UniverseState,
 } from '@hoop-rush/data-contracts';
 import {
   chooseCoachingIdentity,
@@ -12,7 +12,7 @@ import {
   type CoachingIdentity,
   type TeamCoachingState,
 } from './systems/coaching.ts';
-import type { HotSeatRuntimeGameExperiment } from './runtime-hooks.ts';
+import type { UniverseRuntimeGameExperiment } from './runtime-hooks.ts';
 import { initialSchemeFitState, teamSchemeFit } from './systems/schemes.ts';
 import { clamp, compareIds } from './systems/util.ts';
 
@@ -21,29 +21,29 @@ import { clamp, compareIds } from './systems/util.ts';
  * Modern Developmental remains a developmental option for staff-driven AI
  * systems; the shipped game plan exposes the same five identities users pick from.
  */
-export const HOT_SEAT_GAME_PLAN_SCHEMES = [
+export const UNIVERSE_GAME_PLAN_SCHEMES = [
   'pace-and-space',
   'grit-and-grind',
   'heliocentric',
   'motion-read-react',
   'inside-out',
 ] as const;
-export type HotSeatGamePlanSchemeId = (typeof HOT_SEAT_GAME_PLAN_SCHEMES)[number];
+export type UniverseGamePlanSchemeId = (typeof UNIVERSE_GAME_PLAN_SCHEMES)[number];
 
-export const HOT_SEAT_GAME_PLAN_PREPS = [
+export const UNIVERSE_GAME_PLAN_PREPS = [
   'blitz-the-alpha',
   'stay-home-on-shooters',
   'pack-the-paint',
   'attack-weak-link',
 ] as const satisfies readonly FranchisePrepId[];
 
-function rosterForTeam(state: HotSeatState, teamId: string): HotSeatPlayer[] {
+function rosterForTeam(state: UniverseState, teamId: string): UniversePlayer[] {
   return state.players
     .filter((player) => player.teamId === teamId)
     .sort((left, right) => compareIds(left.playerId, right.playerId));
 }
 
-function rosterStrength(roster: readonly HotSeatPlayer[]): number {
+function rosterStrength(roster: readonly UniversePlayer[]): number {
   const top = [...roster]
     .map((player) => player.summaryRatings.overallRating)
     .sort((left, right) => right - left)
@@ -53,12 +53,12 @@ function rosterStrength(roster: readonly HotSeatPlayer[]): number {
 }
 
 /** Best-fit validated scheme for a roster; deterministic tie-break by id. */
-export function recommendedHotSeatScheme(
-  roster: readonly HotSeatPlayer[],
-): HotSeatGamePlanSchemeId {
-  let best: HotSeatGamePlanSchemeId = 'pace-and-space';
+export function recommendedUniverseScheme(
+  roster: readonly UniversePlayer[],
+): UniverseGamePlanSchemeId {
+  let best: UniverseGamePlanSchemeId = 'pace-and-space';
   let bestFit = -1;
-  for (const schemeId of HOT_SEAT_GAME_PLAN_SCHEMES) {
+  for (const schemeId of UNIVERSE_GAME_PLAN_SCHEMES) {
     const fit = teamSchemeFit(roster, schemeId).fit;
     if (fit > bestFit) {
       bestFit = fit;
@@ -77,9 +77,9 @@ interface GamePlanCacheEntry {
   readonly coaching: Map<string, TeamCoachingState>;
 }
 
-const gamePlanCache = new WeakMap<HotSeatState, GamePlanCacheEntry>();
+const gamePlanCache = new WeakMap<UniverseState, GamePlanCacheEntry>();
 
-function gamePlanSignature(state: HotSeatState): string {
+function gamePlanSignature(state: UniverseState): string {
   let signature = `${state.revision}|${state.seasonYear}|${state.userTeamId}|${state.coaching.schemeId ?? ''}|${state.teams.length}`;
   for (const player of state.players) {
     const ratings = player.detailedRatings;
@@ -89,7 +89,7 @@ function gamePlanSignature(state: HotSeatState): string {
   return signature;
 }
 
-function gamePlanCacheFor(state: HotSeatState): GamePlanCacheEntry {
+function gamePlanCacheFor(state: UniverseState): GamePlanCacheEntry {
   const signature = gamePlanSignature(state);
   const cached = gamePlanCache.get(state);
   if (cached !== undefined && cached.signature === signature) return cached;
@@ -111,7 +111,7 @@ function gamePlanCacheFor(state: HotSeatState): GamePlanCacheEntry {
   return next;
 }
 
-export function hotSeatCpuTimelineForTeam(state: HotSeatState, teamId: string): FranchiseTimeline {
+export function universeCpuTimelineForTeam(state: UniverseState, teamId: string): FranchiseTimeline {
   const cache = gamePlanCacheFor(state);
   const cached = cache.timelines.get(teamId);
   if (cached !== undefined) return cached;
@@ -134,13 +134,13 @@ export function hotSeatCpuTimelineForTeam(state: HotSeatState, teamId: string): 
   return timeline;
 }
 
-function headCoachForState(state: HotSeatState, teamId: string): FranchiseStaffMember | null {
+function headCoachForState(state: UniverseState, teamId: string): FranchiseStaffMember | null {
   const team = state.franchiseSystems?.staff?.teams.find((entry) => entry.teamId === teamId);
   return team?.staff['head-coach'] ?? null;
 }
 
 function staffPrepBonusForState(
-  state: HotSeatState,
+  state: UniverseState,
   teamId: string,
 ): { readonly prepSkillDelta: number; readonly leverIqDelta: number } {
   const team = state.franchiseSystems?.staff?.teams.find((entry) => entry.teamId === teamId);
@@ -165,7 +165,7 @@ function coachSchemeLevelFor(
   return clamp(Math.round((blend - 50) * 0.35), -12, 12);
 }
 
-export function hotSeatCoachingIdentityFor(state: HotSeatState, teamId: string): CoachingIdentity {
+export function universeCoachingIdentityFor(state: UniverseState, teamId: string): CoachingIdentity {
   const cache = gamePlanCacheFor(state);
   const cached = cache.identities.get(teamId);
   if (cached !== undefined) return cached;
@@ -187,7 +187,7 @@ export function hotSeatCoachingIdentityFor(state: HotSeatState, teamId: string):
   } else {
     identity = chooseCoachingIdentity({
       teamId,
-      timeline: hotSeatCpuTimelineForTeam(state, teamId),
+      timeline: universeCpuTimelineForTeam(state, teamId),
       staff: head,
     });
     if (teamId === state.userTeamId && state.coaching.schemeId !== undefined) {
@@ -209,7 +209,7 @@ export function hotSeatCoachingIdentityFor(state: HotSeatState, teamId: string):
 }
 
 /** Resolve the scheme a team will actually run next game. */
-export function hotSeatTeamSchemeFor(state: HotSeatState, teamId: string): FranchiseSchemeId {
+export function universeTeamSchemeFor(state: UniverseState, teamId: string): FranchiseSchemeId {
   if (teamId === state.userTeamId && state.coaching.schemeId !== undefined) {
     return state.coaching.schemeId;
   }
@@ -217,27 +217,27 @@ export function hotSeatTeamSchemeFor(state: HotSeatState, teamId: string): Franc
   const cached = cache.schemes.get(teamId);
   if (cached !== undefined) return cached;
   const roster = rosterForTeam(state, teamId);
-  const recommended = recommendedHotSeatScheme(roster);
+  const recommended = recommendedUniverseScheme(roster);
   let scheme: FranchiseSchemeId = recommended;
   if (teamId !== state.userTeamId) {
     const preferred = headCoachForState(state, teamId)?.preferredScheme ?? null;
     if (
       preferred !== null &&
-      (HOT_SEAT_GAME_PLAN_SCHEMES as readonly string[]).includes(preferred)
+      (UNIVERSE_GAME_PLAN_SCHEMES as readonly string[]).includes(preferred)
     ) {
-      scheme = preferred as HotSeatGamePlanSchemeId;
+      scheme = preferred as UniverseGamePlanSchemeId;
     }
   }
   cache.schemes.set(teamId, scheme);
   return scheme;
 }
 
-export function hotSeatTeamSchemeFitFor(
-  state: HotSeatState,
+export function universeTeamSchemeFitFor(
+  state: UniverseState,
   teamId: string,
 ): { readonly schemeId: FranchiseSchemeId; readonly fit: number } {
   const roster = rosterForTeam(state, teamId);
-  const schemeId = hotSeatTeamSchemeFor(state, teamId);
+  const schemeId = universeTeamSchemeFor(state, teamId);
   const head = headCoachForState(state, teamId);
   return {
     schemeId,
@@ -248,13 +248,13 @@ export function hotSeatTeamSchemeFitFor(
 }
 
 /** Build the team coaching setup used by both the game sim and War Room preview. */
-export function hotSeatTeamCoachingFor(state: HotSeatState, teamId: string): TeamCoachingState {
+export function universeTeamCoachingFor(state: UniverseState, teamId: string): TeamCoachingState {
   const cache = gamePlanCacheFor(state);
   const cached = cache.coaching.get(teamId);
   if (cached !== undefined) return cached;
   const roster = rosterForTeam(state, teamId);
-  const identity = hotSeatCoachingIdentityFor(state, teamId);
-  const schemeId = hotSeatTeamSchemeFor(state, teamId);
+  const identity = universeCoachingIdentityFor(state, teamId);
+  const schemeId = universeTeamSchemeFor(state, teamId);
   const head = headCoachForState(state, teamId);
   const coachSchemeLevel = coachSchemeLevelFor(head, schemeId);
   const fit = initialSchemeFitState(teamId, schemeId, roster, state.seasonYear, coachSchemeLevel);
@@ -279,8 +279,8 @@ export function hotSeatTeamCoachingFor(state: HotSeatState, teamId: string): Tea
 }
 
 /** Single builder for the coaching game experiment shared by runtime and game sim. */
-export function createHotSeatCoachingExperiment(input: {
-  readonly state: HotSeatState;
+export function createUniverseCoachingExperiment(input: {
+  readonly state: UniverseState;
   readonly descriptor: Parameters<typeof createCoachingGameExperiment>[0]['descriptor'] & {
     readonly homeTeamId: string;
     readonly awayTeamId: string;
@@ -289,7 +289,7 @@ export function createHotSeatCoachingExperiment(input: {
   readonly gameNumber: number;
   readonly emit: Parameters<typeof createCoachingGameExperiment>[0]['emit'];
   readonly stats: Parameters<typeof createCoachingGameExperiment>[0]['stats'];
-}): HotSeatRuntimeGameExperiment {
+}): UniverseRuntimeGameExperiment {
   const { state, descriptor } = input;
   const prepId = state.coaching.prepId;
   return createCoachingGameExperiment({
@@ -299,8 +299,8 @@ export function createHotSeatCoachingExperiment(input: {
     gameNumber: input.gameNumber,
     homeTeamId: descriptor.homeTeamId,
     awayTeamId: descriptor.awayTeamId,
-    homeCoaching: hotSeatTeamCoachingFor(state, descriptor.homeTeamId),
-    awayCoaching: hotSeatTeamCoachingFor(state, descriptor.awayTeamId),
+    homeCoaching: universeTeamCoachingFor(state, descriptor.homeTeamId),
+    awayCoaching: universeTeamCoachingFor(state, descriptor.awayTeamId),
     ...(prepId !== undefined && descriptor.homeTeamId === state.userTeamId
       ? { homePrepId: prepId }
       : {}),
@@ -313,7 +313,7 @@ export function createHotSeatCoachingExperiment(input: {
 }
 
 /** True once a save has opted into the scheme/prep plan. Legacy saves stay baseline. */
-export function hotSeatGamePlanIsActive(state: HotSeatState): boolean {
+export function universeGamePlanIsActive(state: UniverseState): boolean {
   return state.coaching.schemeId !== undefined || state.coaching.prepId !== undefined;
 }
 
@@ -328,11 +328,11 @@ export function hotSeatGamePlanIsActive(state: HotSeatState): boolean {
  * a plan in the War Room, preserving their untouched seeded results.
  */
 export function universeCoachingExperimentApplies(
-  state: HotSeatState,
+  state: UniverseState,
   homeTeamId: string,
   awayTeamId: string,
 ): boolean {
-  if (hotSeatGamePlanIsActive(state)) return true;
+  if (universeGamePlanIsActive(state)) return true;
   return homeTeamId !== state.userTeamId && awayTeamId !== state.userTeamId;
 }
 

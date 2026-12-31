@@ -1,37 +1,37 @@
 import type {
   FranchiseId,
-  HotSeatDraftAsset,
-  HotSeatState,
-  HotSeatTradeMarketWindow,
+  UniverseDraftAsset,
+  UniverseState,
+  UniverseTradeMarketWindow,
   TradeProposal,
 } from '@hoop-rush/data-contracts';
 import { evaluateTeamTradeSide } from '../trade/gm.ts';
 import type { TeamTradeEvaluation } from '../trade/gm.ts';
 import { tradeDestinationIndex, tradeIncomingRefs, validateTrade } from '../trade/legality.ts';
-import { hotSeatPatienceAfterTeamMove } from './patience.ts';
-import { hotSeatHardCapViolationMessage, hotSeatTeamPayrollDollars } from './hard-cap.ts';
+import { universePatienceAfterTeamMove } from './patience.ts';
+import { universeHardCapViolationMessage, universeTeamPayrollDollars } from './hard-cap.ts';
 import {
-  HOT_SEAT_AI_TRADE_NEUTRAL_MAX_RATIO,
-  HOT_SEAT_AI_TRADE_NEUTRAL_MIN_RATIO,
+  UNIVERSE_AI_TRADE_NEUTRAL_MAX_RATIO,
+  UNIVERSE_AI_TRADE_NEUTRAL_MIN_RATIO,
   _neutralTradeRatiosForIndex,
-  hotSeatTeamTradeAcceptanceForIndex,
-  hotSeatTradeRosterBoundsForPhase,
+  universeTeamTradeAcceptanceForIndex,
+  universeTradeRosterBoundsForPhase,
 } from './trade-tools.ts';
 import { toTradeLeagueIndex } from './projections.ts';
-import { hotSeatLedgerEntryId } from './seeds.ts';
+import { universeLedgerEntryId } from './seeds.ts';
 import { round1 } from './util.ts';
 
-export type HotSeatTradeWindow = HotSeatTradeMarketWindow;
+export type UniverseTradeWindow = UniverseTradeMarketWindow;
 
 /** Market temperature for a regular-season slot relative to the deadline. */
-export function hotSeatTradeWindowForSlot(state: HotSeatState, slot: number): HotSeatTradeWindow {
+export function universeTradeWindowForSlot(state: UniverseState, slot: number): UniverseTradeWindow {
   const deadline = state.header.tradeDeadlineSlot;
   if (slot >= deadline - 6) return 'deadline-week';
   if (slot >= deadline - 13) return 'ramp-up';
   return 'quiet-early';
 }
 
-function assetLabel(asset: HotSeatDraftAsset): string {
+function assetLabel(asset: UniverseDraftAsset): string {
   const round = asset.round === 1 ? '1st' : '2nd';
   if (asset.kind === 'swap') {
     return `${String(asset.draftYear)} ${round}-round swap (${asset.protection})`;
@@ -40,7 +40,7 @@ function assetLabel(asset: HotSeatDraftAsset): string {
 }
 
 function namesFor(
-  state: HotSeatState,
+  state: UniverseState,
   playerIds: readonly string[],
   assetIds: readonly string[],
 ): { playerNames: string[]; assetLabels: string[] } {
@@ -56,7 +56,7 @@ function namesFor(
 }
 
 function moveHealth(
-  state: HotSeatState,
+  state: UniverseState,
   playerId: string,
   fromTeamId: string,
   toTeamId: string,
@@ -78,7 +78,7 @@ function moveHealth(
   }
 }
 
-function applyAiTradeMutation(state: HotSeatState, proposal: TradeProposal): void {
+function applyAiTradeMutation(state: UniverseState, proposal: TradeProposal): void {
   proposal.sides.forEach((side, sideIndex) => {
     const destination = proposal.sides[tradeDestinationIndex(proposal.sides.length, sideIndex)];
     if (destination === undefined) return;
@@ -87,7 +87,7 @@ function applyAiTradeMutation(state: HotSeatState, proposal: TradeProposal): voi
       if (player === undefined) continue;
       moveHealth(state, playerId, side.teamId, destination.teamId);
       player.teamId = destination.teamId;
-      player.starPatience = hotSeatPatienceAfterTeamMove(player.starPatience);
+      player.starPatience = universePatienceAfterTeamMove(player.starPatience);
     }
     for (const assetId of side.assetIds) {
       const asset = state.draftAssets.find((entry) => entry.pickId === assetId);
@@ -98,7 +98,7 @@ function applyAiTradeMutation(state: HotSeatState, proposal: TradeProposal): voi
 }
 
 export function _rosterCountsAfter(
-  state: HotSeatState,
+  state: UniverseState,
   proposal: TradeProposal,
 ): Map<string, number> {
   const slotByPlayer = new Map(
@@ -128,7 +128,7 @@ export function _rosterCountsAfter(
   return counts;
 }
 
-export function _baselineStandardCounts(state: HotSeatState): Map<string, number> {
+export function _baselineStandardCounts(state: UniverseState): Map<string, number> {
   const counts = new Map<string, number>();
   for (const team of state.teams) {
     counts.set(
@@ -152,7 +152,7 @@ export function _proposalKey(proposal: TradeProposal): string {
   );
 }
 
-export function _teamNameOf(state: HotSeatState, teamId: string): string {
+export function _teamNameOf(state: UniverseState, teamId: string): string {
   return state.teams.find((team) => team.teamId === teamId)?.displayName ?? teamId;
 }
 
@@ -170,9 +170,9 @@ interface TradePolicyPostureCache {
   readonly rebuilding: ReadonlySet<string>;
 }
 
-const tradePolicyPostureCache = new WeakMap<HotSeatState, TradePolicyPostureCache>();
+const tradePolicyPostureCache = new WeakMap<UniverseState, TradePolicyPostureCache>();
 
-function rebuildingTeamsForTradePolicy(state: HotSeatState): ReadonlySet<string> {
+function rebuildingTeamsForTradePolicy(state: UniverseState): ReadonlySet<string> {
   const key = [
     state.phase,
     state.season.completedRegularSlots,
@@ -230,7 +230,7 @@ function rebuildingTeamsForTradePolicy(state: HotSeatState): ReadonlySet<string>
  * future. Returns a reason string when the deal is a timeline mismatch.
  */
 export function _aiTradePolicyViolation(
-  state: HotSeatState,
+  state: UniverseState,
   proposal: TradeProposal,
 ): string | null {
   const rebuilding = rebuildingTeamsForTradePolicy(state);
@@ -266,7 +266,7 @@ export function _aiTradePolicyViolation(
   return null;
 }
 
-export function _proposalHardCapLegal(state: HotSeatState, proposal: TradeProposal): boolean {
+export function _proposalHardCapLegal(state: UniverseState, proposal: TradeProposal): boolean {
   const salaryOf = (playerId: string): number =>
     state.players.find((player) => player.playerId === playerId)?.contract.salaryDollars ?? 0;
   for (let sideIndex = 0; sideIndex < proposal.sides.length; sideIndex += 1) {
@@ -275,8 +275,8 @@ export function _proposalHardCapLegal(state: HotSeatState, proposal: TradePropos
     const incoming = tradeIncomingRefs(proposal, sideIndex);
     const outSalary = side.playerIds.reduce((sum, id) => sum + salaryOf(id), 0);
     const inSalary = incoming.playerIds.reduce((sum, id) => sum + salaryOf(id), 0);
-    const projected = hotSeatTeamPayrollDollars(state, side.teamId) - outSalary + inSalary;
-    if (hotSeatHardCapViolationMessage(state, side.teamId, projected) !== null) return false;
+    const projected = universeTeamPayrollDollars(state, side.teamId) - outSalary + inSalary;
+    if (universeHardCapViolationMessage(state, side.teamId, projected) !== null) return false;
   }
   return true;
 }
@@ -289,7 +289,7 @@ export function _proposalHardCapLegal(state: HotSeatState, proposal: TradePropos
  * diminishing-returns deadlock, but still at a fair raw return.
  */
 export function _executeAiTrade(
-  state: HotSeatState,
+  state: UniverseState,
   proposal: TradeProposal,
   slot: number | null,
   summary: string,
@@ -301,7 +301,7 @@ export function _executeAiTrade(
   const legality = validateTrade(index.snapshot, proposal);
   if (!legality.legal) return false;
   if (!_proposalHardCapLegal(state, proposal)) return false;
-  const rosterBounds = hotSeatTradeRosterBoundsForPhase(state.phase);
+  const rosterBounds = universeTradeRosterBoundsForPhase(state.phase);
   const baseline = _baselineStandardCounts(state);
   for (const [teamId, count] of _rosterCountsAfter(state, proposal)) {
     const effectiveMin = Math.min(rosterBounds.min, baseline.get(teamId) ?? rosterBounds.min);
@@ -313,7 +313,7 @@ export function _executeAiTrade(
   for (let sideIndex = 0; sideIndex < proposal.sides.length; sideIndex += 1) {
     const side = proposal.sides[sideIndex];
     if (side === undefined) return false;
-    const acceptance = hotSeatTeamTradeAcceptanceForIndex(index, proposal, side.teamId);
+    const acceptance = universeTeamTradeAcceptanceForIndex(index, proposal, side.teamId);
     if (acceptance === null) return false;
     const neutralRatio = neutralRatios[sideIndex] ?? null;
     if (demandDriven) {
@@ -337,8 +337,8 @@ export function _executeAiTrade(
       acceptance.fleeced ||
       acceptance.youngCoreBlocked ||
       (neutralRatio !== null &&
-        (neutralRatio < HOT_SEAT_AI_TRADE_NEUTRAL_MIN_RATIO ||
-          neutralRatio > HOT_SEAT_AI_TRADE_NEUTRAL_MAX_RATIO))
+        (neutralRatio < UNIVERSE_AI_TRADE_NEUTRAL_MIN_RATIO ||
+          neutralRatio > UNIVERSE_AI_TRADE_NEUTRAL_MAX_RATIO))
     ) {
       return false;
     }
@@ -351,7 +351,7 @@ export function _executeAiTrade(
   }
   const outgoing = proposal.sides.map((side) => namesFor(state, side.playerIds, side.assetIds));
   applyAiTradeMutation(state, proposal);
-  const transactionId = hotSeatLedgerEntryId(
+  const transactionId = universeLedgerEntryId(
     state.runSeed,
     'ai-trade',
     state.seasonYear,

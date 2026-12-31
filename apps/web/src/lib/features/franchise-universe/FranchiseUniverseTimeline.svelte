@@ -1,6 +1,6 @@
 <script lang="ts">
   import Button from '#lib/components/ui/Button.svelte';
-  import type { HotSeatState, HotSeatTeam } from '@hoop-rush/data-contracts';
+  import type { UniverseState, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
   import {
     AlertTriangle,
     ArrowLeftRight,
@@ -12,17 +12,17 @@
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
-  import HotSeatPlayerProfileDialog from './FranchiseUniversePlayerProfileDialog.svelte';
-  import HotSeatSectionPanel from './FranchiseUniverseSectionPanel.svelte';
+  import FranchiseUniversePlayerProfileDialog from './FranchiseUniversePlayerProfileDialog.svelte';
+  import FranchiseUniverseSectionPanel from './FranchiseUniverseSectionPanel.svelte';
   import {
-    buildHotSeatTimeline,
+    buildUniverseTimeline,
     type TimelineEvent,
     type TimelineEventKind,
   } from './universe-timeline.ts';
   import { teamColorsOf, variantOfRun } from './universe-presentation.js';
   import { identityForTeam } from './universe-presentation-teams.js';
 
-  let { run }: { run: HotSeatState } = $props();
+  let { run }: { run: UniverseState } = $props();
 
   const variant = $derived(variantOfRun(run));
   const timelineDescription = $derived(
@@ -30,13 +30,13 @@
       ? 'Trades, draft picks, free-agent moves, and injuries across your Hot Seat run.'
       : 'Trades, draft picks, free-agent moves, and injuries across this franchise save.',
   );
-  const teamById = $derived(new Map<string, HotSeatTeam>(run.teams.map((t) => [t.teamId, t])));
+  const teamById = $derived(new Map<string, FranchiseUniverseTeam>(run.teams.map((t) => [t.teamId, t])));
 
   type TimelineFilter = 'all' | 'trades' | 'draft' | 'injuries' | 'signings';
   let filter = $state<TimelineFilter>('all');
   let profilePlayerId = $state<string | null>(null);
 
-  const events = $derived(buildHotSeatTimeline(run));
+  const events = $derived(buildUniverseTimeline(run));
   const counts = $derived.by(() => {
     const trade = events.filter(
       (event) => event.kind === 'trade' || event.kind === 'league-trade',
@@ -175,7 +175,7 @@
   </span>
 {/snippet}
 
-<HotSeatSectionPanel
+<FranchiseUniverseSectionPanel
   class="hs-glass hs-timeline-panel grid content-start gap-3"
   aria-label="Transaction and injury timeline"
   eyebrow="Franchise ledger"
@@ -242,9 +242,9 @@
       {/each}
     </ol>
   {/if}
-</HotSeatSectionPanel>
+</FranchiseUniverseSectionPanel>
 
-<HotSeatPlayerProfileDialog {run} player={profilePlayer} onClose={() => (profilePlayerId = null)} />
+<FranchiseUniversePlayerProfileDialog {run} player={profilePlayer} onClose={() => (profilePlayerId = null)} />
 
 <style>
   :global(.hs-timeline-row) {

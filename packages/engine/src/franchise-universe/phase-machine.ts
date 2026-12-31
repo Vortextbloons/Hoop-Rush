@@ -1,17 +1,17 @@
-import type { HotSeatCommand, HotSeatPhase, HotSeatState } from '@hoop-rush/data-contracts';
+import type { UniverseCommand, UniversePhase, UniverseState } from '@hoop-rush/data-contracts';
 
-export type HotSeatWorkspaceSection = 'trade' | 'transition' | 'assets';
-export type HotSeatPrimaryActionKind =
+export type UniverseWorkspaceSection = 'trade' | 'transition' | 'assets';
+export type UniversePrimaryActionKind =
   'regular-season' | 'playoffs' | 'draft' | 'offseason' | 'progression' | 'next-season';
 
-export interface HotSeatPhaseDescriptor {
-  readonly id: HotSeatPhase;
+export interface UniversePhaseDescriptor {
+  readonly id: UniversePhase;
   readonly label: string;
   readonly stepLabel: string;
-  readonly next: HotSeatPhase | null;
-  readonly primaryAction: HotSeatPrimaryActionKind;
-  readonly defaultFrontOfficeSection: HotSeatWorkspaceSection;
-  readonly commands: readonly HotSeatCommand['type'][];
+  readonly next: UniversePhase | null;
+  readonly primaryAction: UniversePrimaryActionKind;
+  readonly defaultFrontOfficeSection: UniverseWorkspaceSection;
+  readonly commands: readonly UniverseCommand['type'][];
 }
 
 const ROSTER_COMMANDS = [
@@ -32,7 +32,7 @@ const ROSTER_MOVE_COMMANDS = [
 ] as const;
 const AUTOMATION_COMMANDS = ['set-hot-seat-automation-settings'] as const;
 
-export const HOT_SEAT_PHASE_DESCRIPTORS: readonly HotSeatPhaseDescriptor[] = [
+export const UNIVERSE_PHASE_DESCRIPTORS: readonly UniversePhaseDescriptor[] = [
   {
     id: 'regular-season',
     label: 'Regular season',
@@ -123,33 +123,33 @@ export const HOT_SEAT_PHASE_DESCRIPTORS: readonly HotSeatPhaseDescriptor[] = [
 ];
 
 const DESCRIPTOR_BY_PHASE = new Map(
-  HOT_SEAT_PHASE_DESCRIPTORS.map((descriptor) => [descriptor.id, descriptor] as const),
+  UNIVERSE_PHASE_DESCRIPTORS.map((descriptor) => [descriptor.id, descriptor] as const),
 );
 
-export function hotSeatPhaseDescriptor(phase: HotSeatPhase): HotSeatPhaseDescriptor {
+export function universePhaseDescriptor(phase: UniversePhase): UniversePhaseDescriptor {
   const descriptor = DESCRIPTOR_BY_PHASE.get(phase);
   if (descriptor === undefined) throw new Error(`unknown Hot Seat phase: ${phase}`);
   return descriptor;
 }
 
-export function phaseLabel(phase: HotSeatPhase): string {
-  return hotSeatPhaseDescriptor(phase).label;
+export function phaseLabel(phase: UniversePhase): string {
+  return universePhaseDescriptor(phase).label;
 }
 
-export interface HotSeatPhaseStep {
+export interface UniversePhaseStep {
   readonly id: string;
   readonly label: string;
   readonly state: 'complete' | 'current' | 'upcoming';
 }
 
 function stepsFor(
-  phases: readonly HotSeatPhase[],
-  current: HotSeatPhase,
-): readonly HotSeatPhaseStep[] {
+  phases: readonly UniversePhase[],
+  current: UniversePhase,
+): readonly UniversePhaseStep[] {
   const currentIndex = phases.indexOf(current);
   return phases.map((phase, index) => ({
     id: phase,
-    label: hotSeatPhaseDescriptor(phase).stepLabel,
+    label: universePhaseDescriptor(phase).stepLabel,
     state:
       currentIndex < 0
         ? 'upcoming'
@@ -161,7 +161,7 @@ function stepsFor(
   }));
 }
 
-const SEASON_LOOP_PHASES: readonly HotSeatPhase[] = [
+const SEASON_LOOP_PHASES: readonly UniversePhase[] = [
   'regular-season',
   'playoffs',
   'lottery-and-draft',
@@ -170,31 +170,31 @@ const SEASON_LOOP_PHASES: readonly HotSeatPhase[] = [
   'next-season-setup',
 ];
 
-const TRANSITION_PHASES: readonly HotSeatPhase[] = [
+const TRANSITION_PHASES: readonly UniversePhase[] = [
   'lottery-and-draft',
   'options-extensions-fa',
   'progression-and-retirements',
   'next-season-setup',
 ];
 
-export function seasonLoopSteps(phase: HotSeatPhase): readonly HotSeatPhaseStep[] {
+export function seasonLoopSteps(phase: UniversePhase): readonly UniversePhaseStep[] {
   return stepsFor(SEASON_LOOP_PHASES, phase);
 }
 
-export function seasonTransitionSteps(phase: HotSeatPhase): readonly HotSeatPhaseStep[] {
+export function seasonTransitionSteps(phase: UniversePhase): readonly UniversePhaseStep[] {
   return stepsFor(TRANSITION_PHASES, phase);
 }
 
 export function defaultFrontOfficeSectionFor(
-  state: Pick<HotSeatState, 'phase' | 'season' | 'header'>,
-): HotSeatWorkspaceSection {
-  const descriptor = hotSeatPhaseDescriptor(state.phase);
+  state: Pick<UniverseState, 'phase' | 'season' | 'header'>,
+): UniverseWorkspaceSection {
+  const descriptor = universePhaseDescriptor(state.phase);
   if (state.phase === 'regular-season') {
     return state.season.completedRegularSlots < state.header.tradeDeadlineSlot ? 'trade' : 'assets';
   }
   return descriptor.defaultFrontOfficeSection;
 }
 
-export function hotSeatPhaseCommands(phase: HotSeatPhase): readonly HotSeatCommand['type'][] {
-  return hotSeatPhaseDescriptor(phase).commands;
+export function universePhaseCommands(phase: UniversePhase): readonly UniverseCommand['type'][] {
+  return universePhaseDescriptor(phase).commands;
 }

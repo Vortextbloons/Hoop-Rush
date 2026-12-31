@@ -1,5 +1,5 @@
-import type { HotSeatGameSummary, HotSeatState, HotSeatTeam } from '@hoop-rush/data-contracts';
-import { hotSeatScheduleForState } from '@hoop-rush/engine';
+import type { UniverseGameSummary, UniverseState, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
+import { universeScheduleForState } from '@hoop-rush/engine';
 import {
   buildSeasonCalendarModel,
   type SeasonCalendarGame,
@@ -18,21 +18,21 @@ import { teamIdentityOf } from './universe-presentation.ts';
  * `null` while the slot is unplayed. `tooltip` is a ready-made title string;
  * `detailLabel` is the visible opponent-record line the calendar renders.
  */
-export interface HotSeatCalendarGame extends SeasonCalendarGame {
+export interface UniverseCalendarGame extends SeasonCalendarGame {
   readonly slot: number;
   readonly dayOffset: number;
   readonly opponentTeamId: string;
-  readonly playedGame: HotSeatGameSummary | null;
+  readonly playedGame: UniverseGameSummary | null;
   readonly isNextGame: boolean;
   readonly overtimePeriods: number;
   readonly tooltip: string;
 }
 
-export interface HotSeatCalendarModel {
+export interface UniverseCalendarModel {
   readonly months: SeasonCalendarMonth[];
-  readonly games: readonly HotSeatCalendarGame[];
-  readonly nextGame: HotSeatCalendarGame | null;
-  readonly latestGame: HotSeatCalendarGame | null;
+  readonly games: readonly UniverseCalendarGame[];
+  readonly nextGame: UniverseCalendarGame | null;
+  readonly latestGame: UniverseCalendarGame | null;
 }
 
 interface UserFixture {
@@ -45,8 +45,8 @@ interface UserFixture {
   readonly isHome: boolean;
 }
 
-function userFixturesOf(state: HotSeatState): readonly UserFixture[] {
-  const schedule = hotSeatScheduleForState(state);
+function userFixturesOf(state: UniverseState): readonly UserFixture[] {
+  const schedule = universeScheduleForState(state);
   return schedule
     .filter((game) => game.homeTeamId === state.userTeamId || game.awayTeamId === state.userTeamId)
     .map((game) => {
@@ -77,7 +77,7 @@ let cachedFixtures: {
   readonly fixtures: readonly UserFixture[];
 } | null = null;
 
-function cachedUserFixturesOf(state: HotSeatState): readonly UserFixture[] {
+function cachedUserFixturesOf(state: UniverseState): readonly UserFixture[] {
   const cacheKey = [
     state.runSeed,
     String(state.seasonYear),
@@ -92,9 +92,9 @@ function cachedUserFixturesOf(state: HotSeatState): readonly UserFixture[] {
 
 function playedSummaryOf(
   fixture: UserFixture,
-  byGameId: ReadonlyMap<string, HotSeatGameSummary>,
-  bySlotTeams: ReadonlyMap<string, HotSeatGameSummary>,
-): HotSeatGameSummary | null {
+  byGameId: ReadonlyMap<string, UniverseGameSummary>,
+  bySlotTeams: ReadonlyMap<string, UniverseGameSummary>,
+): UniverseGameSummary | null {
   return (
     byGameId.get(fixture.gameId) ??
     bySlotTeams.get(`${String(fixture.slot)}|${fixture.homeTeamId}|${fixture.awayTeamId}`) ??
@@ -107,13 +107,13 @@ function overtimeLabel(overtimePeriods: number): string | null {
   return overtimePeriods === 1 ? 'OT' : `${String(overtimePeriods)}OT`;
 }
 
-export function buildHotSeatCalendar(state: HotSeatState): HotSeatCalendarModel {
+export function buildUniverseCalendar(state: UniverseState): UniverseCalendarModel {
   const fixtures = cachedUserFixturesOf(state);
-  const teamById = new Map<string, HotSeatTeam>(state.teams.map((team) => [team.teamId, team]));
+  const teamById = new Map<string, FranchiseUniverseTeam>(state.teams.map((team) => [team.teamId, team]));
 
   const regularSummaries = state.season.games.filter((game) => game.phase === 'regular');
-  const byGameId = new Map<string, HotSeatGameSummary>();
-  const bySlotTeams = new Map<string, HotSeatGameSummary>();
+  const byGameId = new Map<string, UniverseGameSummary>();
+  const bySlotTeams = new Map<string, UniverseGameSummary>();
   const winsByTeam = new Map<string, number>();
   const lossesByTeam = new Map<string, number>();
   for (const summary of regularSummaries) {

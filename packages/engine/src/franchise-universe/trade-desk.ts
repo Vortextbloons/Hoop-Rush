@@ -1,30 +1,30 @@
 import type {
-  HotSeatIncomingTradeOffer,
-  HotSeatPlayer,
-  HotSeatState,
+  UniverseIncomingTradeOffer,
+  UniversePlayer,
+  UniverseState,
   Position,
 } from '@hoop-rush/data-contracts';
 import { rosterNeedFor } from '../offseason/market.ts';
 import { tradeIncomingRefs } from '../trade/legality.ts';
-import { hotSeatUserTradeEvaluation } from './trade-counters.ts';
-import { hotSeatPendingIncomingOffers } from './trade-offers.ts';
-import { hotSeatAutomationSettingsOf } from './automation-settings.ts';
+import { universeUserTradeEvaluation } from './trade-counters.ts';
+import { universePendingIncomingOffers } from './trade-offers.ts';
+import { universeAutomationSettingsOf } from './automation-settings.ts';
 
 /** Minimum roster-need score for staff to consider an incoming player a need. */
-export const HOT_SEAT_NEED_FILL_THRESHOLD = 0.3;
+export const UNIVERSE_NEED_FILL_THRESHOLD = 0.3;
 /** Staff declines need-fillers that are clearly short on trade value. */
-export const HOT_SEAT_NEED_VALUE_FLOOR_RATIO = -0.18;
+export const UNIVERSE_NEED_VALUE_FLOOR_RATIO = -0.18;
 
 export interface IncomingOfferNeedVerdict {
   readonly keep: boolean;
   readonly reason: string;
 }
 
-function overallOf(player: HotSeatPlayer): number {
+function overallOf(player: UniversePlayer): number {
   return Math.round(player.summaryRatings.overallRating);
 }
 
-function playableOf(player: HotSeatPlayer): readonly Position[] {
+function playableOf(player: UniversePlayer): readonly Position[] {
   return player.positions.playable;
 }
 
@@ -36,8 +36,8 @@ function playableOf(player: HotSeatPlayer): readonly Position[] {
  * gets filtered.
  */
 export function evaluateIncomingOfferNeed(
-  state: HotSeatState,
-  offer: HotSeatIncomingTradeOffer,
+  state: UniverseState,
+  offer: UniverseIncomingTradeOffer,
 ): IncomingOfferNeedVerdict {
   const userSideIndex = offer.proposal.sides.findIndex((side) => side.teamId === state.userTeamId);
   const userSide = offer.proposal.sides[userSideIndex];
@@ -48,7 +48,7 @@ export function evaluateIncomingOfferNeed(
   const outgoingIds = new Set(userSide.playerIds.map(String));
   const incomingPlayers = incomingRefs.playerIds
     .map((playerId) => state.players.find((player) => player.playerId === playerId))
-    .filter((player): player is HotSeatPlayer => player !== undefined);
+    .filter((player): player is UniversePlayer => player !== undefined);
   if (incomingPlayers.length === 0) {
     return {
       keep: false,
@@ -59,7 +59,7 @@ export function evaluateIncomingOfferNeed(
     .filter((player) => player.teamId === state.userTeamId)
     .filter((player) => !outgoingIds.has(String(player.playerId)))
     .map((player) => ({ overall: overallOf(player), positions: playableOf(player) }));
-  let bestPlayer: HotSeatPlayer | null = null;
+  let bestPlayer: UniversePlayer | null = null;
   let bestNeed = 0;
   for (const player of incomingPlayers) {
     const need = rosterNeedFor(
@@ -71,18 +71,18 @@ export function evaluateIncomingOfferNeed(
       bestPlayer = player;
     }
   }
-  if (bestPlayer === null || bestNeed < HOT_SEAT_NEED_FILL_THRESHOLD) {
+  if (bestPlayer === null || bestNeed < UNIVERSE_NEED_FILL_THRESHOLD) {
     return {
       keep: false,
       reason: 'Staff declined: offer does not upgrade a position of need.',
     };
   }
-  const evaluation = hotSeatUserTradeEvaluation(state, offer.proposal);
+  const evaluation = universeUserTradeEvaluation(state, offer.proposal);
   if (evaluation === null) {
     return { keep: false, reason: 'Staff declined: package could not be evaluated.' };
   }
   const ratio = evaluation.outgoingValue > 0 ? evaluation.netGain / evaluation.outgoingValue : 1;
-  if (ratio < HOT_SEAT_NEED_VALUE_FLOOR_RATIO) {
+  if (ratio < UNIVERSE_NEED_VALUE_FLOOR_RATIO) {
     return {
       keep: false,
       reason: `Staff declined: ${bestPlayer.displayName} fills a need but the value is short.`,
@@ -99,13 +99,13 @@ export function evaluateIncomingOfferNeed(
  * (and inside each simulated slot) so staff-filtered offers never interrupt
  * the player and every auto-decline stays in the inbox audit log.
  */
-export function autoDeclineIncomingOffers(state: HotSeatState): {
+export function autoDeclineIncomingOffers(state: UniverseState): {
   readonly count: number;
   readonly declinedIds: readonly string[];
 } {
-  const settings = hotSeatAutomationSettingsOf(state);
+  const settings = universeAutomationSettingsOf(state);
   if (settings.incomingOffers === 'review') return { count: 0, declinedIds: [] };
-  const pending = hotSeatPendingIncomingOffers(state);
+  const pending = universePendingIncomingOffers(state);
   const declinedIds: string[] = [];
   for (const offer of pending) {
     let note: string;

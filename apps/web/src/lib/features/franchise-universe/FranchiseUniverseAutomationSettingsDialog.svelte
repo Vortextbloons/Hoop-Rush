@@ -1,8 +1,8 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
   import { Dialog } from 'bits-ui';
-  import type { HotSeatAutomationSettings, HotSeatState } from '@hoop-rush/data-contracts';
-  import { hotSeatAutomationSettingsOf } from '@hoop-rush/engine';
+  import type { UniverseAutomationSettings, UniverseState } from '@hoop-rush/data-contracts';
+  import { universeAutomationSettingsOf } from '@hoop-rush/engine';
   import {
     CalendarDays,
     ClipboardList,
@@ -21,7 +21,7 @@
   import Alert from '#lib/components/ui/Alert.svelte';
   import TogglePill from '#lib/components/ui/TogglePill.svelte';
   import Button from '#lib/components/ui/Button.svelte';
-  import { useHotSeatController } from './universe-context.js';
+  import { useUniverseController } from './universe-context.js';
   import { themeVarsForScenario } from './universe-presentation.js';
 
   let {
@@ -29,12 +29,12 @@
     open,
     onOpenChange,
   }: {
-    run: HotSeatState;
+    run: UniverseState;
     open: boolean;
     onOpenChange: (open: boolean) => void;
   } = $props();
 
-  const controller = useHotSeatController();
+  const controller = useUniverseController();
 
   type OffseasonKey =
     | 'offseasonOptions'
@@ -112,7 +112,7 @@
   ];
 
   const offerPolicies: readonly {
-    readonly value: HotSeatAutomationSettings['incomingOffers'];
+    readonly value: UniverseAutomationSettings['incomingOffers'];
     readonly label: string;
     readonly description: string;
   }[] = [
@@ -133,7 +133,7 @@
     },
   ];
 
-  let draft = $state<HotSeatAutomationSettings>(untrack(() => hotSeatAutomationSettingsOf(run)));
+  let draft = $state<UniverseAutomationSettings>(untrack(() => universeAutomationSettingsOf(run)));
   let syncedRevision = $state<number | null>(null);
   let liteActive = $state(false);
 
@@ -165,13 +165,13 @@
     }
     const revision = run.revision;
     if (syncedRevision !== revision) {
-      const settings = hotSeatAutomationSettingsOf(run);
+      const settings = universeAutomationSettingsOf(run);
       draft = settings;
       syncedRevision = revision;
     }
   });
 
-  async function apply(patch: Partial<HotSeatAutomationSettings>): Promise<void> {
+  async function apply(patch: Partial<UniverseAutomationSettings>): Promise<void> {
     if (controller.busy) return;
     const previous = draft;
     const next = { ...draft, ...patch };
@@ -184,7 +184,7 @@
   }
 
   function toggle(key: DutyKey): void {
-    void apply({ [key]: !draft[key] } as Partial<HotSeatAutomationSettings>);
+    void apply({ [key]: !draft[key] } as Partial<UniverseAutomationSettings>);
   }
 </script>
 

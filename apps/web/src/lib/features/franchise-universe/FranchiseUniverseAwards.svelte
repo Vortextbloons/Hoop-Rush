@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { HotSeatSeasonArchive, HotSeatState } from '@hoop-rush/data-contracts';
+  import type { UniverseSeasonArchive, UniverseState } from '@hoop-rush/data-contracts';
   import { Award, Crown, Play, Sparkles, Trophy } from '@lucide/svelte';
   import { flip } from 'svelte/animate';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
@@ -8,35 +8,35 @@
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import Select from '#lib/components/ui/Select.svelte';
-  import HotSeatAwardTeams from './FranchiseUniverseAwardTeams.svelte';
+  import FranchiseUniverseAwardTeams from './FranchiseUniverseAwardTeams.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import {
     archiveHonorTeamsOf,
     archiveToAwardsView,
-    categorizeHotSeatAwards,
+    categorizeUniverseAwards,
     compactStatLine,
     isFinalsMvpAward,
     isReplayAvailableForRun,
     parseStatChips,
-    resolveHotSeatAwardsView,
+    resolveUniverseAwardsView,
     shortBadgeForAward,
     teamLookupOf,
-    type HotSeatAwardsView,
+    type UniverseAwardsView,
   } from './universe-awards.js';
-  import { requestHotSeatAwardsNightReplay } from './universe-awards-night.svelte.js';
+  import { requestUniverseAwardsNightReplay } from './universe-awards-night.svelte.js';
   import { flipDurationMs } from './universe-motion.js';
   import { playoffFinishLabel } from './universe-presentation.js';
   import { teamMetaFromMap } from './universe-presentation-teams.js';
 
   const flipDuration = flipDurationMs();
 
-  let { run }: { run: HotSeatState } = $props();
+  let { run }: { run: UniverseState } = $props();
 
   let selectedSeasonKey = $state<string>('__current__');
 
   const teamById = $derived(teamLookupOf(run));
   const sortedHistory = $derived([...run.history].reverse());
-  const selectedArchive = $derived.by((): HotSeatSeasonArchive | null => {
+  const selectedArchive = $derived.by((): UniverseSeasonArchive | null => {
     if (selectedSeasonKey === '__current__') return null;
     return run.history.find((entry) => entry.seasonKey === selectedSeasonKey) ?? null;
   });
@@ -49,7 +49,7 @@
     }
   });
 
-  const liveProjection = $derived(resolveHotSeatAwardsView(run));
+  const liveProjection = $derived(resolveUniverseAwardsView(run));
   const isArchiveView = $derived(selectedArchive !== null);
   const displaySeasonKey = $derived(selectedArchive?.seasonKey ?? run.seasonKey);
   const hasChampion = $derived(
@@ -68,12 +68,12 @@
     return teamById.get(championTeamId)?.displayName ?? championTeamId;
   });
 
-  const view = $derived.by((): HotSeatAwardsView => {
+  const view = $derived.by((): UniverseAwardsView => {
     if (selectedArchive !== null) return archiveToAwardsView(selectedArchive);
     return liveProjection;
   });
 
-  const categorized = $derived(categorizeHotSeatAwards(view, run.userTeamId, hasChampion));
+  const categorized = $derived(categorizeUniverseAwards(view, run.userTeamId, hasChampion));
   const winnerByAwardId = $derived(new Map(view.winners.map((w) => [w.awardId, w])));
   const archiveHonorTeams = $derived(
     selectedArchive !== null ? archiveHonorTeamsOf(selectedArchive) : [],
@@ -114,7 +114,7 @@
 
   function handleReplay(): void {
     const targetSeason = selectedArchive?.seasonKey ?? run.seasonKey;
-    requestHotSeatAwardsNightReplay(run.runId, targetSeason);
+    requestUniverseAwardsNightReplay(run.runId, targetSeason);
   }
 </script>
 
@@ -518,7 +518,7 @@
       {#if showAllStarsSection}
         <section id="hs-awards-all-stars" class="hs-awards-anchor" aria-label="All-Star teams">
           {#if categorized.allStars.length > 0}
-            <HotSeatAwardTeams
+            <FranchiseUniverseAwardTeams
               allStars={categorized.allStars}
               showAllLeague={false}
               {teamById}
@@ -542,7 +542,7 @@
       {#if showAllLeagueSection}
         <section id="hs-awards-all-league" class="hs-awards-anchor" aria-label="All-League teams">
           {#if categorized.allLeagueTeams.length > 0 || categorized.otherTeams.length > 0}
-            <HotSeatAwardTeams
+            <FranchiseUniverseAwardTeams
               showAllStars={false}
               allLeagueTeams={categorized.allLeagueTeams}
               otherTeams={categorized.otherTeams}

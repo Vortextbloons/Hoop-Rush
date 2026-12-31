@@ -1,8 +1,8 @@
 import {
   seedSchema,
   seasonDigestHex,
-  type HotSeatPlayer,
-  type HotSeatState,
+  type UniversePlayer,
+  type UniverseState,
   type Seed,
 } from '@hoop-rush/data-contracts';
 
@@ -21,18 +21,18 @@ export function franchiseSeed(runSeed: Seed, ...parts: readonly (string | number
   );
 }
 
-export function teamRoster(state: HotSeatState, teamId: string): HotSeatPlayer[] {
+export function teamRoster(state: UniverseState, teamId: string): UniversePlayer[] {
   return state.players
     .filter((player) => player.teamId === teamId)
     .sort((left, right) => compareIds(left.playerId, right.playerId));
 }
 
-export function projectMinutes(player: HotSeatPlayer): number {
+export function projectMinutes(player: UniversePlayer): number {
   return player.anchors?.minutesPerGame ?? player.stamina.historicalMpg ?? 20;
 }
 
 export function teamGamesPlayed(
-  state: HotSeatState,
+  state: UniverseState,
   teamId: string,
 ): { wins: number; losses: number } {
   let wins = 0;

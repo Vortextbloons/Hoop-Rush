@@ -1,10 +1,10 @@
 import type {
-  HotSeatIncomingTradeOffer,
-  HotSeatState,
-  HotSeatTradeBlockTag,
-  HotSeatTradeDirection,
+  UniverseIncomingTradeOffer,
+  UniverseState,
+  UniverseTradeBlockTag,
+  UniverseTradeDirection,
 } from '@hoop-rush/data-contracts';
-import { computeHotSeatStandings } from './projections.ts';
+import { computeUniverseStandings } from './projections.ts';
 import { compareIds } from './util.ts';
 
 /**
@@ -14,8 +14,8 @@ import { compareIds } from './util.ts';
  * its clock; acceptance validation would reject it anyway.
  */
 function incomingOfferOwnershipStale(
-  state: HotSeatState,
-  offer: HotSeatIncomingTradeOffer,
+  state: UniverseState,
+  offer: UniverseIncomingTradeOffer,
 ): boolean {
   const teamByPlayer = new Map(
     state.players.map((player) => [player.playerId as string, player.teamId]),
@@ -42,9 +42,9 @@ function incomingOfferOwnershipStale(
  * rollover resets the slot counter but not the season key, phase, or
  * ownership facts above.
  */
-export function isHotSeatIncomingOfferExpired(
-  state: HotSeatState,
-  offer: HotSeatIncomingTradeOffer,
+export function isUniverseIncomingOfferExpired(
+  state: UniverseState,
+  offer: UniverseIncomingTradeOffer,
   asOfSlot?: number,
 ): boolean {
   if (offer.status !== 'pending') return false;
@@ -67,7 +67,7 @@ export function isHotSeatIncomingOfferExpired(
  * for the whole offseason window and fizzle truthfully only when that
  * window closes.
  */
-export function fizzleLapsedHotSeatOffseasonRumors(state: HotSeatState): number {
+export function fizzleLapsedUniverseOffseasonRumors(state: UniverseState): number {
   if (state.phase === 'options-extensions-fa') return 0;
   let fizzled = 0;
   for (const rumor of state.tradeRumors) {
@@ -80,11 +80,11 @@ export function fizzleLapsedHotSeatOffseasonRumors(state: HotSeatState): number 
 }
 
 /** Marks every lapsed pending offer expired. Returns how many lapsed. */
-export function expireHotSeatIncomingOffers(state: HotSeatState, asOfSlot?: number): number {
-  fizzleLapsedHotSeatOffseasonRumors(state);
+export function expireUniverseIncomingOffers(state: UniverseState, asOfSlot?: number): number {
+  fizzleLapsedUniverseOffseasonRumors(state);
   let expired = 0;
   for (const offer of state.incomingTradeOffers) {
-    if (isHotSeatIncomingOfferExpired(state, offer, asOfSlot)) {
+    if (isUniverseIncomingOfferExpired(state, offer, asOfSlot)) {
       offer.status = 'expired';
       expired += 1;
     }
@@ -93,19 +93,19 @@ export function expireHotSeatIncomingOffers(state: HotSeatState, asOfSlot?: numb
 }
 
 /** Live offers from the offseason window (pending, in-season, unexpired). */
-export function hotSeatHasLiveOffseasonOffer(state: HotSeatState): boolean {
+export function universeHasLiveOffseasonOffer(state: UniverseState): boolean {
   return state.incomingTradeOffers.some(
     (offer) =>
       offer.status === 'pending' &&
       offer.marketWindow === 'offseason' &&
-      !isHotSeatIncomingOfferExpired(state, offer),
+      !isUniverseIncomingOfferExpired(state, offer),
   );
 }
 
 /** Live inbox offers (pending and unexpired), oldest expiry first. */
-export function hotSeatPendingIncomingOffers(state: HotSeatState): HotSeatIncomingTradeOffer[] {
+export function universePendingIncomingOffers(state: UniverseState): UniverseIncomingTradeOffer[] {
   return state.incomingTradeOffers
-    .filter((offer) => offer.status === 'pending' && !isHotSeatIncomingOfferExpired(state, offer))
+    .filter((offer) => offer.status === 'pending' && !isUniverseIncomingOfferExpired(state, offer))
     .sort((left, right) => {
       const leftSlot = left.expiresSlot ?? 99;
       const rightSlot = right.expiresSlot ?? 99;
@@ -117,8 +117,8 @@ export function hotSeatPendingIncomingOffers(state: HotSeatState): HotSeatIncomi
  * The user's market direction from mandate, pace, and roster age. Tags on
  * the trade block and the tone of rival interest follow this read.
  */
-export function hotSeatTradeDirectionFor(state: HotSeatState): HotSeatTradeDirection {
-  const standings = computeHotSeatStandings(state);
+export function universeTradeDirectionFor(state: UniverseState): UniverseTradeDirection {
+  const standings = computeUniverseStandings(state);
   const row = [...standings.east, ...standings.west].find(
     (entry) => entry.teamId === state.userTeamId,
   );
@@ -170,7 +170,7 @@ export function hotSeatTradeDirectionFor(state: HotSeatState): HotSeatTradeDirec
   };
 }
 
-const TAG_PRIORITY: readonly HotSeatTradeBlockTag[] = [
+const TAG_PRIORITY: readonly UniverseTradeBlockTag[] = [
   'untouchable',
   'franchise-core',
   'rival-interest',
@@ -183,6 +183,6 @@ const TAG_PRIORITY: readonly HotSeatTradeBlockTag[] = [
   'salary-match',
 ];
 
-export function _prioritizeTags(tags: readonly HotSeatTradeBlockTag[]): HotSeatTradeBlockTag[] {
+export function _prioritizeTags(tags: readonly UniverseTradeBlockTag[]): UniverseTradeBlockTag[] {
   return TAG_PRIORITY.filter((tag) => tags.includes(tag)).slice(0, 4);
 }

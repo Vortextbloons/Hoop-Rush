@@ -1,9 +1,9 @@
 import type {
-  HotSeatPlayer,
-  HotSeatPlayerSeasonStats,
-  HotSeatState,
+  UniversePlayer,
+  UniversePlayerSeasonStats,
+  UniverseState,
 } from '@hoop-rush/data-contracts';
-import { hotSeatRegularStatsRows } from '@hoop-rush/engine';
+import { universeRegularStatsRows } from '@hoop-rush/engine';
 import { formatAverage, formatSigned, trueShootingRate } from '#lib/format.js';
 import type { PlayerStatsSort } from '#lib/components/player-stats-table.js';
 import { perGameOf, seasonLineOf, type PlayerPerGame } from './universe-league.ts';
@@ -15,7 +15,7 @@ export interface TeamStatLine {
   readonly note: string | null;
 }
 
-export interface HotSeatTeamStatsSummary {
+export interface UniverseTeamStatsSummary {
   readonly gamesPlayed: number;
   readonly wins: number;
   readonly losses: number;
@@ -23,8 +23,8 @@ export interface HotSeatTeamStatsSummary {
   readonly advanced: readonly TeamStatLine[];
 }
 
-export interface HotSeatPlayerProductionRow {
-  readonly player: HotSeatPlayer;
+export interface UniversePlayerProductionRow {
+  readonly player: UniversePlayer;
   readonly line: PlayerPerGame | null;
   /** True shooting % from season totals, or null with no recorded attempts. */
   readonly tsPct: number | null;
@@ -35,10 +35,10 @@ export interface HotSeatPlayerProductionRow {
  * (points per game, then minutes as the tiebreak), players who have not
  * appeared yet last in overall-rating order.
  */
-export function buildHotSeatPlayerProduction(
-  players: readonly HotSeatPlayer[],
-  lines: readonly HotSeatPlayerSeasonStats[],
-): readonly HotSeatPlayerProductionRow[] {
+export function buildUniversePlayerProduction(
+  players: readonly UniversePlayer[],
+  lines: readonly UniversePlayerSeasonStats[],
+): readonly UniversePlayerProductionRow[] {
   const rows = players.map((player) => {
     const seasonLine = seasonLineOf(lines, player.playerId);
     return {
@@ -68,7 +68,7 @@ export function buildHotSeatPlayerProduction(
   });
 }
 
-export interface HotSeatProductionSortPreset {
+export interface UniverseProductionSortPreset {
   readonly mode: string;
   readonly label: string;
   /** Production-table column key this preset sorts by, most-first. */
@@ -77,22 +77,22 @@ export interface HotSeatProductionSortPreset {
 
 /**
  * Sort presets for the production board, scoring-first to match
- * `buildHotSeatPlayerProduction`'s order. Every column header also sorts
+ * `buildUniversePlayerProduction`'s order. Every column header also sorts
  * directly; a header sort outside these presets (or ascending) leaves the
  * preset control unpressed.
  */
-export const hotSeatProductionSortPresets: readonly HotSeatProductionSortPreset[] = [
+export const universeProductionSortPresets: readonly UniverseProductionSortPreset[] = [
   { mode: 'scoring', label: 'Scoring', key: 'pts' },
   { mode: 'minutes', label: 'Minutes', key: 'min' },
   { mode: 'rating', label: 'Rating', key: 'ovr' },
   { mode: 'salary', label: 'Salary', key: 'salary' },
 ];
 
-export const hotSeatProductionDefaultSort: PlayerStatsSort = { key: 'pts', dir: 'desc' };
+export const universeProductionDefaultSort: PlayerStatsSort = { key: 'pts', dir: 'desc' };
 
-export function hotSeatProductionSortModeOf(sort: PlayerStatsSort): string {
+export function universeProductionSortModeOf(sort: PlayerStatsSort): string {
   if (sort.dir !== 'desc') return '';
-  return hotSeatProductionSortPresets.find((preset) => preset.key === sort.key)?.mode ?? '';
+  return universeProductionSortPresets.find((preset) => preset.key === sort.key)?.mode ?? '';
 }
 
 interface TeamTotals {
@@ -140,9 +140,9 @@ function formatInteger(value: number): string {
   return String(Math.round(value)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
-export function buildHotSeatTeamStats(state: HotSeatState): HotSeatTeamStatsSummary {
+export function buildUniverseTeamStats(state: UniverseState): UniverseTeamStatsSummary {
   const totals = emptyTotals();
-  for (const row of hotSeatRegularStatsRows(state)) {
+  for (const row of universeRegularStatsRows(state)) {
     if (row.teamId !== state.userTeamId) continue;
     totals.seconds += row.seconds;
     totals.points += row.points;

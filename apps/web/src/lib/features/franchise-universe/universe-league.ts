@@ -1,15 +1,15 @@
 import type {
-  HotSeatGameSummary,
-  HotSeatPlayer,
-  HotSeatPlayerSeasonStats,
-  HotSeatStandingRowView,
-  HotSeatState,
-  HotSeatTeam,
+  UniverseGameSummary,
+  UniversePlayer,
+  UniversePlayerSeasonStats,
+  UniverseStandingRowView,
+  UniverseState,
+  FranchiseUniverseTeam,
 } from '@hoop-rush/data-contracts';
 
 /**
  * Section ownership for the single League and History tabs. The shell only
- * mounts `HotSeatLeague` / `HotSeatHistory`; these unions are the contract it
+ * mounts `FranchiseUniverseLeague` / `FranchiseUniverseHistory`; these unions are the contract it
  * may deep-link through the controlled `section` props.
  */
 export type LeagueSection = 'standings' | 'leaders' | 'playoffs' | 'news';
@@ -26,7 +26,7 @@ export function defaultLeagueSection(hasSeededPlayoffs: boolean): LeagueSection 
  * honors to show); a first-season run opens on the franchise Legacy ledger.
  */
 export function defaultHistorySection(
-  run: Pick<HotSeatState, 'history' | 'playoffs'>,
+  run: Pick<UniverseState, 'history' | 'playoffs'>,
 ): HistorySection {
   const hasCompletedSeason =
     run.history.length > 0 ||
@@ -63,7 +63,7 @@ function pctOf(made: number, attempts: number): number | null {
 }
 
 /** Per-game line for one player, or null when they have not played yet. */
-export function perGameOf(line: HotSeatPlayerSeasonStats | null | undefined): PlayerPerGame | null {
+export function perGameOf(line: UniversePlayerSeasonStats | null | undefined): PlayerPerGame | null {
   if (line === undefined || line === null || line.gamesPlayed <= 0) return null;
   const games = line.gamesPlayed;
   return {
@@ -85,7 +85,7 @@ export function perGameOf(line: HotSeatPlayerSeasonStats | null | undefined): Pl
 
 /** True shooting percentage from season totals, or null with no scoring attempts. */
 export function trueShootingPctOf(
-  line: HotSeatPlayerSeasonStats | null | undefined,
+  line: UniversePlayerSeasonStats | null | undefined,
 ): number | null {
   if (line === undefined || line === null || line.gamesPlayed <= 0) return null;
   const denominator = 2 * (line.fga + 0.44 * line.fta);
@@ -93,17 +93,17 @@ export function trueShootingPctOf(
 }
 
 export function seasonLineOf(
-  lines: readonly HotSeatPlayerSeasonStats[],
+  lines: readonly UniversePlayerSeasonStats[],
   playerId: string,
-): HotSeatPlayerSeasonStats | null {
+): UniversePlayerSeasonStats | null {
   return lines.find((line) => line.playerId === playerId) ?? null;
 }
 
 /** Roster for one team, best overall first (name breaks ties). */
 export function rosterOfPlayers(
-  players: readonly HotSeatPlayer[],
+  players: readonly UniversePlayer[],
   teamId: string,
-): readonly HotSeatPlayer[] {
+): readonly UniversePlayer[] {
   return players
     .filter((player) => player.teamId === teamId)
     .sort(
@@ -113,13 +113,13 @@ export function rosterOfPlayers(
     );
 }
 
-export function payrollOfPlayers(players: readonly HotSeatPlayer[]): number {
+export function payrollOfPlayers(players: readonly UniversePlayer[]): number {
   return players.reduce((sum, player) => sum + player.contract.salaryDollars, 0);
 }
 
 /** Average overall across the top `count` players (the everyday rotation). */
 export function rotationAverageOverall(
-  players: readonly HotSeatPlayer[],
+  players: readonly UniversePlayer[],
   count = 8,
 ): number | null {
   if (players.length === 0) return null;
@@ -143,8 +143,8 @@ export function overallTierOf(overall: number): {
 
 /** Games behind from wins/losses: ((leaderW - W) + (L - leaderL)) / 2. */
 export function gamesBehindOf(
-  leader: Pick<HotSeatStandingRowView, 'wins' | 'losses'>,
-  row: Pick<HotSeatStandingRowView, 'wins' | 'losses'>,
+  leader: Pick<UniverseStandingRowView, 'wins' | 'losses'>,
+  row: Pick<UniverseStandingRowView, 'wins' | 'losses'>,
 ): number {
   return (leader.wins - row.wins + (row.losses - leader.losses)) / 2;
 }
@@ -178,7 +178,7 @@ export function streakToneOf(streak: number): 'positive' | 'negative' | 'neutral
   return 'neutral';
 }
 
-export function formatSignedDiffPerGame(row: HotSeatStandingRowView): string {
+export function formatSignedDiffPerGame(row: UniverseStandingRowView): string {
   if (row.gamesPlayed <= 0) return '—';
   const perGame = row.pointDifferential / row.gamesPlayed;
   const sign = perGame > 0 ? '+' : perGame < 0 ? '−' : '';
@@ -186,8 +186,8 @@ export function formatSignedDiffPerGame(row: HotSeatStandingRowView): string {
 }
 
 export interface CutoffContext {
-  readonly row: HotSeatStandingRowView;
-  readonly leader: HotSeatStandingRowView | null;
+  readonly row: UniverseStandingRowView;
+  readonly leader: UniverseStandingRowView | null;
   readonly gamesBehindLeader: number | null;
   readonly inPlayoffs: boolean;
   /** Games behind the 8th seed when out; games ahead of the 9th when in. */
@@ -198,7 +198,7 @@ export interface CutoffContext {
 }
 
 export function cutoffContextOf(
-  rows: readonly HotSeatStandingRowView[],
+  rows: readonly UniverseStandingRowView[],
   teamId: string,
   cutoffSeed = 8,
 ): CutoffContext | null {
@@ -248,7 +248,7 @@ export interface TeamSplits {
   } | null;
 }
 
-function compareGames(left: HotSeatGameSummary, right: HotSeatGameSummary): number {
+function compareGames(left: UniverseGameSummary, right: UniverseGameSummary): number {
   return (
     left.slot - right.slot ||
     left.dayOffset - right.dayOffset ||
@@ -258,8 +258,8 @@ function compareGames(left: HotSeatGameSummary, right: HotSeatGameSummary): numb
 
 /** Home/away and last-10 splits plus the most recent result, from regular-season games. */
 export function teamSplitsOf(
-  games: readonly HotSeatGameSummary[],
-  teams: readonly HotSeatTeam[],
+  games: readonly UniverseGameSummary[],
+  teams: readonly FranchiseUniverseTeam[],
   teamId: string,
 ): TeamSplits {
   const teamById = new Map(teams.map((team) => [team.teamId, team]));
@@ -324,14 +324,14 @@ export function teamSplitsOf(
 }
 
 export interface TeamLeaders {
-  readonly scorer: { readonly player: HotSeatPlayer; readonly perGame: PlayerPerGame } | null;
-  readonly playmaker: { readonly player: HotSeatPlayer; readonly perGame: PlayerPerGame } | null;
-  readonly rebounder: { readonly player: HotSeatPlayer; readonly perGame: PlayerPerGame } | null;
+  readonly scorer: { readonly player: UniversePlayer; readonly perGame: PlayerPerGame } | null;
+  readonly playmaker: { readonly player: UniversePlayer; readonly perGame: PlayerPerGame } | null;
+  readonly rebounder: { readonly player: UniversePlayer; readonly perGame: PlayerPerGame } | null;
 }
 
 function leaderBy(
-  players: readonly HotSeatPlayer[],
-  lines: readonly HotSeatPlayerSeasonStats[],
+  players: readonly UniversePlayer[],
+  lines: readonly UniversePlayerSeasonStats[],
   key: 'pointsPerGame' | 'assistsPerGame' | 'reboundsPerGame',
 ): TeamLeaders['scorer'] {
   let best: TeamLeaders['scorer'] = null;
@@ -345,8 +345,8 @@ function leaderBy(
 
 /** Scoring, playmaking, and rebounding leaders among players who have played. */
 export function teamLeadersOf(
-  players: readonly HotSeatPlayer[],
-  lines: readonly HotSeatPlayerSeasonStats[],
+  players: readonly UniversePlayer[],
+  lines: readonly UniversePlayerSeasonStats[],
 ): TeamLeaders {
   return {
     scorer: leaderBy(players, lines, 'pointsPerGame'),

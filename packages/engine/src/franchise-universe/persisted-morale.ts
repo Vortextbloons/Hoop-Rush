@@ -1,7 +1,7 @@
 import type {
-  HotSeatPersistedMorale,
-  HotSeatPlayer,
-  HotSeatState,
+  UniversePersistedMorale,
+  UniversePlayer,
+  UniverseState,
   SimulationRatings,
   SimulationTendencies,
 } from '@hoop-rush/data-contracts';
@@ -14,7 +14,7 @@ import {
   nextTeamChemistryResolved,
   type MoodIdentityProxies,
 } from './systems/mood.ts';
-import { buildHotSeatMoraleContext, evaluateHotSeatMoraleWithContext } from './morale.ts';
+import { buildUniverseMoraleContext, evaluateUniverseMoraleWithContext } from './morale.ts';
 import { clamp, round1 } from './util.ts';
 
 /**
@@ -23,22 +23,22 @@ import { clamp, round1 } from './util.ts';
  * escalation — lives in the shared franchise layer so every MyNBA
  * variant (Hot Seat clock, historical, franchise endless, fantasy
  * draft) and future franchise consumers use the same system. This
- * module owns only the HotSeatState-bound parts: the persisted store,
+ * module owns only the UniverseState-bound parts: the persisted store,
  * per-slot advancement anchored on derived morale, patience sync, and
  * sim-input adjustments.
  *
  * Presence of `state.persistedMorale` is the feature flag: runs created
- * through `createHotSeatState` carry it (all MyNBA variants), legacy
+ * through `createUniverseBaseState` carry it (all MyNBA variants), legacy
  * saves lack it and keep derived-only behavior exactly. Everything here
  * is a pure function of recorded state, so worker/replay determinism
  * is preserved.
  */
 
-export function isPersistedMoraleEnabled(state: HotSeatState): boolean {
+export function isPersistedMoraleEnabled(state: UniverseState): boolean {
   return state.persistedMorale !== undefined;
 }
 
-export function emptyPersistedMoraleStore(teamIds: readonly string[]): HotSeatPersistedMorale {
+export function emptyPersistedMoraleStore(teamIds: readonly string[]): UniversePersistedMorale {
   return {
     teamChemistry: Object.fromEntries(teamIds.map((teamId) => [teamId, 62])),
     losingSlots: {},
@@ -47,7 +47,7 @@ export function emptyPersistedMoraleStore(teamIds: readonly string[]): HotSeatPe
   };
 }
 
-function proxiesFor(player: HotSeatPlayer): MoodIdentityProxies {
+function proxiesFor(player: UniversePlayer): MoodIdentityProxies {
   const identity = player.identity;
   return moodIdentityProxies({
     age: player.age,
@@ -72,8 +72,8 @@ function proxiesFor(player: HotSeatPlayer): MoodIdentityProxies {
  * has no persisted mood yet, so legacy behavior is untouched.
  */
 export function moodAdjustedRatings(
-  state: HotSeatState,
-  player: HotSeatPlayer,
+  state: UniverseState,
+  player: UniversePlayer,
 ): { readonly ratings: SimulationRatings; readonly tendencies: SimulationTendencies } | undefined {
   const store = state.persistedMorale;
   if (store === undefined || player.persistedMood === undefined) return undefined;
@@ -96,7 +96,7 @@ export function moodAdjustedRatings(
   };
 }
 
-function recentWindowWinPctByTeam(state: HotSeatState): Map<string, number> {
+function recentWindowWinPctByTeam(state: UniverseState): Map<string, number> {
   const resultsByTeam = new Map<string, boolean[]>();
   for (const game of state.season.games) {
     if (game.phase !== 'regular') continue;
@@ -132,17 +132,17 @@ function recentWindowWinPctByTeam(state: HotSeatState): Map<string, number> {
  * regular-season loop after each slot's games (before the AI market, so
  * synced patience is visible to it). No-op on legacy saves.
  */
-export function advancePersistedMorale(state: HotSeatState): void {
+export function advancePersistedMorale(state: UniverseState): void {
   const store = state.persistedMorale;
   if (store === undefined) return;
 
-  const moraleContext = buildHotSeatMoraleContext(state);
+  const moraleContext = buildUniverseMoraleContext(state);
   const windowWinPctByTeam = recentWindowWinPctByTeam(state);
   for (const team of state.teams) {
     const teamId = team.teamId;
     const roster = moraleContext.rosters.get(teamId) ?? [];
     if (roster.length === 0) continue;
-    const board = evaluateHotSeatMoraleWithContext(moraleContext, teamId);
+    const board = evaluateUniverseMoraleWithContext(moraleContext, teamId);
     const derivedById = new Map(board.players.map((p) => [p.playerId, p]));
     const windowWinPct = windowWinPctByTeam.get(teamId) ?? 0.5;
 

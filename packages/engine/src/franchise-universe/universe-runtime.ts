@@ -1,20 +1,20 @@
 import type {
-  HotSeatCommand,
-  HotSeatState,
+  UniverseCommand,
+  UniverseState,
   ProgressionSkillFamily,
-  HotSeatTrainingIntensity,
+  UniverseTrainingIntensity,
 } from '@hoop-rush/data-contracts';
-import { createHotSeatFranchiseAiDriver } from './ai-experiment.ts';
+import { createUniverseFranchiseAiDriver } from './ai-experiment.ts';
 import {
-  createHotSeatCoachingExperiment,
+  createUniverseCoachingExperiment,
   universeCoachingExperimentApplies,
-  hotSeatCpuTimelineForTeam,
+  universeCpuTimelineForTeam,
 } from './game-plan.ts';
-import { hotSeatGameSeed } from './seeds.ts';
+import { universeGameSeed } from './seeds.ts';
 import type {
-  HotSeatRuntimeGameExperiment,
-  HotSeatRuntimeHooks,
-  HotSeatRuntimeProgressionPlan,
+  UniverseRuntimeGameExperiment,
+  UniverseRuntimeHooks,
+  UniverseRuntimeProgressionPlan,
 } from './runtime-hooks.ts';
 import { createCoachingRuntimeStats } from './systems/coaching.ts';
 import { NO_FRANCHISE_EVENTS } from './systems/events.ts';
@@ -39,13 +39,13 @@ import {
 } from './systems/crisis-roster.ts';
 import type { FranchiseTimeline } from '@hoop-rush/data-contracts';
 
-export interface HotSeatRuntimeDriver extends HotSeatRuntimeHooks {
+export interface UniverseRuntimeDriver extends UniverseRuntimeHooks {
   readonly skipDefaultAiMarket: boolean;
   readonly allTeamsAi: boolean;
 }
 
-export function createHotSeatRuntimeDriver(initialState: HotSeatState): HotSeatRuntimeDriver {
-  const living = createHotSeatFranchiseAiDriver(initialState);
+export function createUniverseRuntimeDriver(initialState: UniverseState): UniverseRuntimeDriver {
+  const living = createUniverseFranchiseAiDriver(initialState);
   let staffState: StaffMarketState | null =
     initialState.franchiseSystems?.staff === undefined
       ? null
@@ -55,7 +55,7 @@ export function createHotSeatRuntimeDriver(initialState: HotSeatState): HotSeatR
       ? null
       : hydrateCrisisRosterState(initialState.franchiseSystems.crisis, initialState.runSeed);
 
-  const ensureSystems = (state: HotSeatState): void => {
+  const ensureSystems = (state: UniverseState): void => {
     if (state.franchiseSystems?.era?.repriced !== true) {
       repriceContractsForEra({ state, emit: NO_FRANCHISE_EVENTS });
     }
@@ -79,7 +79,7 @@ export function createHotSeatRuntimeDriver(initialState: HotSeatState): HotSeatR
     }
   };
 
-  const persist = (state: HotSeatState): void => {
+  const persist = (state: UniverseState): void => {
     state.franchiseSystems = {
       ...(state.franchiseSystems ?? {}),
       era: { repriced: true },
@@ -88,12 +88,12 @@ export function createHotSeatRuntimeDriver(initialState: HotSeatState): HotSeatR
     };
   };
 
-  const applyStaffHealthSettings = (state: HotSeatState): void => {
+  const applyStaffHealthSettings = (state: UniverseState): void => {
     if (staffState === null) return;
     applyStaffQualityToHealthSettings(state, staffState);
   };
 
-  const applyStaffRecoveryEdge = (state: HotSeatState): void => {
+  const applyStaffRecoveryEdge = (state: UniverseState): void => {
     if (staffState === null) return;
     for (const team of state.teams) {
       if (team.teamId === state.userTeamId) continue;
@@ -109,7 +109,7 @@ export function createHotSeatRuntimeDriver(initialState: HotSeatState): HotSeatR
     }
   };
 
-  const rollStaffForCompletedSeason = (state: HotSeatState): void => {
+  const rollStaffForCompletedSeason = (state: UniverseState): void => {
     if (staffState === null) return;
     if (staffState.lastRolledSeasonYear === state.seasonYear) return;
     if (state.phase !== 'lottery-and-draft') return;
@@ -120,7 +120,7 @@ export function createHotSeatRuntimeDriver(initialState: HotSeatState): HotSeatR
     const timelines = new Map<string, FranchiseTimeline>();
     for (const team of state.teams) {
       const plan = state.livingAi?.plans.find((entry) => entry.teamId === team.teamId);
-      timelines.set(team.teamId, plan?.timeline ?? hotSeatCpuTimelineForTeam(state, team.teamId));
+      timelines.set(team.teamId, plan?.timeline ?? universeCpuTimelineForTeam(state, team.teamId));
     }
     advanceStaffMarket({
       state,
@@ -146,9 +146,9 @@ export function createHotSeatRuntimeDriver(initialState: HotSeatState): HotSeatR
       persist(state);
     },
     afterCommand(
-      state: HotSeatState,
-      _command: HotSeatCommand,
-      _phaseBefore: HotSeatState['phase'],
+      state: UniverseState,
+      _command: UniverseCommand,
+      _phaseBefore: UniverseState['phase'],
     ) {
       ensureSystems(state);
       rollStaffForCompletedSeason(state);
@@ -176,9 +176,9 @@ export function createHotSeatRuntimeDriver(initialState: HotSeatState): HotSeatR
       living?.afterSlot?.(state, slot, phase);
       persist(state);
     },
-    gameExperimentFor(input): HotSeatRuntimeGameExperiment | null {
+    gameExperimentFor(input): UniverseRuntimeGameExperiment | null {
       const livingGame = living?.gameExperimentFor?.(input) ?? null;
-      let coachingGame: HotSeatRuntimeGameExperiment | null = null;
+      let coachingGame: UniverseRuntimeGameExperiment | null = null;
       if (
         universeCoachingExperimentApplies(
           input.state,
@@ -186,12 +186,12 @@ export function createHotSeatRuntimeDriver(initialState: HotSeatState): HotSeatR
           input.descriptor.awayTeamId,
         )
       ) {
-        const seed = hotSeatGameSeed(
+        const seed = universeGameSeed(
           input.state.runSeed,
           input.state.seasonYear,
           input.descriptor.gameId,
         );
-        coachingGame = createHotSeatCoachingExperiment({
+        coachingGame = createUniverseCoachingExperiment({
           state: input.state,
           descriptor: input.descriptor,
           seed,
@@ -214,10 +214,10 @@ export function createHotSeatRuntimeDriver(initialState: HotSeatState): HotSeatR
     injuryRiskScaleFor(teamId) {
       return living?.injuryRiskScaleFor?.(teamId) ?? null;
     },
-    trainingPlanFor(request): HotSeatRuntimeProgressionPlan | null {
+    trainingPlanFor(request): UniverseRuntimeProgressionPlan | null {
       const livingPlan = living?.trainingPlanFor?.(request) ?? null;
       const plan: {
-        intensity?: HotSeatTrainingIntensity;
+        intensity?: UniverseTrainingIntensity;
         focusFamily?: ProgressionSkillFamily | null;
         developmentFocus?: boolean;
         growthMultiplier?: number;

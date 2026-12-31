@@ -1,16 +1,16 @@
-import type { HotSeatState } from '@hoop-rush/data-contracts';
+import type { UniverseState } from '@hoop-rush/data-contracts';
 import { createRng } from '../sim/rng.ts';
 import { scheduleForState } from './phases/game-sim.ts';
-import { computeHotSeatStandings, playoffTeamsPerConferenceFor } from './projections.ts';
+import { computeUniverseStandings, playoffTeamsPerConferenceFor } from './projections.ts';
 import { round1 } from './util.ts';
 
 const POWER_SIMULATIONS = 1000;
 const HOME_COURT_EDGE = 2.4;
 const LOGISTIC_SCALE = 8.5;
 
-export type HotSeatPowerTier = 'contender' | 'playoff' | 'bubble' | 'lottery';
+export type UniversePowerTier = 'contender' | 'playoff' | 'bubble' | 'lottery';
 
-export interface HotSeatPowerRankRow {
+export interface UniversePowerRankRow {
   readonly rank: number;
   readonly teamId: string;
   readonly displayName: string;
@@ -27,13 +27,13 @@ export interface HotSeatPowerRankRow {
   readonly streak: number;
   readonly talent: number;
   readonly powerScore: number;
-  readonly tier: HotSeatPowerTier;
+  readonly tier: UniversePowerTier;
   readonly tierLabel: string;
   readonly currentSeed: number;
   readonly currentQualified: boolean;
 }
 
-export interface HotSeatPlayoffOddsRow {
+export interface UniversePlayoffOddsRow {
   readonly teamId: string;
   readonly displayName: string;
   readonly abbreviation: string;
@@ -47,22 +47,22 @@ export interface HotSeatPlayoffOddsRow {
   readonly currentQualified: boolean;
 }
 
-export interface HotSeatPowerBoard {
-  readonly rows: readonly HotSeatPowerRankRow[];
-  readonly odds: readonly HotSeatPlayoffOddsRow[];
+export interface FranchiseUniversePowerBoard {
+  readonly rows: readonly UniversePowerRankRow[];
+  readonly odds: readonly UniversePlayoffOddsRow[];
   readonly remainingGames: number;
   readonly simulations: number;
   readonly regularSeasonComplete: boolean;
 }
 
-const TIER_LABELS: Readonly<Record<HotSeatPowerTier, string>> = {
+const TIER_LABELS: Readonly<Record<UniversePowerTier, string>> = {
   contender: 'Contender',
   playoff: 'Playoff tier',
   bubble: 'Bubble',
   lottery: 'Lottery',
 };
 
-function tierForRank(rank: number, teamCount: number): HotSeatPowerTier {
+function tierForRank(rank: number, teamCount: number): UniversePowerTier {
   const contenderCutoff = Math.max(1, Math.round(teamCount * 0.17));
   const playoffCutoff = Math.max(2, Math.round(teamCount * 0.4));
   const bubbleCutoff = Math.max(3, Math.round(teamCount * 0.74));
@@ -72,7 +72,7 @@ function tierForRank(rank: number, teamCount: number): HotSeatPowerTier {
   return 'lottery';
 }
 
-function rosterTalentOf(state: HotSeatState, teamId: string): number {
+function rosterTalentOf(state: UniverseState, teamId: string): number {
   const ratings = state.players
     .filter((player) => player.teamId === teamId)
     .map((player) => player.summaryRatings.overallRating)
@@ -83,7 +83,7 @@ function rosterTalentOf(state: HotSeatState, teamId: string): number {
 }
 
 function recentFormOf(
-  state: HotSeatState,
+  state: UniverseState,
   teamId: string,
 ): { readonly wins: number; readonly losses: number } {
   const regular = state.season.games
@@ -242,8 +242,8 @@ function simulatePlayoffOdds(input: {
   );
 }
 
-export function buildHotSeatPowerBoard(state: HotSeatState): HotSeatPowerBoard {
-  const standings = computeHotSeatStandings(state);
+export function buildUniversePowerBoard(state: UniverseState): FranchiseUniversePowerBoard {
+  const standings = computeUniverseStandings(state);
   const standingRows = new Map(
     [...standings.east, ...standings.west].map((row) => [row.teamId, row] as const),
   );
@@ -339,7 +339,7 @@ export function buildHotSeatPowerBoard(state: HotSeatState): HotSeatPowerBoard {
       right.pointDifferential - left.pointDifferential ||
       left.teamId.localeCompare(right.teamId),
   );
-  const rows: HotSeatPowerRankRow[] = powers.map((entry, index) => {
+  const rows: UniversePowerRankRow[] = powers.map((entry, index) => {
     const rank = index + 1;
     const tier = tierForRank(rank, powers.length);
     return {
@@ -366,7 +366,7 @@ export function buildHotSeatPowerBoard(state: HotSeatState): HotSeatPowerBoard {
     };
   });
 
-  const odds: HotSeatPlayoffOddsRow[] = powers
+  const odds: UniversePlayoffOddsRow[] = powers
     .map((entry) => ({
       teamId: entry.teamId,
       displayName: entry.displayName,

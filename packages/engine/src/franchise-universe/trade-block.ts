@@ -1,8 +1,8 @@
-import { hotSeatTradeBlockSchema } from '@hoop-rush/data-contracts';
+import { universeTradeBlockSchema } from '@hoop-rush/data-contracts';
 import type {
-  HotSeatState,
-  HotSeatTradeBlock,
-  HotSeatTradeBlockTag,
+  UniverseState,
+  UniverseTradeBlock,
+  UniverseTradeBlockTag,
 } from '@hoop-rush/data-contracts';
 import { patienceBandFor } from '../offseason/patience.ts';
 import {
@@ -12,19 +12,19 @@ import {
 } from '../trade/valuation.ts';
 import { toTradeLeagueIndex } from './projections.ts';
 import { compareIds, round1 } from './util.ts';
-import { HOT_SEAT_YOUNG_CORE_MAX_AGE, HOT_SEAT_YOUNG_CORE_MIN_OVERALL } from './trade-tools.ts';
+import { UNIVERSE_YOUNG_CORE_MAX_AGE, UNIVERSE_YOUNG_CORE_MIN_OVERALL } from './trade-tools.ts';
 import { _assetShortLabel } from './trade-support.ts';
-import { _hotSeatIncomingTradeOffersWithIndex } from './trade-shop.ts';
+import { _universeIncomingTradeOffersWithIndex } from './trade-shop.ts';
 import {
   _prioritizeTags,
-  hotSeatPendingIncomingOffers,
-  hotSeatTradeDirectionFor,
+  universePendingIncomingOffers,
+  universeTradeDirectionFor,
 } from './trade-offers.ts';
 
-export function hotSeatTradeBlock(state: HotSeatState): HotSeatTradeBlock {
+export function universeTradeBlock(state: UniverseState): UniverseTradeBlock {
   const index = toTradeLeagueIndex(state);
-  const direction = hotSeatTradeDirectionFor(state);
-  const pending = hotSeatPendingIncomingOffers(state);
+  const direction = universeTradeDirectionFor(state);
+  const pending = universePendingIncomingOffers(state);
   const targetedPlayers = new Set<string>();
   const targetedAssets = new Set<string>();
   for (const offer of pending) {
@@ -41,11 +41,11 @@ export function hotSeatTradeBlock(state: HotSeatState): HotSeatTradeBlock {
   const assets = [...(index.assetsByTeam.get(state.userTeamId) ?? [])].sort((left, right) =>
     compareIds(left.assetId, right.assetId),
   );
-  const tagsForPlayer = (player: (typeof roster)[number]): HotSeatTradeBlockTag[] => {
-    const tags: HotSeatTradeBlockTag[] = [];
+  const tagsForPlayer = (player: (typeof roster)[number]): UniverseTradeBlockTag[] => {
+    const tags: UniverseTradeBlockTag[] = [];
     const youngCore =
-      player.age <= HOT_SEAT_YOUNG_CORE_MAX_AGE &&
-      player.overall >= HOT_SEAT_YOUNG_CORE_MIN_OVERALL;
+      player.age <= UNIVERSE_YOUNG_CORE_MAX_AGE &&
+      player.overall >= UNIVERSE_YOUNG_CORE_MIN_OVERALL;
     if (youngCore) tags.push('untouchable');
     if (player.overall >= 88 && player.age <= 27) tags.push('franchise-core');
     if (targetedPlayers.has(player.playerId)) tags.push('rival-interest');
@@ -72,8 +72,8 @@ export function hotSeatTradeBlock(state: HotSeatState): HotSeatTradeBlock {
       tags.push('salary-match');
     return _prioritizeTags(tags);
   };
-  const tagsForAsset = (asset: (typeof assets)[number]): HotSeatTradeBlockTag[] => {
-    const tags: HotSeatTradeBlockTag[] = [];
+  const tagsForAsset = (asset: (typeof assets)[number]): UniverseTradeBlockTag[] => {
+    const tags: UniverseTradeBlockTag[] = [];
     if (targetedAssets.has(asset.assetId)) tags.push('rival-interest');
     if (asset.kind === 'swap' || asset.round === 2) {
       tags.push('sweetener');
@@ -86,8 +86,8 @@ export function hotSeatTradeBlock(state: HotSeatState): HotSeatTradeBlock {
     }
     return _prioritizeTags(tags);
   };
-  const hotSeatAssets = new Map(state.draftAssets.map((asset) => [asset.pickId, asset]));
-  return hotSeatTradeBlockSchema.parse({
+  const universeAssets = new Map(state.draftAssets.map((asset) => [asset.pickId, asset]));
+  return universeTradeBlockSchema.parse({
     userTeamId: state.userTeamId,
     players: roster.map((player) => ({
       playerId: player.playerId,
@@ -101,7 +101,7 @@ export function hotSeatTradeBlock(state: HotSeatState): HotSeatTradeBlock {
       tags: tagsForPlayer(player),
     })),
     assets: assets.map((asset) => {
-      const source = hotSeatAssets.get(asset.assetId);
+      const source = universeAssets.get(asset.assetId);
       const label = source === undefined ? asset.assetId : _assetShortLabel(source);
       return {
         assetId: asset.assetId,
@@ -116,7 +116,7 @@ export function hotSeatTradeBlock(state: HotSeatState): HotSeatTradeBlock {
         tags: tagsForAsset(asset),
       };
     }),
-    incomingOffers: _hotSeatIncomingTradeOffersWithIndex(state, index, { maxOffers: 5 }),
+    incomingOffers: _universeIncomingTradeOffersWithIndex(state, index, { maxOffers: 5 }),
     direction,
     rumors: state.tradeRumors.filter((rumor) => rumor.seasonKey === state.seasonKey).slice(-8),
     pendingOffers: pending.slice(0, 5),

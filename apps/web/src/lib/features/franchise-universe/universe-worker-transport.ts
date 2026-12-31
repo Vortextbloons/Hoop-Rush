@@ -1,37 +1,37 @@
 import {
-  HOT_SEAT_WORKER_WIRE_SCHEMA_VERSION,
-  hotSeatWorkerMessageSchema,
-  hotSeatWorkerRequestSchema,
-  type HotSeatState,
-  type HotSeatWorkerMessage,
+  UNIVERSE_WORKER_WIRE_SCHEMA_VERSION,
+  universeWorkerMessageSchema,
+  universeWorkerRequestSchema,
+  type UniverseState,
+  type UniverseWorkerMessage,
 } from '@hoop-rush/data-contracts';
 import type {
-  HotSeatCreateMyNbaRunRequest,
-  HotSeatDispatchRequest,
-  HotSeatWorkerOutcome,
-  HotSeatWorkerPort,
-} from '@hoop-rush/application/hot-seat';
+  UniverseCreateUniverseRunRequest,
+  UniverseDispatchRequest,
+  UniverseWorkerOutcome,
+  UniverseWorkerPort,
+} from '@hoop-rush/application/franchise-universe';
 import { resolveAssetUrl } from '#lib/asset-url.js';
 import { newRequestId } from '#lib/ids.js';
 import { isPerfEnabled, recordPerfSample } from '#lib/perf/franchise-perf.js';
 import {
-  HOT_SEAT_CATALOG_QUERY_SPECS,
-  HOT_SEAT_QUERY_SPECS,
-  type HotSeatCatalogQueryResult,
-  type HotSeatQueryInput,
-  type HotSeatQueryKey,
-  type HotSeatQueryResult,
+  UNIVERSE_CATALOG_QUERY_SPECS,
+  UNIVERSE_QUERY_SPECS,
+  type UniverseCatalogQueryResult,
+  type UniverseQueryInput,
+  type UniverseQueryKey,
+  type UniverseQueryResult,
 } from './universe-queries.js';
 
-export interface HotSeatWorkerLike {
+export interface UniverseWorkerLike {
   onmessage: ((event: MessageEvent<unknown>) => void) | null;
   onerror: ((event: ErrorEvent) => void) | null;
   postMessage(message: unknown): void;
   terminate(): void;
 }
 
-export interface HotSeatWorkerTransportOptions {
-  createWorker?: () => HotSeatWorkerLike;
+export interface UniverseWorkerTransportOptions {
+  createWorker?: () => UniverseWorkerLike;
   /** Absolute (base-aware) catalog URL. Defaults to the packaged hot-seat catalog. */
   catalogUrl?: string;
   /** Absolute (base-aware) manifest URL. Defaults to the packaged manifest. */
@@ -41,7 +41,7 @@ export interface HotSeatWorkerTransportOptions {
   timeoutMs?: number;
 }
 
-export interface HotSeatQueryOptions {
+export interface UniverseQueryOptions {
   readonly signal?: AbortSignal;
   /**
    * When set, the query is refused locally if the supplied state's revision
@@ -54,11 +54,11 @@ export interface HotSeatQueryOptions {
   readonly expectedRevision?: number;
 }
 
-type AnyWorkerMessage = HotSeatWorkerMessage;
+type AnyWorkerMessage = UniverseWorkerMessage;
 
 interface PendingRequest {
   readonly requestId: string;
-  readonly worker: HotSeatWorkerLike;
+  readonly worker: UniverseWorkerLike;
   readonly resolve: (message: AnyWorkerMessage) => void;
   readonly reject: (error: Error) => void;
   onAbort: (() => void) | null;
@@ -106,7 +106,7 @@ function absolutizeWithLocation(url: string): string {
 /**
  * Typed main-thread transport for the Hot Seat worker.
  *
- * Implements the application's `HotSeatWorkerPort` (`createMyNbaRun` /
+ * Implements the application's `UniverseWorkerPort` (`createUniverseRun` /
  * `dispatchCommand`) and adds read-only heavy queries (`draftBoard`,
  * `shopTrade`, `evaluateTrade`, `tradeCounters`, …) that run the same
  * engine rules in the worker against a caller-supplied state snapshot, so
@@ -126,29 +126,29 @@ function absolutizeWithLocation(url: string): string {
  * pending request and terminates the worker; a crashed worker rejects its
  * pending requests and is recreated lazily on the next call.
  */
-export class HotSeatWorkerTransport implements HotSeatWorkerPort {
-  private readonly createWorker: () => HotSeatWorkerLike;
+export class UniverseWorkerTransport implements UniverseWorkerPort {
+  private readonly createWorker: () => UniverseWorkerLike;
   private readonly catalogUrl: string;
   private readonly manifestUrl: string;
   private readonly nextRequestId: () => string;
   private readonly timeoutMs: number | null;
   private readonly perfEnabled = isPerfEnabled();
-  private worker: HotSeatWorkerLike | null = null;
+  private worker: UniverseWorkerLike | null = null;
   private workerGeneration = 0;
   private workerStartedAt: number | null = null;
   private firstResponseRecorded = false;
   private stateTokenCounter = 0;
   private readonly stateTokens = new WeakMap<
-    HotSeatState,
+    UniverseState,
     { readonly generation: number; readonly token: string }
   >();
   private readonly pending = new Map<string, PendingRequest>();
   private disposed = false;
 
-  constructor(options: HotSeatWorkerTransportOptions = {}) {
+  constructor(options: UniverseWorkerTransportOptions = {}) {
     this.createWorker = options.createWorker ?? defaultWorker;
     this.catalogUrl = absolutizeWithLocation(
-      options.catalogUrl ?? resolveAssetUrl('/data/hot-seat/catalog.json'),
+      options.catalogUrl ?? resolveAssetUrl('/data/franchise-universe/catalog.json'),
     );
     this.manifestUrl = absolutizeWithLocation(
       options.manifestUrl ?? resolveAssetUrl('manifest.json'),
@@ -182,10 +182,10 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
     }
   }
 
-  async createMyNbaRun(
-    request: HotSeatCreateMyNbaRunRequest,
-    options: HotSeatQueryOptions = {},
-  ): Promise<HotSeatState> {
+  async createUniverseRun(
+    request: UniverseCreateUniverseRunRequest,
+    options: UniverseQueryOptions = {},
+  ): Promise<UniverseState> {
     const message = await this.call(
       {
         type: 'hot-seat-create-my-nba-run',
@@ -205,9 +205,9 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
 
   /** Season/team picker summaries, straight from the worker's catalog. */
   async listStartingSeasons(
-    options: HotSeatQueryOptions = {},
-  ): Promise<HotSeatCatalogQueryResult<'startingSeasons'>> {
-    const spec = HOT_SEAT_CATALOG_QUERY_SPECS.startingSeasons;
+    options: UniverseQueryOptions = {},
+  ): Promise<UniverseCatalogQueryResult<'startingSeasons'>> {
+    const spec = UNIVERSE_CATALOG_QUERY_SPECS.startingSeasons;
     const message = await this.call({ type: spec.requestType }, options);
     return spec.pick(message);
   }
@@ -215,17 +215,17 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
   /** Fantasy-draft pool rows for one catalog season (same catalog as starts). */
   async listDraftPlayers(
     seasonKey: string,
-    options: HotSeatQueryOptions = {},
-  ): Promise<HotSeatCatalogQueryResult<'draftPlayers'>> {
-    const spec = HOT_SEAT_CATALOG_QUERY_SPECS.draftPlayers;
+    options: UniverseQueryOptions = {},
+  ): Promise<UniverseCatalogQueryResult<'draftPlayers'>> {
+    const spec = UNIVERSE_CATALOG_QUERY_SPECS.draftPlayers;
     const message = await this.call({ type: spec.requestType, seasonKey }, options);
     return spec.pick(message);
   }
 
   async dispatchCommand(
-    request: HotSeatDispatchRequest,
-    options: HotSeatQueryOptions = {},
-  ): Promise<HotSeatWorkerOutcome> {
+    request: UniverseDispatchRequest,
+    options: UniverseQueryOptions = {},
+  ): Promise<UniverseWorkerOutcome> {
     const message = await this.call(
       {
         type: 'hot-seat-dispatch',
@@ -242,26 +242,26 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
     return { state: message.state, result: message.result };
   }
 
-  async query<K extends HotSeatQueryKey>(
+  async query<K extends UniverseQueryKey>(
     key: K,
-    state: HotSeatState,
-    params?: HotSeatQueryInput<K>,
-    options: HotSeatQueryOptions = {},
-  ): Promise<HotSeatQueryResult<K>> {
-    const spec = HOT_SEAT_QUERY_SPECS[key];
+    state: UniverseState,
+    params?: UniverseQueryInput<K>,
+    options: UniverseQueryOptions = {},
+  ): Promise<UniverseQueryResult<K>> {
+    const spec = UNIVERSE_QUERY_SPECS[key];
     const message = await this.call(
       { type: spec.requestType, ...(params === undefined ? {} : params) },
       options,
       state,
     );
-    return spec.pick(message) as HotSeatQueryResult<K>;
+    return spec.pick(message) as UniverseQueryResult<K>;
   }
 
-  tradeBlock(state: HotSeatState, options: HotSeatQueryOptions = {}) {
+  tradeBlock(state: UniverseState, options: UniverseQueryOptions = {}) {
     return this.query('tradeBlock', state, undefined, options);
   }
 
-  rotation(state: HotSeatState, options: HotSeatQueryOptions = {}) {
+  rotation(state: UniverseState, options: UniverseQueryOptions = {}) {
     return this.query('rotation', state, undefined, options);
   }
 
@@ -285,8 +285,8 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
 
   private call(
     requestFields: Record<string, unknown>,
-    options: HotSeatQueryOptions,
-    state?: HotSeatState,
+    options: UniverseQueryOptions,
+    state?: UniverseState,
   ): Promise<AnyWorkerMessage> {
     if (this.disposed) return Promise.reject(new Error(DISPOSED_MESSAGE));
     const signal = options.signal ?? null;
@@ -308,7 +308,7 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
     const requestType = typeof requestFields.type === 'string' ? requestFields.type : 'unknown';
     const perf = this.perfEnabled;
     const rawRequest = {
-      schemaVersion: HOT_SEAT_WORKER_WIRE_SCHEMA_VERSION,
+      schemaVersion: UNIVERSE_WORKER_WIRE_SCHEMA_VERSION,
       requestId,
       catalogUrl: this.catalogUrl,
       manifestUrl: this.manifestUrl,
@@ -316,7 +316,7 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
       ...stateFields,
     };
     const parseStart = perf ? nowMs() : 0;
-    const request = hotSeatWorkerRequestSchema.parse(rawRequest);
+    const request = universeWorkerRequestSchema.parse(rawRequest);
     if (perf) recordPerfSample(`fu:worker-request-parse ${requestType}`, nowMs() - parseStart);
     return new Promise<AnyWorkerMessage>((resolve, reject) => {
       const postedAt = perf ? nowMs() : null;
@@ -360,9 +360,9 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
   }
 
   private stateFieldsFor(
-    state: HotSeatState,
+    state: UniverseState,
     generation: number,
-  ): { readonly state?: HotSeatState; readonly stateToken: string } {
+  ): { readonly state?: UniverseState; readonly stateToken: string } {
     const entry = this.stateTokens.get(state);
     if (entry !== undefined && entry.generation === generation) {
       return { stateToken: entry.token };
@@ -373,12 +373,12 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
     return { state, stateToken: token };
   }
 
-  private registerState(state: HotSeatState, token: string | undefined): void {
+  private registerState(state: UniverseState, token: string | undefined): void {
     if (token === undefined) return;
     this.stateTokens.set(state, { generation: this.workerGeneration, token });
   }
 
-  private ensureWorker(): HotSeatWorkerLike {
+  private ensureWorker(): UniverseWorkerLike {
     if (this.worker !== null) return this.worker;
     this.workerGeneration += 1;
     const spawnPerf = this.perfEnabled;
@@ -427,7 +427,7 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
       }
       const responseType = pendingForTiming?.requestType ?? 'unknown';
       const parseStart = perfActive ? nowMs() : 0;
-      const parsed = hotSeatWorkerMessageSchema.safeParse(event.data);
+      const parsed = universeWorkerMessageSchema.safeParse(event.data);
       if (perfActive) {
         recordPerfSample(`fu:worker-response-parse ${responseType}`, nowMs() - parseStart);
       }
@@ -472,7 +472,7 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
     else pending.resolve(outcome);
   }
 
-  private failAll(worker: HotSeatWorkerLike, error: Error): void {
+  private failAll(worker: UniverseWorkerLike, error: Error): void {
     for (const pending of [...this.pending.values()]) {
       if (pending.worker === worker) this.settle(pending, error);
     }
@@ -493,10 +493,10 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
     worker.terminate();
   }
 
-  private postCancel(worker: HotSeatWorkerLike, targetRequestId: string): void {
+  private postCancel(worker: UniverseWorkerLike, targetRequestId: string): void {
     try {
       worker.postMessage({
-        schemaVersion: HOT_SEAT_WORKER_WIRE_SCHEMA_VERSION,
+        schemaVersion: UNIVERSE_WORKER_WIRE_SCHEMA_VERSION,
         requestId: this.nextRequestId(),
         type: 'hot-seat-cancel',
         targetRequestId,

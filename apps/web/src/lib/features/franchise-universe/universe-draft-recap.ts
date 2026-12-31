@@ -1,7 +1,7 @@
 import type {
-  HotSeatDraftLedgerEntry,
-  HotSeatPlayer,
-  HotSeatState,
+  UniverseDraftLedgerEntry,
+  UniversePlayer,
+  UniverseState,
 } from '@hoop-rush/data-contracts';
 
 export type DraftPickStatus = 'on-roster' | 'elsewhere' | 'not-in-league';
@@ -39,10 +39,10 @@ export interface DraftRecapView {
 }
 
 function findDraftedPlayer(
-  state: HotSeatState,
-  entry: HotSeatDraftLedgerEntry,
+  state: UniverseState,
+  entry: UniverseDraftLedgerEntry,
   draftYear: number,
-): HotSeatPlayer | null {
+): UniversePlayer | null {
   const candidates = state.players.filter(
     (player) =>
       player.draftYear === draftYear &&
@@ -53,10 +53,10 @@ function findDraftedPlayer(
   return candidates.find((player) => player.teamId === state.userTeamId) ?? candidates[0] ?? null;
 }
 
-export function buildHotSeatDraftRecap(state: HotSeatState): DraftRecapView {
+export function buildUniverseDraftRecap(state: UniverseState): DraftRecapView {
   const teamById = new Map(state.teams.map((team) => [team.teamId, team] as const));
   const entries = state.gmLedger
-    .filter((entry): entry is HotSeatDraftLedgerEntry => entry.kind === 'draft-pick')
+    .filter((entry): entry is UniverseDraftLedgerEntry => entry.kind === 'draft-pick')
     .map((entry) => {
       const draftYear = Number(entry.seasonKey.slice(0, 4)) + 1;
       const player = findDraftedPlayer(state, entry, draftYear);

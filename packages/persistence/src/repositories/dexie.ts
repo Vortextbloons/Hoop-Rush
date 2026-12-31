@@ -68,10 +68,10 @@ import type {
   StoredCapRushMultiplayerHistoryRow,
 } from '../schemas/cap-rush-multiplayer-record.ts';
 import type {
-  StoredHotSeatActive,
-  StoredHotSeatRun,
+  StoredUniverseActive,
+  StoredUniverseRun,
   StoredHotSeatScenarioRecord,
-  StoredHotSeatSlotSummary,
+  StoredUniverseSlotSummary,
 } from '../schemas/universe-record.ts';
 import { getParsedRecord, listCompletedHistory } from './support.ts';
 import { DexieProfileRepository } from './profile.ts';
@@ -90,6 +90,7 @@ import {
   HOOP_RUSH_DATABASE_STORES_V34,
   HOOP_RUSH_DATABASE_STORES_V35,
   HOOP_RUSH_DATABASE_STORES_V36,
+  HOOP_RUSH_DATABASE_STORES_V37,
 } from './dexie-stores.ts';
 
 export {
@@ -151,9 +152,9 @@ export class HoopRushDatabase extends Dexie {
   capRushMultiplayerGames!: Table<StoredCapRushMultiplayerGameRow, [string, string]>;
   capRushMultiplayerCompleted!: EntityTable<StoredCapRushMultiplayerCompletedRow, 'roomId'>;
   capRushMultiplayerHistory!: EntityTable<StoredCapRushMultiplayerHistoryRow, 'recordId'>;
-  hotSeatRuns!: EntityTable<StoredHotSeatRun, 'runId'>;
-  hotSeatSlotSummaries!: EntityTable<StoredHotSeatSlotSummary, 'runId'>;
-  hotSeatActive!: EntityTable<StoredHotSeatActive, 'recordId'>;
+  universeRuns!: EntityTable<StoredUniverseRun, 'runId'>;
+  universeSlotSummaries!: EntityTable<StoredUniverseSlotSummary, 'runId'>;
+  universeActive!: EntityTable<StoredUniverseActive, 'recordId'>;
   hotSeatScenarioRecords!: EntityTable<StoredHotSeatScenarioRecord, 'scenarioId'>;
   constructor(name = HOOP_RUSH_DATABASE_NAME) {
     super(name);
@@ -181,6 +182,14 @@ export class HoopRushDatabase extends Dexie {
       .stores(HOOP_RUSH_DATABASE_STORES_V36)
       .upgrade((transaction) =>
         clearStores(transaction, ['hotSeatActive', 'hotSeatScenarioRecords']),
+      );
+    // v37 (Franchise Universe rename): reset the named-slot saves into the
+    // universe* stores; profiles and every unrelated mode save stay
+    // untouched. hotSeatScenarioRecords keeps its name (Hot Seat variant).
+    this.version(37)
+      .stores(HOOP_RUSH_DATABASE_STORES_V37)
+      .upgrade((transaction) =>
+        clearStores(transaction, ['hotSeatRuns', 'hotSeatSlotSummaries', 'hotSeatActive']),
       );
   }
 }

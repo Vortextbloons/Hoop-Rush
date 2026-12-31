@@ -1,7 +1,7 @@
 <script lang="ts">
   import type {
-    HotSeatState,
-    HotSeatTeam,
+    UniverseState,
+    FranchiseUniverseTeam,
     WireFeedPost,
     WirePersona,
   } from '@hoop-rush/data-contracts';
@@ -24,21 +24,21 @@
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
-  import HotSeatWireAvatar from './FranchiseUniverseWireAvatar.svelte';
-  import HotSeatWirePost from './FranchiseUniverseWirePost.svelte';
-  import { useHotSeatController } from './universe-context.js';
+  import FranchiseUniverseWireAvatar from './FranchiseUniverseWireAvatar.svelte';
+  import FranchiseUniverseWirePost from './FranchiseUniverseWirePost.svelte';
+  import { useUniverseController } from './universe-context.js';
   import { teamIdentityOf, wirePersonaMeta } from './universe-presentation.js';
   import { teamMapOf, teamOf } from './universe-presentation-teams.js';
   import { wireLeagueRumors } from './universe-wire-rumors.js';
   import { findWireTeam, personasInFeed, wireTrendingTopics } from './universe-wire-social.js';
 
-  let { run }: { run: HotSeatState } = $props();
+  let { run }: { run: UniverseState } = $props();
 
-  const controller = useHotSeatController();
+  const controller = useUniverseController();
 
   type WireFilter = 'all' | WirePersona;
 
-  const FOLLOW_KEY = 'hoop-rush.hot-seat.wire-follows';
+  const FOLLOW_KEY = 'hoop-rush.franchise-universe.wire-follows';
 
   function loadFollowing(): ReadonlySet<WirePersona> {
     try {
@@ -226,7 +226,7 @@
           postToWire();
         }}
       >
-        <HotSeatWireAvatar
+        <FranchiseUniverseWireAvatar
           team={userTeam}
           seasonKey={run.seasonKey}
           initials={userTeam.abbreviation.slice(0, 2)}
@@ -340,7 +340,7 @@
       {:else}
         <div class="grid gap-3">
           {#each visibleLocalPosts as post, index (`${post.sparkId ?? 'local'}-${index}`)}
-            <HotSeatWirePost
+            <FranchiseUniverseWirePost
               {post}
               team={findWireTeam(run.teams, post.teamName)}
               seasonKey={run.seasonKey}
@@ -358,7 +358,7 @@
             />
           {/each}
           {#each visibleFeedPosts as post, index (`${post.sparkId ?? 'post'}-${index}`)}
-            <HotSeatWirePost
+            <FranchiseUniverseWirePost
               {post}
               team={findWireTeam(run.teams, post.teamName)}
               seasonKey={run.seasonKey}
@@ -622,7 +622,7 @@
             {@const meta = wirePersonaMeta(voice)}
             {@const isFollowing = following.has(voice)}
             <div class="hs-around-voice">
-              <HotSeatWireAvatar persona={voice} size="md" />
+              <FranchiseUniverseWireAvatar persona={voice} size="md" />
               <span class="min-w-0 flex-1">
                 <span
                   class="hs-around-voice-name flex items-center text-[var(--hs-ink)] hs-type-label font-bold truncate"

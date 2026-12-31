@@ -1,31 +1,31 @@
 import {
-  HOT_SEAT_MAX_ROSTER_SIZE,
-  HOT_SEAT_MIN_ROSTER_SIZE,
+  UNIVERSE_MAX_ROSTER_SIZE,
+  UNIVERSE_MIN_ROSTER_SIZE,
   LINEUP_STRUCTURE,
   canPlay,
-  hotSeatStateSchema,
+  universeStateSchema,
   type FranchiseId,
-  type MyNbaFantasyDraftSetup,
-  type HotSeatPlayer,
-  type HotSeatState,
+  type UniverseFantasyDraftSetup,
+  type UniversePlayer,
+  type UniverseState,
   type PlayerId,
   type Position,
   type Seed,
 } from '@hoop-rush/data-contracts';
 import { createRng, shuffle } from '../../../sim/rng.ts';
-import { createHotSeatReplacementPlayer } from '../../replacement-player.ts';
+import { createUniverseReplacementPlayer } from '../../replacement-player.ts';
 import { historicalSeasonOf } from '../../variants/hot-seat/scenarios/catalog.ts';
-import { toHotSeatHistoricalPlayer } from '../../variants/hot-seat/scenarios/players.ts';
+import { toUniverseHistoricalPlayer } from '../../variants/hot-seat/scenarios/players.ts';
 import type {
-  HotSeatHistoricalCatalog,
-  HotSeatHistoricalPlayer,
-  HotSeatHistoricalSeason,
-  HotSeatHistoricalTeam,
+  UniverseHistoricalCatalog,
+  UniverseHistoricalPlayer,
+  UniverseHistoricalSeason,
+  UniverseHistoricalTeam,
 } from '../../variants/hot-seat/scenarios/types.ts';
 import {
-  createHotSeatState,
-  hotSeatHealthSettingsForSetup,
-  type HotSeatInitialTeam,
+  createUniverseBaseState,
+  universeHealthSettingsForSetup,
+  type UniverseInitialTeam,
 } from '../../state.ts';
 import { compareIds } from '../../util.ts';
 
@@ -40,21 +40,21 @@ import { compareIds } from '../../util.ts';
  * `variant: 'fantasy-draft'`; lifecycle handling keys off that field.
  */
 
-export const FANTASY_DRAFT_ROSTER_SIZE = HOT_SEAT_MIN_ROSTER_SIZE;
+export const FANTASY_DRAFT_ROSTER_SIZE = UNIVERSE_MIN_ROSTER_SIZE;
 
 /** The shared MyNBA setup shape for this variant (data-contracts). */
-export type FantasyDraftSetupInput = MyNbaFantasyDraftSetup;
+export type FantasyDraftSetupInput = UniverseFantasyDraftSetup;
 
 export interface BuildFantasyDraftStateInput {
   readonly setup: FantasyDraftSetupInput;
-  readonly catalog: HotSeatHistoricalCatalog;
+  readonly catalog: UniverseHistoricalCatalog;
   readonly runId: string;
   readonly runSeed: Seed;
   readonly nowIso: string;
 }
 
 /** A validated fantasy state: schema-valid, always tagged with its variant. */
-export type FantasyDraftState = HotSeatState & { readonly variant: 'fantasy-draft' };
+export type FantasyDraftState = UniverseState & { readonly variant: 'fantasy-draft' };
 
 export interface FantasyDraftValidation {
   readonly ok: boolean;
@@ -62,11 +62,11 @@ export interface FantasyDraftValidation {
 }
 
 interface DraftPoolPlayer {
-  readonly candidate: HotSeatHistoricalPlayer;
+  readonly candidate: UniverseHistoricalPlayer;
   readonly sourceTeamId: FranchiseId;
 }
 
-function playableOf(player: HotSeatHistoricalPlayer): readonly Position[] {
+function playableOf(player: UniverseHistoricalPlayer): readonly Position[] {
   return player.positions.playable;
 }
 
@@ -142,7 +142,7 @@ export function validateFantasyDraftSelection(
   return { ok: issues.length === 0, issues };
 }
 
-function seasonPool(season: HotSeatHistoricalSeason): DraftPoolPlayer[] {
+function seasonPool(season: UniverseHistoricalSeason): DraftPoolPlayer[] {
   const byPlayerId = new Map<string, DraftPoolPlayer>();
   const teams = [...season.teams].sort((a, b) => compareIds(a.teamId, b.teamId));
   for (const team of teams) {
@@ -233,7 +233,7 @@ export function buildFantasyDraftState(input: BuildFantasyDraftStateInput): Fant
   // starting slots by best available playable player, the rest are bench
   // value picks. The pool drains in a fixed order, so no playerId can be
   // assigned twice; leftovers become free agents below.
-  const aiTeams: HotSeatHistoricalTeam[] = season.teams.filter(
+  const aiTeams: UniverseHistoricalTeam[] = season.teams.filter(
     (team) => team.teamId !== userTeamId,
   );
   const draftOrder = shuffle(
@@ -252,11 +252,11 @@ export function buildFantasyDraftState(input: BuildFantasyDraftStateInput): Fant
   }
 
   const takenNames = new Set<string>(pool.map((entry) => entry.candidate.displayName));
-  const players: HotSeatPlayer[] = [];
+  const players: UniversePlayer[] = [];
   const rosteredIds = new Set<string>();
-  const convert = (entry: DraftPoolPlayer, teamId: FranchiseId): HotSeatPlayer => {
+  const convert = (entry: DraftPoolPlayer, teamId: FranchiseId): UniversePlayer => {
     rosteredIds.add(entry.candidate.playerId);
-    return toHotSeatHistoricalPlayer(entry.candidate, {
+    return toUniverseHistoricalPlayer(entry.candidate, {
       teamId,
       seasonYear: season.seasonYear,
       seasonKey: season.seasonKey,
@@ -276,7 +276,7 @@ export function buildFantasyDraftState(input: BuildFantasyDraftStateInput): Fant
         `hs-fantasy-depth-${String(season.seasonYear)}-${team.teamId}-${String(depthIndex)}` as PlayerId;
       if (rosteredIds.has(playerId)) continue;
       depthAdded += 1;
-      const depth = createHotSeatReplacementPlayer({
+      const depth = createUniverseReplacementPlayer({
         runSeed,
         seasonYear: season.seasonYear,
         seasonKey: season.seasonKey,
@@ -296,19 +296,19 @@ export function buildFantasyDraftState(input: BuildFantasyDraftStateInput): Fant
   // Surplus pool players stay available as free agents, best first, capped
   // by the state schema. Their teamId keeps the source team (a known team)
   // so signings move a real player instead of inventing one.
-  const freeAgentPlayers: HotSeatPlayer[] = [...remaining]
+  const freeAgentPlayers: UniversePlayer[] = [...remaining]
     .sort(rankDraftValue)
     .slice(0, 400)
     .filter((entry) => !rosteredIds.has(entry.candidate.playerId))
     .map((entry) => convert(entry, entry.sourceTeamId));
 
-  const initialTeams: HotSeatInitialTeam[] = teamsSorted.map((team) => ({
+  const initialTeams: UniverseInitialTeam[] = teamsSorted.map((team) => ({
     teamId: team.teamId,
     displayName: team.displayName,
     abbreviation: team.abbreviation,
     conference: team.conference,
   }));
-  const base = createHotSeatState({
+  const base = createUniverseBaseState({
     runId,
     runSeed,
     nowIso,
@@ -316,13 +316,13 @@ export function buildFantasyDraftState(input: BuildFantasyDraftStateInput): Fant
     userTeamId,
     teams: initialTeams,
     players,
-    healthSettings: hotSeatHealthSettingsForSetup(setup.injuryFrequency),
+    healthSettings: universeHealthSettingsForSetup(setup.injuryFrequency),
   });
-  const withFreeAgents: HotSeatState = { ...base, freeAgentPlayers };
+  const withFreeAgents: UniverseState = { ...base, freeAgentPlayers };
   // The variant field is owned by the MyNBA setup contract; attach it
   // before parsing so the returned state is schema-valid with or without
-  // the field landed in hotSeatStateSchema yet.
-  const parsed = hotSeatStateSchema.parse({
+  // the field landed in universeStateSchema yet.
+  const parsed = universeStateSchema.parse({
     ...withFreeAgents,
     variant: 'fantasy-draft',
   });
@@ -337,7 +337,7 @@ export function buildFantasyDraftState(input: BuildFantasyDraftStateInput): Fant
   // guard keeps a future pool change from silently shipping short rosters.
   for (const team of teamsSorted) {
     const count = tagged.players.filter((player) => player.teamId === team.teamId).length;
-    if (count < FANTASY_DRAFT_ROSTER_SIZE || count > HOT_SEAT_MAX_ROSTER_SIZE) {
+    if (count < FANTASY_DRAFT_ROSTER_SIZE || count > UNIVERSE_MAX_ROSTER_SIZE) {
       throw new Error(
         `fantasy draft: team ${team.teamId} has ${String(count)} players after the draft`,
       );

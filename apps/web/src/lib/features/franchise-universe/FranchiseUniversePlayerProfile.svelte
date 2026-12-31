@@ -1,15 +1,15 @@
 <script lang="ts">
   import Button from '#lib/components/ui/Button.svelte';
   import type {
-    HotSeatGameSummary,
-    HotSeatPlayer,
-    HotSeatState,
-    HotSeatTeam,
+    UniverseGameSummary,
+    UniversePlayer,
+    UniverseState,
+    FranchiseUniverseTeam,
   } from '@hoop-rush/data-contracts';
   import {
     PROMISE_OPPORTUNITY_GAMES,
-    evaluateHotSeatMorale,
-    hotSeatRotationProjection,
+    evaluateUniverseMorale,
+    universeRotationProjection,
   } from '@hoop-rush/engine';
   import { leagueImpactOf } from './universe-league-impact.ts';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
@@ -46,8 +46,8 @@
     playerProfileRatingColumnsOf,
     type PlayerProfileDevelopmentView,
   } from './universe-player-profile-presenter.ts';
-  import HotSeatProfileLineChart from './FranchiseUniverseProfileLineChart.svelte';
-  import HotSeatBoxScore from './FranchiseUniverseBoxScore.svelte';
+  import FranchiseUniverseProfileLineChart from './FranchiseUniverseProfileLineChart.svelte';
+  import FranchiseUniverseBoxScore from './FranchiseUniverseBoxScore.svelte';
   import {
     moodDotColor,
     moraleTone,
@@ -69,8 +69,8 @@
     tierLabel = null,
     tierHighlight = false,
   }: {
-    run: HotSeatState;
-    player: HotSeatPlayer;
+    run: UniverseState;
+    player: UniversePlayer;
     /** Live patience-board value when known; falls back to the player's own read on your team. */
     patienceValue?: number | null;
     starter?: boolean | null;
@@ -90,7 +90,7 @@
   const projectionEntry = $derived.by(() => {
     if (!isUserPlayer) return null;
     return (
-      hotSeatRotationProjection(run).players.find((entry) => entry.playerId === player.playerId) ??
+      universeRotationProjection(run).players.find((entry) => entry.playerId === player.playerId) ??
       null
     );
   });
@@ -101,7 +101,7 @@
   const developmentFocus = $derived(run.coaching.developmentPlayerId === player.playerId);
   const resolvedPatience = $derived(isUserPlayer ? (patienceValue ?? player.starPatience) : null);
   const moraleAssessment = $derived(
-    evaluateHotSeatMorale(run, player.teamId).players.find(
+    evaluateUniverseMorale(run, player.teamId).players.find(
       (entry) => entry.playerId === player.playerId,
     ) ?? null,
   );
@@ -198,7 +198,7 @@
   const mentorName = $derived(playerProfileMentorNameOf(run.players, player));
   const teamById = $derived(teamMapOf(run.teams));
 
-  let boxGame = $state<{ readonly game: HotSeatGameSummary; readonly label: string } | null>(null);
+  let boxGame = $state<{ readonly game: UniverseGameSummary; readonly label: string } | null>(null);
 
   function openRecentGame(row: PlayerProfileRecentGame): void {
     boxGame = { game: row.game, label: `${row.label} · ${row.opponentAbbreviation}` };
@@ -775,7 +775,7 @@
           </header>
 
           {#if overallChart !== null}
-            <HotSeatProfileLineChart chart={overallChart} hero />
+            <FranchiseUniverseProfileLineChart chart={overallChart} hero />
           {/if}
 
           <div class="hs-profile-dev-tiles" aria-label="Career snapshot">
@@ -972,7 +972,7 @@
         {#if detailChart !== null}
           {@const chart = detailChart}
           <section class="hs-profile-dev-detail" aria-label={`${chart.title} detail`}>
-            <HotSeatProfileLineChart {chart} hero />
+            <FranchiseUniverseProfileLineChart {chart} hero />
 
             <div class="hs-profile-dev-detail-card">
               <p class="hs-profile-dev-detail-copy m-0 text-[var(--hs-muted)] hs-type-body">
@@ -1110,7 +1110,7 @@
           </h3>
         </div>
       {/snippet}
-      <HotSeatBoxScore
+      <FranchiseUniverseBoxScore
         awayTeam={teamOf(teamById, activeBox.game.awayTeamId)}
         homeTeam={teamOf(teamById, activeBox.game.homeTeamId)}
         awayPoints={activeBox.game.awayPoints}

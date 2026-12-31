@@ -1,18 +1,18 @@
 import {
-  hotSeatStateSchema,
-  myNbaSetupSchema,
-  type HotSeatState,
-  type MyNbaSetup,
+  universeStateSchema,
+  universeSetupSchema,
+  type UniverseState,
+  type UniverseSetup,
   type Seed,
 } from '@hoop-rush/data-contracts';
 import { buildFantasyDraftState } from './variants/fantasy-draft/build.ts';
 import { buildFranchiseState } from './variants/franchise/build.ts';
 import { createHotSeatScenarioState } from './variants/hot-seat/scenarios/initialize.ts';
-import type { HotSeatHistoricalCatalog } from './variants/hot-seat/scenarios/types.ts';
+import type { UniverseHistoricalCatalog } from './variants/hot-seat/scenarios/types.ts';
 
-export interface CreateMyNbaStateInput {
-  readonly setup: MyNbaSetup;
-  readonly catalog: HotSeatHistoricalCatalog;
+export interface CreateUniverseStateInput {
+  readonly setup: UniverseSetup;
+  readonly catalog: UniverseHistoricalCatalog;
   readonly runId: string;
   readonly runSeed: Seed;
   readonly nowIso: string;
@@ -23,8 +23,8 @@ export interface CreateMyNbaStateInput {
  * variant builder, tagging the shared Hot Seat state with its explicit
  * top-level `variant`.
  */
-export function createMyNbaState(input: CreateMyNbaStateInput): HotSeatState {
-  const setup = myNbaSetupSchema.parse(input.setup);
+export function createUniverseState(input: CreateUniverseStateInput): UniverseState {
+  const setup = universeSetupSchema.parse(input.setup);
   switch (setup.kind) {
     case 'hot-seat': {
       const state = createHotSeatScenarioState({
@@ -35,7 +35,7 @@ export function createMyNbaState(input: CreateMyNbaStateInput): HotSeatState {
         nowIso: input.nowIso,
         ...(setup.injuryFrequency === undefined ? {} : { injuryFrequency: setup.injuryFrequency }),
       });
-      return hotSeatStateSchema.parse({ ...state, variant: 'hot-seat' });
+      return universeStateSchema.parse({ ...state, variant: 'hot-seat' });
     }
     case 'franchise': {
       return buildFranchiseState({

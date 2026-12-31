@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { HotSeatDraftAsset, HotSeatTeam } from '@hoop-rush/data-contracts';
+  import type { UniverseDraftAsset, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
   import { ArrowLeftRight, Lock, Shield } from '@lucide/svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Button from '#lib/components/ui/Button.svelte';
@@ -16,8 +16,8 @@
     busy = false,
     onShop,
   }: {
-    asset: HotSeatDraftAsset;
-    originTeam?: HotSeatTeam | null;
+    asset: UniverseDraftAsset;
+    originTeam?: FranchiseUniverseTeam | null;
     seasonKey: string;
     abbrOf: (id: string) => string;
     canShop: boolean;

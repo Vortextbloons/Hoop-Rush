@@ -1,6 +1,6 @@
-import type { HotSeatState } from '@hoop-rush/data-contracts';
-import { hotSeatRegularStatsRows } from '@hoop-rush/engine';
-import { buildHotSeatClassBoards } from './universe-classes.ts';
+import type { UniverseState } from '@hoop-rush/data-contracts';
+import { universeRegularStatsRows } from '@hoop-rush/engine';
+import { buildUniverseClassBoards } from './universe-classes.ts';
 import { leagueImpactOf } from './universe-league-impact.ts';
 import {
   LEADER_BOARD_LIMIT,
@@ -25,7 +25,7 @@ import type {
 } from './universe-leaders-meta.ts';
 
 function buildPlayerImpactLeaderBoard(
-  state: HotSeatState,
+  state: UniverseState,
   meta: LeaderCategoryMeta,
   scope: LeaderScope,
 ): LeaderBoardView {
@@ -95,11 +95,11 @@ function buildPlayerImpactLeaderBoard(
 }
 
 function buildClassLeaderBoard(
-  state: HotSeatState,
+  state: UniverseState,
   scope: 'rookies' | 'sophomores',
   meta: LeaderCategoryMeta,
 ): LeaderBoardView {
-  const boards = buildHotSeatClassBoards(state);
+  const boards = buildUniverseClassBoards(state);
   const isRookieScope = scope === 'rookies';
   const sourceRows = isRookieScope ? boards.rookies : boards.sophomores;
   const pool = isRookieScope
@@ -182,7 +182,7 @@ function buildClassLeaderBoard(
 }
 
 export function buildPlayerLeaderBoard(
-  state: HotSeatState,
+  state: UniverseState,
   scope: LeaderScope,
   category: LeaderCategory,
   meta: LeaderCategoryMeta,
@@ -193,7 +193,7 @@ export function buildPlayerLeaderBoard(
   if (category === 'impact') return buildPlayerImpactLeaderBoard(state, meta, scope);
   const { playerById, teamById } = teamMaps(state);
   const classFilter = classFilterForScope(state, scope);
-  const statsRows = hotSeatRegularStatsRows(state).filter((row) => {
+  const statsRows = universeRegularStatsRows(state).filter((row) => {
     if (row.gamesPlayed <= 0) return false;
     if (classFilter === null) return true;
     const player = playerById.get(row.playerId);

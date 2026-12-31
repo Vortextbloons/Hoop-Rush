@@ -1,17 +1,17 @@
 import { PORTRAIT_REGION_BUCKETS, portraitDeckStateSchema } from '@hoop-rush/data-contracts';
 import type {
   DraftProspect,
-  HotSeatProspect,
-  HotSeatState,
+  UniverseProspect,
+  UniverseState,
   PortraitDeckState,
   PortraitDealRecord,
   ProspectPortraitDescriptor,
 } from '@hoop-rush/data-contracts';
 import { createRng } from '../../sim/rng.ts';
-import { hotSeatDraftClassSeed, hotSeatProspectProfileSeed } from '../seeds.ts';
+import { universeDraftClassSeed, universeProspectProfileSeed } from '../seeds.ts';
 import {
-  createHotSeatProspectClass,
-  hotSeatProspectCount,
+  createUniverseProspectClass,
+  universeProspectCount,
   newProspectClassBuildState,
 } from '../player-factory.ts';
 import { createMockPortraitDeckManifest } from '../../prospect-gen/mock-deck.ts';
@@ -22,11 +22,11 @@ import {
 } from '../../prospect-gen/portrait-deck.ts';
 import type { PortraitDealCandidate } from '../../prospect-gen/portrait-deck.ts';
 import { buildHistoricalDraftClass, historicalDraftYearOf } from '../variants/hot-seat/scenarios/draft-class.ts';
-import type { HotSeatHistoricalCatalog } from '../variants/hot-seat/scenarios/types.ts';
+import type { UniverseHistoricalCatalog } from '../variants/hot-seat/scenarios/types.ts';
 import { clamp, compareIds } from '../util.ts';
 
 function historicalIdentityByProspectName(
-  catalog: HotSeatHistoricalCatalog,
+  catalog: UniverseHistoricalCatalog,
   draftYear: number,
   excludedPlayerIds: ReadonlySet<string>,
 ): Map<string, string[]> {
@@ -91,7 +91,7 @@ function portraitDealYear(draftYear: number): number {
 }
 
 function deckStateFromSignedPlayers(
-  state: HotSeatState,
+  state: UniverseState,
   excludeDraftYear?: number,
 ): PortraitDeckState {
   const deals: PortraitDealRecord[] = [];
@@ -125,15 +125,15 @@ function deckStateFromSignedPlayers(
 }
 
 export function _withDealtPortraits(
-  state: HotSeatState,
+  state: UniverseState,
   draftYear: number,
-  prospects: readonly HotSeatProspect[],
+  prospects: readonly UniverseProspect[],
   rankOffset = 0,
-): HotSeatProspect[] {
+): UniverseProspect[] {
   if (prospects.length === 0) return [...prospects];
   let dealt: ReadonlyMap<string, ProspectPortraitDescriptor>;
   try {
-    const classSeed = hotSeatDraftClassSeed(state.runSeed, draftYear);
+    const classSeed = universeDraftClassSeed(state.runSeed, draftYear);
     const lotteryCount = lotteryPickCountFor(rankOffset + prospects.length);
     const candidates: PortraitDealCandidate[] = [];
     prospects.forEach((prospect, index) => {
@@ -185,12 +185,12 @@ export function _withDealtPortraits(
   });
 }
 
-export function generateHotSeatProspects(
-  state: HotSeatState,
+export function generateUniverseProspects(
+  state: UniverseState,
   draftYear: number,
-  classSeed = hotSeatDraftClassSeed(state.runSeed, draftYear),
-  historicalCatalog?: HotSeatHistoricalCatalog,
-): HotSeatProspect[] {
+  classSeed = universeDraftClassSeed(state.runSeed, draftYear),
+  historicalCatalog?: UniverseHistoricalCatalog,
+): UniverseProspect[] {
   if (historicalCatalog !== undefined) {
     const excluded = new Set<string>(state.players.map((player) => player.playerId as string));
     const historical = buildHistoricalDraftClass({
@@ -222,18 +222,18 @@ export function generateHotSeatProspects(
   return _withDealtPortraits(
     state,
     draftYear,
-    createHotSeatProspectClass({
+    createUniverseProspectClass({
       draftYear,
       classSeed,
       profileSeedFor: (index) =>
-        hotSeatProspectProfileSeed(state.runSeed, draftYear, String(index)),
-      count: hotSeatProspectCount(),
+        universeProspectProfileSeed(state.runSeed, draftYear, String(index)),
+      count: universeProspectCount(),
       buildState: newProspectClassBuildState(takenLeagueNames),
     }),
   );
 }
 
-export function _prospectToDraftProspect(prospect: HotSeatProspect): DraftProspect {
+export function _prospectToDraftProspect(prospect: UniverseProspect): DraftProspect {
   return {
     prospectId: prospect.prospectId,
     displayName: prospect.displayName,

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { HotSeatPlayer, HotSeatPlayerHealth, HotSeatState } from '@hoop-rush/data-contracts';
+  import type { UniversePlayer, UniversePlayerHealth, UniverseState } from '@hoop-rush/data-contracts';
   import Button from '#lib/components/ui/Button.svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
@@ -12,14 +12,14 @@
     type PlayerStatsSort,
   } from '#lib/components/player-stats-table.js';
   import { oneDecimal, percentOneDecimal } from '#lib/format.js';
-  import type { HotSeatPlayerFlavor } from './universe-flavor.js';
+  import type { UniversePlayerFlavor } from './universe-flavor.js';
   import { formatMoneyForScenario } from './universe-presentation.js';
   import {
-    buildHotSeatPlayerProduction,
-    hotSeatProductionDefaultSort,
-    hotSeatProductionSortModeOf,
-    hotSeatProductionSortPresets,
-    type HotSeatPlayerProductionRow,
+    buildUniversePlayerProduction,
+    universeProductionDefaultSort,
+    universeProductionSortModeOf,
+    universeProductionSortPresets,
+    type UniversePlayerProductionRow,
   } from './universe-team-stats.ts';
 
   let {
@@ -31,39 +31,39 @@
     note = null,
     ariaLabel = 'Player production',
   }: {
-    run: HotSeatState;
-    players: readonly HotSeatPlayer[];
-    healthPlayers?: Readonly<Record<string, HotSeatPlayerHealth | undefined>>;
-    flavorByPlayerId?: ReadonlyMap<string, HotSeatPlayerFlavor> | undefined;
+    run: UniverseState;
+    players: readonly UniversePlayer[];
+    healthPlayers?: Readonly<Record<string, UniversePlayerHealth | undefined>>;
+    flavorByPlayerId?: ReadonlyMap<string, UniversePlayerFlavor> | undefined;
     onOpenProfile?: ((playerId: string) => void) | undefined;
     note?: string | null;
     ariaLabel?: string;
   } = $props();
 
   const scenarioId = $derived(run.header.scenarioId);
-  const productionRows = $derived(buildHotSeatPlayerProduction(players, run.season.playerStats));
+  const productionRows = $derived(buildUniversePlayerProduction(players, run.season.playerStats));
 
   // Sort presets own the default (scoring-first); column headers sort any
   // column and toggle direction on repeat clicks.
-  let activeSort = $state<PlayerStatsSort>({ ...hotSeatProductionDefaultSort });
-  const sortMode = $derived(hotSeatProductionSortModeOf(activeSort));
-  const sortOptions = hotSeatProductionSortPresets.map((preset) => ({
+  let activeSort = $state<PlayerStatsSort>({ ...universeProductionDefaultSort });
+  const sortMode = $derived(universeProductionSortModeOf(activeSort));
+  const sortOptions = universeProductionSortPresets.map((preset) => ({
     value: preset.mode,
     label: preset.label,
   }));
 
   function applySortPreset(mode: string): void {
-    const preset = hotSeatProductionSortPresets.find((candidate) => candidate.mode === mode);
+    const preset = universeProductionSortPresets.find((candidate) => candidate.mode === mode);
     if (preset !== undefined) activeSort = { key: preset.key, dir: 'desc' };
   }
 
-  function salaryOf(row: HotSeatPlayerProductionRow): string {
+  function salaryOf(row: UniversePlayerProductionRow): string {
     return formatMoneyForScenario(row.player.contract.salaryDollars, scenarioId);
   }
-  function tsText(row: HotSeatPlayerProductionRow): string {
+  function tsText(row: UniversePlayerProductionRow): string {
     return row.tsPct === null ? '—' : percentOneDecimal(row.tsPct);
   }
-  function injuredOf(row: HotSeatPlayerProductionRow) {
+  function injuredOf(row: UniversePlayerProductionRow) {
     const health = healthPlayers[row.player.playerId];
     return health !== undefined && health.injuryGamesRemaining > 0 ? health : undefined;
   }
@@ -72,67 +72,67 @@
     {
       key: 'gp',
       label: 'GP',
-      value: (row: HotSeatPlayerProductionRow) => row.line?.gamesPlayed ?? 0,
-      sortValue: (row: HotSeatPlayerProductionRow) => row.line?.gamesPlayed ?? 0,
+      value: (row: UniversePlayerProductionRow) => row.line?.gamesPlayed ?? 0,
+      sortValue: (row: UniversePlayerProductionRow) => row.line?.gamesPlayed ?? 0,
       align: 'end' as const,
     },
     {
       key: 'min',
       label: 'MIN',
-      value: (row: HotSeatPlayerProductionRow) =>
+      value: (row: UniversePlayerProductionRow) =>
         row.line === null ? '—' : oneDecimal(row.line.minutesPerGame),
-      sortValue: (row: HotSeatPlayerProductionRow) => row.line?.minutesPerGame ?? -1,
+      sortValue: (row: UniversePlayerProductionRow) => row.line?.minutesPerGame ?? -1,
       align: 'end' as const,
       hideBelow: 'sm' as const,
     },
     {
       key: 'pts',
       label: 'PPG',
-      value: (row: HotSeatPlayerProductionRow) =>
+      value: (row: UniversePlayerProductionRow) =>
         row.line === null ? '—' : oneDecimal(row.line.pointsPerGame),
-      sortValue: (row: HotSeatPlayerProductionRow) => row.line?.pointsPerGame ?? -1,
+      sortValue: (row: UniversePlayerProductionRow) => row.line?.pointsPerGame ?? -1,
       align: 'end' as const,
       cellClass: 'ui-stats-value-strong hs-prod-pts-cell',
     },
     {
       key: 'reb',
       label: 'RPG',
-      value: (row: HotSeatPlayerProductionRow) =>
+      value: (row: UniversePlayerProductionRow) =>
         row.line === null ? '—' : oneDecimal(row.line.reboundsPerGame),
-      sortValue: (row: HotSeatPlayerProductionRow) => row.line?.reboundsPerGame ?? -1,
+      sortValue: (row: UniversePlayerProductionRow) => row.line?.reboundsPerGame ?? -1,
       align: 'end' as const,
     },
     {
       key: 'ast',
       label: 'APG',
-      value: (row: HotSeatPlayerProductionRow) =>
+      value: (row: UniversePlayerProductionRow) =>
         row.line === null ? '—' : oneDecimal(row.line.assistsPerGame),
-      sortValue: (row: HotSeatPlayerProductionRow) => row.line?.assistsPerGame ?? -1,
+      sortValue: (row: UniversePlayerProductionRow) => row.line?.assistsPerGame ?? -1,
       align: 'end' as const,
     },
     {
       key: 'stl',
       label: 'STL',
-      value: (row: HotSeatPlayerProductionRow) =>
+      value: (row: UniversePlayerProductionRow) =>
         row.line === null ? '—' : oneDecimal(row.line.stealsPerGame),
-      sortValue: (row: HotSeatPlayerProductionRow) => row.line?.stealsPerGame ?? -1,
+      sortValue: (row: UniversePlayerProductionRow) => row.line?.stealsPerGame ?? -1,
       align: 'end' as const,
       hideBelow: 'md' as const,
     },
     {
       key: 'blk',
       label: 'BLK',
-      value: (row: HotSeatPlayerProductionRow) =>
+      value: (row: UniversePlayerProductionRow) =>
         row.line === null ? '—' : oneDecimal(row.line.blocksPerGame),
-      sortValue: (row: HotSeatPlayerProductionRow) => row.line?.blocksPerGame ?? -1,
+      sortValue: (row: UniversePlayerProductionRow) => row.line?.blocksPerGame ?? -1,
       align: 'end' as const,
       hideBelow: 'md' as const,
     },
     {
       key: 'ts',
       label: 'TS%',
-      value: (row: HotSeatPlayerProductionRow) => tsText(row),
-      sortValue: (row: HotSeatPlayerProductionRow) => row.tsPct ?? -1,
+      value: (row: UniversePlayerProductionRow) => tsText(row),
+      sortValue: (row: UniversePlayerProductionRow) => row.tsPct ?? -1,
       align: 'end' as const,
       cellClass: 'hs-prod-ts-cell',
       hideBelow: 'sm' as const,
@@ -140,8 +140,8 @@
     {
       key: 'salary',
       label: 'Salary',
-      value: (row: HotSeatPlayerProductionRow) => salaryOf(row),
-      sortValue: (row: HotSeatPlayerProductionRow) => row.player.contract.salaryDollars,
+      value: (row: UniversePlayerProductionRow) => salaryOf(row),
+      sortValue: (row: UniversePlayerProductionRow) => row.player.contract.salaryDollars,
       align: 'end' as const,
       cellClass: 'hs-prod-salary-cell',
       hideBelow: 'md' as const,
@@ -149,9 +149,9 @@
     {
       key: 'ovr',
       label: 'OVR',
-      value: (row: HotSeatPlayerProductionRow) =>
+      value: (row: UniversePlayerProductionRow) =>
         Math.round(row.player.summaryRatings.overallRating),
-      sortValue: (row: HotSeatPlayerProductionRow) => row.player.summaryRatings.overallRating,
+      sortValue: (row: UniversePlayerProductionRow) => row.player.summaryRatings.overallRating,
       align: 'center' as const,
     },
   ]);
@@ -173,7 +173,7 @@
   }
 </script>
 
-{#snippet injuryBadge(row: HotSeatPlayerProductionRow)}
+{#snippet injuryBadge(row: UniversePlayerProductionRow)}
   {@const health = injuredOf(row)}
   {#if health !== undefined}
     <span

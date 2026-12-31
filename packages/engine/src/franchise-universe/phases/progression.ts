@@ -1,9 +1,9 @@
 import type {
-  HotSeatPlayer,
-  HotSeatRetirementRecord,
-  HotSeatState,
-  HotSeatTrainingFocus,
-  HotSeatTrainingIntensity,
+  UniversePlayer,
+  UniverseRetirementRecord,
+  UniverseState,
+  UniverseTrainingFocus,
+  UniverseTrainingIntensity,
   ProgressionMentorship,
   ProgressionRole,
   SimulationRatings,
@@ -19,22 +19,22 @@ import {
 } from '../../progression/index.ts';
 import { createRng } from '../../sim/rng.ts';
 import { minutesBaselineOf } from '../../league/rotation.ts';
-import { ensureHotSeatAwardsLocks, hotSeatRegularStatsRows } from '../awards.ts';
-import { buildHotSeatDevelopmentStats } from '../development-history.ts';
-import { buildHotSeatLeagueImpact } from '../impact.ts';
-import { ensureHealthForRoster, hotSeatPlayerStatsMap } from './game-sim.ts';
+import { ensureUniverseAwardsLocks, universeRegularStatsRows } from '../awards.ts';
+import { buildUniverseDevelopmentStats } from '../development-history.ts';
+import { buildUniverseLeagueImpact } from '../impact.ts';
+import { ensureHealthForRoster, universePlayerStatsMap } from './game-sim.ts';
 import {
-  buildHotSeatMoraleContext,
-  evaluateHotSeatMoraleWithContext,
+  buildUniverseMoraleContext,
+  evaluateUniverseMoraleWithContext,
   type PlayerMoraleAssessment,
 } from '../morale.ts';
-import { hotSeatProgressionCareerSeed } from '../seeds.ts';
-import { syncHotSeatCoaching } from '../state.ts';
+import { universeProgressionCareerSeed } from '../seeds.ts';
+import { syncUniverseCoaching } from '../state.ts';
 import { coachabilityFor, workEthicGrowthMultiplier } from '../prospect-identity.ts';
-import type { HotSeatRuntimeHooks } from '../runtime-hooks.ts';
+import type { UniverseRuntimeHooks } from '../runtime-hooks.ts';
 import { clamp, compareIds } from '../util.ts';
 
-const FOCUS_FAMILY: Readonly<Record<HotSeatTrainingFocus, ProgressionSkillFamily>> = {
+const FOCUS_FAMILY: Readonly<Record<UniverseTrainingFocus, ProgressionSkillFamily>> = {
   shooting: 'shooting',
   defense: 'defense',
   playmaking: 'iq',
@@ -43,7 +43,7 @@ const FOCUS_FAMILY: Readonly<Record<HotSeatTrainingFocus, ProgressionSkillFamily
   iq: 'iq',
 };
 
-export interface HotSeatTrainingModifiers {
+export interface UniverseTrainingModifiers {
   readonly growth: number;
   readonly decline: number;
   readonly focusFamily: ProgressionSkillFamily | null;
@@ -62,14 +62,14 @@ export interface HotSeatTrainingModifiers {
  * `developmentMinutes` must be minutes actually played (0 for a player who
  * never appeared) — projections never earn development growth.
  */
-export function hotSeatTrainingModifiers(input: {
-  readonly intensity: HotSeatTrainingIntensity;
+export function universeTrainingModifiers(input: {
+  readonly intensity: UniverseTrainingIntensity;
   readonly focusFamily: ProgressionSkillFamily | null;
-  readonly offseasonProgram: HotSeatState['coaching']['offseasonProgram'];
+  readonly offseasonProgram: UniverseState['coaching']['offseasonProgram'];
   readonly developmentFocus: boolean;
   readonly developmentMinutes: number;
   readonly assessment: PlayerMoraleAssessment | null;
-}): HotSeatTrainingModifiers {
+}): UniverseTrainingModifiers {
   const { intensity, focusFamily } = input;
   const assessment = input.assessment;
   const broken = assessment?.brokenPromise === true;
@@ -138,8 +138,8 @@ function applyFractionalDelta(current: number, extra: number, seedKey: string): 
 function applyTrainingToRatings(input: {
   readonly ratings: SimulationRatings;
   readonly familyDeltas: Readonly<Record<ProgressionSkillFamily, number>>;
-  readonly modifiers: HotSeatTrainingModifiers;
-  readonly offseasonProgram: HotSeatState['coaching']['offseasonProgram'];
+  readonly modifiers: UniverseTrainingModifiers;
+  readonly offseasonProgram: UniverseState['coaching']['offseasonProgram'];
   readonly developmentFocus: boolean;
   readonly developmentMinutes: number;
   readonly age: number;
@@ -195,7 +195,7 @@ function applyTrainingToRatings(input: {
 function applyIdentityToRatings(input: {
   readonly ratings: SimulationRatings;
   readonly familyDeltas: Readonly<Record<ProgressionSkillFamily, number>>;
-  readonly identity: HotSeatPlayer['identity'];
+  readonly identity: UniversePlayer['identity'];
   readonly seedKey: string;
 }): SimulationRatings {
   const growth = workEthicGrowthMultiplier(input.identity);
@@ -218,7 +218,7 @@ function applyIdentityToRatings(input: {
   return next as SimulationRatings;
 }
 
-function mentorshipFor(state: HotSeatState, player: HotSeatPlayer): ProgressionMentorship {
+function mentorshipFor(state: UniverseState, player: UniversePlayer): ProgressionMentorship {
   const teammates = state.players.filter(
     (entry) => entry.teamId === player.teamId && entry.playerId !== player.playerId,
   );
@@ -240,11 +240,11 @@ function mentorshipFor(state: HotSeatState, player: HotSeatPlayer): ProgressionM
 }
 
 function aiTrainingPlanFor(
-  state: HotSeatState,
+  state: UniverseState,
   teamId: string,
-  player: HotSeatPlayer,
+  player: UniversePlayer,
 ): {
-  intensity: HotSeatTrainingIntensity;
+  intensity: UniverseTrainingIntensity;
   focusFamily: ProgressionSkillFamily | null;
   developmentFocus: boolean;
 } {
@@ -289,15 +289,15 @@ function aiTrainingPlanFor(
  * and rare late-career bounces without destroying determinism.
  */
 function controlledChaosRatingShift(input: {
-  readonly state: HotSeatState;
+  readonly state: UniverseState;
   readonly seasonIndex: number;
-  readonly player: HotSeatPlayer;
+  readonly player: UniversePlayer;
   readonly ratings: SimulationRatings;
   readonly minutesPerGame: number;
   readonly overall: number;
 }): { ratings: SimulationRatings; deltaApplied: number } {
   const rng = createRng(
-    `${hotSeatProgressionCareerSeed(input.state.runSeed, input.player.playerId)}:hs-chaos:${String(input.seasonIndex)}`,
+    `${universeProgressionCareerSeed(input.state.runSeed, input.player.playerId)}:hs-chaos:${String(input.seasonIndex)}`,
   );
   const { player, minutesPerGame } = input;
   const age = player.age + 1;
@@ -361,9 +361,9 @@ function controlledChaosRatingShift(input: {
  * converges to overall; after peak end it reflects the historical peak.
  */
 function dynamicPotentialAfterSeason(input: {
-  readonly runSeed: HotSeatState['runSeed'];
+  readonly runSeed: UniverseState['runSeed'];
   readonly seasonYear: number;
-  readonly player: HotSeatPlayer;
+  readonly player: UniversePlayer;
   readonly profile: CareerTrajectoryProfile;
   readonly previousOverall: number;
   readonly finalOverall: number;
@@ -397,36 +397,36 @@ function dynamicPotentialAfterSeason(input: {
   return Math.round(clamp(potential, input.finalOverall, 99));
 }
 
-export function advanceHotSeatProgression(
-  state: HotSeatState,
-  options?: { readonly experiment?: HotSeatRuntimeHooks },
+export function advanceUniverseProgression(
+  state: UniverseState,
+  options?: { readonly experiment?: UniverseRuntimeHooks },
 ): {
   progressed: number;
-  retirements: HotSeatRetirementRecord[];
+  retirements: UniverseRetirementRecord[];
 } {
-  ensureHotSeatAwardsLocks(state);
-  const statsByPlayer = hotSeatPlayerStatsMap(state);
+  ensureUniverseAwardsLocks(state);
+  const statsByPlayer = universePlayerStatsMap(state);
   const regularStatsByPlayer = new Map(
-    hotSeatRegularStatsRows(state).map((row) => [row.playerId, row] as const),
+    universeRegularStatsRows(state).map((row) => [row.playerId, row] as const),
   );
   const impactByPlayer = new Map(
-    buildHotSeatLeagueImpact(state).rows.map((row) => [row.player.playerId, row] as const),
+    buildUniverseLeagueImpact(state).rows.map((row) => [row.player.playerId, row] as const),
   );
   const seasonIndex = Math.max(0, state.seasonYear - state.header.startedSeasonYear);
-  const retirements: HotSeatRetirementRecord[] = [];
-  const nextPlayers: HotSeatPlayer[] = [];
+  const retirements: UniverseRetirementRecord[] = [];
+  const nextPlayers: UniversePlayer[] = [];
   let progressed = 0;
 
   // Morale is evaluated once per team before anyone ages, so every player
   // is judged on the season that was actually played.
   const moraleByPlayer = new Map<string, PlayerMoraleAssessment>();
-  const moraleContext = buildHotSeatMoraleContext(state);
+  const moraleContext = buildUniverseMoraleContext(state);
   for (const team of state.teams) {
-    for (const assessment of evaluateHotSeatMoraleWithContext(moraleContext, team.teamId).players) {
+    for (const assessment of evaluateUniverseMoraleWithContext(moraleContext, team.teamId).players) {
       moraleByPlayer.set(assessment.playerId, assessment);
     }
   }
-  const isUserTeam = (player: HotSeatPlayer): boolean => player.teamId === state.userTeamId;
+  const isUserTeam = (player: UniversePlayer): boolean => player.teamId === state.userTeamId;
 
   for (const player of [...state.players].sort((left, right) =>
     compareIds(left.playerId, right.playerId),
@@ -466,7 +466,7 @@ export function advanceHotSeatProgression(
       player.summaryRatings.overallRating,
       minutesPerGame,
     );
-    const careerSeed = hotSeatProgressionCareerSeed(state.runSeed, player.playerId);
+    const careerSeed = universeProgressionCareerSeed(state.runSeed, player.playerId);
     const result = simulatePlayerProgression({
       seed: careerSeed,
       years: 1,
@@ -527,7 +527,7 @@ export function advanceHotSeatProgression(
             ? FOCUS_FAMILY[state.coaching.trainingFocus]
             : null
           : (cpuPlan?.focusFamily ?? null);
-    let modifiers = hotSeatTrainingModifiers({
+    let modifiers = universeTrainingModifiers({
       intensity,
       focusFamily,
       offseasonProgram: userPlan ? state.coaching.offseasonProgram : undefined,
@@ -619,7 +619,7 @@ export function advanceHotSeatProgression(
     // Snapshot the season just played before ratings are overwritten, so the
     // profile can show season-by-season gains/losses. Purely additive:
     // recording history never feeds back into progression math or seeds.
-    const statsSnapshot = buildHotSeatDevelopmentStats(
+    const statsSnapshot = buildUniverseDevelopmentStats(
       regularStatsByPlayer.get(player.playerId),
       impactByPlayer.get(player.playerId) ?? null,
     );
@@ -663,7 +663,7 @@ export function advanceHotSeatProgression(
   }
   state.players = nextPlayers.sort((left, right) => compareIds(left.playerId, right.playerId));
   state.progression = { completed: true, retirements };
-  syncHotSeatCoaching(state);
+  syncUniverseCoaching(state);
   ensureHealthForRoster(state);
   return { progressed, retirements };
 }

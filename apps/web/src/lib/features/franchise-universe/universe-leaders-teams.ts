@@ -1,5 +1,5 @@
-import type { HotSeatState, HotSeatTeam } from '@hoop-rush/data-contracts';
-import { hotSeatRegularStatsRows } from '@hoop-rush/engine';
+import type { UniverseState, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
+import { universeRegularStatsRows } from '@hoop-rush/engine';
 import {
   LEADER_BOARD_LIMIT,
   fallbackAbbreviation,
@@ -91,7 +91,7 @@ function teamMetricTotal(aggregate: TeamAggregate, category: LeaderCategory): nu
 }
 
 export function buildTeamLeaderBoard(
-  state: HotSeatState,
+  state: UniverseState,
   category: LeaderCategory,
   meta: LeaderCategoryMeta,
   mode: LeaderValueMode,
@@ -124,7 +124,7 @@ export function buildTeamLeaderBoard(
     };
   }
 
-  for (const row of hotSeatRegularStatsRows(state)) {
+  for (const row of universeRegularStatsRows(state)) {
     const aggregate = aggregates.get(row.teamId);
     if (aggregate === undefined) continue;
     aggregate.rebounds += row.rebounds;
@@ -140,7 +140,7 @@ export function buildTeamLeaderBoard(
     aggregate.fta += row.fta;
   }
 
-  const teamById = new Map<string, HotSeatTeam>(state.teams.map((team) => [team.teamId, team]));
+  const teamById = new Map<string, FranchiseUniverseTeam>(state.teams.map((team) => [team.teamId, team]));
   const drafts: LeaderDraft[] = [];
   for (const [teamId, aggregate] of aggregates) {
     const total = teamMetricTotal(aggregate, category);

@@ -1,4 +1,4 @@
-import type { HotSeatOutcomeView, HotSeatState, HotSeatTeam } from '@hoop-rush/data-contracts';
+import type { HotSeatOutcomeView, UniverseState, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
 import { collectPostseasonHonors, teamLookupOf } from './universe-awards.js';
 import {
   isGoldGrade,
@@ -9,15 +9,15 @@ import {
   userTeamOf,
 } from './universe-presentation.js';
 
-export interface HotSeatReportModelInput {
-  readonly run: HotSeatState;
+export interface UniverseReportModelInput {
+  readonly run: UniverseState;
   readonly outcome: HotSeatOutcomeView | null;
   readonly outcomeLoading: boolean;
   readonly outcomeError: string | null;
 }
 
-export function hotSeatReportAwardTeamMetaOf(
-  teamById: ReadonlyMap<string, HotSeatTeam>,
+export function universeReportAwardTeamMetaOf(
+  teamById: ReadonlyMap<string, FranchiseUniverseTeam>,
   teamId: string,
   fallbackName: string,
 ) {
@@ -31,7 +31,7 @@ export function hotSeatReportAwardTeamMetaOf(
   }
   return {
     identity: {
-      teamId: teamId as HotSeatTeam['teamId'],
+      teamId: teamId as FranchiseUniverseTeam['teamId'],
       abbreviation: teamId.slice(0, 3).toUpperCase(),
       colors: teamColorsOf(teamId),
     },
@@ -40,7 +40,7 @@ export function hotSeatReportAwardTeamMetaOf(
   };
 }
 
-export function buildHotSeatReportModel(input: HotSeatReportModelInput) {
+export function buildUniverseReportModel(input: UniverseReportModelInput) {
   const { run, outcome } = input;
   const team = userTeamOf(run);
   const scenarioId = run.header.scenarioId;

@@ -1,10 +1,10 @@
 import type {
-  HotSeatOffseasonBoard,
-  HotSeatNegotiation,
-  HotSeatOffseasonOptionPrompt,
-  HotSeatOffseasonState,
-  HotSeatOfferInterest,
-  HotSeatState,
+  UniverseOffseasonBoard,
+  UniverseNegotiation,
+  UniverseOffseasonOptionPrompt,
+  UniverseOffseasonState,
+  UniverseOfferInterest,
+  UniverseState,
   OffseasonExtension,
   OffseasonOptionDecision,
   OffseasonWave,
@@ -24,12 +24,12 @@ import {
   roundToHundredThousands,
 } from '../offseason/index.ts';
 import { OFFSEASON_WAVE_ORDER, isRestrictedFreeAgent } from '../offseason/market.ts';
-import { ensureHotSeatAwardsLocks } from './awards.ts';
-import { runHotSeatOffseasonAiTrades } from './ai-gm.ts';
-import { applyHotSeatStarPatience } from './patience.ts';
+import { ensureUniverseAwardsLocks } from './awards.ts';
+import { runUniverseOffseasonAiTrades } from './ai-gm.ts';
+import { applyUniverseStarPatience } from './patience.ts';
 import { ensureHealthForRoster } from './phases/game-sim.ts';
-import { hotSeatOffseasonSeed, hotSeatOffseasonSessionSeed } from './seeds.ts';
-import { syncHotSeatCoaching } from './state.ts';
+import { universeOffseasonSeed, universeOffseasonSessionSeed } from './seeds.ts';
+import { syncUniverseCoaching } from './state.ts';
 import { pruneHardCapLocksForOffseason } from './hard-cap.ts';
 import { clamp, compareIds, seasonKeyForYear } from './util.ts';
 import {
@@ -41,7 +41,7 @@ import {
   _toTradePlayer,
   _upsertNegotiation,
 } from './offseason-session-support.ts';
-import type { HotSeatFreeAgentOfferInput } from './offseason-session-support.ts';
+import type { UniverseFreeAgentOfferInput } from './offseason-session-support.ts';
 import { _pitchScoresForTeam, _tradePlayerFromEntry } from './offseason-offers.ts';
 import {
   _applyExtensionRecord,
@@ -52,9 +52,9 @@ import {
 import { _boardFromSession } from './offseason-board.ts';
 import { _counterAskForBid, _legalityForUserOffer } from './offseason-user-offer.ts';
 import { _advanceOneFreeAgencyDay, _autoUserBidsForWave } from './offseason-signing.ts';
-import { hotSeatAutomationSettingsOf } from './automation-settings.ts';
+import { universeAutomationSettingsOf } from './automation-settings.ts';
 
-export function startHotSeatOffseason(state: HotSeatState): HotSeatOffseasonState {
+export function startUniverseOffseason(state: UniverseState): UniverseOffseasonState {
   const existing = state.offseason;
   if (existing !== null) {
     if (existing.completed || existing.stage === 'completed') {
@@ -63,10 +63,10 @@ export function startHotSeatOffseason(state: HotSeatState): HotSeatOffseasonStat
     return existing;
   }
   pruneHardCapLocksForOffseason(state);
-  ensureHotSeatAwardsLocks(state);
-  applyHotSeatStarPatience(state);
+  ensureUniverseAwardsLocks(state);
+  applyUniverseStarPatience(state);
   const nextSeasonKey = seasonKeyForYear(state.seasonYear + 1);
-  const session: HotSeatOffseasonState = {
+  const session: UniverseOffseasonState = {
     optionDecisions: [],
     extensions: [],
     signings: [],
@@ -84,7 +84,7 @@ export function startHotSeatOffseason(state: HotSeatState): HotSeatOffseasonStat
     dailySignings: [],
     dayProcessedPlayerIds: [],
   };
-  const seed = hotSeatOffseasonSeed(state.runSeed, state.seasonYear);
+  const seed = universeOffseasonSeed(state.runSeed, state.seasonYear);
   const playersSorted = [...state.players].sort((left, right) =>
     compareIds(left.playerId, right.playerId),
   );
@@ -129,21 +129,21 @@ export function startHotSeatOffseason(state: HotSeatState): HotSeatOffseasonStat
   session.expiredPlayerIds = [...new Set(session.expiredPlayerIds)].sort(compareIds);
   session.pendingOptions.sort((left, right) => compareIds(left.playerId, right.playerId));
   state.offseason = session;
-  syncHotSeatCoaching(state);
+  syncUniverseCoaching(state);
   ensureHealthForRoster(state);
   return session;
 }
 
-export function _ensureSession(state: HotSeatState): HotSeatOffseasonState {
-  return startHotSeatOffseason(state);
+export function _ensureSession(state: UniverseState): UniverseOffseasonState {
+  return startUniverseOffseason(state);
 }
 
-export function _nextSeasonKeyOf(state: HotSeatState): HotSeatState['seasonKey'] {
+export function _nextSeasonKeyOf(state: UniverseState): UniverseState['seasonKey'] {
   return seasonKeyForYear(state.seasonYear + 1);
 }
 
-export function decideHotSeatOption(
-  state: HotSeatState,
+export function decideUniverseOption(
+  state: UniverseState,
   playerId: string,
   exercise: boolean,
 ): { playerName: string; exercised: boolean; remainingOptions: number } {
@@ -172,7 +172,7 @@ export function decideHotSeatOption(
   };
   session.pendingOptions.splice(promptIndex, 1);
   _applyOptionDecisionToPlayer(state, session, player, decision, _nextSeasonKeyOf(state));
-  syncHotSeatCoaching(state);
+  syncUniverseCoaching(state);
   ensureHealthForRoster(state);
   return {
     playerName: prompt.displayName,
@@ -181,8 +181,8 @@ export function decideHotSeatOption(
   };
 }
 
-export function offerHotSeatExtension(
-  state: HotSeatState,
+export function offerUniverseExtension(
+  state: UniverseState,
   playerId: string,
   salaryOverride?: number,
   yearsOverride?: number,
@@ -232,7 +232,7 @@ export function offerHotSeatExtension(
       0.85,
     );
     const rng = createRng(
-      hotSeatOffseasonSessionSeed(state.runSeed, state.seasonYear, `extension:${playerId}`),
+      universeOffseasonSessionSeed(state.runSeed, state.seasonYear, `extension:${playerId}`),
     );
     const refusedForMarket = rng.chance(adjustedChance);
     accepted = !refusedForMarket;
@@ -257,30 +257,30 @@ export function offerHotSeatExtension(
   return { extension, playerName: player.displayName };
 }
 
-export function setHotSeatOffseasonDelegation(
-  state: HotSeatState,
+export function setUniverseOffseasonDelegation(
+  state: UniverseState,
   delegated: boolean,
-): HotSeatState {
+): UniverseState {
   _ensureSession(state).delegated = delegated;
   return state;
 }
 
-export function _currentWaveOf(session: HotSeatOffseasonState): OffseasonWave | null {
+export function _currentWaveOf(session: UniverseOffseasonState): OffseasonWave | null {
   if (session.stage !== 'free-agency') return null;
   return OFFSEASON_WAVE_ORDER[session.waves.length] ?? null;
 }
 
-export function hotSeatOffseasonBoard(state: HotSeatState): HotSeatOffseasonBoard | null {
+export function universeOffseasonBoard(state: UniverseState): UniverseOffseasonBoard | null {
   const session = state.offseason;
   if (session === null) return null;
   return _boardFromSession(state, session);
 }
 
-export function submitHotSeatFreeAgentBid(
-  state: HotSeatState,
+export function submitUniverseFreeAgentBid(
+  state: UniverseState,
   playerId: string,
-  offerInput: HotSeatFreeAgentOfferInput,
-): { interest: HotSeatOfferInterest; wave: OffseasonWave } {
+  offerInput: UniverseFreeAgentOfferInput,
+): { interest: UniverseOfferInterest; wave: OffseasonWave } {
   const session = _ensureSession(state);
   if (session.stage !== 'free-agency') {
     throw new Error('hot seat offseason: resolve options and open free agency before bidding');
@@ -322,14 +322,14 @@ export function submitHotSeatFreeAgentBid(
     player: _tradePlayerFromEntry(fa),
     birdRights: fa.birdRights,
   });
-  const status: HotSeatNegotiation['status'] =
+  const status: UniverseNegotiation['status'] =
     restricted && fa.incumbentTeamId !== state.userTeamId
       ? 'offer-sheet'
       : userWins
         ? 'bid-live'
         : 'countered';
   _upsertNegotiation(session, {
-    playerId: playerId as HotSeatNegotiation['playerId'],
+    playerId: playerId as UniverseNegotiation['playerId'],
     teamId: state.userTeamId,
     status,
     meetings: existing?.meetings ?? 0,
@@ -346,8 +346,8 @@ export function submitHotSeatFreeAgentBid(
   return { interest, wave: currentWave };
 }
 
-export function meetHotSeatFreeAgent(
-  state: HotSeatState,
+export function meetUniverseFreeAgent(
+  state: UniverseState,
   playerId: string,
 ): { playerName: string; meetings: number; agentNote: string; focus: string } {
   const session = _ensureSession(state);
@@ -393,7 +393,7 @@ export function meetHotSeatFreeAgent(
   }
   const meetings = (existing?.meetings ?? 0) + 1;
   _upsertNegotiation(session, {
-    playerId: playerId as HotSeatNegotiation['playerId'],
+    playerId: playerId as UniverseNegotiation['playerId'],
     teamId: state.userTeamId,
     status: existing !== null && existing.status !== 'meeting' ? existing.status : 'meeting',
     meetings,
@@ -406,8 +406,8 @@ export function meetHotSeatFreeAgent(
   return { playerName: fa.player.displayName, meetings, agentNote, focus };
 }
 
-export function withdrawHotSeatFreeAgentBid(
-  state: HotSeatState,
+export function withdrawUniverseFreeAgentBid(
+  state: UniverseState,
   playerId: string,
 ): { withdrawn: boolean } {
   const session = _ensureSession(state);
@@ -431,9 +431,9 @@ export function withdrawHotSeatFreeAgentBid(
 }
 
 function applyUserOptionAuto(
-  state: HotSeatState,
-  session: HotSeatOffseasonState,
-  prompt: HotSeatOffseasonOptionPrompt,
+  state: UniverseState,
+  session: UniverseOffseasonState,
+  prompt: UniverseOffseasonOptionPrompt,
 ): boolean {
   const player = _playerOf(state, prompt.playerId);
   const team = _teamOf(state, prompt.teamId);
@@ -443,7 +443,7 @@ function applyUserOptionAuto(
     personality: team.gmPersonality,
     seasonYear: state.seasonYear,
     baseSeasonYear: state.header.startedSeasonYear,
-    seed: hotSeatOffseasonSeed(state.runSeed, state.seasonYear),
+    seed: universeOffseasonSeed(state.runSeed, state.seasonYear),
   });
   session.pendingOptions = session.pendingOptions.filter(
     (entry) => entry.playerId !== prompt.playerId,
@@ -452,9 +452,9 @@ function applyUserOptionAuto(
   return decision.exercised;
 }
 
-function autoUserExtensions(state: HotSeatState, session: HotSeatOffseasonState): number {
+function autoUserExtensions(state: UniverseState, session: UniverseOffseasonState): number {
   const team = _teamOf(state, state.userTeamId);
-  const seed = hotSeatOffseasonSeed(state.runSeed, state.seasonYear);
+  const seed = universeOffseasonSeed(state.runSeed, state.seasonYear);
   const roster = state.players
     .filter((player) => player.teamId === state.userTeamId)
     .sort((left, right) => compareIds(left.playerId, right.playerId));
@@ -485,7 +485,7 @@ function autoUserExtensions(state: HotSeatState, session: HotSeatOffseasonState)
 }
 
 /** Staff-driven team option decisions (kept separate from the manual command). */
-export function autoResolveHotSeatTeamOptions(state: HotSeatState): {
+export function autoResolveUniverseTeamOptions(state: UniverseState): {
   readonly decided: number;
   readonly exercised: number;
 } {
@@ -499,14 +499,14 @@ export function autoResolveHotSeatTeamOptions(state: HotSeatState): {
 }
 
 /** Staff-driven early extensions for eligible user-roster players. */
-export function autoHandleHotSeatExtensions(state: HotSeatState): {
+export function autoHandleUniverseExtensions(state: UniverseState): {
   readonly extensions: number;
 } {
   const session = _ensureSession(state);
   return { extensions: autoUserExtensions(state, session) };
 }
 
-export function advanceHotSeatFreeAgencyDay(state: HotSeatState): {
+export function advanceUniverseFreeAgencyDay(state: UniverseState): {
   day: number;
   wave: OffseasonWave;
   signingCount: number;
@@ -524,20 +524,20 @@ export function advanceHotSeatFreeAgencyDay(state: HotSeatState): {
   const wave = _currentWaveOf(session);
   if (wave === null) throw new Error('hot seat offseason: free agency is complete');
   const freeAgencyDelegated =
-    session.delegated || hotSeatAutomationSettingsOf(state).offseasonFreeAgency;
+    session.delegated || universeAutomationSettingsOf(state).offseasonFreeAgency;
   if (freeAgencyDelegated && session.waveProgress?.wave !== wave) {
     _autoUserBidsForWave(state, session, wave);
   }
   const advanced = _advanceOneFreeAgencyDay(state, session);
   if (advanced.completed) {
-    runHotSeatOffseasonAiTrades(state);
+    runUniverseOffseasonAiTrades(state);
   }
   return advanced;
 }
 
 function resolveWave(
-  state: HotSeatState,
-  session: HotSeatOffseasonState,
+  state: UniverseState,
+  session: UniverseOffseasonState,
 ): { wave: OffseasonWave; signingCount: number; completed: boolean } {
   const wave = _currentWaveOf(session);
   if (wave === null) throw new Error('hot seat offseason: no free-agency wave remaining');
@@ -552,7 +552,7 @@ function resolveWave(
   return { wave, signingCount, completed: session.completed };
 }
 
-export function advanceHotSeatOffseasonStep(state: HotSeatState): {
+export function advanceUniverseOffseasonStep(state: UniverseState): {
   step: 'free-agency-opened' | 'wave-resolved';
   wave?: OffseasonWave;
   signingCount?: number;
@@ -563,7 +563,7 @@ export function advanceHotSeatOffseasonStep(state: HotSeatState): {
   if (session.completed || session.stage === 'completed') {
     throw new Error('hot seat offseason: the offseason is already complete');
   }
-  const settings = hotSeatAutomationSettingsOf(state);
+  const settings = universeAutomationSettingsOf(state);
   const optionsDelegated = session.delegated || settings.offseasonOptions;
   const extensionsDelegated = session.delegated || settings.offseasonExtensions;
   if (session.stage === 'options-and-extensions') {
@@ -591,7 +591,7 @@ export function advanceHotSeatOffseasonStep(state: HotSeatState): {
   }
   const resolved = resolveWave(state, session);
   if (resolved.completed) {
-    runHotSeatOffseasonAiTrades(state);
+    runUniverseOffseasonAiTrades(state);
   }
   return {
     step: 'wave-resolved',
@@ -602,7 +602,7 @@ export function advanceHotSeatOffseasonStep(state: HotSeatState): {
   };
 }
 
-export function autoCompleteHotSeatOffseason(state: HotSeatState): {
+export function autoCompleteUniverseOffseason(state: UniverseState): {
   optionDecisionCount: number;
   extensionCount: number;
   signingCount: number;
@@ -613,7 +613,7 @@ export function autoCompleteHotSeatOffseason(state: HotSeatState): {
   let guard = 0;
   while (!session.completed && guard < 16) {
     guard += 1;
-    advanceHotSeatOffseasonStep(state);
+    advanceUniverseOffseasonStep(state);
   }
   if (!session.completed) {
     throw new Error('hot seat offseason: delegated session did not complete');
@@ -630,16 +630,16 @@ export function autoCompleteHotSeatOffseason(state: HotSeatState): {
   };
 }
 
-export { HOT_SEAT_FREE_AGENCY_DAY_LIMIT } from './offseason-session-support.ts';
-export type { HotSeatFreeAgentOfferInput } from './offseason-session-support.ts';
-export { evaluateHotSeatFreeAgentOffer } from './offseason-user-offer.ts';
+export { UNIVERSE_FREE_AGENCY_DAY_LIMIT } from './offseason-session-support.ts';
+export type { UniverseFreeAgentOfferInput } from './offseason-session-support.ts';
+export { evaluateUniverseFreeAgentOffer } from './offseason-user-offer.ts';
 export {
-  evaluateHotSeatSignAndTrade,
-  executeHotSeatSignAndTrade,
-  hotSeatOffseasonOfferPreview,
-  hotSeatUsedToolsForSession,
+  evaluateUniverseSignAndTrade,
+  executeUniverseSignAndTrade,
+  universeOffseasonOfferPreview,
+  universeUsedToolsForSession,
 } from './offseason-sign-and-trade.ts';
 export type {
-  HotSeatSignAndTradeEvaluation,
-  HotSeatSignAndTradeInput,
+  UniverseSignAndTradeEvaluation,
+  UniverseSignAndTradeInput,
 } from './offseason-sign-and-trade.ts';

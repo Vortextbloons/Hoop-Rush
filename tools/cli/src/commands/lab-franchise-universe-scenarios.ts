@@ -7,23 +7,23 @@ import {
   createHotSeatScenarioState,
   hotSeatDisplayDollars,
   hotSeatScenarioDefinition,
-  parseHotSeatHistoricalCatalog,
-  type HotSeatCommandEnvironment,
-  type HotSeatHistoricalCatalog,
+  parseUniverseHistoricalCatalog,
+  type UniverseCommandEnvironment,
+  type UniverseHistoricalCatalog,
   type HotSeatScenarioId,
 } from '@hoop-rush/engine';
 import { UsageError } from '../args.ts';
 import { REPO_ROOT, createPackagedData, resolveEraProfile } from './data-loader.ts';
 
 export { HOT_SEAT_SCENARIO_IDS };
-export type HotSeatLabScenarioId = HotSeatScenarioId;
+export type UniverseLabScenarioId = HotSeatScenarioId;
 
-export const DEFAULT_HOT_SEAT_HISTORICAL_CATALOG_PATH = resolve(
+export const DEFAULT_UNIVERSE_HISTORICAL_CATALOG_PATH = resolve(
   REPO_ROOT,
-  'apps/web/static/data/hot-seat/catalog.json',
+  'apps/web/static/data/franchise-universe/catalog.json',
 );
 
-export function parseHotSeatLabScenarioId(raw: string): HotSeatLabScenarioId {
+export function parseUniverseLabScenarioId(raw: string): UniverseLabScenarioId {
   const normalized = raw.trim().toLowerCase();
   const match = HOT_SEAT_SCENARIO_IDS.find((id) => id === normalized);
   if (match === undefined) {
@@ -39,9 +39,9 @@ export function eraIdForHotSeatScenarioYear(seasonYear: number): string {
   return `${String(decade)}s`;
 }
 
-export function loadHotSeatHistoricalCatalogForLab(
-  catalogPath: string = DEFAULT_HOT_SEAT_HISTORICAL_CATALOG_PATH,
-): HotSeatHistoricalCatalog {
+export function loadUniverseHistoricalCatalogForLab(
+  catalogPath: string = DEFAULT_UNIVERSE_HISTORICAL_CATALOG_PATH,
+): UniverseHistoricalCatalog {
   let raw: string;
   try {
     raw = readFileSync(catalogPath, 'utf8');
@@ -59,7 +59,7 @@ export function loadHotSeatHistoricalCatalogForLab(
     );
   }
   try {
-    return parseHotSeatHistoricalCatalog(value);
+    return parseUniverseHistoricalCatalog(value);
   } catch (error) {
     throw new UsageError(
       `Hot Seat historical catalog at ${catalogPath} fails validation: ${error instanceof Error ? error.message : String(error)}`,
@@ -71,7 +71,7 @@ export function formatHotSeatScenarioDollars(amountDollars: number, scenarioId?:
   return `$${(hotSeatDisplayDollars(amountDollars, scenarioId) / 1_000_000).toFixed(1)}M`;
 }
 
-export function goalLabelForHotSeatScenario(scenarioId: HotSeatLabScenarioId): string {
+export function goalLabelForHotSeatScenario(scenarioId: UniverseLabScenarioId): string {
   const goal = hotSeatScenarioDefinition(scenarioId).goal;
   const parts: string[] = [];
   if (goal.championships !== undefined)
@@ -94,27 +94,27 @@ export function goalLabelForHotSeatScenario(scenarioId: HotSeatLabScenarioId): s
 }
 
 export interface BuiltHotSeatScenarioRun {
-  scenarioId: HotSeatLabScenarioId;
+  scenarioId: UniverseLabScenarioId;
   eraId: string;
   catalogVersion: string;
   title: string;
   goalLabel: string;
   featuredPlayerNames: string[];
   initialState: ReturnType<typeof createHotSeatScenarioState>;
-  env: HotSeatCommandEnvironment;
+  env: UniverseCommandEnvironment;
   protectedPlayerIds: string[];
   packaged: ReturnType<typeof createPackagedData>;
 }
 
 export function buildHotSeatScenarioRun(args: {
-  scenarioId: HotSeatLabScenarioId;
+  scenarioId: UniverseLabScenarioId;
   seed: Seed;
   nowIso: string;
   catalogPath?: string;
   manifest?: string;
 }): BuiltHotSeatScenarioRun {
   const definition = hotSeatScenarioDefinition(args.scenarioId);
-  const catalog = loadHotSeatHistoricalCatalogForLab(args.catalogPath);
+  const catalog = loadUniverseHistoricalCatalogForLab(args.catalogPath);
   const eraId = eraIdForHotSeatScenarioYear(definition.seasonYear);
   const packaged = createPackagedData(args.manifest);
   const profile = resolveEraProfile(packaged, undefined, eraId);
@@ -125,7 +125,7 @@ export function buildHotSeatScenarioRun(args: {
     runSeed: args.seed,
     nowIso: args.nowIso,
   });
-  const env: HotSeatCommandEnvironment = {
+  const env: UniverseCommandEnvironment = {
     nowIso: args.nowIso,
     profile,
     context: createEngineContext(),

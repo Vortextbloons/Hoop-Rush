@@ -1,5 +1,5 @@
-import type { HotSeatState } from '@hoop-rush/data-contracts';
-import { hotSeatInjurySeverityFromGames } from '@hoop-rush/engine';
+import type { UniverseState } from '@hoop-rush/data-contracts';
+import { universeInjurySeverityFromGames } from '@hoop-rush/engine';
 import { injurySeverityLabel } from './universe-health-presentation.js';
 
 export type TimelineEventKind =
@@ -31,7 +31,7 @@ function seasonYearOf(seasonKey: string): number {
   return Number.isFinite(year) ? year : 0;
 }
 
-export function buildHotSeatTimeline(state: HotSeatState): readonly TimelineEvent[] {
+export function buildUniverseTimeline(state: UniverseState): readonly TimelineEvent[] {
   const teamById = new Map(state.teams.map((team) => [team.teamId, team] as const));
   const events: TimelineEvent[] = [];
 
@@ -111,7 +111,7 @@ export function buildHotSeatTimeline(state: HotSeatState): readonly TimelineEven
       event.severity ??
       (event.seasonEnding === true
         ? 'season-ending'
-        : hotSeatInjurySeverityFromGames(event.gamesOut));
+        : universeInjurySeverityFromGames(event.gamesOut));
     const duration =
       severity === 'season-ending'
         ? 'out for the season'

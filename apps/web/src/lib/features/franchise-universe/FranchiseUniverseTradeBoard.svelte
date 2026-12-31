@@ -1,7 +1,7 @@
 <script lang="ts">
-  import type { HotSeatDraftAsset, HotSeatPlayer, HotSeatTeam } from '@hoop-rush/data-contracts';
-  import HotSeatTradeTeamColumn from './FranchiseUniverseTradeTeamColumn.svelte';
-  import type { HotSeatPlayerFlavor } from './universe-flavor.js';
+  import type { UniverseDraftAsset, UniversePlayer, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
+  import FranchiseUniverseTradeTeamColumn from './FranchiseUniverseTradeTeamColumn.svelte';
+  import type { UniversePlayerFlavor } from './universe-flavor.js';
   import type { TeamRecord } from './universe-trade.js';
 
   let {
@@ -48,14 +48,14 @@
     onSwitchPartner = null,
     onSwitchThird = null,
   }: {
-    userTeam: HotSeatTeam;
-    partnerTeam: HotSeatTeam | null;
+    userTeam: FranchiseUniverseTeam;
+    partnerTeam: FranchiseUniverseTeam | null;
     seasonKey: string;
     scenarioId: string | undefined;
-    userRoster: readonly HotSeatPlayer[];
-    partnerRoster: readonly HotSeatPlayer[];
-    userAssets: readonly HotSeatDraftAsset[];
-    partnerAssets: readonly HotSeatDraftAsset[];
+    userRoster: readonly UniversePlayer[];
+    partnerRoster: readonly UniversePlayer[];
+    userAssets: readonly UniverseDraftAsset[];
+    partnerAssets: readonly UniverseDraftAsset[];
     userPlayerIds: readonly string[];
     userAssetIds: readonly string[];
     partnerPlayerIds: readonly string[];
@@ -79,22 +79,22 @@
     statLineByPlayerId?: ReadonlyMap<string, string> | undefined;
     playerValueById?: ReadonlyMap<string, number> | undefined;
     assetValueById?: ReadonlyMap<string, number> | undefined;
-    thirdTeam?: HotSeatTeam | null;
-    thirdRoster?: readonly HotSeatPlayer[];
-    thirdAssets?: readonly HotSeatDraftAsset[];
+    thirdTeam?: FranchiseUniverseTeam | null;
+    thirdRoster?: readonly UniversePlayer[];
+    thirdAssets?: readonly UniverseDraftAsset[];
     thirdPlayerIds?: readonly string[];
     thirdAssetIds?: readonly string[];
     thirdPayrollSim?: number;
     thirdProjectedPayrollSim?: number;
     thirdDeltaSim?: number;
     userPlayerTagsById?: ReadonlyMap<string, readonly string[]> | undefined;
-    flavorByPlayerId?: ReadonlyMap<string, HotSeatPlayerFlavor>;
+    flavorByPlayerId?: ReadonlyMap<string, UniversePlayerFlavor>;
     userAssetTagsById?: ReadonlyMap<string, readonly string[]> | undefined;
     frozenAssetIds?: ReadonlySet<string> | undefined;
     onTogglePlayer: (side: 'user' | 'partner' | 'third', playerId: string) => void;
     onToggleAsset: (side: 'user' | 'partner' | 'third', assetId: string) => void;
     /** Opens the player profile pop-up from a column's headline portrait. */
-    onViewPlayer?: ((player: HotSeatPlayer) => void) | null;
+    onViewPlayer?: ((player: UniversePlayer) => void) | null;
     /** Opens the team-switch pop-up from the partner/third column header. */
     onSwitchPartner?: (() => void) | null;
     onSwitchThird?: (() => void) | null;
@@ -107,7 +107,7 @@
   role="group"
   aria-label={thirdTeam === null ? 'Two-sided trade builder' : 'Three-team trade builder'}
 >
-  {#key userTeam.teamId}<HotSeatTradeTeamColumn
+  {#key userTeam.teamId}<FranchiseUniverseTradeTeamColumn
       side="user"
       team={userTeam}
       {seasonKey}
@@ -136,7 +136,7 @@
     />{/key}
 
   {#if partnerTeam !== null}
-    {#key partnerTeam.teamId}<HotSeatTradeTeamColumn
+    {#key partnerTeam.teamId}<FranchiseUniverseTradeTeamColumn
         side="partner"
         team={partnerTeam}
         {seasonKey}
@@ -170,7 +170,7 @@
   {/if}
 
   {#if thirdTeam !== null}
-    {#key thirdTeam.teamId}<HotSeatTradeTeamColumn
+    {#key thirdTeam.teamId}<FranchiseUniverseTradeTeamColumn
         side="third"
         team={thirdTeam}
         {seasonKey}

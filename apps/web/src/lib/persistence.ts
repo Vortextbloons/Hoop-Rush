@@ -5,7 +5,7 @@ import {
   DexieFixedFiveRepository,
   DexieHavocMultiplayerRepository,
   DexieHavocRepository,
-  DexieHotSeatRepository,
+  DexieUniverseRepository,
   DexieProfileRepository,
   HoopRushDatabase,
 } from '@hoop-rush/persistence';
@@ -18,7 +18,7 @@ export interface Persistence {
   havocMultiplayerRepository: DexieHavocMultiplayerRepository;
   capRushRepository: DexieCapRushRepository;
   capRushMultiplayerRepository: DexieCapRushMultiplayerRepository;
-  hotSeatRepository: DexieHotSeatRepository;
+  universeRepository: DexieUniverseRepository;
   profileRepository: DexieProfileRepository;
 }
 
@@ -35,7 +35,7 @@ export function getPersistence(): Persistence {
       havocMultiplayerRepository: new DexieHavocMultiplayerRepository(db),
       capRushRepository: new DexieCapRushRepository(db),
       capRushMultiplayerRepository: new DexieCapRushMultiplayerRepository(db),
-      hotSeatRepository: new DexieHotSeatRepository(db),
+      universeRepository: new DexieUniverseRepository(db),
       profileRepository: new DexieProfileRepository(db),
     };
   }

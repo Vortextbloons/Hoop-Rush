@@ -1,8 +1,8 @@
 <script lang="ts">
   import type {
-    HotSeatPlayer,
-    HotSeatPlayerHealth,
-    HotSeatState,
+    UniversePlayer,
+    UniversePlayerHealth,
+    UniverseState,
     StarPatienceBand,
     StarPatienceEventKind,
   } from '@hoop-rush/data-contracts';
@@ -17,9 +17,9 @@
   import StatGrid from '#lib/components/ui/StatGrid.svelte';
   import StatTile from '#lib/components/ui/StatTile.svelte';
   import { formatPositions } from '#lib/player-positions.js';
-  import HotSeatHealthControls from './FranchiseUniverseHealthControls.svelte';
+  import FranchiseUniverseHealthControls from './FranchiseUniverseHealthControls.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
-  import { useHotSeatController } from './universe-context.js';
+  import { useUniverseController } from './universe-context.js';
   import {
     moodDotColor,
     patienceBandLabel,
@@ -33,10 +33,10 @@
   let {
     run,
   }: {
-    run: HotSeatState;
+    run: UniverseState;
   } = $props();
 
-  const controller = useHotSeatController();
+  const controller = useUniverseController();
 
   type AlertTone = 'info' | 'warning' | 'danger';
   type MeterTone = 'positive' | 'warning' | 'negative';
@@ -98,7 +98,7 @@
     <h2 class="hs-title m-0 mt-0.5">Locker room</h2>
   </header>
 
-  <HotSeatHealthControls {run} />
+  <FranchiseUniverseHealthControls {run} />
 
   <Panel
     as="section"

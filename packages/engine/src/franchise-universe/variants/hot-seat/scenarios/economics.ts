@@ -71,23 +71,23 @@ function assertAmount(amount: number, helper: string): void {
  * capLine / realOpeningCap. Without a scenarioId the amount is already
  * in simulation units and is returned unchanged.
  */
-export function hotSeatSimulationDollars(amount: number, scenarioId?: string): number {
-  assertAmount(amount, 'hotSeatSimulationDollars');
+export function universeSimulationDollars(amount: number, scenarioId?: string): number {
+  assertAmount(amount, 'universeSimulationDollars');
   if (scenarioId === undefined) return amount;
   const scale = scenarioScaleFor(scenarioId);
   if (scale === null) return roundToHundredThousands(amount);
   return roundToHundredThousands(amount * scale);
 }
 
-export function hotSeatSimulationDollarsForSeasonYear(amount: number, seasonYear: number): number {
-  assertAmount(amount, 'hotSeatSimulationDollars');
+export function universeSimulationDollarsForSeasonYear(amount: number, seasonYear: number): number {
+  assertAmount(amount, 'universeSimulationDollars');
   const scale = OFFSEASON_CAP_LINE_DOLLARS / historicalOpeningCapDollarsForYear(seasonYear);
   return roundToHundredThousands(amount * scale);
 }
 
 /**
  * Simulation dollars -> constant scenario opening-year (display) dollars.
- * Inverse of hotSeatSimulationDollars up to its $100k rounding step.
+ * Inverse of universeSimulationDollars up to its $100k rounding step.
  */
 export function hotSeatDisplayDollars(amount: number, scenarioId?: string): number {
   assertAmount(amount, 'hotSeatDisplayDollars');

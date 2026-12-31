@@ -1,34 +1,34 @@
 import { describe, expect, test } from 'bun:test';
 import {
   franchiseIdSchema,
-  hotSeatSeasonArchiveSchema,
-  hotSeatStateSchema,
+  universeSeasonArchiveSchema,
+  universeStateSchema,
   playerIdSchema,
   playerVersionId,
   seedFromString,
   seedSchema,
-  type HotSeatPlayer,
-  type HotSeatPlayerSeasonStats,
-  type HotSeatState,
+  type UniversePlayer,
+  type UniversePlayerSeasonStats,
+  type UniverseState,
   type Seed,
 } from '@hoop-rush/data-contracts';
 import { DEFAULT_ERA_SIM_PROFILE } from '@hoop-rush/test-fixtures';
 import { createEngineContext } from '../sim/kernel.ts';
 import {
-  advanceHotSeatRegular,
-  archiveHotSeatSeason,
-  buildHotSeatAwardsView,
-  buildHotSeatSeasonArchive,
-  createHotSeatState,
-  createSyntheticHotSeatPlayer,
-  ensureHotSeatAwardsLocks,
-  lockHotSeatFinalsMvp,
+  advanceUniverseRegular,
+  archiveUniverseSeason,
+  buildUniverseAwardsView,
+  buildUniverseSeasonArchive,
+  createUniverseBaseState,
+  createSyntheticUniversePlayer,
+  ensureUniverseAwardsLocks,
+  lockUniverseFinalsMvp,
   seasonKeyForYear,
-  type HotSeatInitialTeam,
+  type UniverseInitialTeam,
 } from './index.ts';
 import { formatStatLine } from './phases/game-sim.ts';
-import { advanceHotSeatNextSeason } from './phases/next-season.ts';
-import { simulateHotSeatGame } from './phases/game-sim.ts';
+import { advanceUniverseNextSeason } from './phases/next-season.ts';
+import { simulateUniverseGame } from './phases/game-sim.ts';
 
 const RUN_SEED: Seed = seedSchema.parse('0123456789abcdef0123456789abcdef');
 const NOW = '2026-01-01T00:00:00.000Z';
@@ -40,22 +40,22 @@ function testSeed(label: string): Seed {
   return seedSchema.parse(seedFromString(`hot-seat-awards-test:${label}`));
 }
 
-function buildLeague(options: { seasonYear?: number } = {}): HotSeatState {
+function buildLeague(options: { seasonYear?: number } = {}): UniverseState {
   const seasonYear = options.seasonYear ?? 2026;
   const seasonKey = seasonKeyForYear(seasonYear);
-  const teams: HotSeatInitialTeam[] = Array.from({ length: TEAM_COUNT }, (_, teamIndex) => ({
+  const teams: UniverseInitialTeam[] = Array.from({ length: TEAM_COUNT }, (_, teamIndex) => ({
     teamId: franchiseIdSchema.parse(`team-0${String(teamIndex)}`),
     displayName: `Team ${String(teamIndex)}`,
     abbreviation: `T${String(teamIndex)}`,
     conference: teamIndex < TEAM_COUNT / 2 ? 'east' : 'west',
   }));
-  const players: HotSeatPlayer[] = [];
+  const players: UniversePlayer[] = [];
   for (const [teamIndex, team] of teams.entries()) {
     for (let playerIndex = 0; playerIndex < ROSTER_SIZE; playerIndex += 1) {
       const playerId = playerIdSchema.parse(`player-${team.teamId}-${String(playerIndex)}`);
       const primary = POSITIONS[playerIndex % POSITIONS.length] ?? 'SF';
       players.push(
-        createSyntheticHotSeatPlayer({
+        createSyntheticUniversePlayer({
           playerId,
           playerVersionId: playerVersionId(playerId, team.teamId, 'hot-seat', seasonKey),
           displayName: `Team ${String(teamIndex)} Player ${String(playerIndex)}`,
@@ -80,7 +80,7 @@ function buildLeague(options: { seasonYear?: number } = {}): HotSeatState {
       );
     }
   }
-  return createHotSeatState({
+  return createUniverseBaseState({
     runId: 'hot-seat-awards-test',
     runSeed: RUN_SEED,
     nowIso: NOW,
@@ -91,7 +91,7 @@ function buildLeague(options: { seasonYear?: number } = {}): HotSeatState {
   });
 }
 
-function playerOf(state: HotSeatState, slot: string): HotSeatPlayer {
+function playerOf(state: UniverseState, slot: string): UniversePlayer {
   const player = state.players.find((entry) => entry.playerId === slot);
   if (player === undefined) throw new Error(`missing player ${slot}`);
   return player;
@@ -108,7 +108,7 @@ interface StatOptions {
   readonly mpg?: number;
 }
 
-function statLineFor(player: HotSeatPlayer, options: StatOptions = {}): HotSeatPlayerSeasonStats {
+function statLineFor(player: UniversePlayer, options: StatOptions = {}): UniversePlayerSeasonStats {
   const games = options.games ?? 82;
   const starts = options.starts ?? games;
   const ppg = options.ppg ?? 12;
@@ -144,8 +144,8 @@ function statLineFor(player: HotSeatPlayer, options: StatOptions = {}): HotSeatP
 }
 
 function setPlayerStats(
-  state: HotSeatState,
-  player: HotSeatPlayer,
+  state: UniverseState,
+  player: UniversePlayer,
   options: StatOptions = {},
 ): void {
   const row = statLineFor(player, options);
@@ -179,7 +179,7 @@ function anchorsFor(
   };
 }
 
-function fillsDefaultStats(state: HotSeatState): void {
+function fillsDefaultStats(state: UniverseState): void {
   state.season.playerStats = state.players.map((player) =>
     statLineFor(player, {
       ppg: 8 + (Number(player.playerId.slice(-1)) % 5),
@@ -209,7 +209,7 @@ describe('hot seat awards engine', () => {
     setPlayerStats(state, bench, { ppg: 24, starts: 0 });
     setPlayerStats(state, boundaryBench, { ppg: 26, starts: 40 });
 
-    const view = buildHotSeatAwardsView(state);
+    const view = buildUniverseAwardsView(state);
     expect(view.regularFinal).toBe(false);
     expect(view.allStarsFinal).toBe(false);
     expect(view.winners).toEqual([]);
@@ -258,8 +258,8 @@ describe('hot seat awards engine', () => {
       const beta = playerOf(state, 'player-team-01-0');
       setPlayerStats(state, alpha, { ppg: 28, rpg: 7, apg: 6, spg: 1.2, bpg: 0.8 });
       setPlayerStats(state, beta, { ppg: 28.3, rpg: 7, apg: 6, spg: 1.2, bpg: 0.8 });
-      const first = buildHotSeatAwardsView(state).races.find((race) => race.awardId === 'mvp');
-      const second = buildHotSeatAwardsView(state).races.find((race) => race.awardId === 'mvp');
+      const first = buildUniverseAwardsView(state).races.find((race) => race.awardId === 'mvp');
+      const second = buildUniverseAwardsView(state).races.find((race) => race.awardId === 'mvp');
       expect(second?.candidates[0]?.playerId).toBe(first?.candidates[0]?.playerId);
       winners.add(first?.candidates[0]?.playerId ?? '');
     }
@@ -270,14 +270,14 @@ describe('hot seat awards engine', () => {
     const state = buildLeague();
     fillsDefaultStats(state);
     state.season.completedRegularSlots = 40;
-    ensureHotSeatAwardsLocks(state);
+    ensureUniverseAwardsLocks(state);
     expect(state.season.allStarTeams).toBeUndefined();
-    expect(buildHotSeatAwardsView(state).allStarsFinal).toBe(false);
+    expect(buildUniverseAwardsView(state).allStarsFinal).toBe(false);
 
     state.season.completedRegularSlots = 41;
-    ensureHotSeatAwardsLocks(state);
+    ensureUniverseAwardsLocks(state);
     expect(state.season.allStarTeams).toHaveLength(4);
-    const view = buildHotSeatAwardsView(state);
+    const view = buildUniverseAwardsView(state);
     expect(view.regularFinal).toBe(false);
     expect(view.allStarsFinal).toBe(true);
     const allStar = new Map(
@@ -329,7 +329,7 @@ describe('hot seat awards engine', () => {
     if (otherTeam === undefined) throw new Error('missing other team');
     player.teamId = otherTeam.teamId;
     player.displayName = 'Renamed After Lock';
-    const afterMoves = buildHotSeatAwardsView(state);
+    const afterMoves = buildUniverseAwardsView(state);
     const frozen = afterMoves.teams.find((team) => team.id === 'all-star-east-starters')
       ?.players[0];
     expect(frozen).toEqual(snapshot);
@@ -338,11 +338,11 @@ describe('hot seat awards engine', () => {
   test('midseason lifecycle locks All-Star selections at slot 41', () => {
     const state = buildLeague();
     state.season.completedRegularSlots = 40;
-    advanceHotSeatRegular(state, 2, DEFAULT_ERA_SIM_PROFILE, createEngineContext());
+    advanceUniverseRegular(state, 2, DEFAULT_ERA_SIM_PROFILE, createEngineContext());
     expect(state.season.completedRegularSlots).toBe(42);
     expect(state.season.allStarTeams).toBeDefined();
-    expect(buildHotSeatAwardsView(state).allStarsFinal).toBe(true);
-    expect(buildHotSeatAwardsView(state).regularFinal).toBe(false);
+    expect(buildUniverseAwardsView(state).allStarsFinal).toBe(true);
+    expect(buildUniverseAwardsView(state).regularFinal).toBe(false);
   });
 
   test('regular honor teams lock at 82, avoid duplicate players, survive roster moves, archive once, and reload', () => {
@@ -363,8 +363,8 @@ describe('hot seat awards engine', () => {
     state.season.completedRegularSlots = 82;
     state.phase = 'playoffs';
     state.playoffs = { totalRounds: 2, series: [], championTeamId: null, userFinish: null };
-    ensureHotSeatAwardsLocks(state);
-    const view = buildHotSeatAwardsView(state);
+    ensureUniverseAwardsLocks(state);
+    const view = buildUniverseAwardsView(state);
     expect(view.regularFinal).toBe(true);
     expect(view.allStarsFinal).toBe(true);
     expect(view.races).toHaveLength(5);
@@ -408,11 +408,11 @@ describe('hot seat awards engine', () => {
       expect(playerOf(state, id).isRookie).toBe(true);
     }
 
-    const archive = archiveHotSeatSeason(state);
+    const archive = archiveUniverseSeason(state);
     expect(state.history).toHaveLength(1);
     expect(archive.awards).toEqual(view.winners);
     expect(archive.honorTeams).toEqual(view.teams);
-    expect(() => hotSeatSeasonArchiveSchema.parse(archive)).not.toThrow();
+    expect(() => universeSeasonArchiveSchema.parse(archive)).not.toThrow();
 
     const firstWinner = view.winners[0];
     if (firstWinner === undefined || firstWinner.playerId === null)
@@ -422,17 +422,17 @@ describe('hot seat awards engine', () => {
     if (destination === undefined) throw new Error('missing destination');
     winnerPlayer.teamId = destination.teamId;
     winnerPlayer.displayName = 'Traded After Awards';
-    const afterMove = buildHotSeatAwardsView(state);
+    const afterMove = buildUniverseAwardsView(state);
     expect(afterMove.races).toEqual(view.races);
     expect(afterMove.teams).toEqual(view.teams);
     expect(afterMove.winners).toEqual(view.winners);
-    const rebuilt = buildHotSeatSeasonArchive(state);
+    const rebuilt = buildUniverseSeasonArchive(state);
     expect(rebuilt.awards).toEqual(view.winners);
     expect(rebuilt.honorTeams).toEqual(view.teams);
-    expect(archiveHotSeatSeason(state)).toBe(archive);
+    expect(archiveUniverseSeason(state)).toBe(archive);
     expect(state.history).toHaveLength(1);
 
-    const reloaded = hotSeatStateSchema.parse(JSON.parse(JSON.stringify(state)) as unknown);
+    const reloaded = universeStateSchema.parse(JSON.parse(JSON.stringify(state)) as unknown);
     expect(reloaded).toEqual(state);
     const legacyState = JSON.parse(JSON.stringify(state)) as {
       season: Record<string, unknown>;
@@ -450,11 +450,11 @@ describe('hot seat awards engine', () => {
       Object.entries(legacyState.season).filter(([key]) => !removedSeasonKeys.has(key)),
     );
     for (const entry of legacyState.history) delete entry['honorTeams'];
-    const parsedLegacy = hotSeatStateSchema.parse(legacyState);
+    const parsedLegacy = universeStateSchema.parse(legacyState);
     expect(parsedLegacy.season.regularAwards).toBeUndefined();
     expect(parsedLegacy.history[0]?.honorTeams).toBeUndefined();
-    expect(() => hotSeatSeasonArchiveSchema.parse(parsedLegacy.history[0])).not.toThrow();
-    const legacyView = buildHotSeatAwardsView(parsedLegacy);
+    expect(() => universeSeasonArchiveSchema.parse(parsedLegacy.history[0])).not.toThrow();
+    const legacyView = buildUniverseAwardsView(parsedLegacy);
     expect(legacyView.races).toHaveLength(5);
     expect(legacyView.regularFinal).toBe(true);
   });
@@ -465,8 +465,8 @@ describe('hot seat awards engine', () => {
     const noBaselineImprover = playerOf(noBaseline, 'player-team-00-0');
     setPlayerStats(noBaseline, noBaselineImprover, { ppg: 26, rpg: 6, apg: 4 });
     noBaseline.season.completedRegularSlots = 82;
-    ensureHotSeatAwardsLocks(noBaseline);
-    const noBaselineView = buildHotSeatAwardsView(noBaseline);
+    ensureUniverseAwardsLocks(noBaseline);
+    const noBaselineView = buildUniverseAwardsView(noBaseline);
     const emptyMip = noBaselineView.races.find((race) => race.awardId === 'most-improved');
     expect(emptyMip?.candidates).toEqual([]);
     expect(emptyMip?.reason).toContain('No reliable prior-season baseline');
@@ -492,7 +492,7 @@ describe('hot seat awards engine', () => {
     setPlayerStats(anchorsState, rookie, { ppg: 27, rpg: 6, apg: 5 });
     setPlayerStats(anchorsState, anchorless, { ppg: 35, rpg: 8, apg: 7 });
     setPlayerStats(anchorsState, unreliable, { ppg: 31, rpg: 7, apg: 6 });
-    const liveView = buildHotSeatAwardsView(anchorsState);
+    const liveView = buildUniverseAwardsView(anchorsState);
     const liveMip = liveView.races.find((race) => race.awardId === 'most-improved');
     expect(liveMip?.candidates[0]?.playerId).toBe(improver.playerId);
     expect(liveMip?.candidates.map((candidate) => candidate.playerId)).not.toContain(
@@ -505,8 +505,8 @@ describe('hot seat awards engine', () => {
       rookie.playerId,
     );
     anchorsState.season.completedRegularSlots = 82;
-    ensureHotSeatAwardsLocks(anchorsState);
-    const locked = buildHotSeatAwardsView(anchorsState);
+    ensureUniverseAwardsLocks(anchorsState);
+    const locked = buildUniverseAwardsView(anchorsState);
     const mipWinner = locked.winners.find((winner) => winner.awardId === 'most-improved');
     expect(mipWinner?.playerId).toBe(improver.playerId);
     expect(mipWinner?.title).toBe('Most Improved Player');
@@ -526,14 +526,14 @@ describe('hot seat awards engine', () => {
     anchorOnly.anchors = anchorsFor(5, 2, 1);
     setPlayerStats(priorState, anchorOnly, { ppg: 30, rpg: 7, apg: 6 });
     priorState.season.completedRegularSlots = 82;
-    ensureHotSeatAwardsLocks(priorState);
-    const priorView = buildHotSeatAwardsView(priorState);
+    ensureUniverseAwardsLocks(priorState);
+    const priorView = buildUniverseAwardsView(priorState);
     const priorMip = priorView.races.find((race) => race.awardId === 'most-improved');
     expect(priorMip?.candidates[0]?.playerId).toBe(priorImprover.playerId);
     expect(priorMip?.candidates.map((candidate) => candidate.playerId)).not.toContain(
       anchorOnly.playerId,
     );
-    const archived = archiveHotSeatSeason(priorState);
+    const archived = archiveUniverseSeason(priorState);
     expect(archived.awards.find((winner) => winner.awardId === 'most-improved')?.playerId).toBe(
       priorImprover.playerId,
     );
@@ -545,8 +545,8 @@ describe('hot seat awards engine', () => {
     const regularStar = playerOf(state, 'player-team-00-0');
     setPlayerStats(state, regularStar, { ppg: 40, rpg: 12, apg: 10 });
     state.season.completedRegularSlots = 82;
-    ensureHotSeatAwardsLocks(state);
-    const before = buildHotSeatAwardsView(state);
+    ensureUniverseAwardsLocks(state);
+    const before = buildUniverseAwardsView(state);
     const regularStatsBefore = structuredClone(state.season.regularPlayerStats);
     const home = state.teams.find((team) => team.teamId !== state.userTeamId);
     const away = state.teams.find(
@@ -560,7 +560,7 @@ describe('hot seat awards engine', () => {
       championTeamId: null,
       userFinish: null,
     };
-    const simulated = simulateHotSeatGame(
+    const simulated = simulateUniverseGame(
       state,
       {
         gameId: 'finals-ai-game-1',
@@ -591,7 +591,7 @@ describe('hot seat awards engine', () => {
     const championId =
       simulated.summary.homePoints > simulated.summary.awayPoints ? home.teamId : away.teamId;
     state.playoffs = { ...state.playoffs, championTeamId: championId };
-    lockHotSeatFinalsMvp(state);
+    lockUniverseFinalsMvp(state);
     const finalsMvp = state.season.finalsMvp;
     if (finalsMvp === undefined || finalsMvp.playerId === null)
       throw new Error('missing finals mvp');
@@ -605,14 +605,14 @@ describe('hot seat awards engine', () => {
     if (finalsRow === undefined) throw new Error('missing finals row');
     expect(finalsMvp.statLine).toBe(formatStatLine(finalsRow));
 
-    const after = buildHotSeatAwardsView(state);
+    const after = buildUniverseAwardsView(state);
     expect(after.races).toEqual(before.races);
     expect(after.teams).toEqual(before.teams);
     expect(after.winners.filter((winner) => winner.awardId !== 'finals-mvp')).toEqual(
       before.winners,
     );
     expect(after.winners.filter((winner) => winner.awardId === 'finals-mvp')).toHaveLength(1);
-    const archive = buildHotSeatSeasonArchive(state);
+    const archive = buildUniverseSeasonArchive(state);
     expect(archive.awards.filter((winner) => winner.awardId === 'finals-mvp')).toEqual([finalsMvp]);
     expect(archive.honorTeams).toEqual(after.teams);
   });
@@ -623,10 +623,10 @@ describe('hot seat awards engine', () => {
     const improver = playerOf(state, 'player-team-00-0');
     setPlayerStats(state, improver, { ppg: 18, rpg: 5, apg: 4 });
     state.season.completedRegularSlots = 82;
-    ensureHotSeatAwardsLocks(state);
-    archiveHotSeatSeason(state);
+    ensureUniverseAwardsLocks(state);
+    archiveUniverseSeason(state);
     state.phase = 'next-season-setup';
-    const advanced = advanceHotSeatNextSeason(state);
+    const advanced = advanceUniverseNextSeason(state);
     expect(advanced.completed).toBe(false);
     expect(state.seasonYear).toBe(2027);
     expect(state.season.regularAwards).toBeUndefined();
@@ -635,10 +635,10 @@ describe('hot seat awards engine', () => {
     );
     const nextImprover = playerOf(state, improver.playerId);
     setPlayerStats(state, nextImprover, { ppg: 27, rpg: 6, apg: 5 });
-    const view = buildHotSeatAwardsView(state);
+    const view = buildUniverseAwardsView(state);
     const mip = view.races.find((race) => race.awardId === 'most-improved');
     expect(mip?.candidates[0]?.playerId).toBe(improver.playerId);
     expect(mip?.candidates[0]?.statLine).toContain('27.0 PPG');
-    expect(() => hotSeatStateSchema.parse(state)).not.toThrow();
+    expect(() => universeStateSchema.parse(state)).not.toThrow();
   });
 });

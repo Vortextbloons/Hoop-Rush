@@ -1,16 +1,16 @@
 <script lang="ts">
-  import type { HotSeatState } from '@hoop-rush/data-contracts';
+  import type { UniverseState } from '@hoop-rush/data-contracts';
   import { Dialog } from 'bits-ui';
   import { ArrowRight, Crown, RotateCcw, Sparkles, Trophy } from '@lucide/svelte';
   import DialogShell from '#lib/components/DialogShell.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Button from '#lib/components/ui/Button.svelte';
-  import HotSeatAwardTeams from './FranchiseUniverseAwardTeams.svelte';
+  import FranchiseUniverseAwardTeams from './FranchiseUniverseAwardTeams.svelte';
   import {
     compactStatLine,
     teamLookupOf,
     type AwardsNightSlide,
-    type HotSeatAwardsView,
+    type UniverseAwardsView,
   } from './universe-awards.js';
   import { teamColorsOf, userTeamOf } from './universe-presentation.js';
   import { teamMetaFromMap } from './universe-presentation-teams.js';
@@ -38,9 +38,9 @@
     onreplay,
   }: {
     open: boolean;
-    run: HotSeatState;
+    run: UniverseState;
     seasonKey: string;
-    view: HotSeatAwardsView;
+    view: UniverseAwardsView;
     slides: readonly AwardsNightSlide[];
     championTeamId: string | null;
     isReplay: boolean;
@@ -298,7 +298,7 @@
     {#if hasHonorTeams}
       <section class="hs-ar-section hs-ar-teams" aria-label="All-Star and All-League teams">
         {#if allStarsSlide !== null && allStarsSlide.conferences.length > 0}
-          <HotSeatAwardTeams
+          <FranchiseUniverseAwardTeams
             allStars={allStarsSlide.conferences}
             showAllLeague={false}
             {teamById}
@@ -310,7 +310,7 @@
           />
         {/if}
         {#if honorSlide !== null && honorSlide.teams.length > 0}
-          <HotSeatAwardTeams
+          <FranchiseUniverseAwardTeams
             showAllStars={false}
             allLeagueTeams={honorSlide.teams}
             {teamById}

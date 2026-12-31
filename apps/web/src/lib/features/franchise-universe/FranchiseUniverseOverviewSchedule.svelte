@@ -1,7 +1,7 @@
 <script lang="ts">
-  import type { HotSeatState } from '@hoop-rush/data-contracts';
-  import HotSeatGameDay from './FranchiseUniverseGameDay.svelte';
-  import { useHotSeatController } from './universe-context.js';
+  import type { UniverseState } from '@hoop-rush/data-contracts';
+  import FranchiseUniverseGameDay from './FranchiseUniverseGameDay.svelte';
+  import { useUniverseController } from './universe-context.js';
   import {
     deadlineStatusOf,
     regularSeasonPacingOf,
@@ -11,10 +11,10 @@
   let {
     run,
   }: {
-    run: HotSeatState;
+    run: UniverseState;
   } = $props();
 
-  const controller = useHotSeatController();
+  const controller = useUniverseController();
 
   const record = $derived(userRecordOf(run));
   const pacing = $derived(regularSeasonPacingOf(run));
@@ -45,7 +45,7 @@
   </header>
 
   <div class="hs-schedule-body">
-    <HotSeatGameDay {run} />
+    <FranchiseUniverseGameDay {run} />
   </div>
 </section>
 

@@ -1,10 +1,10 @@
-import type { HotSeatCoaching, HotSeatPlayer, HotSeatState } from '@hoop-rush/data-contracts';
-import { HOT_SEAT_STARTING_FIVE_SIZE } from '@hoop-rush/data-contracts';
-import { hotSeatRestingForDay, hotSeatTrainingIntensityOf } from './health.ts';
-import { recommendedHotSeatScheme } from './game-plan.ts';
+import type { FranchiseUniverseCoaching, UniversePlayer, UniverseState } from '@hoop-rush/data-contracts';
+import { UNIVERSE_STARTING_FIVE_SIZE } from '@hoop-rush/data-contracts';
+import { universeRestingForDay, universeTrainingIntensityOf } from './health.ts';
+import { recommendedUniverseScheme } from './game-plan.ts';
 import { nextUserGameDayOffset } from './commands/roster.ts';
 import { twoWayGamesPlayedForTeam } from './roster.ts';
-import { resolveHotSeatRotation, hotSeatTwoWayLockedIds } from './rotation.ts';
+import { resolveUniverseRotation, universeTwoWayLockedIds } from './rotation.ts';
 import { compareIds } from './util.ts';
 
 const LOW_LOAD_THRESHOLD = 70;
@@ -13,7 +13,7 @@ const REST_FATIGUE_THRESHOLD = 75;
 const MAX_AUTO_RESTS = 2;
 const MIN_AVAILABLE_AFTER_REST = 5;
 
-function userRosterOf(state: HotSeatState): HotSeatPlayer[] {
+function userRosterOf(state: UniverseState): UniversePlayer[] {
   return state.players
     .filter((player) => player.teamId === state.userTeamId)
     .sort((left, right) => compareIds(left.playerId, right.playerId));
@@ -43,13 +43,13 @@ function samePlayerList(
  * minute targets, and the best-fit system. Preserves the player's development
  * focus and clears a manual opponent prep so staff picks it per game.
  */
-export function applyHotSeatAutoRotation(state: HotSeatState): string | null {
+export function applyUniverseAutoRotation(state: UniverseState): string | null {
   if (state.status !== 'active' && state.status !== 'continued') return null;
   const roster = userRosterOf(state);
   if (roster.length === 0) return null;
   const teamHealth = state.season.health[state.userTeamId] ?? null;
   const dayOffset = nextUserGameDayOffset(state);
-  const resolution = resolveHotSeatRotation(
+  const resolution = resolveUniverseRotation(
     roster,
     state.coaching.developmentPlayerId === undefined || state.coaching.developmentPlayerId === null
       ? {}
@@ -61,10 +61,10 @@ export function applyHotSeatAutoRotation(state: HotSeatState): string | null {
       twoWayGamesPlayed: twoWayGamesPlayedForTeam(state, state.userTeamId),
     },
   );
-  const startingFive = resolution.starters.slice(0, HOT_SEAT_STARTING_FIVE_SIZE);
+  const startingFive = resolution.starters.slice(0, UNIVERSE_STARTING_FIVE_SIZE);
   const minuteTargets = { ...resolution.minuteTargets };
-  const schemeId = recommendedHotSeatScheme(roster);
-  const current: HotSeatCoaching = state.coaching;
+  const schemeId = recommendedUniverseScheme(roster);
+  const current: FranchiseUniverseCoaching = state.coaching;
   if (
     samePlayerList(current.startingFive, startingFive) &&
     sameNumberRecord(current.minuteTargets, minuteTargets) &&
@@ -73,7 +73,7 @@ export function applyHotSeatAutoRotation(state: HotSeatState): string | null {
   ) {
     return null;
   }
-  const next: HotSeatCoaching = {
+  const next: FranchiseUniverseCoaching = {
     ...current,
     startingFive: [...startingFive],
     minuteTargets,
@@ -85,8 +85,8 @@ export function applyHotSeatAutoRotation(state: HotSeatState): string | null {
 }
 
 /** Whether a two-way player is locked out by the regular-season appearance limit. */
-function lockedTwoWayIdsFor(state: HotSeatState, roster: readonly HotSeatPlayer[]): Set<string> {
-  return hotSeatTwoWayLockedIds(roster, {
+function lockedTwoWayIdsFor(state: UniverseState, roster: readonly UniversePlayer[]): Set<string> {
+  return universeTwoWayLockedIds(roster, {
     phase: state.phase,
     twoWayGamesPlayed: twoWayGamesPlayedForTeam(state, state.userTeamId),
   });
@@ -97,7 +97,7 @@ function lockedTwoWayIdsFor(state: HotSeatState, roster: readonly HotSeatPlayer[
  * average fatigue is high, and rests heavily fatigued players for the next
  * game only when enough healthy bodies remain.
  */
-export function applyHotSeatAutoHealth(state: HotSeatState): { notes: string[] } {
+export function applyUniverseAutoHealth(state: UniverseState): { notes: string[] } {
   if (state.status !== 'active' && state.status !== 'continued') return { notes: [] };
   const notes: string[] = [];
   const roster = userRosterOf(state);
@@ -112,7 +112,7 @@ export function applyHotSeatAutoHealth(state: HotSeatState): { notes: string[] }
     trainingLoad >= LOW_LOAD_THRESHOLD || averageFatigue >= HIGH_AVERAGE_FATIGUE
       ? 'light'
       : 'standard';
-  if (hotSeatTrainingIntensityOf(state) !== targetIntensity) {
+  if (universeTrainingIntensityOf(state) !== targetIntensity) {
     state.coaching = { ...state.coaching, trainingIntensity: targetIntensity };
     notes.push(
       targetIntensity === 'light'
@@ -128,7 +128,7 @@ export function applyHotSeatAutoHealth(state: HotSeatState): { notes: string[] }
     return (
       (health?.injuryGamesRemaining ?? 0) <= 0 &&
       !lockedTwoWay.has(player.playerId) &&
-      !hotSeatRestingForDay(health, nextDay)
+      !universeRestingForDay(health, nextDay)
     );
   });
   const restSlots = Math.min(
@@ -142,7 +142,7 @@ export function applyHotSeatAutoHealth(state: HotSeatState): { notes: string[] }
       if (health === undefined) return false;
       if ((health.injuryGamesRemaining ?? 0) > 0) return false;
       if (lockedTwoWay.has(player.playerId)) return false;
-      if (hotSeatRestingForDay(health, nextDay)) return false;
+      if (universeRestingForDay(health, nextDay)) return false;
       return health.fatigue >= REST_FATIGUE_THRESHOLD;
     })
     .sort(

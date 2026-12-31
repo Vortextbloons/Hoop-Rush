@@ -6,9 +6,9 @@ import {
   type FranchiseStaffMember,
   type FranchiseStaffRole,
   type FranchiseTimeline,
-  type HotSeatStaffSnapshot,
-  type HotSeatState,
-  type HotSeatTrainingStaffQuality,
+  type UniverseStaffSnapshot,
+  type UniverseState,
+  type UniverseTrainingStaffQuality,
   type Seed,
 } from '@hoop-rush/data-contracts';
 import { createRng } from '../../sim/rng.ts';
@@ -412,7 +412,7 @@ export function staffMemberFor(
   return staffState.teams.get(teamId)?.staff[role] ?? null;
 }
 
-export function performanceStaffQualityTier(quality: number): HotSeatTrainingStaffQuality {
+export function performanceStaffQualityTier(quality: number): UniverseTrainingStaffQuality {
   if (quality >= 80) return 'elite';
   if (quality >= 62) return 'advanced';
   if (quality >= 44) return 'standard';
@@ -422,7 +422,7 @@ export function performanceStaffQualityTier(quality: number): HotSeatTrainingSta
 export function staffPerformanceForTeam(
   staffState: StaffMarketState,
   teamId: string,
-): { quality: number; tier: HotSeatTrainingStaffQuality; prevention: number; recovery: number } {
+): { quality: number; tier: UniverseTrainingStaffQuality; prevention: number; recovery: number } {
   const performance = staffMemberFor(staffState, teamId, 'performance-staff');
   if (performance === null) {
     return { quality: 50, tier: 'standard', prevention: 50, recovery: 50 };
@@ -444,7 +444,7 @@ export function staffDevelopmentMultiplier(staffState: StaffMarketState, teamId:
 }
 
 export function applyStaffQualityToHealthSettings(
-  state: HotSeatState,
+  state: UniverseState,
   staffState: StaffMarketState,
 ): void {
   const tier = staffPerformanceForTeam(staffState, state.userTeamId).tier;
@@ -455,7 +455,7 @@ export function applyStaffQualityToHealthSettings(
 }
 
 export function createStaffMarketState(input: {
-  readonly state: HotSeatState;
+  readonly state: UniverseState;
   readonly runSeed: Seed;
   readonly emit: FranchiseEventSink;
 }): StaffMarketState {
@@ -630,7 +630,7 @@ function roleValueForTimeline(
 }
 
 export interface StaffSeasonRollInput {
-  readonly state: HotSeatState;
+  readonly state: UniverseState;
   readonly staffState: StaffMarketState;
   readonly timelines: ReadonlyMap<string, FranchiseTimeline>;
   readonly winsByTeam: ReadonlyMap<string, { wins: number; losses: number }>;
@@ -869,7 +869,7 @@ export function advanceStaffMarket(input: StaffSeasonRollInput): {
 }
 
 export function staffBudgetRows(
-  state: HotSeatState,
+  state: UniverseState,
   staffState: StaffMarketState,
 ): Array<{
   teamId: string;
@@ -905,7 +905,7 @@ export function staffBudgetRows(
 }
 
 export function staffSummary(
-  state: HotSeatState,
+  state: UniverseState,
   staffState: StaffMarketState,
 ): {
   teams: number;
@@ -944,14 +944,14 @@ function emptyStaffRecord(): Record<FranchiseStaffRole, FranchiseStaffMember | n
   };
 }
 
-export function serializeStaffMarketState(state: StaffMarketState): HotSeatStaffSnapshot {
+export function serializeStaffMarketState(state: StaffMarketState): UniverseStaffSnapshot {
   return {
     version: 1,
     baseSeasonYear: state.baseSeasonYear,
     teams: [...state.teams.values()]
       .sort((left, right) => compareIds(left.teamId, right.teamId))
       .map((team) => ({
-        teamId: team.teamId as HotSeatStaffSnapshot['teams'][number]['teamId'],
+        teamId: team.teamId as UniverseStaffSnapshot['teams'][number]['teamId'],
         budgetDollars: team.budgetDollars,
         staff: {
           'head-coach': team.staff['head-coach'] ?? null,
@@ -966,7 +966,7 @@ export function serializeStaffMarketState(state: StaffMarketState): HotSeatStaff
     history: state.history.slice(-300).map((entry) => ({ ...entry })),
     hireLog: state.hireLog.slice(-200).map((entry) => ({
       ...entry,
-      teamId: entry.teamId as HotSeatStaffSnapshot['hireLog'][number]['teamId'],
+      teamId: entry.teamId as UniverseStaffSnapshot['hireLog'][number]['teamId'],
     })),
     coachCooldowns: [...state.coachCooldowns.entries()]
       .sort(([left], [right]) => compareIds(left, right))
@@ -1004,7 +1004,7 @@ function boundedStaffTakenNames(state: StaffMarketState): string[] {
   return [...names].sort();
 }
 
-export function hydrateStaffMarketState(snapshot: HotSeatStaffSnapshot): StaffMarketState {
+export function hydrateStaffMarketState(snapshot: UniverseStaffSnapshot): StaffMarketState {
   const teams = new Map<string, StaffTeamState>();
   for (const team of snapshot.teams) {
     const staff = emptyStaffRecord();
@@ -1035,10 +1035,10 @@ export function hydrateStaffMarketState(snapshot: HotSeatStaffSnapshot): StaffMa
 }
 
 /** Effective training-staff tier for a team from the persisted staff snapshot. */
-export function hotSeatStaffQualityForTeam(
-  state: Pick<HotSeatState, 'franchiseSystems'>,
+export function universeStaffQualityForTeam(
+  state: Pick<UniverseState, 'franchiseSystems'>,
   teamId: string,
-): HotSeatTrainingStaffQuality | null {
+): UniverseTrainingStaffQuality | null {
   const snapshot = state.franchiseSystems?.staff;
   if (snapshot === undefined) return null;
   const team = snapshot.teams.find((entry) => entry.teamId === teamId);

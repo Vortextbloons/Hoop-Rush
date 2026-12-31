@@ -1,31 +1,31 @@
 import {
-  HOT_SEAT_WORKER_WIRE_SCHEMA_VERSION,
-  hotSeatWorkerMessageSchema,
-  hotSeatWorkerRequestSchema,
-  type HotSeatWorkerMessage,
+  UNIVERSE_WORKER_WIRE_SCHEMA_VERSION,
+  universeWorkerMessageSchema,
+  universeWorkerRequestSchema,
+  type UniverseWorkerMessage,
 } from '@hoop-rush/data-contracts';
-import { HotSeatWorkerCore } from '../lib/features/franchise-universe/universe-worker-core';
+import { UniverseWorkerCore } from '../lib/features/franchise-universe/universe-worker-core';
 import { createCodedErrorPoster, listenForWorkerRequests } from '../lib/workers/worker-protocol';
 
-const core = new HotSeatWorkerCore({
+const core = new UniverseWorkerCore({
   baseOrigin: (globalThis as { location?: { origin?: string } }).location?.origin,
 });
 const FAILURE_MESSAGE = 'unknown hot seat worker failure';
 
-// HotSeatWorkerCore validates every normal response against the wire schema
+// UniverseWorkerCore validates every normal response against the wire schema
 // before returning it, so posting it raw avoids a second full-state parse.
-const post = (message: HotSeatWorkerMessage): void => {
+const post = (message: UniverseWorkerMessage): void => {
   self.postMessage(message);
 };
 const postError = createCodedErrorPoster(
-  hotSeatWorkerMessageSchema,
-  HOT_SEAT_WORKER_WIRE_SCHEMA_VERSION,
+  universeWorkerMessageSchema,
+  UNIVERSE_WORKER_WIRE_SCHEMA_VERSION,
   'hot-seat-error',
   FAILURE_MESSAGE,
 );
 
 listenForWorkerRequests(
-  hotSeatWorkerRequestSchema,
+  universeWorkerRequestSchema,
   (request) => {
     if (request.type === 'hot-seat-cancel') {
       core.cancel(request.targetRequestId);

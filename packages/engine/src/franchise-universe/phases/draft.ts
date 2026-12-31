@@ -1,24 +1,24 @@
 import {
-  HOT_SEAT_DRAFT_WORKOUT_LIMIT,
-  HOT_SEAT_MAX_ROSTER_SIZE,
-  HOT_SEAT_SUMMER_LEAGUE_INVITE_LIMIT,
-  HOT_SEAT_TWO_WAY_MAX,
-  HOT_SEAT_UDFA_SIGN_LIMIT,
-  hotSeatDraftStateSchema,
-  hotSeatLotteryRevealViewSchema,
+  UNIVERSE_DRAFT_WORKOUT_LIMIT,
+  UNIVERSE_MAX_ROSTER_SIZE,
+  UNIVERSE_SUMMER_LEAGUE_INVITE_LIMIT,
+  UNIVERSE_TWO_WAY_MAX,
+  UNIVERSE_UDFA_SIGN_LIMIT,
+  universeDraftStateSchema,
+  universeLotteryRevealViewSchema,
   playerVersionId as makePlayerVersionId,
 } from '@hoop-rush/data-contracts';
 import type {
   DraftTeam,
   FranchiseId,
-  HotSeatDraftOrderSlot,
-  HotSeatDraftPickResult,
-  HotSeatDraftState,
-  HotSeatLotteryRevealView,
-  HotSeatPlayer,
-  HotSeatProspect,
-  HotSeatState,
-  HotSeatSummerLeagueLine,
+  UniverseDraftOrderSlot,
+  UniverseDraftPickResult,
+  UniverseDraftState,
+  UniverseLotteryRevealView,
+  UniversePlayer,
+  UniverseProspect,
+  UniverseState,
+  UniverseSummerLeagueLine,
   PlayerId,
 } from '@hoop-rush/data-contracts';
 import { runAutoDraft, scoutProspect } from '../../draft-lab/index.ts';
@@ -26,52 +26,52 @@ import { createRng } from '../../sim/rng.ts';
 import { assignProgressionTrajectory } from '../../progression/index.ts';
 import { progressionTrajectoryForArc } from '../../prospect-gen/adapters.ts';
 import { offseasonApronPenaltyForPayroll } from '../../offseason/index.ts';
-import { ensureHotSeatAwardsLocks } from '../awards.ts';
+import { ensureUniverseAwardsLocks } from '../awards.ts';
 import {
-  hotSeatAutoDraftSeed,
-  hotSeatDraftClassSeed,
-  hotSeatLedgerEntryId,
-  hotSeatProgressionCareerSeed,
-  hotSeatScoutingSeed,
+  universeAutoDraftSeed,
+  universeDraftClassSeed,
+  universeLedgerEntryId,
+  universeProgressionCareerSeed,
+  universeScoutingSeed,
 } from '../seeds.ts';
 import {
   activeFrozenFirstRoundPicks,
-  hotSeatHardCapViolationMessage,
-  hotSeatTeamPayrollDollars,
+  universeHardCapViolationMessage,
+  universeTeamPayrollDollars,
   syncSecondApronPickFreezes,
 } from '../hard-cap.ts';
 import {
   deadMoneyDueThisSeason,
-  hotSeatTwoWaySalaryDollarsForSeason,
+  universeTwoWaySalaryDollarsForSeason,
   rosterCountsForTeam,
   twoWayEligibilityReason,
 } from '../roster.ts';
-import type { HotSeatHistoricalCatalog } from '../variants/hot-seat/scenarios/types.ts';
+import type { UniverseHistoricalCatalog } from '../variants/hot-seat/scenarios/types.ts';
 import { clamp, compareIds, seasonKeyForYear } from '../util.ts';
 import { _mapGmPersonality } from './draft-support.ts';
 import { _buildLottery } from './draft-lottery.ts';
 import type { _LotteryBuild } from './draft-lottery.ts';
-import { _prospectToDraftProspect, generateHotSeatProspects } from './draft-prospects.ts';
+import { _prospectToDraftProspect, generateUniverseProspects } from './draft-prospects.ts';
 import {
-  _freezeHotSeatUdfaPool,
+  _freezeUniverseUdfaPool,
   _scoutingBoardOf,
   _summerLeagueLineFor,
-  generateHotSeatUdfaProspects,
-  hotSeatUdfaMinimumDollars,
+  generateUniverseUdfaProspects,
+  universeUdfaMinimumDollars,
 } from './draft-board.ts';
 import { _completeDraft, _ledgerDraftPick, _makeDraftPickResult } from './draft-picks.ts';
 
 function buildDraftOrder(
-  state: HotSeatState,
+  state: UniverseState,
   resolution: _LotteryBuild,
   draftYear: number,
-): HotSeatDraftOrderSlot[] {
+): UniverseDraftOrderSlot[] {
   const originalOrder: FranchiseId[] = resolution.fullOrder;
   if (originalOrder.length !== state.teams.length) {
     throw new Error('hot seat draft: draft order does not cover every team');
   }
   const resolvedOwner = resolution.ownersByOriginal;
-  const order: HotSeatDraftOrderSlot[] = [];
+  const order: UniverseDraftOrderSlot[] = [];
   let pickNumber = 1;
   for (const round of [1, 2] as const) {
     const roundOrder = round === 1 ? originalOrder : resolution.roundTwoOrder;
@@ -132,16 +132,16 @@ function buildDraftOrder(
   }));
 }
 
-export function startHotSeatDraft(state: HotSeatState): HotSeatDraftState {
-  ensureHotSeatAwardsLocks(state);
+export function startUniverseDraft(state: UniverseState): UniverseDraftState {
+  ensureUniverseAwardsLocks(state);
   if (state.draft !== null && !state.draft.completed) return state.draft;
   const draftYear = state.seasonYear + 1;
   const resolution = _buildLottery(state);
   const lottery = resolution.lottery;
   const order = buildDraftOrder(state, resolution, draftYear);
-  const draft = hotSeatDraftStateSchema.parse({
+  const draft = universeDraftStateSchema.parse({
     draftYear,
-    classSeed: hotSeatDraftClassSeed(state.runSeed, draftYear),
+    classSeed: universeDraftClassSeed(state.runSeed, draftYear),
     scoutingLevel: 'basic',
     lottery,
     order,
@@ -154,13 +154,13 @@ export function startHotSeatDraft(state: HotSeatState): HotSeatDraftState {
   return draft;
 }
 
-export function ensureHotSeatDraftStarted(state: HotSeatState): HotSeatDraftState {
-  ensureHotSeatAwardsLocks(state);
-  if (state.draft === null) return startHotSeatDraft(state);
+export function ensureUniverseDraftStarted(state: UniverseState): UniverseDraftState {
+  ensureUniverseAwardsLocks(state);
+  if (state.draft === null) return startUniverseDraft(state);
   return state.draft;
 }
 
-export function hotSeatLotteryRevealView(state: HotSeatState): HotSeatLotteryRevealView | null {
+export function universeLotteryRevealView(state: UniverseState): UniverseLotteryRevealView | null {
   const draft = state.draft;
   if (draft === null) return null;
   const revealCount = Math.min(draft.lotteryRevealCount, draft.lottery.reveal.length);
@@ -197,7 +197,7 @@ export function hotSeatLotteryRevealView(state: HotSeatState): HotSeatLotteryRev
       kind: asset.kind,
       counterpartyTeamId: asset.kind === 'swap' ? asset.counterpartyTeamId : null,
     }));
-  return hotSeatLotteryRevealViewSchema.parse({
+  return universeLotteryRevealViewSchema.parse({
     draftYear: draft.draftYear,
     revealCount,
     totalEntries: draft.lottery.reveal.length,
@@ -208,11 +208,11 @@ export function hotSeatLotteryRevealView(state: HotSeatState): HotSeatLotteryRev
   });
 }
 
-export function revealHotSeatLottery(
-  state: HotSeatState,
+export function revealUniverseLottery(
+  state: UniverseState,
   entries: number,
 ): { revealed: number; total: number; fullyRevealed: boolean; newlyRevealed: number } {
-  const draft = ensureHotSeatDraftStarted(state);
+  const draft = ensureUniverseDraftStarted(state);
   const total = draft.lottery.reveal.length;
   if (draft.lotteryRevealCount >= total) {
     throw new Error('hot seat draft: the lottery is already fully revealed');
@@ -228,19 +228,19 @@ export function revealHotSeatLottery(
   };
 }
 
-export function scoutHotSeatProspect(
-  state: HotSeatState,
+export function scoutUniverseProspect(
+  state: UniverseState,
   prospectId: string,
-  historicalCatalog?: HotSeatHistoricalCatalog,
+  historicalCatalog?: UniverseHistoricalCatalog,
 ): { workoutsUsed: number; workoutsRemaining: number } {
-  const draft = ensureHotSeatDraftStarted(state);
+  const draft = ensureUniverseDraftStarted(state);
   if (draft.completed) throw new Error('hot seat draft: the draft is already complete');
   if (draft.workoutProspectIds.includes(prospectId)) {
     throw new Error(`hot seat draft: prospect ${prospectId} already completed a workout`);
   }
-  if (draft.workoutProspectIds.length >= HOT_SEAT_DRAFT_WORKOUT_LIMIT) {
+  if (draft.workoutProspectIds.length >= UNIVERSE_DRAFT_WORKOUT_LIMIT) {
     throw new Error(
-      `hot seat draft: workout budget exhausted (${String(HOT_SEAT_DRAFT_WORKOUT_LIMIT)} prospects max)`,
+      `hot seat draft: workout budget exhausted (${String(UNIVERSE_DRAFT_WORKOUT_LIMIT)} prospects max)`,
     );
   }
   const { prospects } = _scoutingBoardOf(state, draft, historicalCatalog);
@@ -253,7 +253,7 @@ export function scoutHotSeatProspect(
   draft.workoutProspectIds.push(prospectId);
   return {
     workoutsUsed: draft.workoutProspectIds.length,
-    workoutsRemaining: HOT_SEAT_DRAFT_WORKOUT_LIMIT - draft.workoutProspectIds.length,
+    workoutsRemaining: UNIVERSE_DRAFT_WORKOUT_LIMIT - draft.workoutProspectIds.length,
   };
 }
 
@@ -263,9 +263,9 @@ const DRAFT_NEED_MIN_OVERALL = 62;
 const FRANCHISE_CENTER_MIN_OVERALL = 80;
 
 function draftedPositionsByTeamOf(
-  draft: HotSeatDraftState,
-): Record<string, HotSeatDraftPickResult['primaryPosition'][]> {
-  const byTeam: Record<string, HotSeatDraftPickResult['primaryPosition'][]> = {};
+  draft: UniverseDraftState,
+): Record<string, UniverseDraftPickResult['primaryPosition'][]> {
+  const byTeam: Record<string, UniverseDraftPickResult['primaryPosition'][]> = {};
   for (const pick of draft.picks) {
     const list = byTeam[pick.teamId as string] ?? [];
     list.push(pick.primaryPosition);
@@ -274,7 +274,7 @@ function draftedPositionsByTeamOf(
   return byTeam;
 }
 
-function draftTeamsForState(state: HotSeatState): DraftTeam[] {
+function draftTeamsForState(state: UniverseState): DraftTeam[] {
   return state.teams
     .map((team) => {
       const roster = state.players.filter((player) => player.teamId === team.teamId);
@@ -298,16 +298,16 @@ function draftTeamsForState(state: HotSeatState): DraftTeam[] {
 }
 
 function advanceDraftWithAutoPicks(
-  state: HotSeatState,
-  draft: HotSeatDraftState,
-  slotsToRun: readonly HotSeatDraftOrderSlot[],
-  historicalCatalog?: HotSeatHistoricalCatalog,
+  state: UniverseState,
+  draft: UniverseDraftState,
+  slotsToRun: readonly UniverseDraftOrderSlot[],
+  historicalCatalog?: UniverseHistoricalCatalog,
 ): number {
   if (slotsToRun.length === 0) return 0;
   const { prospects } = _scoutingBoardOf(state, draft, historicalCatalog);
   const prospectById = new Map(prospects.map((prospect) => [prospect.prospectId, prospect]));
-  const scoutingSeed = hotSeatScoutingSeed(state.runSeed, draft.draftYear);
-  const autoDraftSeed = hotSeatAutoDraftSeed(state.runSeed, draft.draftYear);
+  const scoutingSeed = universeScoutingSeed(state.runSeed, draft.draftYear);
+  const autoDraftSeed = universeAutoDraftSeed(state.runSeed, draft.draftYear);
   let picksMade = 0;
   // One pick at a time so every AI team drafts off its own scouting board:
   // each team re-reads the remaining class through its own seeded fog at
@@ -366,11 +366,11 @@ function advanceDraftWithAutoPicks(
   return picksMade;
 }
 
-export function simulateHotSeatDraftPicks(
-  state: HotSeatState,
-  historicalCatalog?: HotSeatHistoricalCatalog,
+export function simulateUniverseDraftPicks(
+  state: UniverseState,
+  historicalCatalog?: UniverseHistoricalCatalog,
 ): { picksMade: number; completed: boolean; userOnClock: boolean } {
-  const draft = ensureHotSeatDraftStarted(state);
+  const draft = ensureUniverseDraftStarted(state);
   if (draft.completed) return { picksMade: 0, completed: true, userOnClock: false };
   if (draft.lotteryRevealCount < draft.lottery.reveal.length) {
     throw new Error('hot seat draft: reveal the full lottery before drafting');
@@ -383,7 +383,7 @@ export function simulateHotSeatDraftPicks(
     const next = remaining[0];
     if (next === undefined) break;
     if (next.teamId === state.userTeamId) break;
-    const aiSlots: HotSeatDraftOrderSlot[] = [];
+    const aiSlots: UniverseDraftOrderSlot[] = [];
     for (const slot of remaining) {
       if (slot.teamId === state.userTeamId) break;
       aiSlots.push(slot);
@@ -398,14 +398,14 @@ export function simulateHotSeatDraftPicks(
   };
 }
 
-export function runHotSeatDraft(
-  state: HotSeatState,
-  historicalCatalog?: HotSeatHistoricalCatalog,
+export function runUniverseDraft(
+  state: UniverseState,
+  historicalCatalog?: UniverseHistoricalCatalog,
 ): {
   picksMade: number;
   completed: boolean;
 } {
-  const draft = ensureHotSeatDraftStarted(state);
+  const draft = ensureUniverseDraftStarted(state);
   if (draft.completed) return { picksMade: 0, completed: true };
   draft.lotteryRevealCount = draft.lottery.reveal.length;
   const remainingOrder = draft.order.slice(draft.picks.length);
@@ -417,12 +417,12 @@ export function runHotSeatDraft(
   return { picksMade, completed: draft.completed };
 }
 
-export function makeHotSeatDraftPick(
-  state: HotSeatState,
+export function makeUniverseDraftPick(
+  state: UniverseState,
   prospectId: string,
-  historicalCatalog?: HotSeatHistoricalCatalog,
-): { result: HotSeatDraftPickResult; completed: boolean } {
-  const draft = ensureHotSeatDraftStarted(state);
+  historicalCatalog?: UniverseHistoricalCatalog,
+): { result: UniverseDraftPickResult; completed: boolean } {
+  const draft = ensureUniverseDraftStarted(state);
   if (draft.completed) throw new Error('hot seat draft: the draft is already complete');
   const slot = draft.order[draft.picks.length];
   if (slot === undefined) throw new Error('hot seat draft: no picks remaining');
@@ -455,12 +455,12 @@ export function makeHotSeatDraftPick(
 }
 
 function findClassOrUdfaProspect(
-  state: HotSeatState,
-  draft: HotSeatDraftState,
+  state: UniverseState,
+  draft: UniverseDraftState,
   prospectId: string,
-  historicalCatalog?: HotSeatHistoricalCatalog,
-): HotSeatProspect | undefined {
-  const inClass = generateHotSeatProspects(
+  historicalCatalog?: UniverseHistoricalCatalog,
+): UniverseProspect | undefined {
+  const inClass = generateUniverseProspects(
     state,
     draft.draftYear,
     draft.classSeed,
@@ -468,7 +468,7 @@ function findClassOrUdfaProspect(
   );
   const found = inClass.find((prospect) => prospect.prospectId === prospectId);
   if (found !== undefined) return found;
-  return generateHotSeatUdfaProspects(state, historicalCatalog).find(
+  return generateUniverseUdfaProspects(state, historicalCatalog).find(
     (prospect) => prospect.prospectId === prospectId,
   );
 }
@@ -478,19 +478,19 @@ function findClassOrUdfaProspect(
  * roster. The Vegas line is generated deterministically at invite time, so
  * an invite before or after draft night yields the same showcase.
  */
-export function inviteHotSeatSummerLeague(
-  state: HotSeatState,
+export function inviteUniverseSummerLeague(
+  state: UniverseState,
   prospectId: string,
-  historicalCatalog?: HotSeatHistoricalCatalog,
-): { line: HotSeatSummerLeagueLine; invitesUsed: number; invitesRemaining: number } {
-  const draft = ensureHotSeatDraftStarted(state);
-  if (draft.completed) _freezeHotSeatUdfaPool(state, historicalCatalog);
+  historicalCatalog?: UniverseHistoricalCatalog,
+): { line: UniverseSummerLeagueLine; invitesUsed: number; invitesRemaining: number } {
+  const draft = ensureUniverseDraftStarted(state);
+  if (draft.completed) _freezeUniverseUdfaPool(state, historicalCatalog);
   if (draft.summerLeagueInviteIds.includes(prospectId)) {
     throw new Error(`hot seat draft: ${prospectId} is already invited to summer league`);
   }
-  if (draft.summerLeagueInviteIds.length >= HOT_SEAT_SUMMER_LEAGUE_INVITE_LIMIT) {
+  if (draft.summerLeagueInviteIds.length >= UNIVERSE_SUMMER_LEAGUE_INVITE_LIMIT) {
     throw new Error(
-      `hot seat draft: summer-league roster full (${String(HOT_SEAT_SUMMER_LEAGUE_INVITE_LIMIT)} invites max)`,
+      `hot seat draft: summer-league roster full (${String(UNIVERSE_SUMMER_LEAGUE_INVITE_LIMIT)} invites max)`,
     );
   }
   const prospect = findClassOrUdfaProspect(state, draft, prospectId, historicalCatalog);
@@ -525,11 +525,11 @@ export function inviteHotSeatSummerLeague(
   return {
     line,
     invitesUsed: draft.summerLeagueInviteIds.length,
-    invitesRemaining: HOT_SEAT_SUMMER_LEAGUE_INVITE_LIMIT - draft.summerLeagueInviteIds.length,
+    invitesRemaining: UNIVERSE_SUMMER_LEAGUE_INVITE_LIMIT - draft.summerLeagueInviteIds.length,
   };
 }
 
-export type HotSeatUdfaContractKind = 'standard' | 'two-way';
+export type UniverseUdfaContractKind = 'standard' | 'two-way';
 
 /**
  * Sign an undrafted prospect from the completed draft board. `standard`
@@ -539,23 +539,23 @@ export type HotSeatUdfaContractKind = 'standard' | 'two-way';
  * Both kinds count toward the UDFA signing limit; standard deals occupy
  * a standard slot, two-ways sit outside the standard count.
  */
-export function signHotSeatUdfa(
-  state: HotSeatState,
+export function signUniverseUdfa(
+  state: UniverseState,
   prospectId: string,
-  historicalCatalog?: HotSeatHistoricalCatalog,
-  options?: { contractKind?: HotSeatUdfaContractKind },
-): { player: HotSeatPlayer; signedCount: number; contractKind: HotSeatUdfaContractKind } {
+  historicalCatalog?: UniverseHistoricalCatalog,
+  options?: { contractKind?: UniverseUdfaContractKind },
+): { player: UniversePlayer; signedCount: number; contractKind: UniverseUdfaContractKind } {
   const contractKind = options?.contractKind ?? 'standard';
-  const draft = ensureHotSeatDraftStarted(state);
+  const draft = ensureUniverseDraftStarted(state);
   if (!draft.completed) {
     throw new Error('hot seat draft: UDFAs can only be signed after the draft completes');
   }
   if (draft.udfaSignedProspectIds.includes(prospectId)) {
     throw new Error(`hot seat draft: ${prospectId} is already signed`);
   }
-  if (draft.udfaSignedProspectIds.length >= HOT_SEAT_UDFA_SIGN_LIMIT) {
+  if (draft.udfaSignedProspectIds.length >= UNIVERSE_UDFA_SIGN_LIMIT) {
     throw new Error(
-      `hot seat draft: UDFA signing limit reached (${String(HOT_SEAT_UDFA_SIGN_LIMIT)} max)`,
+      `hot seat draft: UDFA signing limit reached (${String(UNIVERSE_UDFA_SIGN_LIMIT)} max)`,
     );
   }
   if (draft.picks.some((pick) => pick.prospectId === prospectId)) {
@@ -563,15 +563,15 @@ export function signHotSeatUdfa(
   }
   const counts = rosterCountsForTeam(state, state.userTeamId);
   if (contractKind === 'two-way') {
-    if (counts.twoWay >= HOT_SEAT_TWO_WAY_MAX) {
+    if (counts.twoWay >= UNIVERSE_TWO_WAY_MAX) {
       throw new Error(
-        `hot seat draft: both two-way slots are taken (${String(HOT_SEAT_TWO_WAY_MAX)} max)`,
+        `hot seat draft: both two-way slots are taken (${String(UNIVERSE_TWO_WAY_MAX)} max)`,
       );
     }
-  } else if (counts.standardSlotsUsed >= HOT_SEAT_MAX_ROSTER_SIZE) {
+  } else if (counts.standardSlotsUsed >= UNIVERSE_MAX_ROSTER_SIZE) {
     throw new Error('hot seat draft: roster is full — cut or trade a player before signing a UDFA');
   }
-  const prospect = _freezeHotSeatUdfaPool(state, historicalCatalog).find(
+  const prospect = _freezeUniverseUdfaPool(state, historicalCatalog).find(
     (entry) => entry.prospectId === prospectId,
   );
   if (prospect === undefined) {
@@ -587,18 +587,18 @@ export function signHotSeatUdfa(
 }
 
 function signUndraftedProspect(
-  state: HotSeatState,
-  draft: HotSeatDraftState,
-  prospect: HotSeatProspect,
-  contractKind: HotSeatUdfaContractKind,
-): { player: HotSeatPlayer; signedCount: number; contractKind: HotSeatUdfaContractKind } {
+  state: UniverseState,
+  draft: UniverseDraftState,
+  prospect: UniverseProspect,
+  contractKind: UniverseUdfaContractKind,
+): { player: UniversePlayer; signedCount: number; contractKind: UniverseUdfaContractKind } {
   const playerId = (prospect.historicalPlayerId ?? prospect.prospectId) as PlayerId;
   if (state.players.some((player) => player.playerId === playerId)) {
     throw new Error(`hot seat draft: ${prospect.displayName} is already rostered`);
   }
   const nextSeasonKey = seasonKeyForYear(draft.draftYear);
   const playable = [...new Set([prospect.primaryPosition, ...prospect.playablePositions])].sort();
-  const careerSeed = hotSeatProgressionCareerSeed(state.runSeed, playerId);
+  const careerSeed = universeProgressionCareerSeed(state.runSeed, playerId);
   const summerLine = draft.summerLeagueLines.find(
     (line) => line.prospectId === prospect.prospectId,
   );
@@ -607,15 +607,15 @@ function signUndraftedProspect(
   const showcaseBump = summerLine?.standout === true ? 2 : 0;
   const nextSalaryDollars =
     contractKind === 'two-way'
-      ? hotSeatTwoWaySalaryDollarsForSeason(draft.draftYear, state.header.startedSeasonYear)
-      : hotSeatUdfaMinimumDollars(draft.draftYear, state.header.startedSeasonYear);
-  const hardCapMessage = hotSeatHardCapViolationMessage(
+      ? universeTwoWaySalaryDollarsForSeason(draft.draftYear, state.header.startedSeasonYear)
+      : universeUdfaMinimumDollars(draft.draftYear, state.header.startedSeasonYear);
+  const hardCapMessage = universeHardCapViolationMessage(
     state,
     state.userTeamId,
-    hotSeatTeamPayrollDollars(state, state.userTeamId) + nextSalaryDollars,
+    universeTeamPayrollDollars(state, state.userTeamId) + nextSalaryDollars,
   );
   if (hardCapMessage !== null) throw new Error(`hot seat draft: ${hardCapMessage}`);
-  const player: HotSeatPlayer = {
+  const player: UniversePlayer = {
     playerId,
     playerVersionId: makePlayerVersionId(playerId, state.userTeamId, 'hot-seat', nextSeasonKey),
     displayName: prospect.displayName,
@@ -685,7 +685,7 @@ function signUndraftedProspect(
   const team = state.teams.find((entry) => entry.teamId === state.userTeamId);
   state.gmLedger.push({
     kind: 'draft-pick',
-    entryId: hotSeatLedgerEntryId(
+    entryId: universeLedgerEntryId(
       state.runSeed,
       'udfa',
       state.seasonYear,
@@ -712,15 +712,15 @@ function signUndraftedProspect(
   return { player, signedCount: draft.udfaSignedProspectIds.length, contractKind };
 }
 
-export { generateHotSeatProspects } from './draft-prospects.ts';
+export { generateUniverseProspects } from './draft-prospects.ts';
 export {
-  generateHotSeatUdfaProspects,
-  hotSeatDraftBoard,
-  hotSeatUdfaMinimumDollars,
+  generateUniverseUdfaProspects,
+  universeDraftBoard,
+  universeUdfaMinimumDollars,
 } from './draft-board.ts';
-export { evaluateHotSeatDraftTrade, executeHotSeatDraftTrade } from './draft-trade.ts';
+export { evaluateUniverseDraftTrade, executeUniverseDraftTrade } from './draft-trade.ts';
 export type {
-  HotSeatDraftTradePreview,
-  HotSeatDraftTradeRosterCount,
-  HotSeatDraftTradeViolation,
+  UniverseDraftTradePreview,
+  UniverseDraftTradeRosterCount,
+  UniverseDraftTradeViolation,
 } from './draft-trade.ts';

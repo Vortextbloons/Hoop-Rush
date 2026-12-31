@@ -1,19 +1,19 @@
 <script lang="ts">
   import { tick } from 'svelte';
-  import type { HotSeatPlayer, HotSeatState } from '@hoop-rush/data-contracts';
-  import { HOT_SEAT_MAX_ROSTER_SIZE, HOT_SEAT_MIN_ROSTER_SIZE } from '@hoop-rush/data-contracts';
-  import { hotSeatRotationProjection, rosterCountsForTeam } from '@hoop-rush/engine';
+  import type { UniversePlayer, UniverseState } from '@hoop-rush/data-contracts';
+  import { UNIVERSE_MAX_ROSTER_SIZE, UNIVERSE_MIN_ROSTER_SIZE } from '@hoop-rush/data-contracts';
+  import { universeRotationProjection, rosterCountsForTeam } from '@hoop-rush/engine';
   import { ArrowLeftRight, ClipboardList } from '@lucide/svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import Tabs from '#lib/components/ui/Tabs.svelte';
-  import { useHotSeatController } from './universe-context.js';
-  import HotSeatPlayerProfileDialog from './FranchiseUniversePlayerProfileDialog.svelte';
-  import HotSeatRosterList from './FranchiseUniverseRosterList.svelte';
-  import HotSeatRosterMoves from './FranchiseUniverseRosterMoves.svelte';
-  import HotSeatRosterSpotlight from './FranchiseUniverseRosterSpotlight.svelte';
-  import HotSeatTeamStats from './FranchiseUniverseTeamStats.svelte';
+  import { useUniverseController } from './universe-context.js';
+  import FranchiseUniversePlayerProfileDialog from './FranchiseUniversePlayerProfileDialog.svelte';
+  import FranchiseUniverseRosterList from './FranchiseUniverseRosterList.svelte';
+  import FranchiseUniverseRosterMoves from './FranchiseUniverseRosterMoves.svelte';
+  import FranchiseUniverseRosterSpotlight from './FranchiseUniverseRosterSpotlight.svelte';
+  import FranchiseUniverseTeamStats from './FranchiseUniverseTeamStats.svelte';
   import { cycleRosterIndex } from './universe-roster-presenter.js';
   import { flavorMapOf } from './universe-flavor.js';
   import { perGameOf, seasonLineOf } from './universe-league.ts';
@@ -29,10 +29,10 @@
   let {
     run,
   }: {
-    run: HotSeatState;
+    run: UniverseState;
   } = $props();
 
-  const controller = useHotSeatController();
+  const controller = useUniverseController();
 
   const team = $derived(userTeamOf(run));
   const scenarioId = $derived(run.header.scenarioId);
@@ -47,7 +47,7 @@
   );
   const patienceBoard = $derived(controller.patienceBoard);
   const healthPlayers = $derived(run.season.health[run.userTeamId]?.players ?? {});
-  const projection = $derived(hotSeatRotationProjection(run));
+  const projection = $derived(universeRotationProjection(run));
   const projectionByPlayerId = $derived(
     new Map(
       projection.players.map((player) => [
@@ -91,9 +91,9 @@
   );
 
   const rosterOutOfBounds = $derived(
-    slotCounts.standardSlotsUsed > HOT_SEAT_MAX_ROSTER_SIZE ||
+    slotCounts.standardSlotsUsed > UNIVERSE_MAX_ROSTER_SIZE ||
       (run.phase !== 'options-extensions-fa' &&
-        slotCounts.standardSlotsUsed < HOT_SEAT_MIN_ROSTER_SIZE),
+        slotCounts.standardSlotsUsed < UNIVERSE_MIN_ROSTER_SIZE),
   );
   const shopAvailable = $derived(deadline.open && !controller.busy);
   const shopDisabledReason = $derived(
@@ -101,7 +101,7 @@
       (controller.busy ? 'Save in progress' : !deadline.open ? 'Shopping unavailable' : null),
   );
 
-  function patienceOf(player: HotSeatPlayer) {
+  function patienceOf(player: UniversePlayer) {
     return patienceBoard?.players.find((entry) => entry.playerId === player.playerId) ?? null;
   }
 
@@ -119,7 +119,7 @@
     inspectedPlayerId = playerId;
   }
 
-  function requestShopPlayer(player: HotSeatPlayer): void {
+  function requestShopPlayer(player: UniversePlayer): void {
     if (!deadline.open || controller.busy) return;
     controller.openShopTarget({ kind: 'player', playerId: player.playerId });
   }
@@ -133,7 +133,7 @@
 <div class="hs-grid-safe grid w-full min-w-0 gap-3">
   {#if rosterOutOfBounds}
     <Alert tone="warning" title="Standard slots outside bounds">
-      Keep {HOT_SEAT_MIN_ROSTER_SIZE}–{HOT_SEAT_MAX_ROSTER_SIZE} standard-slot players (currently {slotCounts.standardSlotsUsed}).
+      Keep {UNIVERSE_MIN_ROSTER_SIZE}–{UNIVERSE_MAX_ROSTER_SIZE} standard-slot players (currently {slotCounts.standardSlotsUsed}).
       Open the Moves tab to sign a free agent or a 10-day deal.
     </Alert>
   {/if}
@@ -187,7 +187,7 @@
                       <ArrowLeftRight size={11} aria-hidden="true" /> Shop from any row
                     </span>
                   </div>
-                  <HotSeatRosterList
+                  <FranchiseUniverseRosterList
                     players={roster}
                     {flavorByPlayerId}
                     {projectionByPlayerId}
@@ -202,7 +202,7 @@
                   />
                 </div>
 
-                <HotSeatRosterSpotlight
+                <FranchiseUniverseRosterSpotlight
                   player={selectedPlayer}
                   flavor={flavorByPlayerId.get(selectedPlayer.playerId) ?? null}
                   teamAbbreviation={team.abbreviation}
@@ -241,7 +241,7 @@
           aria-labelledby="hs-roster-view-tab-moves"
           class="hs-tab-panel min-w-0"
         >
-          <HotSeatRosterMoves {run} />
+          <FranchiseUniverseRosterMoves {run} />
         </div>
       {:else}
         <div
@@ -250,14 +250,14 @@
           aria-labelledby="hs-roster-view-tab-team-stats"
           class="hs-tab-panel min-w-0"
         >
-          <HotSeatTeamStats {run} onOpenProfile={openProfile} />
+          <FranchiseUniverseTeamStats {run} onOpenProfile={openProfile} />
         </div>
       {/if}
     </div>
   {/key}
 </div>
 
-<HotSeatPlayerProfileDialog
+<FranchiseUniversePlayerProfileDialog
   {run}
   player={inspectedPlayer}
   patienceValue={inspectedPlayer !== null ? (patienceOf(inspectedPlayer)?.patience ?? null) : null}

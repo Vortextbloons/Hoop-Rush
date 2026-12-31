@@ -1,8 +1,8 @@
 import type {
-  HotSeatDraftPickAsset,
-  HotSeatPlayer,
-  HotSeatState,
-  HotSeatTeam,
+  UniverseDraftPickAsset,
+  UniversePlayer,
+  UniverseState,
+  FranchiseUniverseTeam,
 } from '@hoop-rush/data-contracts';
 import { teamMapOf } from './universe-presentation-teams.ts';
 
@@ -58,7 +58,7 @@ function pickOne<T>(items: readonly T[], seed: string): T | null {
   return items[fnv1a(seed) % items.length] ?? null;
 }
 
-function recordsByTeam(state: HotSeatState): Map<string, { wins: number; losses: number }> {
+function recordsByTeam(state: UniverseState): Map<string, { wins: number; losses: number }> {
   const records = new Map<string, { wins: number; losses: number }>();
   for (const team of state.teams) records.set(team.teamId, { wins: 0, losses: 0 });
   for (const game of state.season.games) {
@@ -78,10 +78,10 @@ function recordsByTeam(state: HotSeatState): Map<string, { wins: number; losses:
 }
 
 function fallbackPlayer(
-  players: readonly HotSeatPlayer[],
-  state: HotSeatState,
-  userTeam: HotSeatTeam,
-): HotSeatPlayer | null {
+  players: readonly UniversePlayer[],
+  state: UniverseState,
+  userTeam: FranchiseUniverseTeam,
+): UniversePlayer | null {
   const sorted = [...players].sort(
     (left, right) =>
       right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
@@ -98,11 +98,11 @@ function fallbackPlayer(
 }
 
 function fallbackTeam(
-  teams: readonly HotSeatTeam[],
-  state: HotSeatState,
+  teams: readonly FranchiseUniverseTeam[],
+  state: UniverseState,
   seed: string,
   excludeTeamId: string | null = null,
-): HotSeatTeam | null {
+): FranchiseUniverseTeam | null {
   const candidates = teams.filter(
     (team) => excludeTeamId === null || team.teamId !== excludeTeamId,
   );
@@ -124,7 +124,7 @@ function finalizeRumors(drafts: readonly RumorDraft[]): WireRumor[] {
 }
 
 /** Generated league whispers derived from the current run state. */
-export function wireRumorsForState(state: HotSeatState, limit = 6): WireRumor[] {
+export function wireRumorsForState(state: UniverseState, limit = 6): WireRumor[] {
   const safeLimit = Math.max(1, Math.min(10, Math.floor(limit)));
   const teams = [...state.teams].sort((left, right) => left.teamId.localeCompare(right.teamId));
   const teamById = teamMapOf(teams);
@@ -174,9 +174,9 @@ export function wireRumorsForState(state: HotSeatState, limit = 6): WireRumor[] 
           left.playerId.localeCompare(right.playerId),
       )[0] ?? userStar;
 
-  const draftPick: HotSeatDraftPickAsset | null =
+  const draftPick: UniverseDraftPickAsset | null =
     [...state.draftAssets]
-      .filter((asset): asset is HotSeatDraftPickAsset => asset.kind === 'pick')
+      .filter((asset): asset is UniverseDraftPickAsset => asset.kind === 'pick')
       .sort(
         (left, right) =>
           Number(right.round === 1) - Number(left.round === 1) ||
@@ -393,7 +393,7 @@ export function wireRumorsForState(state: HotSeatState, limit = 6): WireRumor[] 
 }
 
 /** Confirmed league deals up top, then generated whispers to fill the card. */
-export function wireLeagueRumors(state: HotSeatState, limit = 7): WireRumor[] {
+export function wireLeagueRumors(state: UniverseState, limit = 7): WireRumor[] {
   const safeLimit = Math.max(1, Math.min(10, Math.floor(limit)));
   const deals: WireRumor[] = [...state.leagueTransactions]
     .reverse()

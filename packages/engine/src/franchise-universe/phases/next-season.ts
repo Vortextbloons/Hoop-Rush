@@ -1,28 +1,28 @@
 import {
-  HOT_SEAT_MAX_ROSTER_SIZE,
-  HOT_SEAT_MIN_ROSTER_SIZE,
-  type HotSeatPlayer,
-  type HotSeatSeasonArchive,
-  type HotSeatState,
+  UNIVERSE_MAX_ROSTER_SIZE,
+  UNIVERSE_MIN_ROSTER_SIZE,
+  type UniversePlayer,
+  type UniverseSeasonArchive,
+  type UniverseState,
   type PlayerId,
 } from '@hoop-rush/data-contracts';
 import { contractSalaryScheduleDollars } from '../../offseason/index.ts';
-import { awardHotSeatBadge } from '../badges.ts';
-import { carryOverHotSeatHealthForNewSeason } from '../health.ts';
-import { archiveHotSeatSeason } from '../history.ts';
-import { createHotSeatReplacementPlayer } from '../replacement-player.ts';
+import { awardUniverseBadge } from '../badges.ts';
+import { carryOverUniverseHealthForNewSeason } from '../health.ts';
+import { archiveUniverseSeason } from '../history.ts';
+import { createUniverseReplacementPlayer } from '../replacement-player.ts';
 import { pruneHardCapLocksForSeason, syncSecondApronPickFreezes } from '../hard-cap.ts';
 import { freezeCompletedHotSeatOutcome } from '../variants/hot-seat/seat.ts';
-import { isUngradedMyNbaRun } from '../run-variant.ts';
+import { isUngradedUniverseRun } from '../run-variant.ts';
 import { addPlayerToFreeAgentPool, rosterSlotOf } from '../roster.ts';
-import { expireHotSeatIncomingOffers } from '../trade-tools.ts';
-import { emptySeasonState, ensureFutureDraftAssets, syncHotSeatCoaching } from '../state.ts';
+import { expireUniverseIncomingOffers } from '../trade-tools.ts';
+import { emptySeasonState, ensureFutureDraftAssets, syncUniverseCoaching } from '../state.ts';
 import { compareIds, seasonKeyForYear } from '../util.ts';
 
 function ageContract(
-  player: HotSeatPlayer,
-  nextSeasonKey: HotSeatState['seasonKey'],
-): HotSeatPlayer | null {
+  player: UniversePlayer,
+  nextSeasonKey: UniverseState['seasonKey'],
+): UniversePlayer | null {
   if (player.contract.signedSeasonKey === nextSeasonKey) {
     return {
       ...player,
@@ -49,7 +49,7 @@ function ageContract(
 }
 
 /** What the season roll moved under the hood, surfaced in the command receipt. */
-export interface HotSeatRollSummary {
+export interface UniverseRollSummary {
   readonly expiredContractCount: number;
   readonly expiredContractNames: readonly string[];
   readonly unsignedFreeAgentCount: number;
@@ -59,11 +59,11 @@ export interface HotSeatRollSummary {
 }
 
 function enforceRosterBounds(
-  state: HotSeatState,
-  nextSeasonKey: HotSeatState['seasonKey'],
-): { readonly cutPlayers: HotSeatPlayer[]; readonly replacementCount: number } {
-  const nextPlayers: HotSeatPlayer[] = [];
-  const cutPlayers: HotSeatPlayer[] = [];
+  state: UniverseState,
+  nextSeasonKey: UniverseState['seasonKey'],
+): { readonly cutPlayers: UniversePlayer[]; readonly replacementCount: number } {
+  const nextPlayers: UniversePlayer[] = [];
+  const cutPlayers: UniversePlayer[] = [];
   let replacementCount = 0;
   // Reserve every name already in the league (rosters + unsigned pool) so
   // refill players get plausible names unique across the league.
@@ -78,13 +78,13 @@ function enforceRosterBounds(
     let standard = roster.filter((player) => rosterSlotOf(player) === 'standard');
     let counter = 0;
     while (
-      standard.length < HOT_SEAT_MIN_ROSTER_SIZE &&
-      roster.length < HOT_SEAT_MIN_ROSTER_SIZE + 2
+      standard.length < UNIVERSE_MIN_ROSTER_SIZE &&
+      roster.length < UNIVERSE_MIN_ROSTER_SIZE + 2
     ) {
       counter += 1;
       const candidateId = `hs-rep-${String(state.seasonYear + 1)}-${team.teamId}-${String(counter)}`;
       if (state.players.some((player) => player.playerId === candidateId)) continue;
-      const replacement = createHotSeatReplacementPlayer({
+      const replacement = createUniverseReplacementPlayer({
         runSeed: state.runSeed,
         seasonYear: state.seasonYear + 1,
         seasonKey: nextSeasonKey,
@@ -103,7 +103,7 @@ function enforceRosterBounds(
       standard.push(replacement);
       replacementCount += 1;
     }
-    while (standard.length > HOT_SEAT_MAX_ROSTER_SIZE) {
+    while (standard.length > UNIVERSE_MAX_ROSTER_SIZE) {
       const sorted = [...standard].sort(
         (left, right) =>
           left.summaryRatings.overallRating - right.summaryRatings.overallRating ||
@@ -141,18 +141,18 @@ function enforceRosterBounds(
   return { cutPlayers, replacementCount };
 }
 
-function rollHotSeatToNextSeason(state: HotSeatState): HotSeatRollSummary {
+function rollUniverseToNextSeason(state: UniverseState): UniverseRollSummary {
   // The old season's inbox dies with the old season: expire while the
   // season key still names the offers, before the slot counter resets.
-  expireHotSeatIncomingOffers(state);
+  expireUniverseIncomingOffers(state);
   const priorRegularStats = state.season.regularPlayerStats ?? state.season.priorRegularStats;
   const nextSeasonYear = state.seasonYear + 1;
   const nextSeasonKey = seasonKeyForYear(nextSeasonYear);
   state.seasonYear = nextSeasonYear;
   state.seasonKey = nextSeasonKey;
   pruneHardCapLocksForSeason(state, nextSeasonKey);
-  const agedPlayers: HotSeatPlayer[] = [];
-  const expiredPlayers: HotSeatPlayer[] = [];
+  const agedPlayers: UniversePlayer[] = [];
+  const expiredPlayers: UniversePlayer[] = [];
   for (const player of state.players) {
     const aged = ageContract(player, nextSeasonKey);
     if (aged !== null) agedPlayers.push(aged);
@@ -205,7 +205,7 @@ function rollHotSeatToNextSeason(state: HotSeatState): HotSeatRollSummary {
     for (const playerId of Object.keys(teamNext)) {
       const prior = teamPrev[playerId];
       if (prior === undefined) continue;
-      teamNext[playerId] = carryOverHotSeatHealthForNewSeason(prior, playerId as PlayerId);
+      teamNext[playerId] = carryOverUniverseHealthForNewSeason(prior, playerId as PlayerId);
     }
   }
   if (priorRegularStats !== undefined) {
@@ -216,7 +216,7 @@ function rollHotSeatToNextSeason(state: HotSeatState): HotSeatRollSummary {
   state.offseason = null;
   state.progression = null;
   state.phase = 'regular-season';
-  syncHotSeatCoaching(state);
+  syncUniverseCoaching(state);
   return {
     expiredContractCount: expiredPlayers.length,
     expiredContractNames: expiredPlayers.map((player) => player.displayName),
@@ -227,16 +227,16 @@ function rollHotSeatToNextSeason(state: HotSeatState): HotSeatRollSummary {
   };
 }
 
-export function advanceHotSeatNextSeason(state: HotSeatState): {
+export function advanceUniverseNextSeason(state: UniverseState): {
   completed: boolean;
-  archive: HotSeatSeasonArchive;
+  archive: UniverseSeasonArchive;
   /** Present when the calendar actually rolled (absent on the freeze/completion path). */
-  roll?: HotSeatRollSummary;
+  roll?: UniverseRollSummary;
 } {
   const existingArchive = state.history.find((entry) => entry.seasonKey === state.seasonKey);
-  const archive = existingArchive ?? archiveHotSeatSeason(state);
+  const archive = existingArchive ?? archiveUniverseSeason(state);
   if (archive.championTeamId === state.userTeamId) {
-    awardHotSeatBadge(state, {
+    awardUniverseBadge(state, {
       id: 'champion',
       label: 'Champions',
       detail: `${archive.seasonKey} title`,
@@ -246,7 +246,7 @@ export function advanceHotSeatNextSeason(state: HotSeatState): {
       (state.careerTotals?.titles ?? 0) +
       state.history.filter((entry) => entry.championTeamId === state.userTeamId).length;
     if (titleCount >= 2) {
-      awardHotSeatBadge(state, {
+      awardUniverseBadge(state, {
         id: 'dynasty-builder',
         label: 'Dynasty Builder',
         detail: `${String(titleCount)} championships in the window`,
@@ -257,7 +257,7 @@ export function advanceHotSeatNextSeason(state: HotSeatState): {
   if (
     state.frozenOutcome === null &&
     state.status !== 'continued' &&
-    !isUngradedMyNbaRun(state) &&
+    !isUngradedUniverseRun(state) &&
     state.history.length >= state.header.clockYears
   ) {
     const finalAssessment =
@@ -266,7 +266,7 @@ export function advanceHotSeatNextSeason(state: HotSeatState): {
       null;
     freezeCompletedHotSeatOutcome(state, finalAssessment);
     const priorRegularStats = state.season.regularPlayerStats ?? state.season.priorRegularStats;
-    expireHotSeatIncomingOffers(state);
+    expireUniverseIncomingOffers(state);
     state.phase = 'next-season-setup';
     state.season = emptySeasonState([], []);
     if (priorRegularStats !== undefined) {
@@ -278,14 +278,14 @@ export function advanceHotSeatNextSeason(state: HotSeatState): {
     state.progression = null;
     return { completed: true, archive };
   }
-  const roll = rollHotSeatToNextSeason(state);
+  const roll = rollUniverseToNextSeason(state);
   if (state.frozenOutcome !== null) state.status = 'continued';
   return { completed: false, archive, roll };
 }
 
-export function continueHotSeatRunState(state: HotSeatState): {
+export function continueUniverseRunState(state: UniverseState): {
   rolledSeason: boolean;
-  status: HotSeatState['status'];
+  status: UniverseState['status'];
 } {
   if (state.frozenOutcome === null) {
     if (state.status === 'completed') {
@@ -300,7 +300,7 @@ export function continueHotSeatRunState(state: HotSeatState): {
       state.frozenOutcome?.kind === 'completed' &&
       state.phase !== 'next-season-setup';
     if (!stayInSummer) {
-      rollHotSeatToNextSeason(state);
+      rollUniverseToNextSeason(state);
       state.status = 'continued';
       return { rolledSeason: true, status: state.status };
     }

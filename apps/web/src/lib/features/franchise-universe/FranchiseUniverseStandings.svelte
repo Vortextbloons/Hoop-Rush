@@ -2,9 +2,9 @@
   import { untrack } from 'svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import type {
-    HotSeatStandingRowView,
-    HotSeatState,
-    HotSeatTeam,
+    UniverseStandingRowView,
+    UniverseState,
+    FranchiseUniverseTeam,
   } from '@hoop-rush/data-contracts';
   import { NBA_CONFERENCE_PLAYOFF_TEAMS } from '@hoop-rush/data-contracts';
   import { ChevronRight } from '@lucide/svelte';
@@ -12,8 +12,8 @@
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
-  import HotSeatPowerBoard from './FranchiseUniversePowerBoard.svelte';
-  import HotSeatSectionPanel from './FranchiseUniverseSectionPanel.svelte';
+  import FranchiseUniversePowerBoard from './FranchiseUniversePowerBoard.svelte';
+  import FranchiseUniverseSectionPanel from './FranchiseUniverseSectionPanel.svelte';
   import {
     cutoffContextOf,
     formatGamesBehind,
@@ -36,14 +36,14 @@
     selectedTeamId = null,
     onTeamSelect,
   }: {
-    run: HotSeatState;
-    east: readonly HotSeatStandingRowView[];
-    west: readonly HotSeatStandingRowView[];
+    run: UniverseState;
+    east: readonly UniverseStandingRowView[];
+    west: readonly UniverseStandingRowView[];
     selectedTeamId?: string | null;
     onTeamSelect: (teamId: string) => void;
   } = $props();
 
-  const teamById = $derived(new Map<string, HotSeatTeam>(run.teams.map((t) => [t.teamId, t])));
+  const teamById = $derived(new Map<string, FranchiseUniverseTeam>(run.teams.map((t) => [t.teamId, t])));
   const userTeam = $derived(userTeamOf(run));
   const userContext = $derived.by((): CutoffContext | null => {
     const rows = userTeam.conference === 'east' ? east : west;
@@ -81,7 +81,7 @@
     writeViewPrefs(STANDINGS_PREFS_KEY, { mobileConference });
   });
 
-  function teamForRow(row: HotSeatStandingRowView): HotSeatTeam {
+  function teamForRow(row: UniverseStandingRowView): FranchiseUniverseTeam {
     return (
       teamById.get(row.teamId) ?? {
         teamId: row.teamId,
@@ -111,10 +111,10 @@
 
 {#snippet conferencePanel(
   label: string,
-  rows: readonly HotSeatStandingRowView[],
+  rows: readonly UniverseStandingRowView[],
   panelClass: string,
 )}
-  <HotSeatSectionPanel
+  <FranchiseUniverseSectionPanel
     padding="sm"
     class={['hs-glass hs-standings-panel', panelClass]}
     title={label}
@@ -219,7 +219,7 @@
         <p class="m-0 py-3 text-sm text-[var(--hs-muted)]">No standings yet this season.</p>
       {/if}
     </div>
-  </HotSeatSectionPanel>
+  </FranchiseUniverseSectionPanel>
 {/snippet}
 
 <div class="hs-enter-fast grid gap-4">
@@ -294,7 +294,7 @@
     </div>
   {/key}
 
-  <HotSeatPowerBoard {run} {onTeamSelect} />
+  <FranchiseUniversePowerBoard {run} {onTeamSelect} />
 </div>
 
 <style>

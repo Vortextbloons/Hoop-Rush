@@ -1,13 +1,13 @@
 <script lang="ts">
   import Button from '#lib/components/ui/Button.svelte';
-  import type { HotSeatState, HotSeatTeam } from '@hoop-rush/data-contracts';
+  import type { UniverseState, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
   import { ChevronRight, Info, Trophy } from '@lucide/svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
-  import HotSeatPlayerProfileDialog from './FranchiseUniversePlayerProfileDialog.svelte';
+  import FranchiseUniversePlayerProfileDialog from './FranchiseUniversePlayerProfileDialog.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import {
     LEADER_CATEGORY_META,
@@ -32,7 +32,7 @@
     run,
     onTeamSelect,
   }: {
-    run: HotSeatState;
+    run: UniverseState;
     onTeamSelect: (teamId: string) => void;
   } = $props();
 
@@ -83,7 +83,7 @@
   const effectiveMode = $derived<LeaderValueMode>(showValueToggle ? valueMode : 'per-game');
   const board = $derived(buildLeaderBoard(run, scope, activeCategory, effectiveMode));
   const teamById = $derived(
-    new Map<string, HotSeatTeam>(run.teams.map((team) => [team.teamId, team])),
+    new Map<string, FranchiseUniverseTeam>(run.teams.map((team) => [team.teamId, team])),
   );
   const leader = $derived(board.entries[0] ?? null);
   const chasers = $derived(board.entries.slice(1));
@@ -180,7 +180,7 @@
     const team = teamById.get(entry.teamId);
     if (team !== undefined) return teamIdentityOf(team);
     return {
-      teamId: entry.teamId as HotSeatTeam['teamId'],
+      teamId: entry.teamId as FranchiseUniverseTeam['teamId'],
       abbreviation: entry.teamAbbreviation,
       colors: teamColorsOf(entry.teamId),
     };
@@ -534,7 +534,7 @@
   {/if}
 </div>
 
-<HotSeatPlayerProfileDialog {run} player={profilePlayer} onClose={() => (profilePlayerId = null)} />
+<FranchiseUniversePlayerProfileDialog {run} player={profilePlayer} onClose={() => (profilePlayerId = null)} />
 
 <style>
   .hs-leaders {

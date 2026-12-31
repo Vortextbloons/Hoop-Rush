@@ -1,11 +1,11 @@
-import { archiveHotSeatSeason } from '../history.ts';
-import { isUngradedMyNbaRun } from '../run-variant.ts';
+import { archiveUniverseSeason } from '../history.ts';
+import { isUngradedUniverseRun } from '../run-variant.ts';
 import { applyHotSeatPostseasonAssessment, freezeCompletedHotSeatOutcome } from '../variants/hot-seat/seat.ts';
-import { ensureHotSeatDraftStarted } from '../phases/draft.ts';
-import { advanceHotSeatPlayoffs } from '../phases/playoffs.ts';
-import { advanceHotSeatRegular } from '../phases/regular-season.ts';
-import { advanceHotSeatProgression } from '../phases/progression.ts';
-import { advanceHotSeatNextSeason, continueHotSeatRunState } from '../phases/next-season.ts';
+import { ensureUniverseDraftStarted } from '../phases/draft.ts';
+import { advanceUniversePlayoffs } from '../phases/playoffs.ts';
+import { advanceUniverseRegular } from '../phases/regular-season.ts';
+import { advanceUniverseProgression } from '../phases/progression.ts';
+import { advanceUniverseNextSeason, continueUniverseRunState } from '../phases/next-season.ts';
 import {
   counted,
   ok,
@@ -18,7 +18,7 @@ import {
 export function handleAdvanceRegular(
   ctx: CommandContext<
     Extract<
-      import('@hoop-rush/data-contracts').HotSeatCommand,
+      import('@hoop-rush/data-contracts').UniverseCommand,
       { type: 'advance-hot-seat-regular' }
     >
   >,
@@ -26,7 +26,7 @@ export function handleAdvanceRegular(
   const blocked = requirePhase(ctx, 'regular-season');
   if (blocked !== null) return blocked;
   const { next, command, env } = ctx;
-  const simulated = advanceHotSeatRegular(next, command.slots, env.profile, env.context, {
+  const simulated = advanceUniverseRegular(next, command.slots, env.profile, env.context, {
     record: command.record === true,
     pauseForNewOffers: command.pauseForNewOffers === true,
     ...(env.experiment === undefined ? {} : { experiment: env.experiment }),
@@ -41,7 +41,7 @@ export function handleAdvanceRegular(
 export function handleAdvancePlayoffs(
   ctx: CommandContext<
     Extract<
-      import('@hoop-rush/data-contracts').HotSeatCommand,
+      import('@hoop-rush/data-contracts').UniverseCommand,
       { type: 'advance-hot-seat-playoffs' }
     >
   >,
@@ -49,7 +49,7 @@ export function handleAdvancePlayoffs(
   const blocked = requirePhase(ctx, 'playoffs');
   if (blocked !== null) return blocked;
   const { next, command, env } = ctx;
-  const advanced = advanceHotSeatPlayoffs(next, env.profile, env.context, {
+  const advanced = advanceUniversePlayoffs(next, env.profile, env.context, {
     ...(command.maxGames === undefined ? {} : { maxGames: command.maxGames }),
     ...(command.finish === undefined ? {} : { finish: command.finish }),
     record: command.record === true,
@@ -73,9 +73,9 @@ export function handleAdvancePlayoffs(
   // Start the draft now so the persisted state carries the resolved lottery
   // from the first moment the phase begins; lottery/draft queries and the
   // reveal controls assume the draft exists in this phase.
-  ensureHotSeatDraftStarted(next);
+  ensureUniverseDraftStarted(next);
   const champion = next.playoffs?.championTeamId ?? 'unknown';
-  if (isUngradedMyNbaRun(next)) {
+  if (isUngradedUniverseRun(next)) {
     return ok(`Playoffs complete; champion ${champion}.`, [playoffNote], playback);
   }
   if (next.status === 'continued') {
@@ -103,7 +103,7 @@ export function handleAdvancePlayoffs(
     assessed.assessment.seasonIndex >= next.header.clockYears
   ) {
     if (!next.history.some((entry) => entry.seasonKey === next.seasonKey)) {
-      archiveHotSeatSeason(next);
+      archiveUniverseSeason(next);
     }
     freezeCompletedHotSeatOutcome(next, assessed.assessment);
     return ok(
@@ -126,7 +126,7 @@ export function handleAdvancePlayoffs(
 export function handleAdvanceProgression(
   ctx: CommandContext<
     Extract<
-      import('@hoop-rush/data-contracts').HotSeatCommand,
+      import('@hoop-rush/data-contracts').UniverseCommand,
       { type: 'advance-hot-seat-progression' }
     >
   >,
@@ -134,7 +134,7 @@ export function handleAdvanceProgression(
   const blocked = requirePhase(ctx, 'progression-and-retirements');
   if (blocked !== null) return blocked;
   const { next, env } = ctx;
-  const result = advanceHotSeatProgression(next, {
+  const result = advanceUniverseProgression(next, {
     ...(env.experiment === undefined ? {} : { experiment: env.experiment }),
   });
   next.phase = 'next-season-setup';
@@ -147,7 +147,7 @@ export function handleAdvanceProgression(
 export function handleAdvanceNextSeason(
   ctx: CommandContext<
     Extract<
-      import('@hoop-rush/data-contracts').HotSeatCommand,
+      import('@hoop-rush/data-contracts').UniverseCommand,
       { type: 'advance-hot-seat-next-season' }
     >
   >,
@@ -155,7 +155,7 @@ export function handleAdvanceNextSeason(
   const blocked = requirePhase(ctx, 'next-season-setup');
   if (blocked !== null) return blocked;
   const { next } = ctx;
-  const result = advanceHotSeatNextSeason(next);
+  const result = advanceUniverseNextSeason(next);
   const roll = result.roll;
   const nameList = (names: readonly string[]): string =>
     names.length <= 5
@@ -202,7 +202,7 @@ export function handleAdvanceNextSeason(
 
 export function handleContinueRun(
   ctx: CommandContext<
-    Extract<import('@hoop-rush/data-contracts').HotSeatCommand, { type: 'continue-hot-seat-run' }>
+    Extract<import('@hoop-rush/data-contracts').UniverseCommand, { type: 'continue-hot-seat-run' }>
   >,
 ): CommandHandlerResult {
   const { next } = ctx;
@@ -212,7 +212,7 @@ export function handleContinueRun(
       'Continue is only available after a run is completed or fired.',
     );
   }
-  const continued = continueHotSeatRunState(next);
+  const continued = continueUniverseRunState(next);
   return ok(
     continued.rolledSeason
       ? `Continuing ungraded in ${next.seasonKey}.`

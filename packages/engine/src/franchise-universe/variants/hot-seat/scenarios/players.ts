@@ -1,10 +1,10 @@
 import {
-  HOT_SEAT_MAX_ROSTER_SIZE,
-  HOT_SEAT_MIN_ROSTER_SIZE,
+  UNIVERSE_MAX_ROSTER_SIZE,
+  UNIVERSE_MIN_ROSTER_SIZE,
   playerVersionId,
   type FranchiseId,
-  type HotSeatContract,
-  type HotSeatPlayer,
+  type UniverseContract,
+  type UniversePlayer,
   type PlayerId,
   type Position,
   type Seed,
@@ -21,24 +21,24 @@ import {
   deriveHistoricalIdentity,
   historicalSchemaIdentityFor,
 } from '../../../prospect-identity.ts';
-import { createSyntheticHotSeatPlayer, syntheticNameForSeed } from '../../../player-factory.ts';
-import { createHotSeatReplacementPlayer } from '../../../replacement-player.ts';
+import { createSyntheticUniversePlayer, syntheticNameForSeed } from '../../../player-factory.ts';
+import { createUniverseReplacementPlayer } from '../../../replacement-player.ts';
 import {
-  hotSeatProgressionCareerSeed,
-  hotSeatReplacementNameSeed,
-  hotSeatReplacementSeed,
+  universeProgressionCareerSeed,
+  universeReplacementNameSeed,
+  universeReplacementSeed,
 } from '../../../seeds.ts';
 import { clamp, compareIds } from '../../../util.ts';
 import type {
-  HotSeatHistoricalPlayer,
-  HotSeatHistoricalSeason,
+  UniverseHistoricalPlayer,
+  UniverseHistoricalSeason,
   HotSeatScenarioContractSpec,
   HotSeatScenarioDefinition,
 } from './types.ts';
 
 import {
   historicalOpeningCapDollarsForYear,
-  hotSeatSimulationDollarsForSeasonYear,
+  universeSimulationDollarsForSeasonYear,
 } from './economics.ts';
 
 /**
@@ -71,7 +71,7 @@ export function historicalSalaryDollarsFor(overall: number, seasonYear: number):
 }
 
 export function contractSpecFor(
-  player: HotSeatHistoricalPlayer,
+  player: UniverseHistoricalPlayer,
   specs: readonly HotSeatScenarioContractSpec[],
 ): HotSeatScenarioContractSpec | undefined {
   return (
@@ -80,7 +80,7 @@ export function contractSpecFor(
   );
 }
 
-function derivedAge(player: HotSeatHistoricalPlayer, seasonYear: number, runSeed: Seed): number {
+function derivedAge(player: UniverseHistoricalPlayer, seasonYear: number, runSeed: Seed): number {
   if (player.age !== undefined) return clamp(Math.round(player.age), 18, 45);
   if (player.draftYear != null && player.draftYear > 0) {
     return clamp(seasonYear - player.draftYear + 19, 18, 45);
@@ -90,17 +90,17 @@ function derivedAge(player: HotSeatHistoricalPlayer, seasonYear: number, runSeed
 }
 
 export function historicalContractFor(
-  player: HotSeatHistoricalPlayer,
+  player: UniverseHistoricalPlayer,
   input: {
     readonly seasonYear: number;
     readonly runSeed: Seed;
     readonly specs: readonly HotSeatScenarioContractSpec[];
   },
-): HotSeatContract {
+): UniverseContract {
   const spec = contractSpecFor(player, input.specs);
   if (spec !== undefined) {
     return {
-      salaryDollars: hotSeatSimulationDollarsForSeasonYear(spec.salaryDollars, input.seasonYear),
+      salaryDollars: universeSimulationDollarsForSeasonYear(spec.salaryDollars, input.seasonYear),
       yearsRemaining: clamp(Math.round(spec.yearsRemaining), 1, 5),
       optionType: spec.optionType,
       rookieScale: spec.rookieScale,
@@ -132,7 +132,7 @@ export function historicalContractFor(
       ? clamp(Math.round(player.contractYearsRemaining), 1, 5)
       : 1 + rng.nextInt(0, 2);
   return {
-    salaryDollars: hotSeatSimulationDollarsForSeasonYear(
+    salaryDollars: universeSimulationDollarsForSeasonYear(
       historicalSalaryDollarsFor(overall, input.seasonYear),
       input.seasonYear,
     ),
@@ -143,26 +143,26 @@ export function historicalContractFor(
   };
 }
 
-export function toHotSeatHistoricalPlayer(
-  player: HotSeatHistoricalPlayer,
+export function toUniverseHistoricalPlayer(
+  player: UniverseHistoricalPlayer,
   input: {
     readonly teamId: FranchiseId;
     readonly seasonYear: number;
-    readonly seasonKey: HotSeatHistoricalSeason['seasonKey'];
+    readonly seasonKey: UniverseHistoricalSeason['seasonKey'];
     readonly runSeed: Seed;
     readonly specs: readonly HotSeatScenarioContractSpec[];
   },
-): HotSeatPlayer {
+): UniversePlayer {
   const overall = player.summaryRatings.overallRating;
   const age = derivedAge(player, input.seasonYear, input.runSeed);
-  const careerSeed = hotSeatProgressionCareerSeed(input.runSeed, player.playerId);
+  const careerSeed = universeProgressionCareerSeed(input.runSeed, player.playerId);
   const trajectory = assignProgressionTrajectory(careerSeed, player.playerId);
   const profile = resolveCareerTrajectoryProfile(careerSeed, player.playerId, trajectory);
   const potentialRng = createRng(`${careerSeed}:potential:${player.playerId}`);
   const potentialOverall = careerPotentialOverall(overall, age, profile, potentialRng);
   const patienceRng = createRng(`${input.runSeed}:star-patience:${player.playerId}`);
   const basePatience = overall >= 86 ? 88 : overall >= 80 ? 76 : overall >= 74 ? 66 : 58;
-  const converted: HotSeatPlayer = {
+  const converted: UniversePlayer = {
     playerId: player.playerId,
     playerVersionId: playerVersionId(player.playerId, input.teamId, player.eraId, input.seasonKey),
     displayName: player.displayName,
@@ -213,7 +213,7 @@ export function toHotSeatHistoricalPlayer(
 }
 
 function matchesMove(
-  player: HotSeatHistoricalPlayer,
+  player: UniverseHistoricalPlayer,
   move: HotSeatScenarioDefinition['rosterMoves'][number],
 ): boolean {
   if (move.playerId !== undefined) return move.playerId === player.playerId;
@@ -221,12 +221,12 @@ function matchesMove(
 }
 
 export interface BuildHistoricalSeasonPlayersInput {
-  readonly season: HotSeatHistoricalSeason;
+  readonly season: UniverseHistoricalSeason;
   readonly runSeed: Seed;
   /** Error-message subject, e.g. `scenario okc-2012` or `franchise`. */
   readonly label: string;
   readonly seasonYear?: number;
-  readonly seasonKey?: HotSeatHistoricalSeason['seasonKey'];
+  readonly seasonKey?: UniverseHistoricalSeason['seasonKey'];
   readonly rosterMoves?: readonly HotSeatScenarioDefinition['rosterMoves'][number][];
   readonly contractSpecs?: readonly HotSeatScenarioContractSpec[];
   readonly featuredPlayerNames?: readonly string[];
@@ -243,14 +243,14 @@ export interface BuildHistoricalSeasonPlayersInput {
  */
 export function buildHistoricalSeasonPlayers(
   input: BuildHistoricalSeasonPlayersInput,
-): HotSeatPlayer[] {
+): UniversePlayer[] {
   const { season, runSeed } = input;
   const seasonYear = input.seasonYear ?? season.seasonYear;
   const seasonKey = input.seasonKey ?? season.seasonKey;
   const rosterMoves = input.rosterMoves ?? [];
   const contractSpecs = input.contractSpecs ?? [];
   const featuredPlayerNames = input.featuredPlayerNames ?? [];
-  const placed = new Map<FranchiseId, HotSeatHistoricalPlayer[]>();
+  const placed = new Map<FranchiseId, UniverseHistoricalPlayer[]>();
   for (const team of season.teams) placed.set(team.teamId, [...team.roster]);
 
   for (const move of rosterMoves) {
@@ -266,7 +266,7 @@ export function buildHistoricalSeasonPlayers(
     } else {
       const toTeamId = move.toTeamId;
       if (toTeamId === undefined) continue;
-      let moving: HotSeatHistoricalPlayer | undefined;
+      let moving: UniverseHistoricalPlayer | undefined;
       for (const [teamId, roster] of placed) {
         const index = roster.findIndex(
           (player) =>
@@ -299,20 +299,20 @@ export function buildHistoricalSeasonPlayers(
   const takenNames = new Set<string>(
     [...placed.values()].flatMap((roster) => roster.map((player) => player.displayName)),
   );
-  const players: HotSeatPlayer[] = [];
+  const players: UniversePlayer[] = [];
   for (const team of [...season.teams].sort((a, b) => compareIds(a.teamId, b.teamId))) {
     const roster = placed.get(team.teamId) ?? [];
-    const rank = (left: HotSeatHistoricalPlayer, right: HotSeatHistoricalPlayer): number =>
+    const rank = (left: UniverseHistoricalPlayer, right: UniverseHistoricalPlayer): number =>
       (right.anchors?.minutesPerGame ?? 0) - (left.anchors?.minutesPerGame ?? 0) ||
       right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
       compareIds(left.playerId, right.playerId);
-    const isProtected = (player: HotSeatHistoricalPlayer): boolean =>
+    const isProtected = (player: UniverseHistoricalPlayer): boolean =>
       protectedNames.has(player.displayName);
     const ranked = [
       ...roster.filter(isProtected).sort(rank),
       ...roster.filter((player) => !isProtected(player)).sort(rank),
     ];
-    const trimmed = ranked.slice(0, HOT_SEAT_MAX_ROSTER_SIZE);
+    const trimmed = ranked.slice(0, UNIVERSE_MAX_ROSTER_SIZE);
     if (trimmed.length === 0) {
       throw new Error(
         `hot seat ${input.label}: team ${team.teamId} has no historical players to build a roster from`,
@@ -324,7 +324,7 @@ export function buildHistoricalSeasonPlayers(
       seen.add(candidate.playerId);
       teamCount += 1;
       players.push(
-        toHotSeatHistoricalPlayer(candidate, {
+        toUniverseHistoricalPlayer(candidate, {
           teamId: team.teamId,
           seasonYear,
           seasonKey,
@@ -337,11 +337,11 @@ export function buildHistoricalSeasonPlayers(
     // rosters: keep every historical player and pad only the missing slots
     // with deterministic supplemental depth up to the shared minimum.
     let supplementIndex = 0;
-    while (teamCount < HOT_SEAT_MIN_ROSTER_SIZE) {
+    while (teamCount < UNIVERSE_MIN_ROSTER_SIZE) {
       supplementIndex += 1;
       const playerId =
         `hs-depth-${String(seasonYear)}-${team.teamId}-${String(supplementIndex)}` as PlayerId;
-      const depth = createHotSeatReplacementPlayer({
+      const depth = createUniverseReplacementPlayer({
         runSeed,
         seasonYear,
         seasonKey,
@@ -411,7 +411,7 @@ export function buildScenarioCustomUserRoster(input: {
   readonly definition: HotSeatScenarioDefinition;
   readonly runSeed: Seed;
   readonly takenNames?: ReadonlySet<string>;
-}): HotSeatPlayer[] {
+}): UniversePlayer[] {
   const { definition, runSeed } = input;
   const spec = definition.customUserRoster;
   if (spec === undefined) {
@@ -424,7 +424,7 @@ export function buildScenarioCustomUserRoster(input: {
   const seasonKey = definition.seasonKey;
   const taken = new Set<string>(input.takenNames ?? []);
   const veteranMinimum = offseasonCapRulesFor(seasonYear, seasonYear).veteranMinimumDollars;
-  const players: HotSeatPlayer[] = [];
+  const players: UniversePlayer[] = [];
   for (let index = 0; index < spec.rosterSize; index += 1) {
     const slot = index + 1;
     const primary = CUSTOM_ROSTER_POSITIONS[index % CUSTOM_ROSTER_POSITIONS.length] ?? 'SF';
@@ -438,13 +438,13 @@ export function buildScenarioCustomUserRoster(input: {
       displayName = featuredName;
     } else {
       displayName = syntheticNameForSeed({
-        seed: hotSeatReplacementNameSeed(runSeed, seasonYear, teamId, slot),
+        seed: universeReplacementNameSeed(runSeed, seasonYear, teamId, slot),
         takenNames: taken,
       });
     }
     taken.add(displayName);
     players.push(
-      createSyntheticHotSeatPlayer({
+      createSyntheticUniversePlayer({
         playerId,
         playerVersionId: playerVersionId(playerId, teamId, 'hot-seat', seasonKey),
         displayName,
@@ -455,8 +455,8 @@ export function buildScenarioCustomUserRoster(input: {
         // The factory's summary sits ~2 points over its input target, so
         // dock the draw to land custom-spec summaries on the target.
         overall: spec.overallTarget - 2 + draw.nextInt(-1, 2),
-        seed: hotSeatReplacementSeed(runSeed, seasonYear, teamId, slot),
-        trajectorySeed: hotSeatProgressionCareerSeed(runSeed, playerId),
+        seed: universeReplacementSeed(runSeed, seasonYear, teamId, slot),
+        trajectorySeed: universeProgressionCareerSeed(runSeed, playerId),
         contract: {
           salaryDollars: veteranMinimum,
           yearsRemaining: 1,
@@ -477,9 +477,9 @@ export function buildScenarioCustomUserRoster(input: {
 
 export function buildScenarioPlayers(
   definition: HotSeatScenarioDefinition,
-  season: HotSeatHistoricalSeason,
+  season: UniverseHistoricalSeason,
   runSeed: Seed,
-): HotSeatPlayer[] {
+): UniversePlayer[] {
   return buildHistoricalSeasonPlayers({
     season,
     runSeed,

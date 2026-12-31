@@ -1,8 +1,8 @@
 import {
-  HOT_SEAT_MAX_ROSTER_SIZE,
-  type HotSeatContract,
-  type HotSeatPlayer,
-  type HotSeatState,
+  UNIVERSE_MAX_ROSTER_SIZE,
+  type UniverseContract,
+  type UniversePlayer,
+  type UniverseState,
   type OffseasonExtension,
   type OffseasonOptionDecision,
   type OffseasonSigning,
@@ -14,31 +14,31 @@ import {
   isNoTradeClauseEligible,
   runOffseasonFreeAgency,
 } from '../../offseason/index.ts';
-import { ensureHotSeatAwardsLocks } from '../awards.ts';
+import { ensureUniverseAwardsLocks } from '../awards.ts';
 import { toTradeGmAssignments, toTradeLeagueSnapshot } from '../projections.ts';
 import { ensureHealthForRoster } from './game-sim.ts';
 import {
-  applyHotSeatStarPatience,
-  hotSeatPatienceAfterTeamMove,
-  hotSeatPlayoffResultsByTeam,
+  applyUniverseStarPatience,
+  universePatienceAfterTeamMove,
+  universePlayoffResultsByTeam,
 } from '../patience.ts';
-import { runHotSeatOffseasonAiTrades } from '../ai-gm.ts';
-import { syncHotSeatCoaching } from '../state.ts';
-import { hotSeatOffseasonSeed } from '../seeds.ts';
+import { runUniverseOffseasonAiTrades } from '../ai-gm.ts';
+import { syncUniverseCoaching } from '../state.ts';
+import { universeOffseasonSeed } from '../seeds.ts';
 import { compareIds, seasonKeyForYear } from '../util.ts';
 
 function contractForPlayer(input: {
-  existing: HotSeatContract;
+  existing: UniverseContract;
   finalSalaryDollars: number;
   finalYearsRemaining: number;
-  nextSeasonKey: HotSeatState['seasonKey'];
+  nextSeasonKey: UniverseState['seasonKey'];
   signing?: OffseasonSigning | undefined;
   extension?: OffseasonExtension | undefined;
   optionDecision?: OffseasonOptionDecision | undefined;
   rookieScale: boolean;
   birdRights: boolean;
   noTradeClauseEligible?: boolean;
-}): HotSeatContract {
+}): UniverseContract {
   const { existing, nextSeasonKey } = input;
   if (input.signing !== undefined) {
     const offer = input.signing.contract;
@@ -94,7 +94,7 @@ function contractForPlayer(input: {
   };
 }
 
-export function advanceHotSeatOffseason(state: HotSeatState): {
+export function advanceUniverseOffseason(state: UniverseState): {
   optionDecisionCount: number;
   extensionCount: number;
   signingCount: number;
@@ -105,18 +105,18 @@ export function advanceHotSeatOffseason(state: HotSeatState): {
       'hot seat offseason: a session already exists for this cycle; complete it instead of re-running the delegated offseason',
     );
   }
-  ensureHotSeatAwardsLocks(state);
+  ensureUniverseAwardsLocks(state);
   const nextSeasonKey = seasonKeyForYear(state.seasonYear + 1);
-  applyHotSeatStarPatience(state);
+  applyUniverseStarPatience(state);
   const snapshot = toTradeLeagueSnapshot(state);
   const result = runOffseasonFreeAgency(snapshot, {
-    seed: hotSeatOffseasonSeed(state.runSeed, state.seasonYear),
+    seed: universeOffseasonSeed(state.runSeed, state.seasonYear),
     seasonYear: state.seasonYear,
     baseSeasonYear: state.header.startedSeasonYear,
-    rosterMaxSize: HOT_SEAT_MAX_ROSTER_SIZE,
+    rosterMaxSize: UNIVERSE_MAX_ROSTER_SIZE,
     expiryProbabilities: { 1: 1, 2: 0, 3: 0, 4: 0, 5: 0 },
     gmAssignments: toTradeGmAssignments(state),
-    playoffResultByTeam: hotSeatPlayoffResultsByTeam(state),
+    playoffResultByTeam: universePlayoffResultsByTeam(state),
     precomputedPatienceByPlayerId: Object.fromEntries(
       state.players.map((player) => [player.playerId as string, player.starPatience]),
     ),
@@ -127,7 +127,7 @@ export function advanceHotSeatOffseason(state: HotSeatState): {
   const extensionById = new Map(result.extensions.map((entry) => [entry.playerId, entry]));
   const optionById = new Map(result.optionDecisions.map((entry) => [entry.playerId, entry]));
   const finalById = new Map(result.finalPlayers.map((entry) => [entry.playerId, entry]));
-  const nextPlayers: HotSeatPlayer[] = [];
+  const nextPlayers: UniversePlayer[] = [];
   for (const finalPlayer of result.finalPlayers) {
     const existing = existingById.get(finalPlayer.playerId);
     if (existing === undefined) continue;
@@ -157,7 +157,7 @@ export function advanceHotSeatOffseason(state: HotSeatState): {
       contract,
       starPatience:
         finalPlayer.teamId !== existing.teamId
-          ? hotSeatPatienceAfterTeamMove(existing.starPatience)
+          ? universePatienceAfterTeamMove(existing.starPatience)
           : existing.starPatience,
     });
   }
@@ -184,9 +184,9 @@ export function advanceHotSeatOffseason(state: HotSeatState): {
     freeAgents: [],
     userOffers: [],
   };
-  syncHotSeatCoaching(state);
+  syncUniverseCoaching(state);
   ensureHealthForRoster(state);
-  runHotSeatOffseasonAiTrades(state);
+  runUniverseOffseasonAiTrades(state);
   return {
     optionDecisionCount: result.optionDecisions.length,
     extensionCount: result.extensions.length,

@@ -3,48 +3,48 @@
  *
  * There's exactly one definition of each contract — this module re-exports
  * the real ones instead of shadowing them:
- * - `MyNbaSetup` / `MyNbaSetupKind` come from `@hoop-rush/data-contracts`
- *   (validated by `myNbaSetupSchema`, branded ids).
+ * - `UniverseSetup` / `UniverseSetupKind` come from `@hoop-rush/data-contracts`
+ *   (validated by `universeSetupSchema`, branded ids).
  * - Slot/season/player/scenario summaries come from
- *   `@hoop-rush/application/hot-seat`.
- * - The controller surface is a `Pick` of the real `HotSeatController`.
+ *   `@hoop-rush/application/franchise-universe`.
+ * - The controller surface is a `Pick` of the real `UniverseController`.
  *
- * Setup components only gather a `MyNbaSetup` and hand it back via
+ * Setup components only gather a `UniverseSetup` and hand it back via
  * `onstart`; the entry shell owns the save-name field, busy/error handling,
- * schema validation, and the `startMyNba(setup, name)` call.
+ * schema validation, and the `startUniverse(setup, name)` call.
  */
-import type { HotSeatController } from '../universe-controller.svelte.js';
-import type { MyNbaSetup } from '@hoop-rush/data-contracts';
+import type { UniverseController } from '../universe-controller.svelte.js';
+import type { UniverseSetup } from '@hoop-rush/data-contracts';
 
-export interface MyNbaSetupTeam {
+export interface UniverseSetupTeam {
   readonly teamId: string;
   readonly name: string;
   readonly seasonKey: string;
 }
 
 export type {
-  MyNbaFranchiseSetup,
-  MyNbaFantasyDraftSetup,
-  MyNbaHotSeatSetup,
-  MyNbaSetup,
-  MyNbaSetupKind,
+  UniverseFranchiseSetup,
+  UniverseFantasyDraftSetup,
+  UniverseUniverseSetup,
+  UniverseSetup,
+  UniverseSetupKind,
 } from '@hoop-rush/data-contracts';
 
 export type {
-  MyNbaDraftPlayer,
-  MyNbaSaveSummary,
-  MyNbaStartingSeason,
-} from '@hoop-rush/application/hot-seat';
+  UniverseDraftPlayer,
+  UniverseSaveSummary,
+  UniverseStartingSeason,
+} from '@hoop-rush/application/franchise-universe';
 
 /** Short alias matching the slot summary's `kind` discriminator. */
-export type MyNbaKind = import('@hoop-rush/data-contracts').MyNbaSetupKind;
+export type UniverseKind = import('@hoop-rush/data-contracts').UniverseSetupKind;
 
 /** Fantasy-draft pool rows are the application's draft-player view. */
-export type MyNbaSeasonPlayer = import('@hoop-rush/application/hot-seat').MyNbaDraftPlayer;
+export type UniverseSeasonPlayer = import('@hoop-rush/application/franchise-universe').UniverseDraftPlayer;
 
 /** Slot-management surface used by the save list. */
-export type MyNbaSlotController = Pick<
-  HotSeatController,
+export type UniverseSlotController = Pick<
+  UniverseController,
   | 'busy'
   | 'error'
   | 'slots'
@@ -57,17 +57,17 @@ export type MyNbaSlotController = Pick<
 >;
 
 /** Everything a variant setup component may ask the controller for. */
-export type MyNbaSetupController = Pick<
-  HotSeatController,
+export type UniverseSetupController = Pick<
+  UniverseController,
   'busy' | 'error' | 'listStartingSeasons' | 'listDraftPlayers'
 >;
 
 /** Back-compatible name for the setup-component controller surface. */
-export type MyNbaControllerLike = MyNbaSetupController;
+export type UniverseControllerLike = UniverseSetupController;
 
-export interface MyNbaSetupComponentProps {
-  readonly controller: MyNbaSetupController;
-  onstart: (setup: MyNbaSetup, name?: string) => void;
+export interface UniverseSetupComponentProps {
+  readonly controller: UniverseSetupController;
+  onstart: (setup: UniverseSetup, name?: string) => void;
   /** Reports the team currently previewed by this variant so the entry hero can follow it. */
-  onteamchange?: (team: MyNbaSetupTeam | null) => void;
+  onteamchange?: (team: UniverseSetupTeam | null) => void;
 }

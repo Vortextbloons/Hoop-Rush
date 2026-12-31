@@ -1,7 +1,7 @@
 import type {
   HotSeatFrozenFirstPick,
-  HotSeatHardCapLock,
-  HotSeatState,
+  UniverseHardCapLock,
+  UniverseState,
   OffseasonCapSheet,
   OffseasonHardCap,
 } from '@hoop-rush/data-contracts';
@@ -13,8 +13,8 @@ import {
 } from '../offseason/index.ts';
 import { compareIds, seasonKeyForYear } from './util.ts';
 
-export function hotSeatCapRulesFor(
-  state: Pick<HotSeatState, 'seasonYear' | 'header'>,
+export function universeCapRulesFor(
+  state: Pick<UniverseState, 'seasonYear' | 'header'>,
 ): OffseasonCapRules {
   return offseasonCapRulesFor(state.seasonYear, state.header.startedSeasonYear);
 }
@@ -29,16 +29,16 @@ export function strongestHardCap(
 }
 
 /** A sign-and-trade contract starts next season, so its lock follows that season key. */
-export function signAndTradeHardCapSeasonKey(state: Pick<HotSeatState, 'seasonYear'>) {
+export function signAndTradeHardCapSeasonKey(state: Pick<UniverseState, 'seasonYear'>) {
   return seasonKeyForYear(state.seasonYear + 1);
 }
 
 export function activeHardCapLockForTeam(
-  state: Pick<HotSeatState, 'seasonYear' | 'seasonKey' | 'phase'> & {
-    readonly hardCapLocks?: readonly HotSeatHardCapLock[];
+  state: Pick<UniverseState, 'seasonYear' | 'seasonKey' | 'phase'> & {
+    readonly hardCapLocks?: readonly UniverseHardCapLock[];
   },
   teamId: string,
-): HotSeatHardCapLock | null {
+): UniverseHardCapLock | null {
   const locks = (state.hardCapLocks ?? []).filter((lock) => lock.teamId === teamId);
   if (locks.length === 0) return null;
   const activeSeasonKey =
@@ -54,13 +54,13 @@ export function activeHardCapLockForTeam(
 
 export function hardCapLimitDollarsForLock(
   rules: OffseasonCapRules,
-  lock: HotSeatHardCapLock,
+  lock: UniverseHardCapLock,
 ): number {
   return lock.hardCap === 'second-apron' ? rules.secondApronDollars : rules.firstApronDollars;
 }
 
-export function hotSeatTeamPayrollDollars(
-  state: Pick<HotSeatState, 'players' | 'buyouts' | 'seasonKey'>,
+export function universeTeamPayrollDollars(
+  state: Pick<UniverseState, 'players' | 'buyouts' | 'seasonKey'>,
   teamId: string,
 ): number {
   const salaries = state.players.reduce(
@@ -73,14 +73,14 @@ export function hotSeatTeamPayrollDollars(
   return salaries + deadMoney;
 }
 
-export function hotSeatHardCapViolationMessage(
-  state: HotSeatState,
+export function universeHardCapViolationMessage(
+  state: UniverseState,
   teamId: string,
   projectedPayrollDollars: number,
 ): string | null {
   const lock = activeHardCapLockForTeam(state, teamId);
   if (lock === null) return null;
-  const limit = hardCapLimitDollarsForLock(hotSeatCapRulesFor(state), lock);
+  const limit = hardCapLimitDollarsForLock(universeCapRulesFor(state), lock);
   if (projectedPayrollDollars <= limit) return null;
   const teamName = state.teams.find((team) => team.teamId === teamId)?.displayName ?? teamId;
   const apronLabel = lock.hardCap === 'second-apron' ? 'second' : 'first';
@@ -89,7 +89,7 @@ export function hotSeatHardCapViolationMessage(
 
 export function applyHardCapLockToCapSheet(
   sheet: OffseasonCapSheet,
-  lock: HotSeatHardCapLock | null,
+  lock: UniverseHardCapLock | null,
 ): OffseasonCapSheet {
   if (lock === null) return sheet;
   const hardCappedAt = strongestHardCap(sheet.hardCappedAt, lock.hardCap);
@@ -107,8 +107,8 @@ export function applyHardCapLockToCapSheet(
 }
 
 export function signAndTradeHardCapLock(
-  state: Pick<HotSeatState, 'seasonYear' | 'userTeamId'>,
-): HotSeatHardCapLock {
+  state: Pick<UniverseState, 'seasonYear' | 'userTeamId'>,
+): UniverseHardCapLock {
   return {
     teamId: state.userTeamId,
     seasonKey: signAndTradeHardCapSeasonKey(state),
@@ -118,8 +118,8 @@ export function signAndTradeHardCapLock(
 }
 
 export function upsertHardCapLock(
-  state: Pick<HotSeatState, 'hardCapLocks'>,
-  lock: HotSeatHardCapLock,
+  state: Pick<UniverseState, 'hardCapLocks'>,
+  lock: UniverseHardCapLock,
 ): void {
   const existing = state.hardCapLocks.find(
     (entry) => entry.teamId === lock.teamId && entry.seasonKey === lock.seasonKey,
@@ -134,20 +134,20 @@ export function upsertHardCapLock(
 }
 
 /** Keep only locks for the upcoming contract season when a new offseason opens. */
-export function pruneHardCapLocksForOffseason(state: HotSeatState): void {
+export function pruneHardCapLocksForOffseason(state: UniverseState): void {
   const upcoming = signAndTradeHardCapSeasonKey(state);
   state.hardCapLocks = state.hardCapLocks.filter((lock) => lock.seasonKey === upcoming);
 }
 
 /** Drop locks once the calendar has moved past their season. */
-export function pruneHardCapLocksForSeason(state: HotSeatState, nextSeasonKey: string): void {
+export function pruneHardCapLocksForSeason(state: UniverseState, nextSeasonKey: string): void {
   state.hardCapLocks = state.hardCapLocks.filter((lock) => lock.seasonKey === nextSeasonKey);
 }
 
 export type FrozenFirstRoundPick = HotSeatFrozenFirstPick;
 
 type FrozenPickState = Pick<
-  HotSeatState,
+  UniverseState,
   'seasonYear' | 'seasonKey' | 'header' | 'teams' | 'players' | 'buyouts' | 'draftAssets' | 'draft'
 > & { readonly frozenFirstRoundPicks?: readonly HotSeatFrozenFirstPick[] };
 
@@ -207,7 +207,7 @@ export function activeFrozenFirstRoundPicks(state: FrozenPickState): FrozenFirst
       draftYear: record.draftYear,
     });
   }
-  const rules = hotSeatCapRulesFor(state);
+  const rules = universeCapRulesFor(state);
   const payrollByTeam = new Map<string, number>();
   for (const player of state.players) {
     payrollByTeam.set(
@@ -244,7 +244,7 @@ export function activeFrozenFirstRoundPicks(state: FrozenPickState): FrozenFirst
  * if payroll later dips below the second apron, and drops once its
  * draft year has passed.
  */
-export function syncSecondApronPickFreezes(state: HotSeatState): void {
+export function syncSecondApronPickFreezes(state: UniverseState): void {
   state.frozenFirstRoundPicks = activeFrozenFirstRoundPicks(state);
 }
 

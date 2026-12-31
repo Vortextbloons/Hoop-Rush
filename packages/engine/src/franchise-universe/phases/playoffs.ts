@@ -1,9 +1,9 @@
 import type {
   EraSimulationProfile,
   FranchiseId,
-  HotSeatGamePlayback,
-  HotSeatPlayoffState,
-  HotSeatState,
+  UniverseGamePlayback,
+  UniversePlayoffState,
+  UniverseState,
   LeaguePlayoffFinish,
   LeaguePlayoffSeries,
 } from '@hoop-rush/data-contracts';
@@ -16,11 +16,11 @@ import {
   winsNeededForBestOf,
   PLAYOFF_OPENING_PAIRS,
 } from '../../league/playoffs.ts';
-import { ensureHotSeatAwardsLocks, lockHotSeatFinalsMvp } from '../awards.ts';
-import { awardHotSeatBadge } from '../badges.ts';
-import { computeHotSeatStandings, playoffTeamsPerConferenceFor } from '../projections.ts';
-import type { HotSeatRuntimeHooks } from '../runtime-hooks.ts';
-import { simulateHotSeatGame } from './game-sim.ts';
+import { ensureUniverseAwardsLocks, lockUniverseFinalsMvp } from '../awards.ts';
+import { awardUniverseBadge } from '../badges.ts';
+import { computeUniverseStandings, playoffTeamsPerConferenceFor } from '../projections.ts';
+import type { UniverseRuntimeHooks } from '../runtime-hooks.ts';
+import { simulateUniverseGame } from './game-sim.ts';
 import { compareIds } from '../util.ts';
 
 const SERIES_WINS_NEEDED = winsNeededForBestOf(7);
@@ -63,9 +63,9 @@ function matchupSeries(
   };
 }
 
-export function seedHotSeatPlayoffs(state: HotSeatState): HotSeatPlayoffState {
+export function seedUniversePlayoffs(state: UniverseState): UniversePlayoffState {
   const qualifiedPerConference = playoffTeamsPerConferenceFor(state.teams);
-  const standings = computeHotSeatStandings(state, qualifiedPerConference);
+  const standings = computeUniverseStandings(state, qualifiedPerConference);
   const conferenceRounds = Math.max(1, Math.log2(qualifiedPerConference));
   const totalRounds = conferenceRounds + 1;
   const conferences: Array<{ prefix: 'e' | 'w'; rows: typeof standings.east }> = [
@@ -103,7 +103,7 @@ export function seedHotSeatPlayoffs(state: HotSeatState): HotSeatPlayoffState {
   };
 }
 
-function maybeAdvanceRounds(state: HotSeatState): void {
+function maybeAdvanceRounds(state: UniverseState): void {
   const playoffs = state.playoffs;
   if (playoffs === null) return;
   const rows = new Map<string, { teamId: string; seed: number }>();
@@ -207,29 +207,29 @@ function maybeAdvanceRounds(state: HotSeatState): void {
   }
 }
 
-export function ensureHotSeatPlayoffsSeeded(state: HotSeatState): void {
+export function ensureUniversePlayoffsSeeded(state: UniverseState): void {
   if (state.playoffs !== null || state.season.completedRegularSlots < 82) return;
-  state.playoffs = seedHotSeatPlayoffs(state);
+  state.playoffs = seedUniversePlayoffs(state);
 }
 
-export function advanceHotSeatPlayoffs(
-  state: HotSeatState,
+export function advanceUniversePlayoffs(
+  state: UniverseState,
   profile: EraSimulationProfile,
   context: EngineContext,
   options?: {
     readonly maxGames?: number;
     readonly finish?: boolean;
     readonly record?: boolean;
-    readonly experiment?: HotSeatRuntimeHooks;
+    readonly experiment?: UniverseRuntimeHooks;
   },
 ): {
   championReached: boolean;
   gamesSimulated: number;
   userGamesSimulated: number;
-  playback: HotSeatGamePlayback | null;
+  playback: UniverseGamePlayback | null;
 } {
   if (options?.finish !== true && options?.maxGames === undefined) {
-    return advanceHotSeatPlayoffStep(
+    return advanceUniversePlayoffStep(
       state,
       profile,
       context,
@@ -245,9 +245,9 @@ export function advanceHotSeatPlayoffs(
   let gamesSimulated = 0;
   let userGamesSimulated = 0;
   let championReached = false;
-  let playback: HotSeatGamePlayback | null = null;
+  let playback: UniverseGamePlayback | null = null;
   for (let guard = 0; guard < 512 && gamesSimulated < budget; guard += 1) {
-    const step = advanceHotSeatPlayoffStep(
+    const step = advanceUniversePlayoffStep(
       state,
       profile,
       context,
@@ -264,26 +264,26 @@ export function advanceHotSeatPlayoffs(
   return { championReached, gamesSimulated, userGamesSimulated, playback };
 }
 
-function advanceHotSeatPlayoffStep(
-  state: HotSeatState,
+function advanceUniversePlayoffStep(
+  state: UniverseState,
   profile: EraSimulationProfile,
   context: EngineContext,
   gameBudget?: number,
   record = false,
-  experiment?: HotSeatRuntimeHooks,
+  experiment?: UniverseRuntimeHooks,
 ): {
   championReached: boolean;
   gamesSimulated: number;
   userGamesSimulated: number;
-  playback: HotSeatGamePlayback | null;
+  playback: UniverseGamePlayback | null;
 } {
-  ensureHotSeatAwardsLocks(state);
-  ensureHotSeatPlayoffsSeeded(state);
+  ensureUniverseAwardsLocks(state);
+  ensureUniversePlayoffsSeeded(state);
   const playoffs = state.playoffs;
   if (playoffs === null)
     return { championReached: false, gamesSimulated: 0, userGamesSimulated: 0, playback: null };
   if (playoffs.championTeamId !== null) {
-    lockHotSeatFinalsMvp(state);
+    lockUniverseFinalsMvp(state);
     return { championReached: true, gamesSimulated: 0, userGamesSimulated: 0, playback: null };
   }
   const active = playoffs.series
@@ -296,7 +296,7 @@ function advanceHotSeatPlayoffStep(
     );
   let simulatedCount = 0;
   let userSimulatedCount = 0;
-  let playback: HotSeatGamePlayback | null = null;
+  let playback: UniverseGamePlayback | null = null;
   for (const series of active) {
     if (gameBudget !== undefined && simulatedCount >= gameBudget) break;
     const ordinal = series.games.length + 1;
@@ -307,7 +307,7 @@ function advanceHotSeatPlayoffStep(
     const dayOffset = 246 + (series.round - 1) * 20 + ordinal * 3;
     const playoffSlot = series.round * 100 + ordinal;
     experiment?.beforeSlot?.(state, playoffSlot, 'playoff');
-    const simulated = simulateHotSeatGame(
+    const simulated = simulateUniverseGame(
       state,
       {
         gameId,
@@ -360,7 +360,7 @@ function advanceHotSeatPlayoffStep(
     if (champion !== null) {
       playoffs.championTeamId = champion as FranchiseId;
       if (champion === state.userTeamId) playoffs.userFinish = 'champion';
-      lockHotSeatFinalsMvp(state);
+      lockUniverseFinalsMvp(state);
       updatePlayoffBadges(state);
       return {
         championReached: true,
@@ -378,7 +378,7 @@ function advanceHotSeatPlayoffStep(
   };
 }
 
-function updatePlayoffBadges(state: HotSeatState): void {
+function updatePlayoffBadges(state: UniverseState): void {
   const playoffs = state.playoffs;
   if (playoffs === null) return;
   let seriesWins = 0;
@@ -387,7 +387,7 @@ function updatePlayoffBadges(state: HotSeatState): void {
     if (seriesWinner(series) === state.userTeamId) seriesWins += 1;
   }
   if (seriesWins > 0) {
-    awardHotSeatBadge(state, {
+    awardUniverseBadge(state, {
       id: 'series-winner',
       label: 'Series Winner',
       detail: `${String(seriesWins)} playoff series win(s)`,
@@ -396,7 +396,7 @@ function updatePlayoffBadges(state: HotSeatState): void {
   }
   const finish = playoffs.userFinish;
   if (finish === 'conference-finals' || finish === 'finals' || finish === 'champion') {
-    awardHotSeatBadge(state, {
+    awardUniverseBadge(state, {
       id: 'conference-finals',
       label: 'Conference Finals',
       detail: `${state.seasonKey} conference finals run`,
@@ -404,7 +404,7 @@ function updatePlayoffBadges(state: HotSeatState): void {
     });
   }
   if (finish === 'finals' || finish === 'champion') {
-    awardHotSeatBadge(state, {
+    awardUniverseBadge(state, {
       id: 'finals-bound',
       label: 'Finals Bound',
       detail: `${state.seasonKey} NBA Finals appearance`,
@@ -412,7 +412,7 @@ function updatePlayoffBadges(state: HotSeatState): void {
     });
   }
   if (finish === 'champion') {
-    awardHotSeatBadge(state, {
+    awardUniverseBadge(state, {
       id: 'champion',
       label: 'Champions',
       detail: `${state.seasonKey} title`,

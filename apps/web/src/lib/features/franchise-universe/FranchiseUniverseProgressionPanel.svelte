@@ -1,8 +1,8 @@
 <script lang="ts">
   import type {
-    HotSeatRetirementRecord,
-    HotSeatState,
-    HotSeatTeam,
+    UniverseRetirementRecord,
+    UniverseState,
+    FranchiseUniverseTeam,
   } from '@hoop-rush/data-contracts';
   import { AlertTriangle, Flag, TrendingDown, TrendingUp, Trophy } from '@lucide/svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
@@ -26,10 +26,10 @@
   let {
     run,
   }: {
-    run: HotSeatState;
+    run: UniverseState;
   } = $props();
 
-  const teamById = $derived(new Map<string, HotSeatTeam>(run.teams.map((t) => [t.teamId, t])));
+  const teamById = $derived(new Map<string, FranchiseUniverseTeam>(run.teams.map((t) => [t.teamId, t])));
 
   const watchlist = $derived(progressionWatchlistOf(run));
   const recap = $derived(progressionRecapOf(run));
@@ -67,7 +67,7 @@
   }
 </script>
 
-{#snippet retiredRow(record: HotSeatRetirementRecord, isUser: boolean)}
+{#snippet retiredRow(record: UniverseRetirementRecord, isUser: boolean)}
   <li class="hs-retired-row" data-user={isUser ? 'true' : undefined}>
     <span class="hs-prog-face hs-prog-face-retired" aria-hidden="true">
       <PlayerPortrait

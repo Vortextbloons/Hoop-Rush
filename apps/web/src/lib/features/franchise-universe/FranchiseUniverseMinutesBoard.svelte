@@ -1,9 +1,9 @@
 <script lang="ts">
   import {
-    HOT_SEAT_MAX_PLAYER_MINUTES,
-    HOT_SEAT_MINUTE_TOTAL,
-    type HotSeatPlayer,
-    type HotSeatTeamHealth,
+    UNIVERSE_MAX_PLAYER_MINUTES,
+    UNIVERSE_MINUTE_TOTAL,
+    type UniversePlayer,
+    type UniverseTeamHealth,
   } from '@hoop-rush/data-contracts';
   import MinutesBoard from '#lib/components/basketball/MinutesBoard.svelte';
   import type {
@@ -30,13 +30,13 @@
     onToggleLock,
     onAutoBalance = null,
   }: {
-    roster: readonly HotSeatPlayer[];
+    roster: readonly UniversePlayer[];
     startingFive: readonly string[];
     minuteTargets: Readonly<Record<string, number>>;
     savedMinuteTargets?: Readonly<Record<string, number>> | null;
     lockedIds: readonly string[];
     injuredIds: ReadonlySet<string>;
-    health?: HotSeatTeamHealth | null;
+    health?: UniverseTeamHealth | null;
     developmentPlayerId?: string | null;
     disabled?: boolean;
     onMinutes: (playerId: string, minutes: number) => void;
@@ -46,14 +46,14 @@
 
   const lockedSet = $derived(new Set(lockedIds));
   const playerById = $derived(
-    new Map<string, HotSeatPlayer>(roster.map((player) => [player.playerId, player])),
+    new Map<string, UniversePlayer>(roster.map((player) => [player.playerId, player])),
   );
   const totalMinutes = $derived(
     roster.reduce((sum, player) => sum + (minuteTargets[player.playerId] ?? 0), 0),
   );
-  const gapMessage = $derived(minuteGapMessage(HOT_SEAT_MINUTE_TOTAL - totalMinutes));
+  const gapMessage = $derived(minuteGapMessage(UNIVERSE_MINUTE_TOTAL - totalMinutes));
 
-  function toRow(player: HotSeatPlayer, slotIndex: number | null): MinutesBoardRow {
+  function toRow(player: UniversePlayer, slotIndex: number | null): MinutesBoardRow {
     const minutes = minuteTargets[player.playerId] ?? 0;
     const isStarter = slotIndex !== null;
     const saved = savedMinuteTargets?.[player.playerId];
@@ -100,7 +100,7 @@
         const player = playerById.get(playerId);
         return player === undefined ? null : { player, index };
       })
-      .filter((entry): entry is { player: HotSeatPlayer; index: number } => entry !== null);
+      .filter((entry): entry is { player: UniversePlayer; index: number } => entry !== null);
     // Stable order (best player first) — sorting by live minutes reordered
     // rows underneath the pointer while a reserve was being dragged.
     const reserveRows = roster
@@ -127,8 +127,8 @@
 
 <MinutesBoard
   {groups}
-  budgetTotal={HOT_SEAT_MINUTE_TOTAL}
-  maxPerPlayer={HOT_SEAT_MAX_PLAYER_MINUTES}
+  budgetTotal={UNIVERSE_MINUTE_TOTAL}
+  maxPerPlayer={UNIVERSE_MAX_PLAYER_MINUTES}
   message={gapMessage}
   {disabled}
   {onMinutes}

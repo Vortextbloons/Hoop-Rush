@@ -1,11 +1,11 @@
 <script lang="ts">
-  import type { HotSeatTeam, TradeGmPersonality } from '@hoop-rush/data-contracts';
+  import type { FranchiseUniverseTeam, TradeGmPersonality } from '@hoop-rush/data-contracts';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import Card from '#lib/components/ui/Card.svelte';
-  import HotSeatTradeCapLines from './FranchiseUniverseTradeCapLines.svelte';
-  import HotSeatTradePackage from './FranchiseUniverseTradePackage.svelte';
+  import FranchiseUniverseTradeCapLines from './FranchiseUniverseTradeCapLines.svelte';
+  import FranchiseUniverseTradePackage from './FranchiseUniverseTradePackage.svelte';
   import {
     gmPersonalityLabel,
     gmPersonalityTone,
@@ -30,7 +30,7 @@
     onAccept,
     onDecline = undefined,
   }: {
-    partner: HotSeatTeam | null;
+    partner: FranchiseUniverseTeam | null;
     seasonKey: string;
     sent: readonly TradeAssetLine[];
     received: readonly TradeAssetLine[];
@@ -88,9 +88,9 @@
     </div>
   {/snippet}
 
-  <HotSeatTradePackage {sent} {received} />
+  <FranchiseUniverseTradePackage {sent} {received} />
 
-  <HotSeatTradeCapLines lines={capLines} {scenarioId} />
+  <FranchiseUniverseTradeCapLines lines={capLines} {scenarioId} />
 
   {#snippet footer()}
     <div class="trade-offer-actions">

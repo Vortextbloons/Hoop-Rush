@@ -20,18 +20,18 @@ import { progressionTrajectorySchema } from './player-progression.ts';
 import { prospectPortraitDescriptorSchema } from './prospect-portrait.ts';
 import { _assetIdSchema, _nonnegativeInt, _shortName } from './universe-core.ts';
 
-export const hotSeatContractOptionTypeSchema = z.enum([
+export const universeContractOptionTypeSchema = z.enum([
   'none',
   'team',
   'player',
   'early-termination',
 ]);
-export type HotSeatContractOptionType = z.infer<typeof hotSeatContractOptionTypeSchema>;
+export type UniverseContractOptionType = z.infer<typeof universeContractOptionTypeSchema>;
 
-export const hotSeatContractSchema = z.object({
+export const universeContractSchema = z.object({
   salaryDollars: _nonnegativeInt,
   yearsRemaining: z.number().int().min(1).max(5),
-  optionType: hotSeatContractOptionTypeSchema,
+  optionType: universeContractOptionTypeSchema,
   rookieScale: z.boolean(),
   birdRights: z.boolean(),
   contractType: offseasonContractTypeSchema.optional(),
@@ -42,9 +42,9 @@ export const hotSeatContractSchema = z.object({
   noTradeClause: z.boolean().optional(),
   rookieScalePick: z.number().int().min(1).max(60).optional(),
 });
-export type HotSeatContract = z.infer<typeof hotSeatContractSchema>;
+export type UniverseContract = z.infer<typeof universeContractSchema>;
 
-export const hotSeatPositionsSchema = z
+export const universePositionsSchema = z
   .object({
     primary: positionSchema,
     secondary: z.array(positionSchema).max(4),
@@ -55,21 +55,21 @@ export const hotSeatPositionsSchema = z
       addIssue(ctx, ['playable'], 'playable positions must include the primary position');
     }
   });
-export type HotSeatPositions = z.infer<typeof hotSeatPositionsSchema>;
+export type UniversePositions = z.infer<typeof universePositionsSchema>;
 
 /** How a prospect trains and absorbs coaching. Drives progression growth. */
-export const HOT_SEAT_WORK_ETHIC_TIERS = [
+export const UNIVERSE_WORK_ETHIC_TIERS = [
   'relentless',
   'driven',
   'steady',
   'inconsistent',
   'low',
 ] as const;
-export const hotSeatWorkEthicTierSchema = z.enum(HOT_SEAT_WORK_ETHIC_TIERS);
-export type HotSeatWorkEthicTier = z.infer<typeof hotSeatWorkEthicTierSchema>;
+export const universeWorkEthicTierSchema = z.enum(UNIVERSE_WORK_ETHIC_TIERS);
+export type UniverseWorkEthicTier = z.infer<typeof universeWorkEthicTierSchema>;
 
 /** Locker-room character. Drives patience swings and mentorship effects. */
-export const HOT_SEAT_CHARACTER_TIERS = [
+export const UNIVERSE_CHARACTER_TIERS = [
   'leader',
   'professional',
   'competitive',
@@ -77,20 +77,20 @@ export const HOT_SEAT_CHARACTER_TIERS = [
   'volatile',
   'immature',
 ] as const;
-export const hotSeatCharacterTierSchema = z.enum(HOT_SEAT_CHARACTER_TIERS);
-export type HotSeatCharacterTier = z.infer<typeof hotSeatCharacterTierSchema>;
+export const universeCharacterTierSchema = z.enum(UNIVERSE_CHARACTER_TIERS);
+export type UniverseCharacterTier = z.infer<typeof universeCharacterTierSchema>;
 
-export const HOT_SEAT_INJURY_HISTORY_TIERS = [
+export const UNIVERSE_INJURY_HISTORY_TIERS = [
   'clean',
   'minor',
   'recurrent',
   'major-answered',
   'major-red-flag',
 ] as const;
-export const hotSeatInjuryHistoryTierSchema = z.enum(HOT_SEAT_INJURY_HISTORY_TIERS);
-export type HotSeatInjuryHistoryTier = z.infer<typeof hotSeatInjuryHistoryTierSchema>;
+export const universeInjuryHistoryTierSchema = z.enum(UNIVERSE_INJURY_HISTORY_TIERS);
+export type UniverseInjuryHistoryTier = z.infer<typeof universeInjuryHistoryTierSchema>;
 
-export const HOT_SEAT_BODY_TYPES = [
+export const UNIVERSE_BODY_TYPES = [
   'compact',
   'balanced',
   'stocky',
@@ -98,10 +98,10 @@ export const HOT_SEAT_BODY_TYPES = [
   'long',
   'powerful',
 ] as const;
-export const hotSeatBodyTypeSchema = z.enum(HOT_SEAT_BODY_TYPES);
-export type HotSeatBodyType = z.infer<typeof hotSeatBodyTypeSchema>;
+export const universeBodyTypeSchema = z.enum(UNIVERSE_BODY_TYPES);
+export type UniverseBodyType = z.infer<typeof universeBodyTypeSchema>;
 
-export const HOT_SEAT_PROSPECT_TRAITS = [
+export const UNIVERSE_PROSPECT_TRAITS = [
   'gym-rat',
   'film-junkie',
   'late-bloomer',
@@ -118,10 +118,10 @@ export const HOT_SEAT_PROSPECT_TRAITS = [
   'polished',
   'iron-man',
 ] as const;
-export const hotSeatProspectTraitSchema = z.enum(HOT_SEAT_PROSPECT_TRAITS);
-export type HotSeatProspectTrait = z.infer<typeof hotSeatProspectTraitSchema>;
+export const universeProspectTraitSchema = z.enum(UNIVERSE_PROSPECT_TRAITS);
+export type UniverseProspectTrait = z.infer<typeof universeProspectTraitSchema>;
 
-export const hotSeatCombineMeasurablesSchema = z.object({
+export const universeCombineMeasurablesSchema = z.object({
   verticalInches: z.number().min(15).max(55).nullable(),
   laneAgilitySeconds: z.number().min(8).max(16).nullable(),
   threeQuarterSprintSeconds: z.number().min(2.5).max(4.5).nullable(),
@@ -129,47 +129,47 @@ export const hotSeatCombineMeasurablesSchema = z.object({
   wingspanInches: z.number().int().min(62).max(104).nullable(),
   standingReachInches: z.number().int().min(68).max(122).nullable(),
 });
-export type HotSeatCombineMeasurables = z.infer<typeof hotSeatCombineMeasurablesSchema>;
+export type UniverseCombineMeasurables = z.infer<typeof universeCombineMeasurablesSchema>;
 
 /**
  * Full prospect identity: the durable persona a drafted player carries into
  * development and sim. Scores are true values on the prospect; the fogged
- * scout report (`hotSeatScoutReportSchema`) is what the draft room sees.
+ * scout report (`universeScoutReportSchema`) is what the draft room sees.
  * Optional on older saves/fixtures, always populated by the factories.
  */
-export const hotSeatPlayerIdentitySchema = z
+export const universePlayerIdentitySchema = z
   .object({
     archetypeDetail: z.string().min(1).max(64),
     originLabel: z.string().min(1).max(64),
-    bodyType: hotSeatBodyTypeSchema,
+    bodyType: universeBodyTypeSchema,
     wingspanInches: z.number().int().min(62).max(104).nullable(),
-    combine: hotSeatCombineMeasurablesSchema,
+    combine: universeCombineMeasurablesSchema,
     strengths: z.array(z.string().min(1).max(48)).min(1).max(4),
     weaknesses: z.array(z.string().min(1).max(48)).min(1).max(4),
     swingSkill: z.string().min(1).max(64),
-    workEthicTier: hotSeatWorkEthicTierSchema,
+    workEthicTier: universeWorkEthicTierSchema,
     workEthicScore: z.number().int().min(0).max(100),
-    characterTier: hotSeatCharacterTierSchema,
+    characterTier: universeCharacterTierSchema,
     characterScore: z.number().int().min(0).max(100),
     coachabilityScore: z.number().int().min(0).max(100),
     competitivenessScore: z.number().int().min(0).max(100),
-    injuryHistoryTier: hotSeatInjuryHistoryTierSchema,
+    injuryHistoryTier: universeInjuryHistoryTierSchema,
     injuryHistoryNote: z.string().min(1).max(96),
     injuryGamesMissed: z.number().int().min(0).max(240),
-    traits: z.array(hotSeatProspectTraitSchema).max(4),
+    traits: z.array(universeProspectTraitSchema).max(4),
   })
   .superRefine((identity, ctx) => {
     if (new Set(identity.traits).size !== identity.traits.length) {
       addIssue(ctx, ['traits'], 'identity traits cannot repeat');
     }
   });
-export type HotSeatPlayerIdentity = z.infer<typeof hotSeatPlayerIdentitySchema>;
+export type UniversePlayerIdentity = z.infer<typeof universePlayerIdentitySchema>;
 /** Prospect identity is the same durable persona carried onto the roster. */
-export type HotSeatProspectIdentity = HotSeatPlayerIdentity;
+export type UniverseProspectIdentity = UniversePlayerIdentity;
 
-const reportedWorkEthicTierSchema = z.enum([...HOT_SEAT_WORK_ETHIC_TIERS, 'unknown']);
-const reportedCharacterTierSchema = z.enum([...HOT_SEAT_CHARACTER_TIERS, 'unknown']);
-const reportedInjuryTierSchema = z.enum([...HOT_SEAT_INJURY_HISTORY_TIERS, 'unknown']);
+const reportedWorkEthicTierSchema = z.enum([...UNIVERSE_WORK_ETHIC_TIERS, 'unknown']);
+const reportedCharacterTierSchema = z.enum([...UNIVERSE_CHARACTER_TIERS, 'unknown']);
+const reportedInjuryTierSchema = z.enum([...UNIVERSE_INJURY_HISTORY_TIERS, 'unknown']);
 
 /**
  * Fogged draft-room report. Tiers/scores/combine numbers are estimates whose
@@ -177,14 +177,14 @@ const reportedInjuryTierSchema = z.enum([...HOT_SEAT_INJURY_HISTORY_TIERS, 'unkn
  * most combine data; a full workout verifies them. `null` means "not yet
  * learned" — the UI must say so rather than invent a value.
  */
-export const hotSeatScoutReportSchema = z.object({
+export const universeScoutReportSchema = z.object({
   prospectId: _assetIdSchema,
   scoutingLevel: scoutingLevelSchema,
   archetypeDetail: z.string().min(1).max(64),
   originLabel: z.string().min(1).max(64),
-  bodyType: hotSeatBodyTypeSchema,
+  bodyType: universeBodyTypeSchema,
   wingspanInches: z.number().int().min(62).max(104).nullable(),
-  combine: hotSeatCombineMeasurablesSchema,
+  combine: universeCombineMeasurablesSchema,
   combineConfidence: z.enum(['verified', 'reported', 'partial', 'none']),
   strengths: z.array(z.string().min(1).max(48)).max(4),
   weaknesses: z.array(z.string().min(1).max(48)).max(4),
@@ -198,17 +198,17 @@ export const hotSeatScoutReportSchema = z.object({
   injuryHistoryTier: reportedInjuryTierSchema,
   injuryHistoryNote: z.string().min(1).max(96),
   injuryGamesMissed: z.number().int().min(0).max(240).nullable(),
-  traits: z.array(hotSeatProspectTraitSchema).max(4),
+  traits: z.array(universeProspectTraitSchema).max(4),
   confidenceNote: z.string().min(1).max(240).optional(),
 });
-export type HotSeatScoutReport = z.infer<typeof hotSeatScoutReportSchema>;
+export type UniverseScoutReport = z.infer<typeof universeScoutReportSchema>;
 
 /**
  * Per-season stat line captured alongside the ratings snapshot: the rate
  * stats a career chart needs, precomputed from the completed regular season.
  * Optional on entries from saves made before stat history existed.
  */
-export const hotSeatDevelopmentStatsSchema = z.object({
+export const universeDevelopmentStatsSchema = z.object({
   gamesPlayed: _nonnegativeInt,
   starts: _nonnegativeInt,
   minutesPerGame: z.number().min(0).max(48),
@@ -226,7 +226,7 @@ export const hotSeatDevelopmentStatsSchema = z.object({
   impactOffense: z.number().min(-25).max(25).nullable(),
   impactDefense: z.number().min(-25).max(25).nullable(),
 });
-export type HotSeatDevelopmentStats = z.infer<typeof hotSeatDevelopmentStatsSchema>;
+export type UniverseDevelopmentStats = z.infer<typeof universeDevelopmentStatsSchema>;
 
 /**
  * One offseason's development snapshot: the ratings a player carried
@@ -234,7 +234,7 @@ export type HotSeatDevelopmentStats = z.infer<typeof hotSeatDevelopmentStatsSche
  * overwritten. Read-only history for the profile timeline; absent on
  * pre-history saves and players who have not yet been through an offseason.
  */
-export const hotSeatDevelopmentEntrySchema = z.object({
+export const universeDevelopmentEntrySchema = z.object({
   seasonYear: z.number().int().min(1900).max(2100),
   seasonKey: z.string().min(1).max(16),
   age: z.number().int().min(18).max(45),
@@ -242,9 +242,9 @@ export const hotSeatDevelopmentEntrySchema = z.object({
   offense: z.number().int().min(0).max(100),
   defense: z.number().int().min(0).max(100),
   potentialOverall: z.number().int().min(0).max(100),
-  stats: hotSeatDevelopmentStatsSchema.optional(),
+  stats: universeDevelopmentStatsSchema.optional(),
 });
-export type HotSeatDevelopmentEntry = z.infer<typeof hotSeatDevelopmentEntrySchema>;
+export type UniverseDevelopmentEntry = z.infer<typeof universeDevelopmentEntrySchema>;
 
 /**
  * Escalation stages for the persisted morale pipeline: a disgruntled
@@ -252,23 +252,23 @@ export type HotSeatDevelopmentEntry = z.infer<typeof hotSeatDevelopmentEntrySche
  * Optional on the player — absent on legacy saves and on players whose
  * mood has never been persisted.
  */
-export const HOT_SEAT_DEMAND_STAGES = [
+export const UNIVERSE_DEMAND_STAGES = [
   'content',
   'grumbling',
   'role-pushback',
   'press-leak',
   'formal-demand',
 ] as const;
-export const hotSeatDemandStageSchema = z.enum(HOT_SEAT_DEMAND_STAGES);
-export type HotSeatDemandStage = z.infer<typeof hotSeatDemandStageSchema>;
+export const universeDemandStageSchema = z.enum(UNIVERSE_DEMAND_STAGES);
+export type UniverseDemandStage = z.infer<typeof universeDemandStageSchema>;
 
-export const hotSeatPlayerSchema = z.object({
+export const universePlayerSchema = z.object({
   playerId: playerIdSchema,
   playerVersionId: playerVersionIdSchema,
   displayName: _shortName,
   teamId: franchiseIdSchema,
   age: z.number().int().min(18).max(45),
-  positions: hotSeatPositionsSchema,
+  positions: universePositionsSchema,
   heightInches: z.number().int().min(60).max(96).nullable(),
   weightLbs: z.number().int().min(120).max(400).nullable(),
   summaryRatings: summaryRatingsSchema,
@@ -284,7 +284,7 @@ export const hotSeatPlayerSchema = z.object({
   peakOverall: z.number().min(0).max(100),
   potentialOverall: z.number().min(0).max(100),
   /** Per-offseason rating snapshots, oldest first; absent until first progression. */
-  developmentHistory: z.array(hotSeatDevelopmentEntrySchema).max(20).optional(),
+  developmentHistory: z.array(universeDevelopmentEntrySchema).max(20).optional(),
   starPatience: z.number().int().min(0).max(100),
   /**
    * Persisted mood (0-100) carried across games/seasons when the run has
@@ -293,11 +293,11 @@ export const hotSeatPlayerSchema = z.object({
    */
   persistedMood: z.number().int().min(0).max(100).optional(),
   /** Current demand-pipeline stage for this player, when mood persists. */
-  demandStage: hotSeatDemandStageSchema.optional(),
+  demandStage: universeDemandStageSchema.optional(),
   /** Season year the persisted mood was last advanced in (season decay). */
   moodSeasonYear: z.number().int().min(1900).max(2100).optional(),
-  contract: hotSeatContractSchema,
-  identity: hotSeatPlayerIdentitySchema.optional(),
+  contract: universeContractSchema,
+  identity: universePlayerIdentitySchema.optional(),
   /** Generated-profile flavor carried from a synthetic prospect, when known. */
   hometown: z.string().min(1).max(64).optional(),
   country: z.string().min(1).max(48).optional(),
@@ -319,5 +319,5 @@ export const hotSeatPlayerSchema = z.object({
   consecutiveTenDayStints: z.number().int().min(0).max(10).optional(),
   tenDayTeamId: franchiseIdSchema.nullable().optional(),
 });
-export type HotSeatPlayer = z.infer<typeof hotSeatPlayerSchema>;
-export type HotSeatRosterSlot = NonNullable<HotSeatPlayer['rosterSlot']>;
+export type UniversePlayer = z.infer<typeof universePlayerSchema>;
+export type UniverseRosterSlot = NonNullable<UniversePlayer['rosterSlot']>;

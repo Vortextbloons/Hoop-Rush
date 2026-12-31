@@ -1,11 +1,11 @@
 ﻿<script lang="ts">
-  import type { HotSeatLotteryRevealView, HotSeatState } from '@hoop-rush/data-contracts';
+  import type { UniverseLotteryRevealView, UniverseState } from '@hoop-rush/data-contracts';
   import { ArrowRight, Sparkles } from '@lucide/svelte';
   import { Dialog } from 'bits-ui';
   import DialogShell from '#lib/components/DialogShell.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Button from '#lib/components/ui/Button.svelte';
-  import HotSeatLotteryOrderList from './FranchiseUniverseLotteryOrderList.svelte';
+  import FranchiseUniverseLotteryOrderList from './FranchiseUniverseLotteryOrderList.svelte';
   import { movementLabel, ownerAbbrOf, teamMetaFromList } from './universe-presentation-teams.js';
 
   let {
@@ -17,9 +17,9 @@
     oncontinue,
   }: {
     open: boolean;
-    lottery: HotSeatLotteryRevealView | null;
+    lottery: UniverseLotteryRevealView | null;
     draftYear: number;
-    run: HotSeatState;
+    run: UniverseState;
     onOpenChange: (open: boolean) => void;
     oncontinue: () => void;
   } = $props();
@@ -121,7 +121,7 @@
         <span>Order set for the {draftYear} draft</span>
       </div>
 
-      <HotSeatLotteryOrderList {run} picks={orderedPicks} />
+      <FranchiseUniverseLotteryOrderList {run} picks={orderedPicks} />
     </div>
   {/if}
 

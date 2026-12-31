@@ -2,7 +2,7 @@
   import type {
     FranchiseCrisisLevel,
     FranchiseStaffRole,
-    HotSeatState,
+    UniverseState,
   } from '@hoop-rush/data-contracts';
   import {
     STAFF_ROLE_LABELS,
@@ -18,7 +18,7 @@
   import { formatMoneyForScenario } from './universe-presentation.js';
   import { staffQualityLabel } from './universe-health-presentation.js';
 
-  let { run }: { run: HotSeatState } = $props();
+  let { run }: { run: UniverseState } = $props();
 
   const scenarioId = $derived(run.header.scenarioId);
   const staffSnapshot = $derived(run.franchiseSystems?.staff);

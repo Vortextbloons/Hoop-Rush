@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { HotSeatPlayer } from '@hoop-rush/data-contracts';
+  import type { UniversePlayer } from '@hoop-rush/data-contracts';
   import { ArrowLeftRight, IdCard } from '@lucide/svelte';
   import PlayerSpotlight from '#lib/components/basketball/PlayerSpotlight.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
@@ -14,7 +14,7 @@
   import { playerProfileProductionOf, playerProfileTagsOf } from './universe-player-profile.ts';
   import { optionTypeLabel } from './universe-presentation.js';
   import { playerNameParts, rosterSlotLabelOf } from './universe-roster-presenter.js';
-  import type { HotSeatPlayerFlavor } from './universe-flavor.js';
+  import type { UniversePlayerFlavor } from './universe-flavor.js';
 
   let {
     player,
@@ -38,8 +38,8 @@
     onOpenProfile,
     onShop,
   }: {
-    player: HotSeatPlayer;
-    flavor?: HotSeatPlayerFlavor | null;
+    player: UniversePlayer;
+    flavor?: UniversePlayerFlavor | null;
     teamAbbreviation: string;
     starter: boolean;
     projectedMinutes: number;

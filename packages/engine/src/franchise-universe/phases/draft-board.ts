@@ -1,45 +1,45 @@
-import { HOT_SEAT_UDFA_POOL_SIZE, OFFSEASON_CAP_BASE_SEASON_YEAR } from '@hoop-rush/data-contracts';
+import { UNIVERSE_UDFA_POOL_SIZE, OFFSEASON_CAP_BASE_SEASON_YEAR } from '@hoop-rush/data-contracts';
 import type {
-  HotSeatDraftState,
-  HotSeatProspect,
-  HotSeatScoutReport,
-  HotSeatState,
-  HotSeatSummerLeagueLine,
+  UniverseDraftState,
+  UniverseProspect,
+  UniverseScoutReport,
+  UniverseState,
+  UniverseSummerLeagueLine,
   ScoutedProspect,
 } from '@hoop-rush/data-contracts';
 import { createRng } from '../../sim/rng.ts';
 import { scoutProspect } from '../../draft-lab/index.ts';
-import { hotSeatProspectProfileSeed, hotSeatScoutingSeed } from '../seeds.ts';
+import { universeProspectProfileSeed, universeScoutingSeed } from '../seeds.ts';
 import {
-  createHotSeatProspect,
-  createHotSeatUdfaProspects,
-  hotSeatProspectCount,
+  createUniverseProspect,
+  createUniverseUdfaProspects,
+  universeProspectCount,
   newProspectClassBuildState,
 } from '../player-factory.ts';
 import { normalizeNameKey } from '../../prospect-gen/names.ts';
 import { buildProspectIdentity, scoutReportFor } from '../prospect-identity.ts';
-import { hotSeatVeteranMinimumDollarsForSeason } from '../roster.ts';
-import type { HotSeatHistoricalCatalog } from '../variants/hot-seat/scenarios/types.ts';
+import { universeVeteranMinimumDollarsForSeason } from '../roster.ts';
+import type { UniverseHistoricalCatalog } from '../variants/hot-seat/scenarios/types.ts';
 import { clamp, compareIds } from '../util.ts';
 import {
   _prospectToDraftProspect,
   _withDealtPortraits,
-  generateHotSeatProspects,
+  generateUniverseProspects,
 } from './draft-prospects.ts';
 
 export function _scoutingBoardOf(
-  state: HotSeatState,
-  draft: HotSeatDraftState,
-  historicalCatalog?: HotSeatHistoricalCatalog,
-): { prospects: HotSeatProspect[]; scouted: ScoutedProspect[]; reports: HotSeatScoutReport[] } {
-  const prospects = generateHotSeatProspects(
+  state: UniverseState,
+  draft: UniverseDraftState,
+  historicalCatalog?: UniverseHistoricalCatalog,
+): { prospects: UniverseProspect[]; scouted: ScoutedProspect[]; reports: UniverseScoutReport[] } {
+  const prospects = generateUniverseProspects(
     state,
     draft.draftYear,
     draft.classSeed,
     historicalCatalog,
   );
   const workoutIds = new Set(draft.workoutProspectIds);
-  const scoutingSeed = hotSeatScoutingSeed(state.runSeed, draft.draftYear);
+  const scoutingSeed = universeScoutingSeed(state.runSeed, draft.draftYear);
   const scouted = prospects
     .map((prospect) =>
       scoutProspect(
@@ -69,7 +69,7 @@ export function _scoutingBoardOf(
   });
   if (!draft.completed) return { prospects, scouted, reports };
   // After the final pick the remaining class tail is the UDFA pool.
-  const udfaProspects = generateHotSeatUdfaProspects(state, historicalCatalog);
+  const udfaProspects = generateUniverseUdfaProspects(state, historicalCatalog);
   const udfaScouted = udfaProspects
     .map((prospect) =>
       scoutProspect(
@@ -98,8 +98,8 @@ export function _scoutingBoardOf(
 }
 
 function buildFallbackIdentity(
-  prospect: HotSeatProspect,
-): NonNullable<HotSeatProspect['identity']> {
+  prospect: UniverseProspect,
+): NonNullable<UniverseProspect['identity']> {
   // Prospects built without identity (older fixtures) still need a report:
   // derive a neutral measured identity from their physicals and health.
   return buildProspectIdentity({
@@ -118,13 +118,13 @@ function buildFallbackIdentity(
   });
 }
 
-export function hotSeatDraftBoard(
-  state: HotSeatState,
-  historicalCatalog?: HotSeatHistoricalCatalog,
+export function universeDraftBoard(
+  state: UniverseState,
+  historicalCatalog?: UniverseHistoricalCatalog,
 ): {
-  prospects: HotSeatProspect[];
+  prospects: UniverseProspect[];
   scouted: ScoutedProspect[];
-  reports: HotSeatScoutReport[];
+  reports: UniverseScoutReport[];
 } | null {
   const draft = state.draft;
   if (draft === null) return null;
@@ -138,10 +138,10 @@ export function hotSeatDraftBoard(
  * so counting them would reroll the signed prospect — same `prospectId`,
  * new name and body — on every refresh after a signing.
  */
-function buildHotSeatUdfaPool(
-  state: HotSeatState,
-  historicalCatalog?: HotSeatHistoricalCatalog,
-): HotSeatProspect[] {
+function buildUniverseUdfaPool(
+  state: UniverseState,
+  historicalCatalog?: UniverseHistoricalCatalog,
+): UniverseProspect[] {
   const draft = state.draft;
   if (draft === null) return [];
   const signedProspectIds = new Set<string>(draft.udfaSignedProspectIds);
@@ -149,17 +149,17 @@ function buildHotSeatUdfaPool(
     ...state.players
       .filter((player) => !signedProspectIds.has(player.playerId))
       .map((player) => player.displayName),
-    ...generateHotSeatProspects(state, draft.draftYear, draft.classSeed, historicalCatalog).map(
+    ...generateUniverseProspects(state, draft.draftYear, draft.classSeed, historicalCatalog).map(
       (prospect) => prospect.displayName,
     ),
   ]);
-  const pool = createHotSeatUdfaProspects({
+  const pool = createUniverseUdfaProspects({
     draftYear: draft.draftYear,
     classSeed: draft.classSeed,
     runSeed: state.runSeed,
-    count: HOT_SEAT_UDFA_POOL_SIZE,
+    count: UNIVERSE_UDFA_POOL_SIZE,
     profileSeedFor: (index) =>
-      hotSeatProspectProfileSeed(state.runSeed, draft.draftYear, String(index)),
+      universeProspectProfileSeed(state.runSeed, draft.draftYear, String(index)),
     takenNames,
   });
   // Belt-and-braces: the factory already avoids taken names, but a
@@ -168,7 +168,7 @@ function buildHotSeatUdfaPool(
   // reshuffles a pool prospect.
   const guardState = newProspectClassBuildState(takenNames);
   const dealtPool = pool.map((prospect, offset) => {
-    const index = hotSeatProspectCount() + offset;
+    const index = universeProspectCount() + offset;
     let candidate = prospect;
     let guard = 0;
     while (
@@ -177,11 +177,11 @@ function buildHotSeatUdfaPool(
     ) {
       guard += 1;
       if (guard > 32) break;
-      candidate = createHotSeatProspect({
+      candidate = createUniverseProspect({
         draftYear: draft.draftYear,
         index,
         classSeed: draft.classSeed,
-        profileSeed: hotSeatProspectProfileSeed(state.runSeed, draft.draftYear, String(index)),
+        profileSeed: universeProspectProfileSeed(state.runSeed, draft.draftYear, String(index)),
         buildState: guardState,
         nameAttempt: guard,
       });
@@ -195,34 +195,34 @@ function buildHotSeatUdfaPool(
     guardState.usedNameKeys.add(normalizeNameKey(candidate.displayName));
     return candidate;
   });
-  return _withDealtPortraits(state, draft.draftYear, dealtPool, hotSeatProspectCount());
+  return _withDealtPortraits(state, draft.draftYear, dealtPool, universeProspectCount());
 }
 
 /**
  * Freeze the UDFA pool into the draft state (once). Drafts completed
  * before the snapshot existed build it on first freeze/signing, with
- * already-signed UDFAs excluded from collisions (see buildHotSeatUdfaPool).
+ * already-signed UDFAs excluded from collisions (see buildUniverseUdfaPool).
  */
-export function _freezeHotSeatUdfaPool(
-  state: HotSeatState,
-  historicalCatalog?: HotSeatHistoricalCatalog,
-): HotSeatProspect[] {
+export function _freezeUniverseUdfaPool(
+  state: UniverseState,
+  historicalCatalog?: UniverseHistoricalCatalog,
+): UniverseProspect[] {
   const draft = state.draft;
   if (draft === null) return [];
   if (draft.udfaProspects === undefined) {
-    draft.udfaProspects = buildHotSeatUdfaPool(state, historicalCatalog);
+    draft.udfaProspects = buildUniverseUdfaPool(state, historicalCatalog);
   }
   return draft.udfaProspects;
 }
 
 /** Post-draft UDFA pool for a started draft (frozen at completion when present). */
-export function generateHotSeatUdfaProspects(
-  state: HotSeatState,
-  historicalCatalog?: HotSeatHistoricalCatalog,
-): HotSeatProspect[] {
+export function generateUniverseUdfaProspects(
+  state: UniverseState,
+  historicalCatalog?: UniverseHistoricalCatalog,
+): UniverseProspect[] {
   const draft = state.draft;
   if (draft === null) return [];
-  return draft.udfaProspects ?? buildHotSeatUdfaPool(state, historicalCatalog);
+  return draft.udfaProspects ?? buildUniverseUdfaPool(state, historicalCatalog);
 }
 
 /**
@@ -231,20 +231,20 @@ export function generateHotSeatUdfaProspects(
  * base it falls back to the shared cap base season, matching the
  * historical single-argument behaviour.
  */
-export function hotSeatUdfaMinimumDollars(
+export function universeUdfaMinimumDollars(
   draftYear: number,
   baseSeasonYear: number = OFFSEASON_CAP_BASE_SEASON_YEAR,
 ): number {
-  return hotSeatVeteranMinimumDollarsForSeason(draftYear, baseSeasonYear);
+  return universeVeteranMinimumDollarsForSeason(draftYear, baseSeasonYear);
 }
 
 export function _summerLeagueLineFor(
-  state: HotSeatState,
-  draft: HotSeatDraftState,
-  prospect: HotSeatProspect,
-): HotSeatSummerLeagueLine {
+  state: UniverseState,
+  draft: UniverseDraftState,
+  prospect: UniverseProspect,
+): UniverseSummerLeagueLine {
   const rng = createRng(
-    `${hotSeatScoutingSeed(state.runSeed, draft.draftYear)}:summer:${prospect.prospectId}`,
+    `${universeScoutingSeed(state.runSeed, draft.draftYear)}:summer:${prospect.prospectId}`,
   );
   const workEthic = prospect.identity?.workEthicScore ?? 60;
   const talent = prospect.trueOverall;

@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 import {
-  HOT_SEAT_MIN_ROSTER_SIZE,
+  UNIVERSE_MIN_ROSTER_SIZE,
   OFFSEASON_CAP_LINE_DOLLARS,
   franchiseIdSchema,
-  hotSeatStateSchema,
+  universeStateSchema,
   playerIdSchema,
   playerVersionId,
   seasonKeySchema,
@@ -22,12 +22,12 @@ import {
   historicalOpeningCapDollarsForYear,
   hotSeatDisplayDollars,
   hotSeatScenarioDollarsScale,
-  hotSeatSimulationDollars,
+  universeSimulationDollars,
   hotSeatScenarioDefinition,
-  parseHotSeatHistoricalCatalog,
+  parseUniverseHistoricalCatalog,
   withHeaderScenarioId,
-  type HotSeatHistoricalCatalog,
-  type HotSeatHistoricalPlayer,
+  type UniverseHistoricalCatalog,
+  type UniverseHistoricalPlayer,
 } from './index.ts';
 
 const RUN_SEED = seedSchema.parse(seedFromString('hot-seat-scenario-test'));
@@ -45,7 +45,7 @@ function makePlayer(input: {
   readonly isRookie?: boolean;
   readonly mpg?: number;
   readonly index?: number;
-}): HotSeatHistoricalPlayer {
+}): UniverseHistoricalPlayer {
   const base = buildSeasonDraftCandidate({
     franchiseId: input.teamId,
     eraId: '2010s',
@@ -105,22 +105,22 @@ function fillerRoster(
   teamId: string,
   seasonKey: string,
   names: readonly string[],
-): HotSeatHistoricalPlayer[] {
+): UniverseHistoricalPlayer[] {
   return names.map((name, index) =>
     makePlayer({ name, teamId, seasonKey, overall: 66 + index, mpg: 20 - index, index }),
   );
 }
 
 function teamBlock(
-  catalog: HotSeatHistoricalCatalog,
+  catalog: UniverseHistoricalCatalog,
   seasonKey: string,
   teamId: string,
-): readonly HotSeatHistoricalPlayer[] {
+): readonly UniverseHistoricalPlayer[] {
   const season = catalog.seasons.find((entry) => entry.seasonKey === seasonKey);
   return season?.teams.find((team) => team.teamId === teamId)?.roster ?? [];
 }
 
-function buildFixtureCatalog(): HotSeatHistoricalCatalog {
+function buildFixtureCatalog(): UniverseHistoricalCatalog {
   const east8 = ['A One', 'A Two', 'A Three', 'A Four', 'A Five', 'A Six', 'A Seven', 'A Eight'];
   const west8 = ['B One', 'B Two', 'B Three', 'B Four', 'B Five', 'B Six', 'B Seven', 'B Eight'];
   const s2012 = '2012-13';
@@ -130,7 +130,7 @@ function buildFixtureCatalog(): HotSeatHistoricalCatalog {
     teamId: string,
     abbreviation: string,
     conference: 'east' | 'west',
-    roster: readonly HotSeatHistoricalPlayer[],
+    roster: readonly UniverseHistoricalPlayer[],
   ) => ({
     teamId: franchiseIdSchema.parse(teamId),
     displayName: `${teamId} display`,
@@ -521,7 +521,7 @@ describe('hot seat scenario definitions', () => {
     expect(hotSeatScenarioDefinition('det-2023').goal.playoffSeriesWins).toBe(1);
     expect(hotSeatScenarioDefinition('det-2023').customUserRoster).toEqual({
       overallTarget: 40,
-      rosterSize: HOT_SEAT_MIN_ROSTER_SIZE,
+      rosterSize: UNIVERSE_MIN_ROSTER_SIZE,
     });
   });
 });
@@ -535,7 +535,7 @@ describe('createHotSeatScenarioState', () => {
       runSeed: RUN_SEED,
       nowIso: NOW,
     });
-    expect(hotSeatStateSchema.parse(state)).toEqual(state);
+    expect(universeStateSchema.parse(state)).toEqual(state);
     expect(state.seasonYear).toBe(2012);
     expect(state.userTeamId).toBe(franchiseIdSchema.parse('thunder'));
     expect(state.header.ownerMandate.kind).toBe('win-titles');
@@ -551,7 +551,7 @@ describe('createHotSeatScenarioState', () => {
       ),
     ).toBe(false);
     const durant = thunder.find((player) => player.displayName === 'Kevin Durant');
-    expect(durant?.contract.salaryDollars).toBe(hotSeatSimulationDollars(16_804_524, 'okc-2012'));
+    expect(durant?.contract.salaryDollars).toBe(universeSimulationDollars(16_804_524, 'okc-2012'));
     expect(
       Math.abs(hotSeatDisplayDollars(durant?.contract.salaryDollars ?? 0, 'okc-2012') - 16_804_524),
     ).toBeLessThanOrEqual(25_000);
@@ -571,7 +571,7 @@ describe('createHotSeatScenarioState', () => {
         runSeed: RUN_SEED,
         nowIso: NOW,
       });
-      expect(hotSeatStateSchema.parse(state)).toEqual(state);
+      expect(universeStateSchema.parse(state)).toEqual(state);
       const catalogIds = new Set(
         catalog.seasons.flatMap((season) =>
           season.teams.flatMap((team) => team.roster.map((player) => player.playerId)),
@@ -579,11 +579,11 @@ describe('createHotSeatScenarioState', () => {
       );
       for (const team of state.teams) {
         const roster = state.players.filter((player) => player.teamId === team.teamId);
-        expect(roster.length).toBeGreaterThanOrEqual(HOT_SEAT_MIN_ROSTER_SIZE);
+        expect(roster.length).toBeGreaterThanOrEqual(UNIVERSE_MIN_ROSTER_SIZE);
         const supplemental = roster.filter((player) => player.playerId.startsWith('hs-depth-'));
         if (scenarioId === 'det-2023' && team.teamId === franchiseIdSchema.parse('pistons')) {
           // Custom roster: the whole user team is synthetic bums, no depth padding.
-          expect(roster).toHaveLength(HOT_SEAT_MIN_ROSTER_SIZE);
+          expect(roster).toHaveLength(UNIVERSE_MIN_ROSTER_SIZE);
           expect(roster.every((player) => player.playerId.startsWith('hs-nothing-'))).toBe(true);
           expect(supplemental).toHaveLength(0);
           continue;
@@ -667,7 +667,7 @@ describe('createHotSeatScenarioState', () => {
       runSeed: RUN_SEED,
       nowIso: NOW,
     });
-    expect(hotSeatStateSchema.parse(state)).toEqual(state);
+    expect(universeStateSchema.parse(state)).toEqual(state);
     const pick = (year: number) =>
       state.draftAssets.find(
         (asset) =>
@@ -685,7 +685,7 @@ describe('createHotSeatScenarioState', () => {
     if (swap?.kind === 'swap')
       expect(swap.counterpartyTeamId).toBe(franchiseIdSchema.parse('nets'));
     const pierce = state.players.find((player) => player.displayName === 'Paul Pierce');
-    expect(pierce?.contract.salaryDollars).toBe(hotSeatSimulationDollars(15_333_000, 'bkn-2013'));
+    expect(pierce?.contract.salaryDollars).toBe(universeSimulationDollars(15_333_000, 'bkn-2013'));
     expect(pierce?.contract.yearsRemaining).toBe(1);
   });
 
@@ -699,13 +699,13 @@ describe('createHotSeatScenarioState', () => {
         nowIso: NOW,
       });
     const state = make(RUN_SEED);
-    expect(hotSeatStateSchema.parse(state)).toEqual(state);
+    expect(universeStateSchema.parse(state)).toEqual(state);
     expect(state.seasonYear).toBe(2023);
     expect(state.userTeamId).toBe(franchiseIdSchema.parse('pistons'));
     expect(state.header.ownerMandate.kind).toBe('win-playoff-series');
 
     const pistons = state.players.filter((player) => player.teamId === 'pistons');
-    expect(pistons).toHaveLength(HOT_SEAT_MIN_ROSTER_SIZE);
+    expect(pistons).toHaveLength(UNIVERSE_MIN_ROSTER_SIZE);
     // The real fixture Pistons are gone entirely; the featured bums lead.
     expect(pistons.map((player) => player.displayName)).not.toContain('REAL A One');
     expect(pistons.map((player) => player.displayName)).toContain('Eddie Brickman');
@@ -779,17 +779,17 @@ describe('createHotSeatScenarioState', () => {
       runSeed: RUN_SEED,
       nowIso: NOW,
     });
-    expect(hotSeatStateSchema.parse(state)).toEqual(state);
+    expect(universeStateSchema.parse(state)).toEqual(state);
     const wemby = state.players.find((player) => player.displayName === 'Victor Wembanyama');
     expect(wemby?.teamId).toBe(franchiseIdSchema.parse('spurs'));
     expect(wemby?.isRookie).toBe(true);
     expect(wemby?.contract.rookieScale).toBe(true);
     expect(wemby?.contract.yearsRemaining).toBe(4);
-    expect(wemby?.contract.salaryDollars).toBe(hotSeatSimulationDollars(13_325_000, 'sas-2023'));
+    expect(wemby?.contract.salaryDollars).toBe(universeSimulationDollars(13_325_000, 'sas-2023'));
   });
 
   test('missing season fails with available seasons listed', () => {
-    const empty: HotSeatHistoricalCatalog = {
+    const empty: UniverseHistoricalCatalog = {
       schemaVersion: 1,
       catalogVersion: 'empty',
       seasons: [],
@@ -814,7 +814,7 @@ describe('createHotSeatScenarioState', () => {
       nowIso: NOW,
     });
     const withId = withHeaderScenarioId(state, 'okc-2012');
-    expect(hotSeatStateSchema.parse(withId)).toEqual(withId);
+    expect(universeStateSchema.parse(withId)).toEqual(withId);
     const header = withId.header as typeof withId.header & { scenarioId?: string };
     expect(['okc-2012', undefined]).toContain(header.scenarioId);
   });
@@ -924,13 +924,13 @@ describe('historical economics', () => {
     expect(historicalOpeningCapDollarsForScenario('bkn-2013')).toBe(58_679_000);
     expect(historicalOpeningCapDollarsForScenario('sas-2023')).toBe(136_021_000);
     expect(hotSeatScenarioDollarsScale('okc-2012')).toBeCloseTo(125 / 58.044, 5);
-    expect(hotSeatSimulationDollars(16_804_524, 'okc-2012')).toBe(
+    expect(universeSimulationDollars(16_804_524, 'okc-2012')).toBe(
       Math.round((16_804_524 * (125_000_000 / 58_044_000)) / 100_000) * 100_000,
     );
-    expect(hotSeatSimulationDollars(1_234_567, 'sas-2023') % 100_000).toBe(0);
-    expect(hotSeatSimulationDollars(5_000_000)).toBe(5_000_000);
+    expect(universeSimulationDollars(1_234_567, 'sas-2023') % 100_000).toBe(0);
+    expect(universeSimulationDollars(5_000_000)).toBe(5_000_000);
     expect(hotSeatDisplayDollars(5_000_000)).toBe(5_000_000);
-    expect(() => hotSeatSimulationDollars(-1, 'okc-2012')).toThrow(/nonnegative/);
+    expect(() => universeSimulationDollars(-1, 'okc-2012')).toThrow(/nonnegative/);
   });
 
   test('opening caps match league-announced known values by season start year', () => {
@@ -958,7 +958,7 @@ describe('historical economics', () => {
     for (const scenarioId of HOT_SEAT_SCENARIO_IDS) {
       for (const actual of [1_000_000, 5_828_000, 16_804_524, 21_466_000, 32_000_000]) {
         const roundTripped = hotSeatDisplayDollars(
-          hotSeatSimulationDollars(actual, scenarioId),
+          universeSimulationDollars(actual, scenarioId),
           scenarioId,
         );
         expect(Math.abs(roundTripped - actual)).toBeLessThanOrEqual(60_000);
@@ -978,7 +978,7 @@ describe('historical economics', () => {
         0,
       );
       const simPayroll = definition.contractSpecs.reduce(
-        (sum, spec) => sum + hotSeatSimulationDollars(spec.salaryDollars, scenarioId),
+        (sum, spec) => sum + universeSimulationDollars(spec.salaryDollars, scenarioId),
         0,
       );
       const actualRatio = actualPayroll / historicalOpeningCapDollarsForScenario(scenarioId);
@@ -1036,7 +1036,7 @@ describe('historical economics', () => {
 describe('historical catalog parser', () => {
   test('accepts a JSON round-trip of a valid catalog', () => {
     const roundTripped = JSON.parse(JSON.stringify(catalog)) as unknown;
-    const parsed = parseHotSeatHistoricalCatalog(roundTripped);
+    const parsed = parseUniverseHistoricalCatalog(roundTripped);
     expect(parsed.schemaVersion).toBe(1);
     expect(parsed.seasons.map((season) => season.seasonKey)).toEqual(
       catalog.seasons.map((season) => season.seasonKey),
@@ -1049,13 +1049,13 @@ describe('historical catalog parser', () => {
   });
 
   test('rejects malformed boundary shapes with path-tagged errors', () => {
-    expect(() => parseHotSeatHistoricalCatalog(null)).toThrow(/must be an object/);
-    expect(() => parseHotSeatHistoricalCatalog({ schemaVersion: 2 })).toThrow(/schemaVersion/);
+    expect(() => parseUniverseHistoricalCatalog(null)).toThrow(/must be an object/);
+    expect(() => parseUniverseHistoricalCatalog({ schemaVersion: 2 })).toThrow(/schemaVersion/);
     const badYear = JSON.parse(JSON.stringify(catalog)) as {
       seasons: Array<Record<string, unknown>>;
     };
     (badYear.seasons[0] as Record<string, unknown>).seasonYear = 1900;
-    expect(() => parseHotSeatHistoricalCatalog(badYear)).toThrow(/seasonYear/);
+    expect(() => parseUniverseHistoricalCatalog(badYear)).toThrow(/seasonYear/);
     const duplicated = JSON.parse(JSON.stringify(catalog)) as {
       seasons: Array<{
         teams: Array<{ roster: Array<Record<string, unknown>> }>;
@@ -1063,7 +1063,7 @@ describe('historical catalog parser', () => {
     };
     const firstTeam = duplicated.seasons[0]?.teams[0];
     if (firstTeam !== undefined) firstTeam.roster.push({ ...firstTeam.roster[0] });
-    expect(() => parseHotSeatHistoricalCatalog(duplicated)).toThrow(/duplicate player/);
+    expect(() => parseUniverseHistoricalCatalog(duplicated)).toThrow(/duplicate player/);
     const brokenPlayer = JSON.parse(JSON.stringify(catalog)) as {
       seasons: Array<{
         teams: Array<{ roster: Array<Record<string, unknown>> }>;
@@ -1074,7 +1074,7 @@ describe('historical catalog parser', () => {
     if (player !== undefined) {
       delete (player.detailedRatings as Record<string, unknown>).threePoint;
     }
-    expect(() => parseHotSeatHistoricalCatalog(brokenPlayer)).toThrow(/roster\[0\]/);
+    expect(() => parseUniverseHistoricalCatalog(brokenPlayer)).toThrow(/roster\[0\]/);
   });
 });
 

@@ -2,14 +2,14 @@ import type {
   CapRushDraftState,
   ClassicDraftState,
   HavocCompletionState,
-  HotSeatPhase,
-  HotSeatState,
+  UniversePhase,
+  UniverseState,
 } from '@hoop-rush/data-contracts';
 import type { ActiveRunCheckpoint } from '@hoop-rush/persistence';
 import type { ModeDefinition, ModeResumeEntry, SoloResumeContext } from './types.js';
 import { FRANCHISE_UNIVERSE_NAME } from '#lib/branding.js';
 
-const HOT_SEAT_PHASE_LABELS: Record<HotSeatPhase, string> = {
+const UNIVERSE_PHASE_LABELS: Record<UniversePhase, string> = {
   'regular-season': 'Regular season',
   playoffs: 'Playoffs',
   'lottery-and-draft': 'Draft',
@@ -19,7 +19,7 @@ const HOT_SEAT_PHASE_LABELS: Record<HotSeatPhase, string> = {
 };
 
 function franchiseResumeFields(
-  state: HotSeatState,
+  state: UniverseState,
   resumeLabel: string,
 ): Omit<ModeResumeEntry, 'href'> {
   if (state.status === 'completed' || state.status === 'fired') {
@@ -34,22 +34,22 @@ function franchiseResumeFields(
   if (state.status === 'continued') {
     return {
       label: resumeLabel,
-      progress: `Season ${String(actualSeason)} · Ungraded · ${HOT_SEAT_PHASE_LABELS[state.phase]}`,
+      progress: `Season ${String(actualSeason)} · Ungraded · ${UNIVERSE_PHASE_LABELS[state.phase]}`,
     };
   }
   const seasonNumber = Math.min(clockYears, actualSeason);
   return {
     label: resumeLabel,
-    progress: `Season ${String(seasonNumber)} of ${String(clockYears)} · ${HOT_SEAT_PHASE_LABELS[state.phase]}`,
+    progress: `Season ${String(seasonNumber)} of ${String(clockYears)} · ${UNIVERSE_PHASE_LABELS[state.phase]}`,
   };
 }
 
-export function hotSeatResumeEntry(state: HotSeatState | null): ModeResumeEntry | null {
+export function universeResumeEntry(state: UniverseState | null): ModeResumeEntry | null {
   if (state === null) return null;
   return { href: 'hot-seat/', ...franchiseResumeFields(state, 'Resume hot seat') };
 }
 
-export function myNbaResumeEntry(state: HotSeatState | null): ModeResumeEntry | null {
+export function universeResumeEntry(state: UniverseState | null): ModeResumeEntry | null {
   if (state === null) return null;
   return {
     href: 'franchise-universe/',
@@ -125,15 +125,15 @@ async function settled<T>(promise: Promise<T>): Promise<T | null> {
   }
 }
 
-export const hotSeatResumeLoader = async (
+export const universeResumeLoader = async (
   context: SoloResumeContext,
 ): Promise<ModeResumeEntry | null> =>
-  hotSeatResumeEntry(await context.hotSeatRepository.loadActiveRun());
+  universeResumeEntry(await context.universeRepository.loadActiveRun());
 
-export const mynbaResumeLoader = async (
+export const universeResumeLoader = async (
   context: SoloResumeContext,
 ): Promise<ModeResumeEntry | null> =>
-  myNbaResumeEntry(await context.hotSeatRepository.loadActiveRun());
+  universeResumeEntry(await context.universeRepository.loadActiveRun());
 
 export const classicResumeLoader = async (
   context: SoloResumeContext,

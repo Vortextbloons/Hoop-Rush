@@ -1,4 +1,4 @@
-import type { HotSeatState } from '@hoop-rush/data-contracts';
+import type { UniverseState } from '@hoop-rush/data-contracts';
 import { resolveLeaderCategory } from './universe-leaders-core.ts';
 import { buildGameHighLeaderBoard } from './universe-leaders-games.ts';
 import {
@@ -27,7 +27,7 @@ export { categoriesForScope, resolveLeaderCategory } from './universe-leaders-co
 export { archiveLeaderGroups } from './universe-leaders-archive.ts';
 
 export function buildLeaderBoard(
-  state: HotSeatState,
+  state: UniverseState,
   scope: LeaderScope,
   requestedCategory: LeaderCategory,
   requestedMode: LeaderValueMode,

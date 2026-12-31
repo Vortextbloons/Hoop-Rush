@@ -2,13 +2,13 @@ import {
   franchiseIdSchema,
   seasonDraftCandidateSchema,
   seasonKeySchema,
-  type HotSeatContract,
+  type UniverseContract,
 } from '@hoop-rush/data-contracts';
 import type {
-  HotSeatHistoricalCatalog,
-  HotSeatHistoricalPlayer,
-  HotSeatHistoricalSeason,
-  HotSeatHistoricalTeam,
+  UniverseHistoricalCatalog,
+  UniverseHistoricalPlayer,
+  UniverseHistoricalSeason,
+  UniverseHistoricalTeam,
 } from './types.ts';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -48,7 +48,7 @@ function parsePlayer(
   path: string,
   seasonKey: string,
   teamId: string,
-): HotSeatHistoricalPlayer {
+): UniverseHistoricalPlayer {
   if (!isRecord(value)) fail(path, 'must be an object');
   const parsed = seasonDraftCandidateSchema.safeParse(value);
   if (!parsed.success) {
@@ -75,7 +75,7 @@ function parsePlayer(
     1,
     5,
   );
-  let contractOption: HotSeatHistoricalPlayer['contractOption'];
+  let contractOption: UniverseHistoricalPlayer['contractOption'];
   if (value.contractOption === undefined || value.contractOption === null) {
     contractOption = value.contractOption === null ? null : undefined;
   } else if (
@@ -83,7 +83,7 @@ function parsePlayer(
     value.contractOption === 'team' ||
     value.contractOption === 'player'
   ) {
-    contractOption = value.contractOption satisfies HotSeatContract['optionType'];
+    contractOption = value.contractOption satisfies UniverseContract['optionType'];
   } else {
     fail(`${path}.contractOption`, "must be 'none', 'team', 'player', or null");
   }
@@ -106,7 +106,7 @@ function parsePlayer(
  * and franchise ownership must match their containing blocks, and
  * duplicate seasons or players within a season are rejected.
  */
-export function parseHotSeatHistoricalCatalog(value: unknown): HotSeatHistoricalCatalog {
+export function parseUniverseHistoricalCatalog(value: unknown): UniverseHistoricalCatalog {
   if (!isRecord(value)) fail('$', 'must be an object');
   if (value.schemaVersion !== 1) fail('$.schemaVersion', 'must be 1');
   const catalogVersion = requiredString(value.catalogVersion, '$.catalogVersion');
@@ -118,7 +118,7 @@ export function parseHotSeatHistoricalCatalog(value: unknown): HotSeatHistorical
   }
 
   const seenSeasons = new Set<string>();
-  const seasons: HotSeatHistoricalSeason[] = value.seasons.map((seasonValue, seasonIndex) => {
+  const seasons: UniverseHistoricalSeason[] = value.seasons.map((seasonValue, seasonIndex) => {
     const path = `$.seasons[${String(seasonIndex)}]`;
     if (!isRecord(seasonValue)) fail(path, 'must be an object');
     const seasonKeyParsed = seasonKeySchema.safeParse(seasonValue.seasonKey);
@@ -135,7 +135,7 @@ export function parseHotSeatHistoricalCatalog(value: unknown): HotSeatHistorical
     }
     const seenTeams = new Set<string>();
     const seenPlayers = new Set<string>();
-    const teams: HotSeatHistoricalTeam[] = seasonValue.teams.map((teamValue, teamIndex) => {
+    const teams: UniverseHistoricalTeam[] = seasonValue.teams.map((teamValue, teamIndex) => {
       const teamPath = `${path}.teams[${String(teamIndex)}]`;
       if (!isRecord(teamValue)) fail(teamPath, 'must be an object');
       const teamIdParsed = franchiseIdSchema.safeParse(teamValue.teamId);

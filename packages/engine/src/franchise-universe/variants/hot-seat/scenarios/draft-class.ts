@@ -1,22 +1,22 @@
 import {
   REQUIRED_RATING_KEYS,
-  type HotSeatProspect,
+  type UniverseProspect,
   type Seed,
   type SimulationRatings,
 } from '@hoop-rush/data-contracts';
 import { archetypeLabelFor } from '../../../../draft-lab/index.ts';
 import { createRng } from '../../../../sim/rng.ts';
 import {
-  createHotSeatProspect,
-  hotSeatProspectCount,
+  createUniverseProspect,
+  universeProspectCount,
   newProspectClassBuildState,
   type ProspectClassBuildState,
 } from '../../../player-factory.ts';
 import { normalizeNameKey } from '../../../../prospect-gen/names.ts';
 import { buildProspectIdentity } from '../../../prospect-identity.ts';
-import { hotSeatDraftClassSeed, hotSeatProspectProfileSeed } from '../../../seeds.ts';
+import { universeDraftClassSeed, universeProspectProfileSeed } from '../../../seeds.ts';
 import { clamp, compareIds } from '../../../util.ts';
-import type { HotSeatHistoricalCatalog, HotSeatHistoricalPlayer } from './types.ts';
+import type { UniverseHistoricalCatalog, UniverseHistoricalPlayer } from './types.ts';
 
 const RATING_KEYS = [...REQUIRED_RATING_KEYS];
 
@@ -37,7 +37,7 @@ function skillsOf(ratings: SimulationRatings) {
   };
 }
 
-function minutesOf(player: HotSeatHistoricalPlayer): number {
+function minutesOf(player: UniverseHistoricalPlayer): number {
   return player.anchors?.minutesPerGame ?? player.stamina.historicalMpg;
 }
 
@@ -46,7 +46,7 @@ function minutesOf(player: HotSeatHistoricalPlayer): number {
  * Zero-game redshirt placeholders and tiny samples carry little signal;
  * established rotation seasons carry the most.
  */
-function sampleTrust(player: HotSeatHistoricalPlayer): number {
+function sampleTrust(player: UniverseHistoricalPlayer): number {
   const mpgTrust = clamp(minutesOf(player) / 28, 0, 1);
   const games = player.anchors?.gamesPlayed;
   if (games === undefined) {
@@ -104,7 +104,7 @@ function growthCreditForOffset(offset: number): number {
  * shifting the level to the blended estimate.
  */
 function adjustedRatings(
-  player: HotSeatHistoricalPlayer,
+  player: UniverseHistoricalPlayer,
   targetOverall: number,
   rng: ReturnType<typeof createRng>,
 ): SimulationRatings {
@@ -120,13 +120,13 @@ function adjustedRatings(
 export interface HistoricalDraftClassResult {
   readonly draftYear: number;
   readonly classSeed: Seed;
-  readonly prospects: readonly HotSeatProspect[];
+  readonly prospects: readonly UniverseProspect[];
   readonly realCount: number;
   readonly syntheticCount: number;
 }
 
 export interface BuildHistoricalDraftClassInput {
-  readonly catalog: HotSeatHistoricalCatalog;
+  readonly catalog: UniverseHistoricalCatalog;
   readonly draftYear: number;
   readonly runSeed: Seed;
   readonly excludePlayerIds?: ReadonlySet<string>;
@@ -146,12 +146,12 @@ function normalizedName(name: string): string {
   return name.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 }
 
-function effectiveDraftYear(player: HotSeatHistoricalPlayer): number | null {
+function effectiveDraftYear(player: UniverseHistoricalPlayer): number | null {
   if (player.draftYear != null && player.draftYear > 0) return player.draftYear;
   return LATE_DEBUT_OVERRIDES[normalizedName(player.displayName)]?.draftYear ?? null;
 }
 
-function effectiveDraftPick(player: HotSeatHistoricalPlayer): number | null {
+function effectiveDraftPick(player: UniverseHistoricalPlayer): number | null {
   if (player.draftPick != null && player.draftPick > 0) return player.draftPick;
   return LATE_DEBUT_OVERRIDES[normalizedName(player.displayName)]?.draftPick ?? null;
 }
@@ -182,12 +182,12 @@ function effectiveDraftPick(player: HotSeatHistoricalPlayer): number | null {
 export function buildHistoricalDraftClass(
   input: BuildHistoricalDraftClassInput,
 ): HistoricalDraftClassResult {
-  const classSize = input.classSize ?? hotSeatProspectCount();
-  const classSeed = hotSeatDraftClassSeed(input.runSeed, input.draftYear);
+  const classSize = input.classSize ?? universeProspectCount();
+  const classSeed = universeDraftClassSeed(input.runSeed, input.draftYear);
   const excluded = input.excludePlayerIds ?? new Set<string>();
 
   interface VersionEntry {
-    readonly player: HotSeatHistoricalPlayer;
+    readonly player: UniverseHistoricalPlayer;
     readonly seasonYear: number;
   }
   const versionsByPlayer = new Map<string, VersionEntry[]>();
@@ -254,7 +254,7 @@ export function buildHistoricalDraftClass(
         compareIds(left.playerId, right.playerId),
     );
 
-  const prospects: HotSeatProspect[] = [];
+  const prospects: UniverseProspect[] = [];
   const usedNames = new Set<string>(catalogNames);
   for (const [index, group] of realGroups.slice(0, classSize).entries()) {
     const identityEntry = group.identity;
@@ -365,9 +365,9 @@ export function buildHistoricalDraftClass(
     usedNicknames: new Set(state.usedNicknames),
   });
   for (let index = realCount; index < classSize; index += 1) {
-    const profileSeed = hotSeatProspectProfileSeed(input.runSeed, input.draftYear, String(index));
+    const profileSeed = universeProspectProfileSeed(input.runSeed, input.draftYear, String(index));
     let attemptState = cloneBuildState(buildState);
-    let candidate = createHotSeatProspect({
+    let candidate = createUniverseProspect({
       draftYear: input.draftYear,
       index,
       classSeed,
@@ -382,7 +382,7 @@ export function buildHistoricalDraftClass(
     ) {
       guard += 1;
       attemptState = cloneBuildState(buildState);
-      candidate = createHotSeatProspect({
+      candidate = createUniverseProspect({
         draftYear: input.draftYear,
         index,
         classSeed,
@@ -425,12 +425,12 @@ export function buildHistoricalDraftClass(
 
 export function historicalDraftClassProspects(
   input: BuildHistoricalDraftClassInput,
-): readonly HotSeatProspect[] {
+): readonly UniverseProspect[] {
   return buildHistoricalDraftClass(input).prospects;
 }
 
 /** A catalog player's real draft year (late-debut overrides applied). */
-export function historicalDraftYearOf(player: HotSeatHistoricalPlayer): number | null {
+export function historicalDraftYearOf(player: UniverseHistoricalPlayer): number | null {
   return effectiveDraftYear(player);
 }
 
@@ -440,7 +440,7 @@ export function historicalDraftYearOf(player: HotSeatHistoricalPlayer): number |
  * 2017-18 and 2023-24 onward), so classes between snapshots (2018-2022)
  * are supported through their members' later-season versions.
  */
-export function historicalDraftYears(catalog: HotSeatHistoricalCatalog): readonly number[] {
+export function historicalDraftYears(catalog: UniverseHistoricalCatalog): readonly number[] {
   const years = new Set<number>();
   for (const season of catalog.seasons) {
     for (const team of season.teams) {

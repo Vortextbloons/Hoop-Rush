@@ -1,9 +1,9 @@
 import type {
-  HotSeatAwardWinner,
-  HotSeatDraftLedgerEntry,
-  HotSeatState,
+  UniverseAwardWinner,
+  UniverseDraftLedgerEntry,
+  UniverseState,
 } from '@hoop-rush/data-contracts';
-import { collectHotSeatRunMetrics } from '@hoop-rush/engine';
+import { collectUniverseRunMetrics } from '@hoop-rush/engine';
 import {
   showsOwnerPressure,
   userRecordOf,
@@ -35,7 +35,7 @@ export interface FinalsTripRow {
 export interface UserAwardWinnerRow {
   readonly key: string;
   readonly seasonKey: string;
-  readonly award: HotSeatAwardWinner;
+  readonly award: UniverseAwardWinner;
 }
 
 export interface AllTimeRecord {
@@ -44,8 +44,8 @@ export interface AllTimeRecord {
   readonly pct: number | null;
 }
 
-type RunRecord = Pick<HotSeatState, 'seasonKey' | 'userTeamId' | 'history' | 'playoffs'>;
-type ArchiveEntry = HotSeatState['history'][number];
+type RunRecord = Pick<UniverseState, 'seasonKey' | 'userTeamId' | 'history' | 'playoffs'>;
+type ArchiveEntry = UniverseState['history'][number];
 
 const GRADE_ORDER: readonly string[] = [
   'A+',
@@ -95,7 +95,7 @@ export function seasonRowOf(
 }
 
 export function seasonRowsOf(
-  run: Pick<HotSeatState, 'history' | 'seasonKey'>,
+  run: Pick<UniverseState, 'history' | 'seasonKey'>,
   currentRecord: { readonly wins: number; readonly losses: number },
   currentSeasonArchived: boolean,
 ): readonly SeasonRecordRow[] {
@@ -141,7 +141,7 @@ export function worstSeasonOf(rows: readonly SeasonRecordRow[]): SeasonRecordRow
 }
 
 export function titleSeasonsOf(
-  run: Pick<HotSeatState, 'history' | 'seasonKey' | 'userTeamId'>,
+  run: Pick<UniverseState, 'history' | 'seasonKey' | 'userTeamId'>,
   currentRecord: { readonly wins: number; readonly losses: number },
   liveChampion: boolean,
 ): readonly TitleSeasonRow[] {
@@ -202,7 +202,7 @@ export function allTimeRecordOf(careerMetrics: {
 }
 
 export function allTimeNoteOf(input: {
-  readonly run: Pick<HotSeatState, 'history' | 'seasonKey'>;
+  readonly run: Pick<UniverseState, 'history' | 'seasonKey'>;
   readonly careerMetrics: { readonly seasonsAssessed: number };
   readonly currentRecord: { readonly wins: number; readonly losses: number };
   readonly currentSeasonArchived: boolean;
@@ -231,7 +231,7 @@ export function allTimeNoteOf(input: {
     : `${pct} · Current season ${run.seasonKey}`;
 }
 
-export function stretchBadgesOf(run: Pick<HotSeatState, 'header'>) {
+export function stretchBadgesOf(run: Pick<UniverseState, 'header'>) {
   return run.header.stretchBadges.length > 0
     ? run.header.stretchBadges
     : run.header.stretchBadge !== null
@@ -239,7 +239,7 @@ export function stretchBadgesOf(run: Pick<HotSeatState, 'header'>) {
       : [];
 }
 
-export function bestReviewOf(seatAssessments: HotSeatState['seatAssessments']) {
+export function bestReviewOf(seatAssessments: UniverseState['seatAssessments']) {
   if (seatAssessments.length === 0) return null;
   return (
     [...seatAssessments].sort(
@@ -249,9 +249,9 @@ export function bestReviewOf(seatAssessments: HotSeatState['seatAssessments']) {
 }
 
 export function draftPicksOf(
-  gmLedger: HotSeatState['gmLedger'],
-): readonly HotSeatDraftLedgerEntry[] {
-  const picks: HotSeatDraftLedgerEntry[] = [];
+  gmLedger: UniverseState['gmLedger'],
+): readonly UniverseDraftLedgerEntry[] {
+  const picks: UniverseDraftLedgerEntry[] = [];
   for (const entry of gmLedger) {
     if (entry.kind === 'draft-pick') picks.push(entry);
   }
@@ -277,7 +277,7 @@ export function userAwardWinnersOf(
   return rows;
 }
 
-export function buildHotSeatLegacyModel(run: HotSeatState) {
+export function buildUniverseLegacyModel(run: UniverseState) {
   const userTeam = userTeamOf(run);
   const currentRecord = userRecordOf(run);
   const reversedHistory = [...run.history].reverse();
@@ -290,7 +290,7 @@ export function buildHotSeatLegacyModel(run: HotSeatState) {
   // in once detailed history is bounded) + retained archives + current
   // season when it is not archived yet. Single owner in the engine, shared
   // with mandate/report-card math; these tiles must not re-derive partially.
-  const careerMetrics = collectHotSeatRunMetrics(run, {
+  const careerMetrics = collectUniverseRunMetrics(run, {
     includeCurrentSeason: !currentSeasonArchived,
   });
   // Owner pressure (seat assessments, firing, scenario records) is the Hot

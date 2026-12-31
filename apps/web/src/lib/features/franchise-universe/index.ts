@@ -1,12 +1,12 @@
 export {
-  createBrowserHotSeatSession,
-  type BrowserHotSeatSession,
-  type BrowserHotSeatSessionOptions,
+  createBrowserUniverseSession,
+  type BrowserUniverseSession,
+  type BrowserUniverseSessionOptions,
 } from './universe-session.ts';
 export {
-  HotSeatWorkerTransport,
-  type HotSeatQueryOptions,
-  type HotSeatWorkerLike,
-  type HotSeatWorkerTransportOptions,
+  UniverseWorkerTransport,
+  type UniverseQueryOptions,
+  type UniverseWorkerLike,
+  type UniverseWorkerTransportOptions,
 } from './universe-worker-transport.ts';
-export { HotSeatWorkerCore, type HotSeatWorkerCoreDeps } from './universe-worker-core.ts';
+export { UniverseWorkerCore, type UniverseWorkerCoreDeps } from './universe-worker-core.ts';

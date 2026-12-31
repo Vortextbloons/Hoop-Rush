@@ -1,9 +1,9 @@
 <script lang="ts">
   import type {
-    HotSeatGameBoxScoreLine,
-    HotSeatGameSummary,
-    HotSeatState,
-    HotSeatTeam,
+    UniverseGameBoxScoreLine,
+    UniverseGameSummary,
+    UniverseState,
+    FranchiseUniverseTeam,
     LeaguePlayoffSeries,
   } from '@hoop-rush/data-contracts';
   import { seriesWinnerOf } from '@hoop-rush/engine';
@@ -27,15 +27,15 @@
   import Button from '#lib/components/ui/Button.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import type { SeriesRecapGame } from '#lib/components/ui/types.js';
-  import HotSeatBoxScore from './FranchiseUniverseBoxScore.svelte';
-  import HotSeatBracket from './FranchiseUniverseBracket.svelte';
-  import { useHotSeatController } from './universe-context.js';
+  import FranchiseUniverseBoxScore from './FranchiseUniverseBoxScore.svelte';
+  import FranchiseUniverseBracket from './FranchiseUniverseBracket.svelte';
+  import { useUniverseController } from './universe-context.js';
   import {
-    buildHotSeatGameDayModel,
-    hotSeatFormatStandout as formatStandout,
-    hotSeatRecordText,
-    hotSeatStandoutOf as standoutOf,
-    hotSeatTeamOf,
+    buildUniverseGameDayModel,
+    universeFormatStandout as formatStandout,
+    universeRecordText,
+    universeStandoutOf as standoutOf,
+    universeTeamOf,
   } from './universe-game-day-model.js';
   import {
     isDarkLogoTeam,
@@ -68,10 +68,10 @@
   let {
     run,
   }: {
-    run: HotSeatState;
+    run: UniverseState;
   } = $props();
 
-  const controller = useHotSeatController();
+  const controller = useUniverseController();
 
   let selectedEntryKey = $state<string | null>(null);
   let inspectorDismissed = $state(false);
@@ -117,7 +117,7 @@
     simTitle,
     selectedCrossesDeadline,
   } = $derived(
-    buildHotSeatGameDayModel({
+    buildUniverseGameDayModel({
       run,
       standings: controller.standings,
       busy: controller.busy,
@@ -126,12 +126,12 @@
     }),
   );
 
-  function teamOf(teamId: string): HotSeatTeam {
-    return hotSeatTeamOf(teamById, teamId);
+  function teamOf(teamId: string): FranchiseUniverseTeam {
+    return universeTeamOf(teamById, teamId);
   }
 
   function recordText(teamId: string): string {
-    return hotSeatRecordText(teamRecords, teamId);
+    return universeRecordText(teamRecords, teamId);
   }
 
   function selectEntry(key: string): void {
@@ -238,18 +238,18 @@
 
   // Box score modal state
   interface BoxScoreModalPayload {
-    readonly awayTeam: HotSeatTeam;
-    readonly homeTeam: HotSeatTeam;
+    readonly awayTeam: FranchiseUniverseTeam;
+    readonly homeTeam: FranchiseUniverseTeam;
     readonly awayPoints: number;
     readonly homePoints: number;
     readonly overtimePeriods: number;
     readonly gameLabel: string;
-    readonly boxScore: readonly HotSeatGameBoxScoreLine[] | null;
+    readonly boxScore: readonly UniverseGameBoxScoreLine[] | null;
   }
 
   let boxModal = $state<BoxScoreModalPayload | null>(null);
 
-  function openSummaryBoxScore(game: HotSeatGameSummary, gameLabel: string): void {
+  function openSummaryBoxScore(game: UniverseGameSummary, gameLabel: string): void {
     boxModal = {
       awayTeam: teamOf(game.awayTeamId),
       homeTeam: teamOf(game.homeTeamId),
@@ -790,7 +790,7 @@
     </Panel>
 
     <div class="min-w-0 max-w-full">
-      <HotSeatBracket
+      <FranchiseUniverseBracket
         teams={run.teams}
         seasonKey={run.seasonKey}
         userTeamId={run.userTeamId}
@@ -880,7 +880,7 @@
         </Button>
       </div>
       {#if playoffs !== null && playoffs.series.length > 0}
-        <HotSeatBracket
+        <FranchiseUniverseBracket
           teams={run.teams}
           seasonKey={run.seasonKey}
           userTeamId={run.userTeamId}
@@ -916,7 +916,7 @@
     {/if}
   {/snippet}
   {#if boxModal !== null}
-    <HotSeatBoxScore
+    <FranchiseUniverseBoxScore
       awayTeam={boxModal.awayTeam}
       homeTeam={boxModal.homeTeam}
       awayPoints={boxModal.awayPoints}

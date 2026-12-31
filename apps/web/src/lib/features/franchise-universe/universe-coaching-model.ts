@@ -1,15 +1,15 @@
 import {
-  HOT_SEAT_TWO_WAY_GAME_LIMIT,
-  type HotSeatOffseasonProgram,
-  type HotSeatPlayer,
-  type HotSeatRotationProjection,
-  type HotSeatState,
-  type HotSeatTeamHealth,
-  type HotSeatTrainingFocus,
-  type HotSeatTrainingIntensity,
+  UNIVERSE_TWO_WAY_GAME_LIMIT,
+  type UniverseOffseasonProgram,
+  type UniversePlayer,
+  type UniverseRotationProjection,
+  type UniverseState,
+  type UniverseTeamHealth,
+  type UniverseTrainingFocus,
+  type UniverseTrainingIntensity,
   type PlayerId,
 } from '@hoop-rush/data-contracts';
-import { hotSeatRotationProjectionFor } from '@hoop-rush/engine';
+import { universeRotationProjectionFor } from '@hoop-rush/engine';
 import { formatPositions } from '#lib/player-positions.js';
 import type { RosterListBadge, RosterListRow } from '#lib/ui/player-view.js';
 import {
@@ -21,19 +21,19 @@ import {
   rotationDraftCoaching,
   rotationDraftSignature,
   validateRotationDraft,
-  type HotSeatRotationDraft,
-  type HotSeatRotationPresetId,
-  type HotSeatRotationValidation,
+  type UniverseRotationDraft,
+  type UniverseRotationPresetId,
+  type UniverseRotationValidation,
 } from './universe-rotation-draft.js';
 
-export interface HotSeatRotationPresetOption {
-  readonly id: HotSeatRotationPresetId;
+export interface UniverseRotationPresetOption {
+  readonly id: UniverseRotationPresetId;
   readonly label: string;
   readonly count: number;
   readonly hint: string;
 }
 
-export const HOT_SEAT_ROTATION_PRESET_OPTIONS: ReadonlyArray<HotSeatRotationPresetOption> = [
+export const UNIVERSE_ROTATION_PRESET_OPTIONS: ReadonlyArray<UniverseRotationPresetOption> = [
   { id: 'tight-8', label: 'Tight 8', count: 8, hint: 'Playoff crunch · heavy starter load' },
   {
     id: 'balanced-9',
@@ -44,34 +44,34 @@ export const HOT_SEAT_ROTATION_PRESET_OPTIONS: ReadonlyArray<HotSeatRotationPres
   { id: 'deep-10', label: 'Deep 10', count: 10, hint: 'Load management · deeper bench run' },
 ];
 
-export interface HotSeatCoachingPlanValues {
-  readonly intensity: HotSeatTrainingIntensity;
+export interface UniverseCoachingPlanValues {
+  readonly intensity: UniverseTrainingIntensity;
   readonly devPlayerId: string;
   readonly trainingFocus: string;
   readonly offseasonProgram: string;
 }
 
-export interface HotSeatCoachingModelInput extends HotSeatCoachingPlanValues {
-  readonly run: HotSeatState;
-  readonly roster: readonly HotSeatPlayer[];
-  readonly health: HotSeatTeamHealth | undefined;
-  readonly draft: HotSeatRotationDraft;
+export interface UniverseCoachingModelInput extends UniverseCoachingPlanValues {
+  readonly run: UniverseState;
+  readonly roster: readonly UniversePlayer[];
+  readonly health: UniverseTeamHealth | undefined;
+  readonly draft: UniverseRotationDraft;
   readonly savedSignature: string;
 }
 
-export interface HotSeatPlanSummaryCell {
+export interface UniversePlanSummaryCell {
   readonly label: string;
   readonly value: string;
   readonly changed: boolean;
 }
 
-export interface HotSeatCoachingTabOption {
+export interface UniverseCoachingTabOption {
   readonly value: 'rotation' | 'warroom' | 'methodology';
   readonly label: string;
   readonly badge: string | null;
 }
 
-export function hotSeatTwoWayGamesPlayedOf(run: HotSeatState): Map<string, number> {
+export function universeTwoWayGamesPlayedOf(run: UniverseState): Map<string, number> {
   return new Map(
     Object.entries(run.season.health[run.userTeamId]?.players ?? {}).map(([playerId, entry]) => [
       playerId,
@@ -80,10 +80,10 @@ export function hotSeatTwoWayGamesPlayedOf(run: HotSeatState): Map<string, numbe
   );
 }
 
-export function hotSeatInjuredIdsOf(
-  roster: readonly HotSeatPlayer[],
-  health: HotSeatTeamHealth | undefined,
-  phase: HotSeatState['phase'],
+export function universeInjuredIdsOf(
+  roster: readonly UniversePlayer[],
+  health: UniverseTeamHealth | undefined,
+  phase: UniverseState['phase'],
 ): ReadonlySet<string> {
   return new Set(
     roster
@@ -92,15 +92,15 @@ export function hotSeatInjuredIdsOf(
           (health?.players[player.playerId]?.injuryGamesRemaining ?? 0) > 0 ||
           (phase === 'regular-season' &&
             player.rosterSlot === 'two-way' &&
-            (health?.players[player.playerId]?.gamesPlayed ?? 0) >= HOT_SEAT_TWO_WAY_GAME_LIMIT),
+            (health?.players[player.playerId]?.gamesPlayed ?? 0) >= UNIVERSE_TWO_WAY_GAME_LIMIT),
       )
       .map((player) => player.playerId),
   );
 }
 
-export function hotSeatCoachingDirtyOf(
-  run: HotSeatState,
-  plan: Omit<HotSeatCoachingPlanValues, 'devPlayerId'> & { readonly devPlayerId: string },
+export function universeCoachingDirtyOf(
+  run: UniverseState,
+  plan: Omit<UniverseCoachingPlanValues, 'devPlayerId'> & { readonly devPlayerId: string },
 ): boolean {
   return (
     plan.intensity !== (run.coaching.trainingIntensity ?? 'standard') ||
@@ -110,23 +110,23 @@ export function hotSeatCoachingDirtyOf(
   );
 }
 
-export function hotSeatCoachingPreviewOf(
-  run: HotSeatState,
-  roster: readonly HotSeatPlayer[],
-  health: HotSeatTeamHealth | undefined,
-  draft: HotSeatRotationDraft,
-  plan: HotSeatCoachingPlanValues,
-): HotSeatRotationProjection {
-  return hotSeatRotationProjectionFor(
+export function universeCoachingPreviewOf(
+  run: UniverseState,
+  roster: readonly UniversePlayer[],
+  health: UniverseTeamHealth | undefined,
+  draft: UniverseRotationDraft,
+  plan: UniverseCoachingPlanValues,
+): UniverseRotationProjection {
+  return universeRotationProjectionFor(
     roster,
     rotationDraftCoaching(
       {
         ...run.coaching,
         trainingIntensity: plan.intensity,
         trainingFocus:
-          plan.trainingFocus === '' ? null : (plan.trainingFocus as HotSeatTrainingFocus),
+          plan.trainingFocus === '' ? null : (plan.trainingFocus as UniverseTrainingFocus),
         offseasonProgram:
-          plan.offseasonProgram === '' ? null : (plan.offseasonProgram as HotSeatOffseasonProgram),
+          plan.offseasonProgram === '' ? null : (plan.offseasonProgram as UniverseOffseasonProgram),
         developmentPlayerId: plan.devPlayerId === '' ? null : (plan.devPlayerId as PlayerId),
       },
       draft,
@@ -135,11 +135,11 @@ export function hotSeatCoachingPreviewOf(
   );
 }
 
-export function hotSeatPlanSummaryOf(
-  run: HotSeatState,
-  plan: HotSeatCoachingPlanValues,
-  devPlayer: HotSeatPlayer | null,
-): readonly HotSeatPlanSummaryCell[] {
+export function universePlanSummaryOf(
+  run: UniverseState,
+  plan: UniverseCoachingPlanValues,
+  devPlayer: UniversePlayer | null,
+): readonly UniversePlanSummaryCell[] {
   return [
     {
       label: 'Load',
@@ -156,7 +156,7 @@ export function hotSeatPlanSummaryOf(
       value:
         plan.trainingFocus === ''
           ? 'Balanced'
-          : trainingFocusLabel(plan.trainingFocus as HotSeatTrainingFocus),
+          : trainingFocusLabel(plan.trainingFocus as UniverseTrainingFocus),
       changed: plan.trainingFocus !== (run.coaching.trainingFocus ?? ''),
     },
     {
@@ -164,17 +164,17 @@ export function hotSeatPlanSummaryOf(
       value:
         plan.offseasonProgram === ''
           ? 'No program'
-          : offseasonProgramLabel(plan.offseasonProgram as HotSeatOffseasonProgram),
+          : offseasonProgramLabel(plan.offseasonProgram as UniverseOffseasonProgram),
       changed: plan.offseasonProgram !== (run.coaching.offseasonProgram ?? ''),
     },
   ];
 }
 
-export function hotSeatCoachingTabOptionsOf(input: {
+export function universeCoachingTabOptionsOf(input: {
   readonly rotationDirty: boolean;
   readonly coachingDirty: boolean;
-  readonly schemeId: HotSeatState['coaching']['schemeId'];
-}): readonly HotSeatCoachingTabOption[] {
+  readonly schemeId: UniverseState['coaching']['schemeId'];
+}): readonly UniverseCoachingTabOption[] {
   return [
     {
       value: 'rotation',
@@ -194,20 +194,20 @@ export function hotSeatCoachingTabOptionsOf(input: {
   ];
 }
 
-export function buildHotSeatCoachingModel(input: HotSeatCoachingModelInput) {
+export function buildUniverseCoachingModel(input: UniverseCoachingModelInput) {
   const { run, roster, health, draft, savedSignature } = input;
-  const plan: HotSeatCoachingPlanValues = {
+  const plan: UniverseCoachingPlanValues = {
     intensity: input.intensity,
     devPlayerId: input.devPlayerId,
     trainingFocus: input.trainingFocus,
     offseasonProgram: input.offseasonProgram,
   };
 
-  const injuredIds = hotSeatInjuredIdsOf(roster, health, run.phase);
+  const injuredIds = universeInjuredIdsOf(roster, health, run.phase);
   const rotationDirty = rotationDraftSignature(draft) !== savedSignature;
-  const validation: HotSeatRotationValidation = validateRotationDraft(draft, roster);
-  const coachingDirty = hotSeatCoachingDirtyOf(run, plan);
-  const preview = hotSeatCoachingPreviewOf(run, roster, health, draft, plan);
+  const validation: UniverseRotationValidation = validateRotationDraft(draft, roster);
+  const coachingDirty = universeCoachingDirtyOf(run, plan);
+  const preview = universeCoachingPreviewOf(run, roster, health, draft, plan);
   const devPreviewMinutes =
     plan.devPlayerId === ''
       ? null
@@ -218,8 +218,8 @@ export function buildHotSeatCoachingModel(input: HotSeatCoachingModelInput) {
     plan.devPlayerId === ''
       ? null
       : (roster.find((player) => player.playerId === plan.devPlayerId) ?? null);
-  const planSummary = hotSeatPlanSummaryOf(run, plan, devPlayer);
-  const coachingTabOptions = hotSeatCoachingTabOptionsOf({
+  const planSummary = universePlanSummaryOf(run, plan, devPlayer);
+  const coachingTabOptions = universeCoachingTabOptionsOf({
     rotationDirty,
     coachingDirty,
     schemeId: run.coaching.schemeId,
@@ -243,10 +243,10 @@ export function buildHotSeatCoachingModel(input: HotSeatCoachingModelInput) {
   };
 }
 
-export function buildHotSeatDevelopmentRows(input: {
-  readonly roster: readonly HotSeatPlayer[];
-  readonly preview: HotSeatRotationProjection;
-  readonly draft: HotSeatRotationDraft;
+export function buildUniverseDevelopmentRows(input: {
+  readonly roster: readonly UniversePlayer[];
+  readonly preview: UniverseRotationProjection;
+  readonly draft: UniverseRotationDraft;
   readonly injuredIds: ReadonlySet<string>;
   readonly devSearch: string;
 }): RosterListRow[] {

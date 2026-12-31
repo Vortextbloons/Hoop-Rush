@@ -1,12 +1,12 @@
 import type {
   FranchiseId,
-  HotSeatOffseasonFreeAgent,
-  HotSeatNegotiation,
-  HotSeatOffseasonState,
-  HotSeatPlayer,
-  HotSeatRoleExpectation,
-  HotSeatRolePromise,
-  HotSeatState,
+  UniverseOffseasonFreeAgent,
+  UniverseNegotiation,
+  UniverseOffseasonState,
+  UniversePlayer,
+  UniverseRoleExpectation,
+  UniverseRolePromise,
+  UniverseState,
   OffseasonContractOffer,
   OffseasonContractOption,
   OffseasonContractType,
@@ -23,8 +23,8 @@ import {
 } from '../offseason/index.ts';
 import type { RoleRosterPlayer } from '../offseason/index.ts';
 import { birdRightsCapHoldDollarsFor, waveForOverall } from '../offseason/market.ts';
-import { computeHotSeatStandings } from './projections.ts';
-import { hotSeatOffseasonSeed } from './seeds.ts';
+import { computeUniverseStandings } from './projections.ts';
+import { universeOffseasonSeed } from './seeds.ts';
 import { deadMoneyDueThisSeason, rosterSlotOf } from './roster.ts';
 import {
   activeHardCapLockForTeam,
@@ -33,7 +33,7 @@ import {
 } from './hard-cap.ts';
 import { clamp, compareIds } from './util.ts';
 
-export function _standardSlotCountFor(state: HotSeatState, teamId: string): number {
+export function _standardSlotCountFor(state: UniverseState, teamId: string): number {
   return state.players.filter(
     (player) => player.teamId === teamId && rosterSlotOf(player) !== 'two-way',
   ).length;
@@ -41,14 +41,14 @@ export function _standardSlotCountFor(state: HotSeatState, teamId: string): numb
 
 export const _RFA_MIN_MATCH_PATIENCE = 35;
 /** Free agents processed per market day inside a wave (day-by-day FA). */
-export const HOT_SEAT_FREE_AGENCY_DAY_LIMIT = 4;
+export const UNIVERSE_FREE_AGENCY_DAY_LIMIT = 4;
 
-export interface HotSeatFreeAgentOfferInput {
+export interface UniverseFreeAgentOfferInput {
   readonly contractType: OffseasonContractType;
   readonly firstYearSalaryDollars: number;
   readonly years: number;
   readonly option: OffseasonContractOption;
-  readonly role?: HotSeatRoleExpectation;
+  readonly role?: UniverseRoleExpectation;
   readonly minutes?: number;
   readonly raisePercent?: number;
   readonly noTradeClause?: boolean;
@@ -56,33 +56,33 @@ export interface HotSeatFreeAgentOfferInput {
 
 export function _promiseFromInput(
   teamId: string,
-  input: { readonly role?: HotSeatRoleExpectation; readonly minutes?: number },
-): HotSeatRolePromise | undefined {
+  input: { readonly role?: UniverseRoleExpectation; readonly minutes?: number },
+): UniverseRolePromise | undefined {
   if (input.role === undefined) return undefined;
   const minutes =
     input.minutes === undefined ? undefined : Math.max(0, Math.min(48, Math.round(input.minutes)));
   return {
-    teamId: teamId as HotSeatRolePromise['teamId'],
+    teamId: teamId as UniverseRolePromise['teamId'],
     role: input.role,
     ...(minutes === undefined ? {} : { minutes }),
   };
 }
 
-export function _freeAgencyDayOf(session: HotSeatOffseasonState): number {
+export function _freeAgencyDayOf(session: UniverseOffseasonState): number {
   return session.freeAgencyDay ?? 0;
 }
 
 export function _negotiationOf(
-  session: HotSeatOffseasonState,
+  session: UniverseOffseasonState,
   playerId: string,
-): HotSeatNegotiation | null {
+): UniverseNegotiation | null {
   return session.negotiations?.find((entry) => entry.playerId === playerId) ?? null;
 }
 
 export function _upsertNegotiation(
-  session: HotSeatOffseasonState,
-  next: HotSeatNegotiation,
-): HotSeatNegotiation {
+  session: UniverseOffseasonState,
+  next: UniverseNegotiation,
+): UniverseNegotiation {
   const list = [...(session.negotiations ?? [])];
   const index = list.findIndex((entry) => entry.playerId === next.playerId);
   if (index >= 0) list[index] = next;
@@ -93,9 +93,9 @@ export function _upsertNegotiation(
 }
 
 export function _persistRolePromise(
-  state: HotSeatState,
+  state: UniverseState,
   playerId: string,
-  promise: HotSeatRolePromise,
+  promise: UniverseRolePromise,
 ): void {
   state.rolePromises = { ...(state.rolePromises ?? {}), [playerId]: promise };
   if (promise.teamId === state.userTeamId) {
@@ -107,7 +107,7 @@ export function _persistRolePromise(
   }
 }
 
-export function _toTradePlayer(player: HotSeatPlayer): TradePlayer {
+export function _toTradePlayer(player: UniversePlayer): TradePlayer {
   const age = clamp(Math.round(player.age), 18, 45);
   return {
     playerId: player.playerId,
@@ -129,34 +129,34 @@ export function _toTradePlayer(player: HotSeatPlayer): TradePlayer {
   };
 }
 
-export function _teamNameOf(state: HotSeatState, teamId: string): string {
+export function _teamNameOf(state: UniverseState, teamId: string): string {
   return state.teams.find((team) => team.teamId === teamId)?.displayName ?? teamId;
 }
 
-export function _teamOf(state: HotSeatState, teamId: string) {
+export function _teamOf(state: UniverseState, teamId: string) {
   const team = state.teams.find((entry) => entry.teamId === teamId);
   if (team === undefined) throw new Error(`hot seat offseason: unknown team ${teamId}`);
   return team;
 }
 
-export function _playerOf(state: HotSeatState, playerId: string): HotSeatPlayer {
+export function _playerOf(state: UniverseState, playerId: string): UniversePlayer {
   const player = state.players.find((entry) => entry.playerId === playerId);
   if (player === undefined) throw new Error(`hot seat offseason: unknown player ${playerId}`);
   return player;
 }
 
-export function _freeAgentPlayerOf(entry: HotSeatOffseasonFreeAgent): HotSeatPlayer {
+export function _freeAgentPlayerOf(entry: UniverseOffseasonFreeAgent): UniversePlayer {
   return { ...entry.player, teamId: entry.incumbentTeamId };
 }
 
 export function _createFreeAgentEntry(
-  state: HotSeatState,
-  player: HotSeatPlayer,
+  state: UniverseState,
+  player: UniversePlayer,
   incumbentTeamId: FranchiseId,
   incumbentTeamName: string,
-): HotSeatOffseasonFreeAgent {
+): UniverseOffseasonFreeAgent {
   const tradePlayer = _toTradePlayer(player);
-  const seed = hotSeatOffseasonSeed(state.runSeed, state.seasonYear);
+  const seed = universeOffseasonSeed(state.runSeed, state.seasonYear);
   return {
     player: structuredClone(player),
     incumbentTeamId,
@@ -183,7 +183,7 @@ export function _createFreeAgentEntry(
 }
 
 export function _usedToolsForTeam(
-  session: HotSeatOffseasonState,
+  session: UniverseOffseasonState,
   teamId: string,
 ): OffseasonContractType[] {
   const tools = new Set<OffseasonContractType>();
@@ -197,8 +197,8 @@ export function _usedToolsForTeam(
 }
 
 export function _payscaleForTeam(
-  state: HotSeatState,
-  session: HotSeatOffseasonState,
+  state: UniverseState,
+  session: UniverseOffseasonState,
   teamId: string,
 ) {
   const roster = state.players.filter((player) => player.teamId === teamId);
@@ -239,7 +239,7 @@ export function _payscaleForTeam(
 }
 
 const standingsRecordCache = new WeakMap<
-  HotSeatState,
+  UniverseState,
   {
     readonly gamesLength: number;
     readonly records: Map<string, { wins: number; losses: number; gamesPlayed: number }>;
@@ -247,13 +247,13 @@ const standingsRecordCache = new WeakMap<
 >();
 
 function cachedStandingsRecords(
-  state: HotSeatState,
+  state: UniverseState,
 ): Map<string, { wins: number; losses: number; gamesPlayed: number }> {
   const cached = standingsRecordCache.get(state);
   if (cached !== undefined && cached.gamesLength === state.season.games.length) {
     return cached.records;
   }
-  const standings = computeHotSeatStandings(state);
+  const standings = computeUniverseStandings(state);
   const records = new Map<string, { wins: number; losses: number; gamesPlayed: number }>();
   for (const row of [...standings.east, ...standings.west]) {
     records.set(row.teamId, {
@@ -267,7 +267,7 @@ function cachedStandingsRecords(
 }
 
 export function _standingsRecord(
-  state: HotSeatState,
+  state: UniverseState,
   teamId: string,
 ): { wins: number; losses: number } {
   const row = cachedStandingsRecords(state).get(teamId);
@@ -281,7 +281,7 @@ export function _standingsRecord(
   return { wins: 41, losses: 41 };
 }
 
-export function _rosterRolePlayers(roster: readonly HotSeatPlayer[]): RoleRosterPlayer[] {
+export function _rosterRolePlayers(roster: readonly UniversePlayer[]): RoleRosterPlayer[] {
   return roster.map((player) => ({
     overall: Math.round(player.summaryRatings.overallRating),
     positions: [...player.positions.playable],

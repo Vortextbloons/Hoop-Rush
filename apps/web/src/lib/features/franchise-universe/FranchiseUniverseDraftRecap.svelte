@@ -1,21 +1,21 @@
 <script lang="ts">
   import Button from '#lib/components/ui/Button.svelte';
-  import type { HotSeatState } from '@hoop-rush/data-contracts';
+  import type { UniverseState } from '@hoop-rush/data-contracts';
   import { Trophy } from '@lucide/svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
-  import HotSeatPlayerProfileDialog from './FranchiseUniversePlayerProfileDialog.svelte';
+  import FranchiseUniversePlayerProfileDialog from './FranchiseUniversePlayerProfileDialog.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import {
-    buildHotSeatDraftRecap,
+    buildUniverseDraftRecap,
     type DraftPickStatus,
     type DraftRecapPick,
   } from './universe-draft-recap.ts';
 
-  let { run }: { run: HotSeatState } = $props();
+  let { run }: { run: UniverseState } = $props();
 
-  const recap = $derived(buildHotSeatDraftRecap(run));
+  const recap = $derived(buildUniverseDraftRecap(run));
   let profilePlayerId = $state<string | null>(null);
   const profilePlayer = $derived(
     profilePlayerId === null
@@ -197,7 +197,7 @@
   </span>
 {/snippet}
 
-<HotSeatPlayerProfileDialog {run} player={profilePlayer} onClose={() => (profilePlayerId = null)} />
+<FranchiseUniversePlayerProfileDialog {run} player={profilePlayer} onClose={() => (profilePlayerId = null)} />
 
 <style>
   .hs-draft-recap-head {

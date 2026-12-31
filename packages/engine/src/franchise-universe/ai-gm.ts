@@ -1,12 +1,12 @@
-import type { HotSeatState } from '@hoop-rush/data-contracts';
+import type { UniverseState } from '@hoop-rush/data-contracts';
 import { createRng, shuffle } from '../sim/rng.ts';
-import { expireHotSeatIncomingOffers } from './trade-tools.ts';
-import { hotSeatOffseasonTradeSeed, hotSeatTradeMarketSeed } from './seeds.ts';
+import { expireUniverseIncomingOffers } from './trade-tools.ts';
+import { universeOffseasonTradeSeed, universeTradeMarketSeed } from './seeds.ts';
 import { compareIds } from './util.ts';
 import {
   _executeAiTrade,
   _proposalTotalPlayers,
-  hotSeatTradeWindowForSlot,
+  universeTradeWindowForSlot,
 } from './ai-gm-support.ts';
 import { _marketCandidates } from './ai-gm-market.ts';
 import type { _MarketCandidate } from './ai-gm-market.ts';
@@ -36,7 +36,7 @@ export interface RunProactiveAiTradesOptions {
  */
 function _preferFreshCandidates(
   candidates: readonly _MarketCandidate[],
-  state: HotSeatState,
+  state: UniverseState,
   slot: number | null,
 ): _MarketCandidate[] {
   const recent = new Set<string>();
@@ -56,7 +56,7 @@ function _preferFreshCandidates(
 }
 
 export function runProactiveAiTrades(
-  state: HotSeatState,
+  state: UniverseState,
   slot: number,
   options: RunProactiveAiTradesOptions = {},
 ): { tradesExecuted: number; rumorsCreated: number; offersCreated: number } {
@@ -70,10 +70,10 @@ export function runProactiveAiTrades(
   // tick slot, so ticks after the deadline still sweep lapsed offers
   // even when completedRegularSlots has not caught up (direct tick
   // callers).
-  expireHotSeatIncomingOffers(state, slot);
+  expireUniverseIncomingOffers(state, slot);
   if (slot < 1 || slot > deadline) return zero;
-  const window = hotSeatTradeWindowForSlot(state, slot);
-  const baseSeed = hotSeatTradeMarketSeed(state.runSeed, state.seasonYear, slot);
+  const window = universeTradeWindowForSlot(state, slot);
+  const baseSeed = universeTradeMarketSeed(state.runSeed, state.seasonYear, slot);
   const rumorRng = createRng(`${baseSeed}:rumors`);
   const dealRng = createRng(`${baseSeed}:deals`);
   const offerRng = createRng(`${baseSeed}:offers`);
@@ -328,7 +328,7 @@ export function runProactiveAiTrades(
  * occasional fizzles, and room for one rival offer in the user's inbox.
  * Idempotent per season cycle.
  */
-export function runHotSeatOffseasonAiTrades(state: HotSeatState): {
+export function runUniverseOffseasonAiTrades(state: UniverseState): {
   tradesExecuted: number;
   rumorsCreated: number;
   offersCreated: number;
@@ -343,8 +343,8 @@ export function runHotSeatOffseasonAiTrades(state: HotSeatState): {
   ) {
     return zero;
   }
-  expireHotSeatIncomingOffers(state);
-  const baseSeed = hotSeatOffseasonTradeSeed(state.runSeed, state.seasonYear);
+  expireUniverseIncomingOffers(state);
+  const baseSeed = universeOffseasonTradeSeed(state.runSeed, state.seasonYear);
   const rng = createRng(`${baseSeed}:offseason-market`);
   let tradesExecuted = 0;
   let rumorsCreated = 0;
@@ -391,6 +391,6 @@ export function runHotSeatOffseasonAiTrades(state: HotSeatState): {
   return { tradesExecuted, rumorsCreated, offersCreated };
 }
 
-export { hotSeatTradeWindowForSlot } from './ai-gm-support.ts';
-export type { HotSeatTradeWindow } from './ai-gm-support.ts';
-export { findHotSeatThreeTeamProposal } from './ai-gm-search.ts';
+export { universeTradeWindowForSlot } from './ai-gm-support.ts';
+export type { UniverseTradeWindow } from './ai-gm-support.ts';
+export { findUniverseThreeTeamProposal } from './ai-gm-search.ts';

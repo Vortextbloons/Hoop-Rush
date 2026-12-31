@@ -1,58 +1,58 @@
 import {
-  HOT_SEAT_MAX_PLAYER_MINUTES,
-  HOT_SEAT_MINUTE_TOTAL,
-  HOT_SEAT_STARTING_FIVE_SIZE,
-  type HotSeatCoaching,
-  type HotSeatPlayer,
-  type HotSeatRotationProjection,
-  type HotSeatState,
-  type HotSeatTeamHealth,
+  UNIVERSE_MAX_PLAYER_MINUTES,
+  UNIVERSE_MINUTE_TOTAL,
+  UNIVERSE_STARTING_FIVE_SIZE,
+  type FranchiseUniverseCoaching,
+  type UniversePlayer,
+  type UniverseRotationProjection,
+  type UniverseState,
+  type UniverseTeamHealth,
   type PlayerId,
 } from '@hoop-rush/data-contracts';
 import {
-  hotSeatRotationProjectionFor,
-  rebalanceHotSeatMinuteTargets,
-  resolveHotSeatRotation,
-  type HotSeatRotationOptions,
+  universeRotationProjectionFor,
+  rebalanceUniverseMinuteTargets,
+  resolveUniverseRotation,
+  type UniverseRotationOptions,
 } from '@hoop-rush/engine';
 import { userRosterOf } from './universe-presentation.js';
 
-export interface HotSeatRotationDraft {
+export interface UniverseRotationDraft {
   readonly startingFive: readonly PlayerId[];
   readonly minuteTargets: Readonly<Record<string, number>>;
   readonly lockedIds: readonly string[];
 }
 
-export interface HotSeatRotationValidation {
+export interface UniverseRotationValidation {
   readonly valid: boolean;
   readonly errors: readonly string[];
   readonly totalMinutes: number;
   readonly remainingMinutes: number;
 }
 
-export function clampHotSeatMinuteInput(minutes: number): number {
+export function clampUniverseMinuteInput(minutes: number): number {
   if (!Number.isFinite(minutes)) return 0;
-  return Math.max(0, Math.min(HOT_SEAT_MAX_PLAYER_MINUTES, Math.round(minutes)));
+  return Math.max(0, Math.min(UNIVERSE_MAX_PLAYER_MINUTES, Math.round(minutes)));
 }
 
 function fullMinuteMap(
-  roster: readonly HotSeatPlayer[],
+  roster: readonly UniversePlayer[],
   source: Readonly<Record<string, number>>,
 ): Record<string, number> {
   return Object.fromEntries(
     roster.map((player) => [
       player.playerId,
-      clampHotSeatMinuteInput(source[player.playerId] ?? 0),
+      clampUniverseMinuteInput(source[player.playerId] ?? 0),
     ]),
   );
 }
 
-export function createHotSeatRotationDraft(
-  roster: readonly HotSeatPlayer[],
-  coaching: HotSeatCoaching,
-  options?: HotSeatRotationOptions,
-): HotSeatRotationDraft {
-  const resolution = resolveHotSeatRotation(roster, coaching, null, options);
+export function createUniverseRotationDraft(
+  roster: readonly UniversePlayer[],
+  coaching: FranchiseUniverseCoaching,
+  options?: UniverseRotationOptions,
+): UniverseRotationDraft {
+  const resolution = resolveUniverseRotation(roster, coaching, null, options);
   return {
     startingFive: [...resolution.starters],
     minuteTargets: fullMinuteMap(roster, resolution.minuteTargets),
@@ -61,11 +61,11 @@ export function createHotSeatRotationDraft(
 }
 
 export function createAutoRotationDraft(
-  roster: readonly HotSeatPlayer[],
+  roster: readonly UniversePlayer[],
   coaching: { readonly developmentPlayerId?: string | null } = {},
-  options?: HotSeatRotationOptions,
-): HotSeatRotationDraft {
-  const resolution = resolveHotSeatRotation(
+  options?: UniverseRotationOptions,
+): UniverseRotationDraft {
+  const resolution = resolveUniverseRotation(
     roster,
     {
       ...(coaching.developmentPlayerId === undefined
@@ -82,7 +82,7 @@ export function createAutoRotationDraft(
   };
 }
 
-export function rotationDraftSignature(draft: HotSeatRotationDraft): string {
+export function rotationDraftSignature(draft: UniverseRotationDraft): string {
   const minutes = Object.entries(draft.minuteTargets).sort(([left], [right]) =>
     left < right ? -1 : left > right ? 1 : 0,
   );
@@ -90,17 +90,17 @@ export function rotationDraftSignature(draft: HotSeatRotationDraft): string {
 }
 
 export function setDraftStartingFiveSlot(
-  draft: HotSeatRotationDraft,
-  roster: readonly HotSeatPlayer[],
+  draft: UniverseRotationDraft,
+  roster: readonly UniversePlayer[],
   slot: number,
   playerId: string,
-): HotSeatRotationDraft {
-  if (slot < 0 || slot >= HOT_SEAT_STARTING_FIVE_SIZE) return draft;
+): UniverseRotationDraft {
+  if (slot < 0 || slot >= UNIVERSE_STARTING_FIVE_SIZE) return draft;
   if (!roster.some((player) => player.playerId === playerId)) return draft;
   const validId = roster.find((player) => player.playerId === playerId)?.playerId;
   if (validId === undefined) return draft;
   const next: Array<PlayerId | null> = Array.from(
-    { length: HOT_SEAT_STARTING_FIVE_SIZE },
+    { length: UNIVERSE_STARTING_FIVE_SIZE },
     (_, index) => draft.startingFive[index] ?? null,
   );
   const existingSlot = next.indexOf(validId);
@@ -115,25 +115,25 @@ export function setDraftStartingFiveSlot(
 }
 
 export function setDraftMinutes(
-  draft: HotSeatRotationDraft,
-  roster: readonly HotSeatPlayer[],
+  draft: UniverseRotationDraft,
+  roster: readonly UniversePlayer[],
   playerId: string,
   minutes: number,
-): HotSeatRotationDraft {
+): UniverseRotationDraft {
   if (!roster.some((player) => player.playerId === playerId)) return draft;
   return {
     ...draft,
     minuteTargets: {
       ...draft.minuteTargets,
-      [playerId]: clampHotSeatMinuteInput(minutes),
+      [playerId]: clampUniverseMinuteInput(minutes),
     },
   };
 }
 
 export function toggleDraftLock(
-  draft: HotSeatRotationDraft,
+  draft: UniverseRotationDraft,
   playerId: string,
-): HotSeatRotationDraft {
+): UniverseRotationDraft {
   return {
     ...draft,
     lockedIds: draft.lockedIds.includes(playerId)
@@ -143,14 +143,14 @@ export function toggleDraftLock(
 }
 
 export function rebalanceDraftMinutes(
-  draft: HotSeatRotationDraft,
-  roster: readonly HotSeatPlayer[],
+  draft: UniverseRotationDraft,
+  roster: readonly UniversePlayer[],
   options: {
     readonly lastEditedId?: string | null;
     readonly developmentPlayerId?: string | null;
   } = {},
-): HotSeatRotationDraft {
-  const balanced = rebalanceHotSeatMinuteTargets(
+): UniverseRotationDraft {
+  const balanced = rebalanceUniverseMinuteTargets(
     roster,
     draft.minuteTargets,
     new Set(draft.lockedIds),
@@ -166,15 +166,15 @@ export function rebalanceDraftMinutes(
   };
 }
 
-export type HotSeatRotationPresetId = 'tight-8' | 'balanced-9' | 'deep-10';
+export type UniverseRotationPresetId = 'tight-8' | 'balanced-9' | 'deep-10';
 
-interface HotSeatRotationPresetShape {
+interface UniverseRotationPresetShape {
   readonly starterTarget: number;
   readonly benchTargets: readonly number[];
 }
 
 const ROTATION_PRESET_SHAPES: Readonly<
-  Record<HotSeatRotationPresetId, HotSeatRotationPresetShape>
+  Record<UniverseRotationPresetId, UniverseRotationPresetShape>
 > = {
   'tight-8': { starterTarget: 34, benchTargets: [26, 23, 21] },
   'balanced-9': { starterTarget: 30, benchTargets: [25, 23, 22, 20] },
@@ -182,15 +182,15 @@ const ROTATION_PRESET_SHAPES: Readonly<
 };
 
 export function applyRotationPreset(
-  draft: HotSeatRotationDraft,
-  roster: readonly HotSeatPlayer[],
-  preset: HotSeatRotationPresetId,
+  draft: UniverseRotationDraft,
+  roster: readonly UniversePlayer[],
+  preset: UniverseRotationPresetId,
   options: {
     readonly injuredIds?: ReadonlySet<string>;
     readonly developmentPlayerId?: string | null;
     readonly minutesLimits?: ReadonlyMap<string, number>;
   } = {},
-): HotSeatRotationDraft {
+): UniverseRotationDraft {
   const shape = ROTATION_PRESET_SHAPES[preset];
   const lockedSet = new Set(draft.lockedIds);
   const starterSet = new Set<string>(draft.startingFive);
@@ -201,13 +201,13 @@ export function applyRotationPreset(
   const nextTargets: Record<string, number> = {};
   for (const player of roster) {
     nextTargets[player.playerId] = lockedSet.has(player.playerId)
-      ? clampHotSeatMinuteInput(draft.minuteTargets[player.playerId] ?? 0)
+      ? clampUniverseMinuteInput(draft.minuteTargets[player.playerId] ?? 0)
       : 0;
   }
 
   const starters = draft.startingFive
     .map((id) => roster.find((player) => player.playerId === id))
-    .filter((player): player is HotSeatPlayer => player !== undefined);
+    .filter((player): player is UniversePlayer => player !== undefined);
   const startersByOvr = [...starters].sort(
     (left, right) =>
       right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
@@ -221,7 +221,7 @@ export function applyRotationPreset(
     }
     const ovrBias = index === 0 ? 2 : index === 1 ? 1 : index === startersByOvr.length - 1 ? -2 : 0;
     const devBoost = devId === player.playerId ? 1 : 0;
-    const raw = clampHotSeatMinuteInput(shape.starterTarget + ovrBias + devBoost);
+    const raw = clampUniverseMinuteInput(shape.starterTarget + ovrBias + devBoost);
     const cap = limits?.get(player.playerId);
     nextTargets[player.playerId] = cap !== undefined ? Math.max(1, Math.min(cap, raw)) : raw;
   });
@@ -260,17 +260,17 @@ export function applyRotationPreset(
     }
   }
 
-  let balanced = rebalanceHotSeatMinuteTargets(roster, nextTargets, lockedForPreset, {
+  let balanced = rebalanceUniverseMinuteTargets(roster, nextTargets, lockedForPreset, {
     starterIds: draft.startingFive,
     developmentPlayerId: devId,
   });
 
   const totalAfterTight = roster.reduce(
-    (sum, player) => sum + clampHotSeatMinuteInput(balanced[player.playerId] ?? 0),
+    (sum, player) => sum + clampUniverseMinuteInput(balanced[player.playerId] ?? 0),
     0,
   );
-  if (totalAfterTight !== HOT_SEAT_MINUTE_TOTAL) {
-    balanced = rebalanceHotSeatMinuteTargets(roster, balanced, lockedSet, {
+  if (totalAfterTight !== UNIVERSE_MINUTE_TOTAL) {
+    balanced = rebalanceUniverseMinuteTargets(roster, balanced, lockedSet, {
       starterIds: draft.startingFive,
       developmentPlayerId: devId,
     });
@@ -283,9 +283,9 @@ export function applyRotationPreset(
 }
 
 export function resetDraftToAuto(
-  roster: readonly HotSeatPlayer[],
+  roster: readonly UniversePlayer[],
   coaching: { readonly developmentPlayerId?: string | null } = {},
-): HotSeatRotationDraft {
+): UniverseRotationDraft {
   return createAutoRotationDraft(roster, coaching);
 }
 
@@ -294,14 +294,14 @@ export function minuteGapMessage(remainingMinutes: number): string | null {
   const amount = Math.abs(remainingMinutes);
   const unit = amount === 1 ? 'minute' : 'minutes';
   return remainingMinutes > 0
-    ? `Add ${String(amount)} more ${unit} to reach ${String(HOT_SEAT_MINUTE_TOTAL)}.`
-    : `Remove ${String(amount)} ${unit} to reach ${String(HOT_SEAT_MINUTE_TOTAL)}.`;
+    ? `Add ${String(amount)} more ${unit} to reach ${String(UNIVERSE_MINUTE_TOTAL)}.`
+    : `Remove ${String(amount)} ${unit} to reach ${String(UNIVERSE_MINUTE_TOTAL)}.`;
 }
 
 export function validateRotationDraft(
-  draft: HotSeatRotationDraft,
-  roster: readonly HotSeatPlayer[],
-): HotSeatRotationValidation {
+  draft: UniverseRotationDraft,
+  roster: readonly UniversePlayer[],
+): UniverseRotationValidation {
   const rosterIds = new Set<string>(roster.map((player) => player.playerId));
   const starterIds = draft.startingFive;
   const starterMinutes = starterIds.map((playerId) => draft.minuteTargets[playerId] ?? 0);
@@ -309,13 +309,13 @@ export function validateRotationDraft(
     (sum, player) => sum + (draft.minuteTargets[player.playerId] ?? 0),
     0,
   );
-  const remainingMinutes = HOT_SEAT_MINUTE_TOTAL - totalMinutes;
+  const remainingMinutes = UNIVERSE_MINUTE_TOTAL - totalMinutes;
   const errors: string[] = [];
-  if (roster.length < HOT_SEAT_STARTING_FIVE_SIZE) {
+  if (roster.length < UNIVERSE_STARTING_FIVE_SIZE) {
     errors.push('At least five players are needed to set a starting five.');
   }
   if (
-    starterIds.length !== HOT_SEAT_STARTING_FIVE_SIZE ||
+    starterIds.length !== UNIVERSE_STARTING_FIVE_SIZE ||
     new Set(starterIds).size !== starterIds.length ||
     starterIds.some((playerId) => !rosterIds.has(playerId))
   ) {
@@ -327,12 +327,12 @@ export function validateRotationDraft(
       minutes !== undefined &&
       Number.isInteger(minutes) &&
       minutes >= 0 &&
-      minutes <= HOT_SEAT_MAX_PLAYER_MINUTES
+      minutes <= UNIVERSE_MAX_PLAYER_MINUTES
     );
   });
   if (!minutesValid) {
     errors.push(
-      `Use whole minutes between 0 and ${String(HOT_SEAT_MAX_PLAYER_MINUTES)} for every player.`,
+      `Use whole minutes between 0 and ${String(UNIVERSE_MAX_PLAYER_MINUTES)} for every player.`,
     );
   }
   if (starterMinutes.some((minutes) => minutes < 1)) {
@@ -349,37 +349,37 @@ export function validateRotationDraft(
 }
 
 export function rotationDraftPayload(
-  draft: HotSeatRotationDraft,
-  roster: readonly HotSeatPlayer[],
+  draft: UniverseRotationDraft,
+  roster: readonly UniversePlayer[],
 ): {
   readonly startingFive: PlayerId[];
   readonly minuteTargets: Record<string, number>;
 } {
   return {
-    startingFive: draft.startingFive.slice(0, HOT_SEAT_STARTING_FIVE_SIZE),
+    startingFive: draft.startingFive.slice(0, UNIVERSE_STARTING_FIVE_SIZE),
     minuteTargets: fullMinuteMap(roster, draft.minuteTargets),
   };
 }
 
 export function rotationDraftCoaching(
-  base: HotSeatCoaching,
-  draft: HotSeatRotationDraft,
-): HotSeatCoaching {
+  base: FranchiseUniverseCoaching,
+  draft: UniverseRotationDraft,
+): FranchiseUniverseCoaching {
   return {
     ...base,
-    startingFive: draft.startingFive.slice(0, HOT_SEAT_STARTING_FIVE_SIZE),
+    startingFive: draft.startingFive.slice(0, UNIVERSE_STARTING_FIVE_SIZE),
     minuteTargets: { ...draft.minuteTargets },
   };
 }
 
 export function draftProjection(
-  state: HotSeatState,
-  draft: HotSeatRotationDraft,
-  health?: HotSeatTeamHealth | null,
-): HotSeatRotationProjection {
+  state: UniverseState,
+  draft: UniverseRotationDraft,
+  health?: UniverseTeamHealth | null,
+): UniverseRotationProjection {
   const roster = userRosterOf(state);
   const teamHealth = health ?? state.season.health[state.userTeamId];
-  return hotSeatRotationProjectionFor(
+  return universeRotationProjectionFor(
     roster,
     rotationDraftCoaching(state.coaching, draft),
     teamHealth,

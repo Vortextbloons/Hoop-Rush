@@ -1,15 +1,15 @@
 import type {
   FranchiseId,
-  HotSeatCommand,
-  HotSeatCommandResult,
+  UniverseCommand,
+  UniverseCommandResult,
   HotSeatFrozenOutcome,
   HotSeatGrade,
-  HotSeatPhase,
+  UniversePhase,
   HotSeatScenarioId,
-  HotSeatStatus,
-  HotSeatState,
-  MyNbaSetup,
-  MyNbaSetupKind,
+  UniverseStatus,
+  UniverseState,
+  UniverseSetup,
+  UniverseSetupKind,
   PlayerId,
   Position,
   SeasonKey,
@@ -22,7 +22,7 @@ import {
   type ModeSnapshot,
 } from '../runtime/index.ts';
 
-export type HotSeatServiceErrorCode =
+export type UniverseServiceErrorCode =
   | 'no-active-run'
   | 'active-exists'
   | 'invalid-command'
@@ -32,25 +32,25 @@ export type HotSeatServiceErrorCode =
   | 'corrupt-save'
   | 'configuration';
 
-export class HotSeatServiceError extends ModeServiceError<HotSeatServiceErrorCode> {
-  constructor(code: HotSeatServiceErrorCode, message: string) {
-    super(code, message, 'HotSeatServiceError');
+export class UniverseServiceError extends ModeServiceError<UniverseServiceErrorCode> {
+  constructor(code: UniverseServiceErrorCode, message: string) {
+    super(code, message, 'UniverseServiceError');
   }
 }
 
 /**
  * A Hot Seat command as the UI submits it: the typed payload from
- * `hotSeatCommandSchema` without the identity fields the session stamps
+ * `universeCommandSchema` without the identity fields the session stamps
  * (`commandId`, `runId`, `expectedRevision`).
  */
-export type HotSeatCommandDraft = CommandDraft<
-  HotSeatCommand,
+export type UniverseCommandDraft = CommandDraft<
+  UniverseCommand,
   'commandId' | 'runId' | 'expectedRevision'
 >;
 
-export type HotSeatSnapshot = ModeSnapshot<HotSeatState>;
+export type UniverseSnapshot = ModeSnapshot<UniverseState>;
 
-export type HotSeatDispatchOutcome = ModeDispatchOutcome<HotSeatState, HotSeatCommandResult>;
+export type UniverseDispatchOutcome = ModeDispatchOutcome<UniverseState, UniverseCommandResult>;
 
 export interface HotSeatBestGradeRecord {
   readonly grade: HotSeatGrade;
@@ -83,18 +83,18 @@ export interface HotSeatScenarioRecord {
  * the persistence layer (`listSlots`); the shape is deliberately flat so the
  * shelf never needs the full run state to render.
  */
-export interface MyNbaSaveSummary {
+export interface UniverseSaveSummary {
   readonly runId: string;
   readonly name: string;
   readonly updatedAtIso: string;
   readonly seasonKey: SeasonKey;
   readonly userTeamId: FranchiseId;
   readonly scenarioId?: string;
-  readonly kind: MyNbaSetupKind;
+  readonly kind: UniverseSetupKind;
   readonly isActive: boolean;
   /** Phase/status/career record at last save; absent on saves predating these fields. */
-  readonly phase?: HotSeatPhase;
-  readonly status?: HotSeatStatus;
+  readonly phase?: UniversePhase;
+  readonly status?: UniverseStatus;
   readonly wins?: number;
   readonly losses?: number;
   /** Current-season conference seed at last save; absent before any game is played. */
@@ -103,7 +103,7 @@ export interface MyNbaSaveSummary {
 }
 
 /** One season choice (with its teams) in the MyNBA franchise/fantasy picker. */
-export interface MyNbaStartingSeason {
+export interface UniverseStartingSeason {
   readonly seasonKey: SeasonKey;
   readonly teams: readonly {
     readonly teamId: FranchiseId;
@@ -116,7 +116,7 @@ export interface MyNbaStartingSeason {
 }
 
 /** One fantasy-draft pool row, served from the worker's historical catalog. */
-export interface MyNbaDraftPlayer {
+export interface UniverseDraftPlayer {
   readonly playerId: PlayerId;
   readonly name: string;
   readonly displayName: string;
@@ -128,27 +128,27 @@ export interface MyNbaDraftPlayer {
   readonly salaryDollars?: number;
 }
 
-export interface HotSeatSessionService extends ModeDispatchService<
-  HotSeatSnapshot,
-  HotSeatCommandDraft,
-  HotSeatDispatchOutcome
+export interface UniverseSessionService extends ModeDispatchService<
+  UniverseSnapshot,
+  UniverseCommandDraft,
+  UniverseDispatchOutcome
 > {
   /**
    * Starts a new independent MyNBA save slot from `setup` under `name` and
    * makes it the active run. Existing slots are never overwritten.
    */
-  startMyNba(setup: MyNbaSetup, name: string): Promise<HotSeatState>;
+  startUniverse(setup: UniverseSetup, name: string): Promise<UniverseState>;
   /** All save slots, most recently updated first. */
-  listSlots(): Promise<MyNbaSaveSummary[]>;
+  listSlots(): Promise<UniverseSaveSummary[]>;
   /** Makes `runId` the active slot and adopts its state as the snapshot. */
-  selectSlot(runId: string): Promise<HotSeatState>;
+  selectSlot(runId: string): Promise<UniverseState>;
   /** Deletes a slot; deleting the active slot leaves no active run. */
   deleteSlot(runId: string): Promise<void>;
   renameSlot(runId: string, name: string): Promise<void>;
   /** Copies a slot into an independent branch (new run id, same seed/state); never activates it. */
-  branchSlot(runId: string): Promise<MyNbaSaveSummary>;
-  listStartingSeasons(): Promise<MyNbaStartingSeason[]>;
-  listDraftPlayers(seasonKey: string): Promise<MyNbaDraftPlayer[]>;
+  branchSlot(runId: string): Promise<UniverseSaveSummary>;
+  listStartingSeasons(): Promise<UniverseStartingSeason[]>;
+  listDraftPlayers(seasonKey: string): Promise<UniverseDraftPlayer[]>;
   loadScenarioRecord(scenarioId: HotSeatScenarioId): Promise<HotSeatScenarioRecord | null>;
   listScenarioRecords(): Promise<HotSeatScenarioRecord[]>;
 }
