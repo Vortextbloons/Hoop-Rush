@@ -54,7 +54,7 @@
         kind={piece.kind === 'swap' ? 'swap' : piece.kind === 'live-pick' ? 'live-pick' : 'pick'}
         round={piece.round ?? 1}
         draftYear={piece.draftYear ?? null}
-        topText={piece.kind === 'live-pick' ? piece.label.split(' ')[0] ?? 'LIVE' : null}
+        topText={piece.kind === 'live-pick' ? (piece.label.split(' ')[0] ?? 'LIVE') : null}
         bottomText={piece.kind === 'live-pick' ? piece.trailingLabel : null}
         {selected}
         frozen={piece.frozen}

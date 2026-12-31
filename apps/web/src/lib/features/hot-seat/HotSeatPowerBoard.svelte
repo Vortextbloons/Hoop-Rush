@@ -4,11 +4,8 @@
   import { ChevronRight } from '@lucide/svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
-  import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
   import HotSeatSectionPanel from './HotSeatSectionPanel.svelte';
   import { teamColorsOf, teamIdentityOf } from './hot-seat-presentation.js';
-
-  type ConferenceFilter = 'all' | 'east' | 'west';
 
   let {
     run,
@@ -18,30 +15,19 @@
     onTeamSelect: (teamId: string) => void;
   } = $props();
 
-  let showAllPower = $state(false);
-  let conferenceFilter = $state<ConferenceFilter>('all');
-
   const board = $derived(buildHotSeatPowerBoard(run));
   type PowerRow = (typeof board.rows)[number];
   type OddsRow = (typeof board.odds)[number];
   const teamById = $derived(new Map<string, HotSeatTeam>(run.teams.map((t) => [t.teamId, t])));
   const oddsByTeam = $derived(new Map<string, OddsRow>(board.odds.map((o) => [o.teamId, o])));
 
-  const filteredRows = $derived(
-    conferenceFilter === 'all'
-      ? board.rows
-      : board.rows.filter((row) => row.conference === conferenceFilter),
-  );
-  const powerRows = $derived(showAllPower ? filteredRows : filteredRows.slice(0, 10));
+  // Dual-sided board: both conferences always visible, every team ranked —
+  // no conference or count toggling.
+  const eastRows = $derived(board.rows.filter((row) => row.conference === 'east'));
+  const westRows = $derived(board.rows.filter((row) => row.conference === 'west'));
 
   const userRow = $derived(board.rows.find((row) => row.teamId === run.userTeamId) ?? null);
   const userOdds = $derived(oddsByTeam.get(run.userTeamId) ?? null);
-  const userOutside = $derived(
-    !showAllPower &&
-      userRow !== null &&
-      (conferenceFilter === 'all' || userRow.conference === conferenceFilter) &&
-      !powerRows.some((row) => row.teamId === userRow.teamId),
-  );
 
   function identityFor(teamId: string, abbreviation: string) {
     const team = teamById.get(teamId);
@@ -135,102 +121,107 @@
       aria-haspopup="dialog"
       onclick={() => onTeamSelect(row.teamId)}
     >
-      <span class="hs-rank" data-medal={row.rank <= 3 ? String(row.rank) : undefined}>
-        {row.rank}
+      <span class="hs-card-top">
+        <span class="hs-rank" data-medal={row.rank <= 3 ? String(row.rank) : undefined}>
+          {row.rank}
+        </span>
+
+        <span class="hs-power-logo" aria-hidden="true">
+          <TeamLogo
+            team={identityFor(row.teamId, row.abbreviation)}
+            seasonKey={run.seasonKey}
+            size="sm"
+          />
+        </span>
+
+        <span class="hs-power-id">
+          <span class="hs-power-name">
+            <strong>{row.displayName}</strong>
+            {#if row.teamId === run.userTeamId}
+              <span class="hs-power-you">You</span>
+            {/if}
+          </span>
+          <span class="hs-meta-wide">
+            {conferenceLabel(row.conference)} #{row.currentSeed} seed · {row.tierLabel}{#if streak !== null}
+              · <span data-streak={row.streak > 0 ? 'win' : 'loss'}>{streak}</span>
+            {/if}
+          </span>
+          <span class="hs-meta-narrow">
+            {row.abbreviation} · {recordLabel(row.wins, row.losses)} · L10 {row.last10Wins}–{row.last10Losses}
+            · {signed(row.pointDifferentialPerGame)}/game
+          </span>
+          <span class="hs-meta-narrow">
+            {#if odds !== undefined}
+              Proj {recordLabel(odds.projectedWins, odds.projectedLosses)} ·
+            {/if}
+            {conferenceLabel(row.conference)} #{row.currentSeed} · {row.currentQualified
+              ? 'In'
+              : 'Out'} · {row.tierLabel}
+          </span>
+        </span>
+        <span class="hs-col-tier">
+          <Badge tone={tierTone(row.tier)}>{row.tierLabel}</Badge>
+        </span>
+        <ChevronRight size={18} class="hs-row-chevron" aria-hidden="true" />
       </span>
 
-      <span class="hs-power-logo" aria-hidden="true">
-        <TeamLogo
-          team={identityFor(row.teamId, row.abbreviation)}
-          seasonKey={run.seasonKey}
-          size="sm"
-        />
-      </span>
+      <span class="hs-card-mid">
+        <span class="hs-col-record">
+          <strong>{recordLabel(row.wins, row.losses)}</strong>
+          <span>{winPctLabel(row.winPct)} win pct</span>
+        </span>
 
-      <span class="hs-power-id">
-        <span class="hs-power-name">
-          <strong>{row.displayName}</strong>
-          {#if row.teamId === run.userTeamId}
-            <span class="hs-power-you">You</span>
-          {/if}
+        <span class="hs-col-form">
+          <strong>L10 {row.last10Wins}–{row.last10Losses}</strong>
+          <span
+            data-tone={row.pointDifferentialPerGame > 0
+              ? 'pos'
+              : row.pointDifferentialPerGame < 0
+                ? 'neg'
+                : 'flat'}
+          >
+            {signed(row.pointDifferentialPerGame)} / game
+          </span>
         </span>
-        <span class="hs-meta-wide">
-          {conferenceLabel(row.conference)} #{row.currentSeed} seed · {row.tierLabel}{#if streak !== null}
-            · <span data-streak={row.streak > 0 ? 'win' : 'loss'}>{streak}</span>
-          {/if}
-        </span>
-        <span class="hs-meta-narrow">
-          {row.abbreviation} · {recordLabel(row.wins, row.losses)} · L10 {row.last10Wins}–{row.last10Losses}
-          · {signed(row.pointDifferentialPerGame)}/game
-        </span>
-        <span class="hs-meta-narrow">
-          {#if odds !== undefined}
-            Proj {recordLabel(odds.projectedWins, odds.projectedLosses)} ·
-          {/if}
-          {conferenceLabel(row.conference)} #{row.currentSeed} · {row.currentQualified
-            ? 'In'
-            : 'Out'} · {row.tierLabel}
-        </span>
-      </span>
 
-      <span class="hs-col-record">
-        <strong>{recordLabel(row.wins, row.losses)}</strong>
-        <span>{winPctLabel(row.winPct)} win pct</span>
-      </span>
-
-      <span class="hs-col-form">
-        <strong>L10 {row.last10Wins}–{row.last10Losses}</strong>
-        <span
-          data-tone={row.pointDifferentialPerGame > 0
-            ? 'pos'
-            : row.pointDifferentialPerGame < 0
-              ? 'neg'
-              : 'flat'}
-        >
-          {signed(row.pointDifferentialPerGame)} / game
-        </span>
-      </span>
-
-      <span class="hs-col-tier">
-        <Badge tone={tierTone(row.tier)}>{row.tierLabel}</Badge>
-      </span>
-
-      <span class="hs-readout hs-readout-power">
-        <span class="hs-readout-top">
-          <span class="hs-readout-label">PWR</span>
-          <strong class="hs-power-score">{row.powerScore.toFixed(1)}</strong>
-        </span>
-        <span class="hs-meter hs-meter-power" aria-hidden="true">
-          <i style:width={`${String(Math.round(row.powerScore))}%`}></i>
-        </span>
-      </span>
-
-      <span
-        class="hs-readout hs-readout-odds"
-        data-tone={odds === undefined ? 'neutral' : oddsTone(odds.playoffOdds)}
-      >
-        <span class="hs-readout-top">
-          <span class="hs-readout-label">PO</span>
-          <strong class="hs-odds-value">
-            {odds === undefined ? '—' : oddsLabel(odds.playoffOdds)}
-          </strong>
-          {#if odds !== undefined}
-            <span class="hs-odds-proj">
-              proj {recordLabel(odds.projectedWins, odds.projectedLosses)}
-            </span>
-          {/if}
-        </span>
-        <span class="hs-meter hs-meter-odds" aria-hidden="true">
-          <i style:width={`${odds === undefined ? 0 : Math.round(odds.playoffOdds * 100)}%`}></i>
-        </span>
-        <span class="hs-odds-seed-label">
+        <span class="hs-odds-seed-label hs-card-mid-end">
           {conferenceLabel(row.conference)} #{row.currentSeed} · {row.currentQualified
             ? 'In the picture'
             : 'Outside'}
         </span>
       </span>
 
-      <ChevronRight size={18} class="hs-row-chevron" aria-hidden="true" />
+      <span class="hs-card-readouts">
+        <span class="hs-readout hs-readout-power">
+          <span class="hs-readout-top">
+            <span class="hs-readout-label">PWR</span>
+            <strong class="hs-power-score">{row.powerScore.toFixed(1)}</strong>
+          </span>
+          <span class="hs-meter hs-meter-power" aria-hidden="true">
+            <i style:width={`${String(Math.round(row.powerScore))}%`}></i>
+          </span>
+        </span>
+
+        <span
+          class="hs-readout hs-readout-odds"
+          data-tone={odds === undefined ? 'neutral' : oddsTone(odds.playoffOdds)}
+        >
+          <span class="hs-readout-top">
+            <span class="hs-readout-label">PO</span>
+            <strong class="hs-odds-value">
+              {odds === undefined ? '—' : oddsLabel(odds.playoffOdds)}
+            </strong>
+            {#if odds !== undefined}
+              <span class="hs-odds-proj">
+                proj {recordLabel(odds.projectedWins, odds.projectedLosses)}
+              </span>
+            {/if}
+          </span>
+          <span class="hs-meter hs-meter-odds" aria-hidden="true">
+            <i style:width={`${odds === undefined ? 0 : Math.round(odds.playoffOdds * 100)}%`}></i>
+          </span>
+        </span>
+      </span>
     </button>
   </li>
 {/snippet}
@@ -243,9 +234,7 @@
     title="Power rankings & playoff odds"
   >
     {#snippet actions()}
-      <Badge tone="neutral">
-        Showing {powerRows.length} of {board.rows.length}
-      </Badge>
+      <Badge tone="neutral">{board.rows.length} teams ranked</Badge>
     {/snippet}
 
     {#if userRow !== null && userOdds !== null}
@@ -299,45 +288,27 @@
       </button>
     {/if}
 
-    <div class="hs-power-controls">
-      <SegmentedControl
-        label="Conference filter"
-        size="sm"
-        value={conferenceFilter}
-        onchange={(next) => (conferenceFilter = next)}
-        options={[
-          { value: 'all', label: 'All teams' },
-          { value: 'east', label: 'East' },
-          { value: 'west', label: 'West' },
-        ]}
-      />
-      <SegmentedControl
-        label="How many teams to show"
-        size="sm"
-        value={showAllPower ? 'all' : 'top'}
-        onchange={(next) => (showAllPower = next === 'all')}
-        options={[
-          { value: 'top', label: 'Top 10' },
-          { value: 'all', label: `All ${filteredRows.length}` },
-        ]}
-      />
-    </div>
-
-    <ol class="hs-power-list">
-      {#each powerRows as row, index (row.teamId)}
-        {#if showAllPower && (index === 0 || powerRows[index - 1]?.tier !== row.tier)}
-          <li class="hs-tier-band" data-tier={row.tier}>
-            <span>{row.tierLabel}</span>
-            <span class="hs-tier-band-range">{tierRangeLabel(row.tier)}</span>
-          </li>
-        {/if}
-        {@render powerRow(row)}
+    <div class="hs-power-cols">
+      {#each [{ key: 'east', label: 'Eastern Conference', rows: eastRows }, { key: 'west', label: 'Western Conference', rows: westRows }] as conf (conf.key)}
+        <section class="hs-conf-col" aria-label={`${conf.label} power rankings`}>
+          <header class="hs-conf-head">
+            <h3 class="hs-conf-title">{conf.label}</h3>
+            <span class="hs-conf-count">{conf.rows.length} shown</span>
+          </header>
+          <ol class="hs-power-list">
+            {#each conf.rows as row, index (row.teamId)}
+              {#if index === 0 || conf.rows[index - 1]?.tier !== row.tier}
+                <li class="hs-tier-band" data-tier={row.tier}>
+                  <span>{row.tierLabel}</span>
+                  <span class="hs-tier-band-range">{tierRangeLabel(row.tier)}</span>
+                </li>
+              {/if}
+              {@render powerRow(row)}
+            {/each}
+          </ol>
+        </section>
       {/each}
-      {#if userOutside && userRow !== null}
-        <li class="hs-power-pin-sep"><span>Your franchise</span></li>
-        {@render powerRow(userRow, true)}
-      {/if}
-    </ol>
+    </div>
 
     <p class="hs-power-footnote">
       {board.regularSeasonComplete
@@ -977,5 +948,330 @@
     :global(.hs-row-chevron) {
       transition: none;
     }
+  }
+
+  /* --- Dual-conference card layout (overrides the old full-width grid rows) --- */
+  .hs-power-cols {
+    display: grid;
+    gap: 1.1rem;
+    min-width: 0;
+  }
+  @media (min-width: 1024px) {
+    .hs-power-cols {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: start;
+    }
+  }
+  .hs-conf-col {
+    display: grid;
+    align-content: start;
+    gap: 0.55rem;
+    min-width: 0;
+  }
+  .hs-conf-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.3rem 0.6rem;
+    padding: 0 0.15rem;
+  }
+  .hs-conf-title {
+    margin: 0;
+    color: var(--hs-ink);
+    font-family: var(--hs-font-display);
+    font-size: 1.3rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+  }
+  .hs-conf-count {
+    color: var(--hs-dim);
+    font-family: var(--hs-font-mono);
+    font-size: 0.72rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .hs-power-list {
+    gap: 0.55rem;
+  }
+  .hs-tier-band {
+    padding: 0.45rem 0.15rem 0;
+  }
+  .hs-power-row {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-height: 0;
+    padding: 0.75rem 0.85rem;
+    border: 1px solid var(--hs-line);
+    border-bottom: 1px solid var(--hs-line);
+    border-left: 3px solid transparent;
+    border-radius: 0.5rem;
+    background:
+      radial-gradient(
+        72% 72% at 100% 0%,
+        color-mix(in oklab, var(--team-primary) 14%, transparent) 0%,
+        transparent 62%
+      ),
+      linear-gradient(168deg, #151a23 0%, #0b0e14 100%);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.055),
+      0 14px 30px -24px rgb(0 0 0 / 0.94);
+  }
+  .hs-power-row:hover {
+    border-color: color-mix(in oklab, var(--team-primary) 55%, var(--hs-line));
+    background:
+      radial-gradient(
+        72% 72% at 100% 0%,
+        color-mix(in oklab, var(--team-primary) 20%, transparent) 0%,
+        transparent 62%
+      ),
+      linear-gradient(168deg, #151a23 0%, #0b0e14 100%);
+  }
+  .hs-power-row[data-user='true'] {
+    border-left-color: var(--team-primary);
+    background:
+      radial-gradient(
+        72% 72% at 0% 0%,
+        color-mix(in oklab, var(--hs-select) 13%, transparent) 0%,
+        transparent 60%
+      ),
+      radial-gradient(
+        72% 72% at 100% 0%,
+        color-mix(in oklab, var(--team-primary) 16%, transparent) 0%,
+        transparent 62%
+      ),
+      linear-gradient(168deg, #151a23 0%, #0b0e14 100%);
+  }
+  .hs-card-top {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-width: 0;
+  }
+  .hs-card-top .hs-rank {
+    flex: none;
+  }
+  .hs-card-top .hs-power-logo {
+    flex: none;
+  }
+  .hs-card-top .hs-power-id {
+    flex: 1 1 auto;
+  }
+  .hs-card-top :global(.hs-row-chevron) {
+    flex: none;
+  }
+  .hs-card-mid {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.3rem 1.1rem;
+    min-width: 0;
+  }
+  .hs-card-readouts {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0.45rem 0.9rem;
+  }
+  @media (max-width: 1100px) {
+    .hs-power-logo {
+      display: inline-grid;
+    }
+  }
+  @media (max-width: 700px) {
+    .hs-readout-top {
+      display: flex;
+    }
+    .hs-readout-label {
+      display: none;
+    }
+  }
+  @media (max-width: 420px) {
+    .hs-card-readouts {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  /* The old row grid named areas for the readouts; in the card's readouts
+     grid those names don't exist and the two readouts collide in one cell.
+     Reset them and let the labels show so each bar is identified. */
+  .hs-readout-power,
+  .hs-readout-odds {
+    grid-area: auto;
+  }
+  .hs-readout-label {
+    display: block;
+  }
+  .hs-card-mid-end {
+    margin-left: auto;
+  }
+  .hs-card-top .hs-col-tier {
+    flex: none;
+  }
+  /* Spread the card's rows edge-to-edge so wide cards don't strand their
+     content in a left cluster with voids on both sides. */
+  .hs-power-row {
+    gap: 0.6rem;
+    padding: 0.85rem 1rem;
+  }
+  .hs-card-mid {
+    justify-content: space-between;
+  }
+  .hs-card-mid-end {
+    margin-left: 0;
+  }
+  .hs-card-readouts {
+    width: 100%;
+  }
+  .hs-power-name strong {
+    font-size: 1.15rem;
+  }
+  .hs-meta-wide {
+    font-size: 0.82rem;
+  }
+  .hs-col-record strong {
+    font-size: 1.35rem;
+  }
+  .hs-power-score {
+    font-size: 1.9rem;
+  }
+  .hs-odds-value {
+    font-size: 1.6rem;
+  }
+  .hs-meter {
+    height: 0.55rem;
+  }
+  /* Logo tile: a bigger team-tinted plate so the mark reads first. */
+  .hs-power-logo {
+    width: 3.4rem;
+    height: 3.4rem;
+    padding: 0.3rem;
+    border: 1px solid color-mix(in oklab, var(--team-primary) 48%, transparent);
+    border-radius: 0.55rem;
+    background:
+      radial-gradient(
+        110% 110% at 30% 20%,
+        color-mix(in oklab, var(--team-primary) 34%, transparent) 0%,
+        transparent 72%
+      ),
+      linear-gradient(180deg, rgb(23 29 39 / 0.95), rgb(10 13 18 / 0.9));
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.09);
+  }
+  @media (max-width: 700px) {
+    .hs-power-logo {
+      width: 2.6rem;
+      height: 2.6rem;
+    }
+  }
+  /* Square-ish cards in the dual-column layout: readouts stack full-width
+     (taller cards, meters span the card), and on very wide screens each
+     conference grid goes two cards per row so nothing stretches thin. */
+  @media (min-width: 1024px) {
+    .hs-card-readouts {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.5rem;
+    }
+    .hs-power-name strong {
+      font-size: 1.05rem;
+    }
+  }
+  @media (min-width: 1600px) {
+    .hs-power-list {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .hs-tier-band {
+      grid-column: 1 / -1;
+    }
+    .hs-power-logo {
+      width: 3rem;
+      height: 3rem;
+    }
+  }
+  /* Card interior fills its box: bigger logo/name up top, and the mid row
+     becomes a bordered three-cell stat strip spanning the full width. */
+  .hs-power-logo {
+    width: 4.5rem;
+    height: 4.5rem;
+    padding: 0.4rem;
+  }
+  .hs-rank {
+    width: 2.6rem;
+    height: 2.6rem;
+    font-size: 1.2rem;
+  }
+  .hs-power-name strong {
+    font-size: 1.5rem;
+  }
+  .hs-meta-wide {
+    font-size: 0.9rem;
+  }
+  .hs-card-mid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.35fr);
+    gap: 0;
+    overflow: hidden;
+    border: 1px solid var(--hs-line-soft);
+    border-radius: 0.45rem;
+    background: rgb(10 12 17 / 0.5);
+  }
+  .hs-card-mid > span {
+    min-width: 0;
+    padding: 0.5rem 0.7rem;
+  }
+  .hs-card-mid > span + span {
+    border-left: 1px solid var(--hs-line-soft);
+  }
+  .hs-card-mid-end {
+    align-self: center;
+    text-align: right;
+  }
+  .hs-col-record,
+  .hs-col-form {
+    grid-area: auto;
+  }
+  .hs-col-record strong {
+    font-size: 1.5rem;
+  }
+  .hs-col-record span,
+  .hs-col-form span {
+    font-size: 0.72rem;
+  }
+  .hs-odds-seed-label {
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+  .hs-readout-label {
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+  }
+  .hs-power-score {
+    font-size: 2.1rem;
+  }
+  .hs-odds-value {
+    font-size: 1.8rem;
+  }
+  @media (min-width: 1600px) {
+    .hs-power-logo {
+      width: 3.6rem;
+      height: 3.6rem;
+      padding: 0.35rem;
+    }
+    .hs-power-name strong {
+      font-size: 1.25rem;
+    }
+  }
+  /* No boxes-in-boxes: the stat strip drops its bordered well (hairline
+     cell dividers only) and the logo sits bare at full size. */
+  .hs-card-mid {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    overflow: visible;
+  }
+  .hs-power-logo {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
   }
 </style>

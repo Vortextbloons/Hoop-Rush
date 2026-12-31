@@ -8,7 +8,9 @@
   import LoadingState from '#lib/components/ui/LoadingState.svelte';
   import PageShell from '#lib/components/ui/PageShell.svelte';
   import DialogShell from '#lib/components/DialogShell.svelte';
+  import { isPerfEnabled } from '#lib/perf/franchise-perf.js';
   import HotSeatArenaBackdrop from './HotSeatArenaBackdrop.svelte';
+  import HotSeatPerfPanel from './HotSeatPerfPanel.svelte';
   import HotSeatGamecast from './HotSeatGamecast.svelte';
   import HotSeatAwardsNight from './HotSeatAwardsNight.svelte';
   import HotSeatEntry from './HotSeatEntry.svelte';
@@ -46,8 +48,12 @@
     return controller;
   });
   let startupError = $state<string | null>(null);
+  // Opt-in (?perf=1) in-browser timings panel; checked after mount so the
+  // prerendered shell hydrates without it and shipped players never see it.
+  let perfEnabled = $state(false);
 
   onMount(() => {
+    perfEnabled = isPerfEnabled();
     let mounted = true;
     try {
       const instance = new HotSeatController();
@@ -253,6 +259,9 @@
         {/if}
       </div>
     {/key}
+    {#if perfEnabled}
+      <HotSeatPerfPanel />
+    {/if}
   </div>
 </PageShell>
 

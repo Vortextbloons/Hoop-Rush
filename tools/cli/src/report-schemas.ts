@@ -462,6 +462,60 @@ export const perfLatencyReportSchema = z.object({
 });
 export type PerfLatencyReport = z.infer<typeof perfLatencyReportSchema>;
 
+const byteStatsSchema = z.object({
+  sampleCount: z.number().int().nonnegative(),
+  medianBytes: z.number().nonnegative(),
+  p95Bytes: z.number().nonnegative(),
+  minBytes: z.number().nonnegative(),
+  maxBytes: z.number().nonnegative(),
+});
+export const perfUniversePhasesSchema = z.object({
+  createLeague: timingStatsSchema,
+  serializeSave: timingStatsSchema,
+  deserializeSave: timingStatsSchema,
+  cloneState: timingStatsSchema,
+  advanceRegular10: timingStatsSchema,
+  tradeOffers: timingStatsSchema,
+  reportCard: timingStatsSchema,
+  seasonRegular: timingStatsSchema,
+  seasonPlayoffs: timingStatsSchema,
+  seasonDraft: timingStatsSchema,
+  seasonOffseason: timingStatsSchema,
+  seasonProgression: timingStatsSchema,
+  seasonNextSeason: timingStatsSchema,
+  seasonTotal: timingStatsSchema,
+});
+export type PerfUniversePhases = z.infer<typeof perfUniversePhasesSchema>;
+export const perfUniverseReportSchema = z.object({
+  schemaVersion: z.literal(1),
+  command: z.literal('perf universe'),
+  environment: z.object({
+    node: z.string().min(1).max(64),
+    platform: z.string().min(1).max(64),
+    arch: z.string().min(1).max(64),
+    cpus: z.number().int().positive(),
+    fingerprint: z.string().min(1).max(256),
+  }),
+  engineVersion: z.string().min(1).max(64),
+  dataVersion: z.string().min(1).max(64),
+  fixture: z.string().min(1).max(64),
+  samples: z.number().int().positive(),
+  counts: z.object({
+    teamCount: z.number().int().positive(),
+    playerCount: z.number().int().positive(),
+    tradeOffersFound: z.number().int().nonnegative(),
+  }),
+  saveSizeBytes: byteStatsSchema,
+  phases: perfUniversePhasesSchema,
+  heap: z.object({
+    beforeMb: z.number().nonnegative(),
+    afterMb: z.number().nonnegative(),
+    deltaMb: z.number(),
+  }),
+  baselineComparison: benchmarkBaselineComparisonSchema,
+});
+export type PerfUniverseReport = z.infer<typeof perfUniverseReportSchema>;
+
 const harnessTimingDeltaSchema = z.object({
   metric: z.string().min(1).max(64),
   label: z.string().min(1).max(128),

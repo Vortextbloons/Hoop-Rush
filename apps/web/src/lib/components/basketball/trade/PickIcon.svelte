@@ -33,11 +33,15 @@
   );
   const topLabel = $derived(
     topText ??
-      (kind === 'swap' ? 'SWP' : kind === 'live-pick' ? 'LIVE' : resolvedRound === 2 ? '2ND' : '1ST'),
+      (kind === 'swap'
+        ? 'SWP'
+        : kind === 'live-pick'
+          ? 'LIVE'
+          : resolvedRound === 2
+            ? '2ND'
+            : '1ST'),
   );
-  const bottomLabel = $derived(
-    bottomText ?? yearShort ?? (resolvedRound === 2 ? 'R2' : 'R1'),
-  );
+  const bottomLabel = $derived(bottomText ?? yearShort ?? (resolvedRound === 2 ? 'R2' : 'R1'));
   const styleVars = $derived(accent ? `--pick-accent:${accent};` : undefined);
 </script>
 

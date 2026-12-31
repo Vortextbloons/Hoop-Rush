@@ -68,6 +68,7 @@ perf cap-rush
 perf projection
 perf latency
 perf harness
+perf universe
 replay
 calibrate run
 calibrate sensitivity

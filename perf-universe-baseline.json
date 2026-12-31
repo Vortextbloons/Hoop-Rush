@@ -1,0 +1,139 @@
+{
+  "schemaVersion": 1,
+  "command": "perf universe",
+  "environment": {
+    "node": "v26.12.1",
+    "platform": "win32",
+    "arch": "x64",
+    "cpus": 12,
+    "fingerprint": "v26.12.1|win32|x64|12|m3-engine-v30|m26-ratings-v7.1|perf-universe-v1|teams:30"
+  },
+  "engineVersion": "m3-engine-v30",
+  "dataVersion": "m26-ratings-v7.1",
+  "fixture": "mynba-30-team",
+  "samples": 3,
+  "counts": {
+    "teamCount": 30,
+    "playerCount": 300,
+    "tradeOffersFound": 5
+  },
+  "saveSizeBytes": {
+    "sampleCount": 3,
+    "medianBytes": 822516,
+    "p95Bytes": 822535,
+    "minBytes": 822418,
+    "maxBytes": 822535
+  },
+  "phases": {
+    "createLeague": {
+      "sampleCount": 3,
+      "medianMs": 123.30210000000079,
+      "p95Ms": 127.39140000000043,
+      "minMs": 120.36750000000029,
+      "maxMs": 127.39140000000043
+    },
+    "serializeSave": {
+      "sampleCount": 3,
+      "medianMs": 0.9611000000004424,
+      "p95Ms": 1.0545000000001892,
+      "minMs": 0.8669000000008964,
+      "maxMs": 1.0545000000001892
+    },
+    "deserializeSave": {
+      "sampleCount": 3,
+      "medianMs": 5.983599999999569,
+      "p95Ms": 15.657200000001467,
+      "minMs": 3.983299999999872,
+      "maxMs": 15.657200000001467
+    },
+    "cloneState": {
+      "sampleCount": 3,
+      "medianMs": 0.2776000000012573,
+      "p95Ms": 0.4408000000003085,
+      "minMs": 0.24519999999756692,
+      "maxMs": 0.4408000000003085
+    },
+    "advanceRegular10": {
+      "sampleCount": 3,
+      "medianMs": 2437.6155999999974,
+      "p95Ms": 4355.8964,
+      "minMs": 2181.0697,
+      "maxMs": 4355.8964
+    },
+    "tradeOffers": {
+      "sampleCount": 3,
+      "medianMs": 64.97890000000189,
+      "p95Ms": 89.52600000000166,
+      "minMs": 57.90520000000106,
+      "maxMs": 89.52600000000166
+    },
+    "reportCard": {
+      "sampleCount": 3,
+      "medianMs": 0.5618000000031316,
+      "p95Ms": 1.8975000000009459,
+      "minMs": 0.5538999999989755,
+      "maxMs": 1.8975000000009459
+    },
+    "seasonRegular": {
+      "sampleCount": 3,
+      "medianMs": 21648.148100000013,
+      "p95Ms": 22319.359499999995,
+      "minMs": 18971.01690000001,
+      "maxMs": 22319.359499999995
+    },
+    "seasonPlayoffs": {
+      "sampleCount": 3,
+      "medianMs": 1865.6656999999832,
+      "p95Ms": 2141.5935999999856,
+      "minMs": 1640.929200000006,
+      "maxMs": 2141.5935999999856
+    },
+    "seasonDraft": {
+      "sampleCount": 3,
+      "medianMs": 53.08289999999397,
+      "p95Ms": 72.21470000000409,
+      "minMs": 41.491299999994226,
+      "maxMs": 72.21470000000409
+    },
+    "seasonOffseason": {
+      "sampleCount": 3,
+      "medianMs": 311.7404999999999,
+      "p95Ms": 1335.393600000003,
+      "minMs": 160.62760000000708,
+      "maxMs": 1335.393600000003
+    },
+    "seasonProgression": {
+      "sampleCount": 3,
+      "medianMs": 215.01060000000143,
+      "p95Ms": 318.60409999999683,
+      "minMs": 186.58570000000327,
+      "maxMs": 318.60409999999683
+    },
+    "seasonNextSeason": {
+      "sampleCount": 3,
+      "medianMs": 21.65639999999985,
+      "p95Ms": 24.8122999999905,
+      "minMs": 14.790200000003097,
+      "maxMs": 24.8122999999905
+    },
+    "seasonTotal": {
+      "sampleCount": 3,
+      "medianMs": 24222.637800000004,
+      "p95Ms": 26105.977700000003,
+      "minMs": 21015.906800000004,
+      "maxMs": 26105.977700000003
+    }
+  },
+  "heap": {
+    "beforeMb": 122.52,
+    "afterMb": 128.11,
+    "deltaMb": 5.585206031799316
+  },
+  "baselineComparison": {
+    "status": "not-requested",
+    "fingerprintMatched": false,
+    "baselineFingerprint": null,
+    "regressions": [],
+    "deltas": []
+  }
+}

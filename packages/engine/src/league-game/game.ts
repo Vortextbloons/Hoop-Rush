@@ -249,16 +249,15 @@ export function runFullCourtGame(
         playerVersionId: player.playerVersionId,
         displayName: player.displayName,
       }));
-    const foulsOf = (
-      runtime: RotationRuntime,
-      side: SideIndex,
-    ): Record<string, number> => {
+    const foulsOf = (runtime: RotationRuntime, side: SideIndex): Record<string, number> => {
       const counts: Record<string, number> = {};
       const map = ctx.personalFouls[side];
       runtime.plan.roster.forEach((player, index) => {
         const key = runtime.plan.playerKeys[index];
         counts[player.playerId] =
-          key === undefined ? (runtime.fouls[index] ?? 0) : (map.get(key) ?? runtime.fouls[index] ?? 0);
+          key === undefined
+            ? (runtime.fouls[index] ?? 0)
+            : (map.get(key) ?? runtime.fouls[index] ?? 0);
       });
       return counts;
     };

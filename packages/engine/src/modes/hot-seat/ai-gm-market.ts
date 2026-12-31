@@ -27,8 +27,7 @@ export function _marketCandidates(
   rng: Rng,
   includeUserTeamAsAi = false,
 ): _MarketCandidate[] {
-  const isAiTeam = (teamId: string): boolean =>
-    includeUserTeamAsAi || teamId !== state.userTeamId;
+  const isAiTeam = (teamId: string): boolean => includeUserTeamAsAi || teamId !== state.userTeamId;
   const candidates: _MarketCandidate[] = [];
   const seen = new Set<string>();
   const add = (candidate: _MarketCandidate): void => {

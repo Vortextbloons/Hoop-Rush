@@ -6,6 +6,8 @@ const engine = JSON.parse(readFileSync(resolve(root, 'perf-baseline.json'), 'utf
 const lowendPath = resolve(root, 'perf-baseline-lowend.json');
 const lowend = existsSync(lowendPath) ? JSON.parse(readFileSync(lowendPath, 'utf8')) : null;
 const cap = JSON.parse(readFileSync(resolve(root, 'perf-cap-rush-baseline.json'), 'utf8'));
+const universePath = resolve(root, 'perf-universe-baseline.json');
+const universe = existsSync(universePath) ? JSON.parse(readFileSync(universePath, 'utf8')) : null;
 const lat = JSON.parse(
   readFileSync(resolve(root, 'tools/latency-harness/results/latest.json'), 'utf8'),
 );
@@ -86,6 +88,37 @@ const phaseRows = balanced
       label: name,
       values: [
         { value: balanced.phases[name].medianMs, text: `${f2(balanced.phases[name].medianMs)} ms` },
+      ],
+    }))
+  : [];
+
+const universePhaseKeys = [
+  'createLeague',
+  'serializeSave',
+  'deserializeSave',
+  'cloneState',
+  'advanceRegular10',
+  'tradeOffers',
+  'reportCard',
+];
+const universeSeasonKeys = [
+  'seasonRegular',
+  'seasonPlayoffs',
+  'seasonDraft',
+  'seasonOffseason',
+  'seasonProgression',
+  'seasonNextSeason',
+  'seasonTotal',
+];
+const universeRows = universe
+  ? [...universePhaseKeys, ...universeSeasonKeys].map((key) => ({
+      label: key,
+      values: [
+        {
+          value: universe.phases[key].medianMs,
+          text: `${f2(universe.phases[key].medianMs)} ms med`,
+        },
+        { value: universe.phases[key].p95Ms, text: `${f2(universe.phases[key].p95Ms)} ms p95` },
       ],
     }))
   : [];
@@ -197,6 +230,16 @@ const html = `<!doctype html>
     ${hbars(capRows)}
     ${hbars(phaseRows, { colors: ['var(--chart-3)'] })}
   </section>
+
+  ${
+    universe
+      ? `<section class="card">
+    <h2>Franchise Universe lifecycle (MyNBA / Hot Seat, headless)</h2>
+    <p class="sub">30 teams · ${universe.counts.playerCount} players · save median ${Math.round(universe.saveSizeBytes.medianBytes / 1024)} KB JSON · ${universe.samples} samples. Re-run: <code>hoop-rush perf universe --samples 3 --write-baseline perf-universe-baseline.json</code></p>
+    ${hbars(universeRows)}
+  </section>`
+      : ''
+  }
 
   <section class="card">
     <h2>Multiplayer latency (recorded)</h2>

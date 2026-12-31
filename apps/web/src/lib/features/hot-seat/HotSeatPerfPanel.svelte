@@ -1,0 +1,435 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import { Check, Copy, Gauge, RefreshCw, Trash2 } from '@lucide/svelte';
+  import Button from '#lib/components/ui/Button.svelte';
+  import DialogShell from '#lib/components/DialogShell.svelte';
+  import {
+    clearPerfSamples,
+    getPerfSnapshot,
+    subscribePerf,
+    type PerfSampleAggregate,
+  } from '#lib/perf/franchise-perf.js';
+
+  let open = $state(false);
+  let version = $state(0);
+  let copied = $state(false);
+  let copyFailed = $state(false);
+
+  onMount(() =>
+    subscribePerf(() => {
+      version += 1;
+    }),
+  );
+
+  const snapshot = $derived.by(() => {
+    void version;
+    return getPerfSnapshot();
+  });
+  const env = $derived(snapshot.environment);
+
+  $effect(() => {
+    if (!open) return;
+    const timer = setInterval(() => {
+      version += 1;
+    }, 2000);
+    return () => clearInterval(timer);
+  });
+
+  function fmtMs(value: number | null): string {
+    if (value === null) return '—';
+    return value >= 1000 ? `${(value / 1000).toFixed(2)}s` : `${value.toFixed(1)}ms`;
+  }
+
+  function fmtBytes(bytes: number): string {
+    if (bytes <= 0) return '—';
+    return bytes >= 1024 * 1024
+      ? `${(bytes / 1024 / 1024).toFixed(1)} MB`
+      : `${(bytes / 1024).toFixed(0)} KB`;
+  }
+
+  function medianClass(sample: PerfSampleAggregate): string {
+    if (sample.medianMs >= 1000) return 'hs-perf-slow';
+    if (sample.medianMs >= 250) return 'hs-perf-warn';
+    return '';
+  }
+
+  async function copySnapshot(): Promise<void> {
+    copyFailed = false;
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(snapshot, null, 2));
+      copied = true;
+      setTimeout(() => {
+        copied = false;
+      }, 2000);
+    } catch {
+      copyFailed = true;
+    }
+  }
+
+  const pageStats = $derived([
+    ['First byte', fmtMs(env.timeToFirstByteMs)],
+    ['DOM ready', fmtMs(env.domContentLoadedMs)],
+    ['Page load', fmtMs(env.loadEventMs)],
+    ['JS heap', env.heapUsedMb === null ? '—' : `${env.heapUsedMb.toFixed(0)} MB`],
+    ['Long tasks', `${env.longTaskCount} · max ${fmtMs(env.longTaskMaxMs)}`],
+    ['Resources', `${fmtBytes(env.resourceTransferBytes)} transferred`],
+  ]);
+  const deviceStats = $derived([
+    ['CPU cores', env.hardwareConcurrency === null ? '—' : String(env.hardwareConcurrency)],
+    ['Device memory', env.deviceMemoryGb === null ? '—' : `${env.deviceMemoryGb} GB`],
+    ['Connection', env.connectionType ?? '—'],
+    ['Heap limit', env.heapLimitMb === null ? '—' : `${env.heapLimitMb.toFixed(0)} MB`],
+  ]);
+</script>
+
+<button
+  type="button"
+  class="hs-perf-launcher"
+  aria-label="Open Franchise Universe performance panel"
+  onclick={() => {
+    version += 1;
+    open = true;
+  }}
+>
+  <Gauge size={15} aria-hidden="true" />
+  <span>Perf</span>
+</button>
+
+<DialogShell
+  {open}
+  layout="center"
+  size="lg"
+  closeLabel="Close performance panel"
+  onOpenChange={(next) => {
+    open = next;
+    if (next) version += 1;
+  }}
+>
+  {#snippet header()}
+    <div class="hs-perf-head">
+      <p class="hs-perf-eyebrow">Franchise Universe · diagnostics</p>
+      <h3 class="hs-perf-title">Performance</h3>
+      <p class="hs-perf-sub">
+        Page load, tab loads, command round-trips, and worker queries recorded this session.
+        Headless season timings: <code>hoop-rush perf universe</code>.
+      </p>
+    </div>
+  {/snippet}
+
+  <div class="hs-perf-body">
+    <section aria-label="Page load">
+      <h4 class="hs-perf-h">Page load</h4>
+      <dl class="hs-perf-grid">
+        {#each pageStats as [label, value] (label)}
+          <div class="hs-perf-stat">
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        {/each}
+      </dl>
+      <dl class="hs-perf-grid hs-perf-grid-sub">
+        {#each deviceStats as [label, value] (label)}
+          <div class="hs-perf-stat">
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        {/each}
+      </dl>
+    </section>
+
+    <section aria-label="Recorded timings">
+      <h4 class="hs-perf-h">Franchise Universe timings</h4>
+      {#if snapshot.samples.length === 0}
+        <p class="hs-perf-empty">
+          No samples yet. Advance the season, switch hub tabs, open or create a save — then look
+          here again.
+        </p>
+      {:else}
+        <div class="hs-perf-tablewrap">
+          <table class="hs-perf-table">
+            <thead>
+              <tr>
+                <th>measure</th>
+                <th>n</th>
+                <th>median</th>
+                <th>p95</th>
+                <th>max</th>
+                <th>last</th>
+              </tr>
+            </thead>
+            <tbody>
+              {#each snapshot.samples as sample (sample.label)}
+                <tr>
+                  <td class="hs-perf-label">{sample.label}</td>
+                  <td>{sample.count}</td>
+                  <td class={medianClass(sample)}>{fmtMs(sample.medianMs)}</td>
+                  <td>{fmtMs(sample.p95Ms)}</td>
+                  <td>{fmtMs(sample.maxMs)}</td>
+                  <td>{fmtMs(sample.lastMs)}</td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        </div>
+      {/if}
+    </section>
+
+    <section aria-label="Slowest resources">
+      <h4 class="hs-perf-h">Slowest resources</h4>
+      {#if env.resources.length === 0}
+        <p class="hs-perf-empty">No resource timings reported by this browser yet.</p>
+      {:else}
+        <div class="hs-perf-tablewrap">
+          <table class="hs-perf-table">
+            <thead>
+              <tr>
+                <th>resource</th>
+                <th>duration</th>
+                <th>transferred</th>
+              </tr>
+            </thead>
+            <tbody>
+              {#each env.resources as resource, i (`${resource.name}#${String(i)}`)}
+                <tr>
+                  <td class="hs-perf-label">{resource.name}</td>
+                  <td>{fmtMs(resource.durationMs)}</td>
+                  <td>{fmtBytes(resource.transferBytes)}</td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        </div>
+      {/if}
+    </section>
+
+    <div class="hs-perf-actions">
+      <Button size="sm" tone="secondary" onclick={() => (version += 1)}>
+        <RefreshCw size={14} aria-hidden="true" /> Refresh
+      </Button>
+      <Button size="sm" tone="secondary" onclick={() => void copySnapshot()}>
+        {#if copied}
+          <Check size={14} aria-hidden="true" /> Copied
+        {:else}
+          <Copy size={14} aria-hidden="true" /> Copy JSON
+        {/if}
+      </Button>
+      <Button size="sm" tone="ghost" onclick={() => clearPerfSamples()}>
+        <Trash2 size={14} aria-hidden="true" /> Clear
+      </Button>
+      {#if copyFailed}
+        <span class="hs-perf-copyfail"
+          >Copy blocked by the browser — use Refresh in DevTools instead.</span
+        >
+      {/if}
+    </div>
+    <p class="hs-perf-foot">
+      Recorded {snapshot.generatedAtIso} · samples cap at 200 per measure · this panel only appears with
+      <code>?perf=1</code> in the URL.
+    </p>
+  </div>
+</DialogShell>
+
+<style>
+  .hs-perf-launcher {
+    position: fixed;
+    right: 0.85rem;
+    bottom: calc(var(--bottom-chrome-height, 0px) + 0.85rem);
+    z-index: 40;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 2.5rem;
+    padding: 0.5rem 0.85rem;
+    border: 1px solid var(--hs-line-strong);
+    border-radius: 999px;
+    background: var(--hs-surface-1);
+    color: var(--hs-ink);
+    font-family: var(--hs-font-body);
+    font-size: var(--hs-text-ui);
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+  }
+
+  .hs-perf-launcher:hover {
+    background: var(--hs-surface-2);
+  }
+
+  .hs-perf-launcher:focus-visible {
+    outline: 2px solid var(--hs-select);
+    outline-offset: 2px;
+  }
+
+  .hs-perf-head {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+
+  .hs-perf-eyebrow {
+    margin: 0;
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--hs-accent, var(--hs-select));
+  }
+
+  .hs-perf-title {
+    margin: 0;
+    font-family: var(--hs-font-display);
+    font-size: 1.35rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    color: var(--hs-ink);
+  }
+
+  .hs-perf-sub {
+    margin: 0;
+    font-size: 0.82rem;
+    line-height: 1.45;
+    color: var(--hs-muted);
+  }
+
+  .hs-perf-sub code {
+    font-family: ui-monospace, monospace;
+    font-size: 0.76rem;
+  }
+
+  .hs-perf-body {
+    display: flex;
+    flex-direction: column;
+    gap: 1.1rem;
+    padding: 0.25rem 0 0.5rem;
+  }
+
+  .hs-perf-h {
+    margin: 0 0 0.55rem;
+    font-family: ui-monospace, monospace;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--hs-dim);
+  }
+
+  .hs-perf-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+    gap: 0.5rem;
+    margin: 0;
+  }
+
+  .hs-perf-grid-sub {
+    margin-top: 0.5rem;
+  }
+
+  .hs-perf-stat {
+    border: 1px solid var(--hs-line-soft, var(--hs-line-strong));
+    border-radius: 0.4rem;
+    background: var(--hs-surface-1);
+    padding: 0.5rem 0.65rem;
+  }
+
+  .hs-perf-stat dt {
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--hs-dim);
+  }
+
+  .hs-perf-stat dd {
+    margin: 0.15rem 0 0;
+    font-family: ui-monospace, monospace;
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: var(--hs-ink);
+  }
+
+  .hs-perf-empty {
+    margin: 0;
+    font-size: 0.85rem;
+    line-height: 1.5;
+    color: var(--hs-muted);
+  }
+
+  .hs-perf-tablewrap {
+    overflow-x: auto;
+    border: 1px solid var(--hs-line-soft, var(--hs-line-strong));
+    border-radius: 0.4rem;
+  }
+
+  .hs-perf-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: ui-monospace, monospace;
+    font-size: 0.78rem;
+  }
+
+  .hs-perf-table th,
+  .hs-perf-table td {
+    padding: 0.45rem 0.6rem;
+    text-align: right;
+    white-space: nowrap;
+    color: var(--hs-muted);
+  }
+
+  .hs-perf-table th {
+    font-family: var(--hs-font-body);
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--hs-dim);
+    border-bottom: 1px solid var(--hs-line-soft, var(--hs-line-strong));
+  }
+
+  .hs-perf-table th:first-child,
+  .hs-perf-table td:first-child {
+    text-align: left;
+  }
+
+  .hs-perf-table tbody tr + tr td {
+    border-top: 1px solid var(--hs-line-soft, var(--hs-line-strong));
+  }
+
+  .hs-perf-label {
+    font-weight: 700;
+    color: var(--hs-ink) !important;
+  }
+
+  .hs-perf-warn {
+    color: #fbbf24 !important;
+    font-weight: 700;
+  }
+
+  .hs-perf-slow {
+    color: #fb7185 !important;
+    font-weight: 700;
+  }
+
+  .hs-perf-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .hs-perf-copyfail {
+    font-size: 0.78rem;
+    color: #fb7185;
+  }
+
+  .hs-perf-foot {
+    margin: 0;
+    font-family: ui-monospace, monospace;
+    font-size: 0.7rem;
+    color: var(--hs-dim);
+  }
+
+  .hs-perf-foot code {
+    font-size: 0.7rem;
+  }
+</style>

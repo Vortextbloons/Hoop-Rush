@@ -427,6 +427,306 @@
       </section>
 
       <section class="card">
+        <h2>Franchise Universe lifecycle (MyNBA / Hot Seat, headless)</h2>
+        <p class="sub">
+          30 teams · 300 players · save median 803 KB JSON · 3 samples. Re-run:
+          <code
+            >hoop-rush perf universe --samples 3 --write-baseline perf-universe-baseline.json</code
+          >
+        </p>
+        <svg viewBox="0 0 640 526" width="100%" role="img" style="font-family: var(--font-sans)">
+          <text x="0" y="12" font-size="12" fill="var(--foreground)">createLeague</text>
+          <rect x="150" y="2" width="1.9" height="10" rx="4" fill="var(--chart-1)" />
+          <text
+            x="157.9081472056877"
+            y="9"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            123.30 ms med
+          </text>
+          <rect x="150" y="18" width="2.0" height="10" rx="4" fill="var(--chart-2)" />
+          <text
+            x="157.97143068884182"
+            y="25"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            127.39 ms p95
+          </text>
+          <text x="0" y="49" font-size="12" fill="var(--foreground)">serializeSave</text>
+          <rect x="150" y="39" width="1.5" height="10" rx="4" fill="var(--chart-1)" />
+          <text
+            x="157.5"
+            y="46"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            0.96 ms med
+          </text>
+          <rect x="150" y="55" width="1.5" height="10" rx="4" fill="var(--chart-2)" />
+          <text
+            x="157.5"
+            y="62"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            1.05 ms p95
+          </text>
+          <text x="0" y="86" font-size="12" fill="var(--foreground)">deserializeSave</text>
+          <rect x="150" y="76" width="1.5" height="10" rx="4" fill="var(--chart-1)" />
+          <text
+            x="157.5"
+            y="83"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            5.98 ms med
+          </text>
+          <rect x="150" y="92" width="1.5" height="10" rx="4" fill="var(--chart-2)" />
+          <text
+            x="157.5"
+            y="99"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            15.66 ms p95
+          </text>
+          <text x="0" y="123" font-size="12" fill="var(--foreground)">cloneState</text>
+          <rect x="150" y="113" width="1.5" height="10" rx="4" fill="var(--chart-1)" />
+          <text
+            x="157.5"
+            y="120"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            0.28 ms med
+          </text>
+          <rect x="150" y="129" width="1.5" height="10" rx="4" fill="var(--chart-2)" />
+          <text
+            x="157.5"
+            y="136"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            0.44 ms p95
+          </text>
+          <text x="0" y="160" font-size="12" fill="var(--foreground)">advanceRegular10</text>
+          <rect x="150" y="150" width="37.7" height="10" rx="4" fill="var(--chart-1)" />
+          <text
+            x="193.72303469025022"
+            y="157"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            2437.62 ms med
+          </text>
+          <rect x="150" y="166" width="67.4" height="10" rx="4" fill="var(--chart-2)" />
+          <text
+            x="223.40916451483827"
+            y="173"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            4355.90 ms p95
+          </text>
+          <text x="0" y="197" font-size="12" fill="var(--foreground)">tradeOffers</text>
+          <rect x="150" y="187" width="1.5" height="10" rx="4" fill="var(--chart-1)" />
+          <text
+            x="157.5"
+            y="194"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            64.98 ms med
+          </text>
+          <rect x="150" y="203" width="1.5" height="10" rx="4" fill="var(--chart-2)" />
+          <text
+            x="157.5"
+            y="210"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            89.53 ms p95
+          </text>
+          <text x="0" y="234" font-size="12" fill="var(--foreground)">reportCard</text>
+          <rect x="150" y="224" width="1.5" height="10" rx="4" fill="var(--chart-1)" />
+          <text
+            x="157.5"
+            y="231"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            0.56 ms med
+          </text>
+          <rect x="150" y="240" width="1.5" height="10" rx="4" fill="var(--chart-2)" />
+          <text
+            x="157.5"
+            y="247"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            1.90 ms p95
+          </text>
+          <text x="0" y="271" font-size="12" fill="var(--foreground)">seasonRegular</text>
+          <rect x="150" y="261" width="335.0" height="10" rx="4" fill="var(--chart-1)" />
+          <text
+            x="491.01338018840045"
+            y="268"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            21648.15 ms med
+          </text>
+          <rect x="150" y="277" width="345.4" height="10" rx="4" fill="var(--chart-2)" />
+          <text
+            x="501.40063358745596"
+            y="284"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            22319.36 ms p95
+          </text>
+          <text x="0" y="308" font-size="12" fill="var(--foreground)">seasonPlayoffs</text>
+          <rect x="150" y="298" width="28.9" height="10" rx="4" fill="var(--chart-1)" />
+          <text
+            x="184.8718910075524"
+            y="305"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            1865.67 ms med
+          </text>
+          <rect x="150" y="314" width="33.1" height="10" rx="4" fill="var(--chart-2)" />
+          <text
+            x="189.1419809034769"
+            y="321"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            2141.59 ms p95
+          </text>
+          <text x="0" y="345" font-size="12" fill="var(--foreground)">seasonDraft</text>
+          <rect x="150" y="335" width="1.5" height="10" rx="4" fill="var(--chart-1)" />
+          <text
+            x="157.5"
+            y="342"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            53.08 ms med
+          </text>
+          <rect x="150" y="351" width="1.5" height="10" rx="4" fill="var(--chart-2)" />
+          <text
+            x="157.5"
+            y="358"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            72.21 ms p95
+          </text>
+          <text x="0" y="382" font-size="12" fill="var(--foreground)">seasonOffseason</text>
+          <rect x="150" y="372" width="4.8" height="10" rx="4" fill="var(--chart-1)" />
+          <text
+            x="160.8243035923531"
+            y="379"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            311.74 ms med
+          </text>
+          <rect x="150" y="388" width="20.7" height="10" rx="4" fill="var(--chart-2)" />
+          <text
+            x="176.66572723686963"
+            y="395"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            1335.39 ms p95
+          </text>
+          <text x="0" y="419" font-size="12" fill="var(--foreground)">seasonProgression</text>
+          <rect x="150" y="409" width="3.3" height="10" rx="4" fill="var(--chart-1)" />
+          <text
+            x="159.32737135525863"
+            y="416"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            215.01 ms med
+          </text>
+          <rect x="150" y="425" width="4.9" height="10" rx="4" fill="var(--chart-2)" />
+          <text
+            x="160.93052043019244"
+            y="432"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            318.60 ms p95
+          </text>
+          <text x="0" y="456" font-size="12" fill="var(--foreground)">seasonNextSeason</text>
+          <rect x="150" y="446" width="1.5" height="10" rx="4" fill="var(--chart-1)" />
+          <text
+            x="157.5"
+            y="453"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            21.66 ms med
+          </text>
+          <rect x="150" y="462" width="1.5" height="10" rx="4" fill="var(--chart-2)" />
+          <text
+            x="157.5"
+            y="469"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            24.81 ms p95
+          </text>
+          <text x="0" y="493" font-size="12" fill="var(--foreground)">seasonTotal</text>
+          <rect x="150" y="483" width="374.9" height="10" rx="4" fill="var(--chart-1)" />
+          <text
+            x="530.8545939805963"
+            y="490"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            24222.64 ms med
+          </text>
+          <rect x="150" y="499" width="404.0" height="10" rx="4" fill="var(--chart-2)" />
+          <text x="560" y="506" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">
+            26105.98 ms p95
+          </text>
+        </svg>
+      </section>
+
+      <section class="card">
         <h2>Multiplayer latency (recorded)</h2>
         <p class="sub">
           Client-to-client delivery, recorded 2026-12-30T03:40:55.037Z by tools/latency-harness.

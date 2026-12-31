@@ -30,6 +30,7 @@ import {
   regularSeasonPacingOf,
   seriesWinnerOf,
 } from '@hoop-rush/engine';
+import { measurePerf, startPerfTimer } from '#lib/perf/franchise-perf.js';
 import { createBrowserHotSeatSession } from './hot-seat-session.js';
 import type { BrowserHotSeatSession } from './hot-seat-session.js';
 import {
@@ -197,10 +198,12 @@ export class HotSeatController {
     this.error = null;
     this.settingsOpen = false;
     try {
-      const [snapshot, records] = await Promise.all([
-        this.browserSession.session.loadActive(),
-        this.browserSession.session.listScenarioRecords(),
-      ]);
+      const [snapshot, records] = await measurePerf('fu:initial-load', () =>
+        Promise.all([
+          this.browserSession.session.loadActive(),
+          this.browserSession.session.listScenarioRecords(),
+        ]),
+      );
       if (this.isDisposed()) return;
       this.records = records;
       void this.refreshSlots();
@@ -245,7 +248,7 @@ export class HotSeatController {
     if (this.isDisposed()) return [...this.slots];
     this.slotsLoading = true;
     try {
-      const next = await this.browserSession.session.listSlots();
+      const next = await measurePerf('fu:slot-list', () => this.browserSession.session.listSlots());
       if (!this.isDisposed()) this.slots = next;
       return next;
     } catch (cause) {
@@ -317,7 +320,9 @@ export class HotSeatController {
     this.error = null;
     this.notice = null;
     try {
-      const state = await this.browserSession.session.startMyNba(setup, name);
+      const state = await measurePerf('fu:create-save', () =>
+        this.browserSession.session.startMyNba(setup, name),
+      );
       if (this.isDisposed()) return false;
       this.clearCaches();
       this.run = state;
@@ -363,7 +368,9 @@ export class HotSeatController {
     this.error = null;
     const slotName = this.slots.find((slot) => slot.runId === runId)?.name;
     try {
-      const state = await this.browserSession.session.selectSlot(runId);
+      const state = await measurePerf('fu:open-save', () =>
+        this.browserSession.session.selectSlot(runId),
+      );
       if (this.isDisposed()) return false;
       this.clearCaches();
       this.run = state;
@@ -997,7 +1004,9 @@ export class HotSeatController {
     this.saveStatus = 'saving';
     this.error = null;
     try {
-      const outcome = await this.browserSession.session.dispatch(draft);
+      const outcome = await measurePerf(`fu:command ${draft.type}`, () =>
+        this.browserSession.session.dispatch(draft),
+      );
       if (this.isDisposed()) return false;
       this.abortAllQueries();
       this.run = outcome.state;
@@ -1177,6 +1186,21 @@ export class HotSeatController {
     }
     if (this.viewMode !== 'hub') return;
 
+    const tabLabel =
+      this.activeTab === 'team'
+        ? `team/${this.teamSection}`
+        : this.activeTab === 'office'
+          ? `office/${this.frontOfficeSection}`
+          : this.activeTab;
+    const finishTabLoad = startPerfTimer(`fu:tab-load ${tabLabel}`);
+    try {
+      await this.loadTabQueries(state, force);
+    } finally {
+      finishTabLoad();
+    }
+  }
+
+  private async loadTabQueries(state: HotSeatState, force = false): Promise<void> {
     const tasks: Promise<void>[] = [this.ensureOutlook(force), this.ensureCap(force)];
     if (this.activeTab === 'home') {
       tasks.push(this.ensurePatience(force));
@@ -1287,10 +1311,11 @@ export class HotSeatController {
         signal: controller.signal,
         expectedRevision: state.revision,
       };
-      const value: unknown =
+      const value: unknown = await measurePerf<unknown>(`fu:query ${key}`, () =>
         key === 'wireFeed'
-          ? await this.browserSession.transport.query('wireFeed', state, { maxSparks: 6 }, options)
-          : await this.browserSession.transport.query(key, state, undefined, options);
+          ? this.browserSession.transport.query('wireFeed', state, { maxSparks: 6 }, options)
+          : this.browserSession.transport.query(key, state, undefined, options),
+      );
       if (this.isDisposed() || this.run?.revision !== state.revision) return;
       this.queryCache = { ...this.queryCache, [key]: { revision: state.revision, value } };
     } catch (cause) {

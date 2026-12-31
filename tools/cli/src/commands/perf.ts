@@ -7,6 +7,7 @@ import { perfLatencyReportSchema, perfReportSchema, type PerfReport } from '../r
 import { benchmark } from './benchmark.ts';
 import { capRushBenchmark } from './cap-rush-benchmark.ts';
 import { fmtDuration, perfHarness } from './perf-harness.ts';
+import { universeBenchmark } from './perf-universe.ts';
 import { projectionBenchmark } from './projection.ts';
 
 export { perfHarness } from './perf-harness.ts';
@@ -30,6 +31,7 @@ export const LATENCY_LATEST_PATH = resolve(REPO_ROOT, 'tools/latency-harness/res
 export const DEFAULT_ENGINE_BASELINE = resolve(REPO_ROOT, 'perf-baseline.json');
 export const DEFAULT_LOWEND_BASELINE = resolve(REPO_ROOT, 'perf-baseline-lowend.json');
 export const DEFAULT_CAP_RUSH_BASELINE = resolve(REPO_ROOT, 'perf-cap-rush-baseline.json');
+export const DEFAULT_UNIVERSE_BASELINE = resolve(REPO_ROOT, 'perf-universe-baseline.json');
 
 export function readLatencySummary(path: string = LATENCY_LATEST_PATH): LatencySummary {
   if (!existsSync(path)) {
@@ -98,6 +100,7 @@ export function readLatencySummary(path: string = LATENCY_LATEST_PATH): LatencyS
 
 export interface PerfSurfaceArgs {
   samples?: string;
+  teams?: string;
   baseline?: string;
   'write-baseline'?: string;
   'cap-rush-baseline'?: string;
@@ -136,6 +139,18 @@ export function perfCapRush(args: PerfSurfaceArgs): CliReport {
       args['cap-rush-baseline'] ??
       (existsSync(DEFAULT_CAP_RUSH_BASELINE) ? DEFAULT_CAP_RUSH_BASELINE : undefined),
     'write-baseline': args['write-baseline'],
+  });
+}
+
+export function perfUniverse(args: PerfSurfaceArgs): CliReport {
+  return universeBenchmark({
+    samples: args.samples,
+    baseline:
+      args.baseline ??
+      (existsSync(DEFAULT_UNIVERSE_BASELINE) ? DEFAULT_UNIVERSE_BASELINE : undefined),
+    'write-baseline': args['write-baseline'],
+    manifest: args.manifest,
+    teams: args.teams,
   });
 }
 
@@ -208,6 +223,7 @@ export function perfReport(args: {
   'latency-path'?: string;
   projection?: boolean;
   harness?: boolean;
+  universe?: boolean;
   'device-profile'?: string;
   'cpu-load-threads'?: string;
   'memory-pressure-mb'?: string;
@@ -264,6 +280,27 @@ export function perfReport(args: {
   });
   if (!capRush.ok) failures.push(...capRush.failures.map((f) => `cap-rush-benchmark: ${f}`));
   details.push(...capRush.details.map((d) => `cap-rush-benchmark: ${d}`));
+
+  if (args.universe === true) {
+    const universe = perfUniverse({ samples: String(Math.min(samples, 3)) });
+    const universePayload = universe.payload as
+      | {
+          phases: { seasonTotal: { medianMs: number }; createLeague: { medianMs: number } };
+          saveSizeBytes: { medianBytes: number };
+        }
+      | undefined;
+    sections.push({
+      id: 'universe-benchmark',
+      ok: universe.ok,
+      headline:
+        universePayload !== undefined
+          ? `franchise universe season median ${universePayload.phases.seasonTotal.medianMs.toFixed(2)} ms · create league ${universePayload.phases.createLeague.medianMs.toFixed(2)} ms · save ${(universePayload.saveSizeBytes.medianBytes / 1024).toFixed(0)} KB`
+          : 'franchise universe benchmark produced no timings',
+      baselineStatus: baselineStatusOf(universe),
+    });
+    if (!universe.ok) failures.push(...universe.failures.map((f) => `universe-benchmark: ${f}`));
+    details.push(...universe.details.map((d) => `universe-benchmark: ${d}`));
+  }
 
   if (args.projection === true) {
     const projection = perfProjection({ samples: args.samples });

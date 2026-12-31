@@ -135,7 +135,8 @@ tools/cli                 → `hoop-rush` CLI (sim, audit, data, calibration)
 | `bun run verify:ci` | Lint + typecheck + all tests (typical pre-push; what CI runs) |
 | `bun run verify` | Changed-package scoped check + lint + tests (agent gate; `--all` for everything) |
 | `bun run hoop-rush perf harness` | Audit the verify/test harness itself from the last `.verify-report.json`: phase shares (format/check/lint/test), slowest tasks & test files (Bun `--timings`), cache warmth, and harness-baseline regressions. `--run` re-measures with a full verify. CI uploads `harness-report.json` from every Verify run |
-| `bun run hoop-rush` | CLI: sim, mode audits (`classic`/`sandbox`/`rewrite`/`full-court`/`havoc`/`bracket`), perf (`perf report/engine/cap-rush/projection/latency/harness`), and data tools (`bun run hoop-rush help`) |
+| `bun run hoop-rush perf universe` | Franchise Universe (MyNBA / Hot Seat) speed: create league, save serialize/deserialize + payload size, state clone, advance/trade/report queries, and a full one-season lifecycle by phase. `--baseline` (default `./perf-universe-baseline.json`) reports regressions. For in-browser page/tab/command timings, open `/mynba?perf=1` for the Perf panel |
+| `bun run hoop-rush` | CLI: sim, mode audits (`classic`/`sandbox`/`rewrite`/`full-court`/`havoc`/`bracket`), perf (`perf report/engine/cap-rush/projection/latency/harness/universe`), and data tools (`bun run hoop-rush help`) |
 
 See the root **AGENTS.md** (agent defaults), checked-in scoped guides
 (`apps/web/AGENTS.md`, `packages/persistence/AGENTS.md`), and the per-package

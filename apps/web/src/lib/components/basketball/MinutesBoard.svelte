@@ -1756,4 +1756,98 @@
       transition: none;
     }
   }
+
+  /* One-line rows in side-by-side conference-style group columns: portrait,
+     identity, slider, and stepper share a single compact line per player —
+     no tall cards, no stretched void. */
+  @media (min-width: 1024px) {
+    .min-groups {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: start;
+      gap: 1.25rem;
+    }
+  }
+  @container (min-width: 62rem) {
+    .min-rows {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  .min-kicker {
+    font-size: 1.3rem;
+  }
+  .min-group-total {
+    padding: 0.15rem 0.65rem;
+    font-size: 0.85rem;
+  }
+  .min-row {
+    min-height: 0;
+    align-items: center;
+  }
+  .row-portrait {
+    position: relative;
+    inset: auto;
+    flex: none;
+    width: 3rem;
+    height: 3rem;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--ui-surface-3, #202530);
+  }
+  .row-portrait :global(.hs-portrait-img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 18%;
+  }
+  .row-portrait-fade {
+    display: none;
+  }
+  .row-body {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 0.8rem;
+    min-width: 0;
+    padding: 0.45rem 0.7rem 0.45rem 0.3rem;
+  }
+  .row-top {
+    flex: none;
+    flex-wrap: nowrap;
+    align-items: center;
+  }
+  .row-id {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0.1rem 0.5rem;
+    flex: 0 1 auto;
+  }
+  .min-slider-wrap {
+    flex: 1 1 auto;
+    min-width: 5rem;
+  }
+  @container (max-width: 28rem) {
+    .row-portrait {
+      width: 2.6rem;
+      height: 2.6rem;
+    }
+    .row-body {
+      padding-left: 0.3rem;
+    }
+  }
+  /* One-line rows are shorter than the old cards: give the display name a
+     sane line box and let rows overflow visibly so glyphs and the slider
+     bubble aren't clipped by the row edge. */
+  .min-row {
+    overflow: visible;
+  }
+  .min-name {
+    line-height: 1.15;
+  }
+  .row-body {
+    padding-block: 0.55rem;
+  }
+  .row-id {
+    row-gap: 0.15rem;
+  }
 </style>

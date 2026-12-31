@@ -39,11 +39,13 @@ export const perfCommands: CommandSpec[] = [
       'latency-path': 'string',
       projection: 'flag',
       harness: 'flag',
+      universe: 'flag',
       ...deviceOptions,
     },
     help: `  perf report            Unified perf dashboard: engine + cap-rush benchmarks
-                          (optional --projection, --harness), plus recorded latency tracks.
+                          (optional --projection, --harness, --universe), plus recorded latency tracks.
                           --samples N           Engine samples (default 50; cap-rush capped at 20)
+                          --universe            Also run the Franchise Universe section (capped at 3 samples)
                           --projection          Also run the projection benchmark section
                           --harness             Also audit the recorded harness report (.verify-report.json)
                           --baseline <path>     Engine baseline (default ./perf-baseline.json if present)
@@ -64,6 +66,7 @@ ${deviceHelp} (device flags apply to the engine section)`,
         ]),
         projection: hasOption(args, 'projection'),
         harness: hasOption(args, 'harness'),
+        universe: hasOption(args, 'universe'),
       });
     },
   },
@@ -93,6 +96,32 @@ ${deviceHelp}
     run: async (args) => {
       const { perfCapRush } = await import('../commands/perf.ts');
       return perfCapRush(pickU(args, ['samples', 'cap-rush-baseline', 'write-baseline', 'policy']));
+    },
+  },
+  {
+    name: 'perf universe',
+    options: {
+      samples: 'string',
+      teams: 'string',
+      baseline: 'string',
+      'write-baseline': 'string',
+      manifest: 'string',
+    },
+    help: `  perf universe          Franchise Universe (MyNBA / Hot Seat) lifecycle timings:
+                          create league, save serialize/deserialize + size, state clone,
+                          advance 10 slots, trade offers, report card, and a full
+                          one-season lifecycle split by phase (regular, playoffs, draft,
+                          offseason, progression, next-season setup). A 30-team season
+                          takes ~25s per sample on a desktop CPU.
+                          --samples N (default 3) --teams N (even, 6-30, default 30; smaller is much faster)
+                          --baseline <path>     Compare against a baseline (default ./perf-universe-baseline.json if present)
+                          --write-baseline <p>  Write current timings as the baseline JSON
+                          --manifest <p>        Packaged-data manifest override`,
+    run: async (args) => {
+      const { perfUniverse } = await import('../commands/perf.ts');
+      return perfUniverse(
+        pickU(args, ['samples', 'teams', 'baseline', 'write-baseline', 'manifest']),
+      );
     },
   },
   {
