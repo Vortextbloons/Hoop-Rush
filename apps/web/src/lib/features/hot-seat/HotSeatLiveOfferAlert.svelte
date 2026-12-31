@@ -31,8 +31,7 @@
   // offers themselves stay live in the inbox either way.
   let dismissedOfferIds = $state<ReadonlySet<string>>(new Set());
   const alertVisible = $derived(
-    liveOffers.length > 0 &&
-      liveOffers.some((offer) => !dismissedOfferIds.has(offer.offerId)),
+    liveOffers.length > 0 && liveOffers.some((offer) => !dismissedOfferIds.has(offer.offerId)),
   );
   const soonest = $derived(alertVisible ? (liveOffers[0] ?? null) : null);
 
@@ -121,8 +120,8 @@
         {#if liveOffers.length > 1}
           <p class="live-offer-note">
             <span class="live-offer-more">
-              +{String(liveOffers.length - 1)} more waiting — review them together, ignore
-              them, or let them lapse. Nothing here blocks you.
+              +{String(liveOffers.length - 1)} more waiting — review them together, ignore them, or let
+              them lapse. Nothing here blocks you.
             </span>
           </p>
         {/if}

@@ -276,8 +276,8 @@
               disabled={controller.busy}
               onclick={() => toggle(row.key)}
             >
-              {draft[row.key] ? 'On' : 'Off'}</TogglePill
-            >
+              {draft[row.key] ? 'On' : 'Off'}
+            </TogglePill>
           </li>
         {/each}
       </ul>
@@ -319,8 +319,8 @@
               disabled={controller.busy}
               onclick={() => toggle(row.key)}
             >
-              {draft[row.key] ? 'On' : 'Off'}</TogglePill
-            >
+              {draft[row.key] ? 'On' : 'Off'}
+            </TogglePill>
           </li>
         {/each}
       </ul>
@@ -370,10 +370,10 @@
           <span class="automation-row-copy">
             <strong>Pause sim for live offers</strong>
             <span>
-              On: a fresh rival offer pauses the current sim batch (and holds the offseason
-              close) so you see it — you can always keep going without answering; unanswered
-              offers lapse on their own. Off: sim batches keep rolling while offers sit in the
-              inbox and their clocks tick.
+              On: a fresh rival offer pauses the current sim batch (and holds the offseason close)
+              so you see it — you can always keep going without answering; unanswered offers lapse
+              on their own. Off: sim batches keep rolling while offers sit in the inbox and their
+              clocks tick.
             </span>
           </span>
           <TogglePill
@@ -383,8 +383,8 @@
             disabled={controller.busy}
             onclick={() => void apply({ pauseOnLiveOffer: !draft.pauseOnLiveOffer })}
           >
-            {draft.pauseOnLiveOffer ? 'On' : 'Off'}</TogglePill
-          >
+            {draft.pauseOnLiveOffer ? 'On' : 'Off'}
+          </TogglePill>
         </li>
       </ul>
     </section>
@@ -420,8 +420,8 @@
             aria-label={`Lite mode: ${liteActive ? 'on' : 'off'}`}
             onclick={toggleLiteMode}
           >
-            {liteActive ? 'On' : 'Off'}</TogglePill
-          >
+            {liteActive ? 'On' : 'Off'}
+          </TogglePill>
         </li>
       </ul>
     </section>
