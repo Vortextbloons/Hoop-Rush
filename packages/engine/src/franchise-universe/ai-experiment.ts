@@ -43,6 +43,7 @@ import {
   type UniverseTeamSeasonPlan,
   type UniverseTeamTimeline,
 } from './ai-experiment-model.ts';
+import { buildLeagueTradeAvailability, buildOrCarryOverOrganizationalPlans, buildPreseasonExpectations } from './organizational-plans.ts';
 import { mean } from '../domain/math.ts';
 import {
   areBloodRivals,
@@ -129,6 +130,48 @@ export function createUniverseFranchiseAiDriver(initialState: UniverseState): Un
       resumeSnapshot.baseTimelines.map((entry) => [entry.teamId, entry.timeline] as const),
     );
   }
+  if (resumeSnapshot !== null) {
+    replaceMap(
+      initialTalentRanks,
+      resumeSnapshot.initialTalentRanks.map((entry) => [entry.teamId, entry.rank] as const),
+    );
+    replaceMap(
+      baseTimelines,
+      resumeSnapshot.baseTimelines.map((entry) => [entry.teamId, entry.timeline] as const),
+    );
+  }
+  // Phase 2: Carry multi-year organizational plans across season boundaries
+  // instead of resetting every team solely from opening talent rankings.
+  const priorOrganizationalPlans = saved?.organizationalPlans ?? [];
+  const preseasonExpectations =
+    resumeSnapshot?.preseasonExpectations !== undefined && resumeSnapshot.preseasonExpectations.length > 0
+      ? resumeSnapshot.preseasonExpectations
+      : buildPreseasonExpectations(initialState, baseTimelines);
+  const organizationalPlans =
+    resumeSnapshot?.organizationalPlans !== undefined && resumeSnapshot.organizationalPlans.length > 0
+      ? resumeSnapshot.organizationalPlans
+      : buildOrCarryOverOrganizationalPlans({
+          state: initialState,
+          priorPlans: priorOrganizationalPlans,
+          timelines: baseTimelines,
+          expectations: preseasonExpectations,
+        });
+  // Nudge opening base timelines toward carried-over organizational direction
+  // so rebuilding teams stay committed across modest talent bumps.
+  if (resumeSnapshot === null && priorOrganizationalPlans.length > 0) {
+    for (const orgPlan of organizationalPlans) {
+      const currentBase = baseTimelines.get(orgPlan.teamId);
+      if (orgPlan.direction === 'build-around-youth' && orgPlan.patienceRemaining > 0) {
+        if (currentBase === 'stuck-in-the-middle' || currentBase === 'playoff-hopeful') {
+          baseTimelines.set(orgPlan.teamId, 'soft-retool');
+        }
+      } else if (orgPlan.direction === 'contend-now' && orgPlan.patienceRemaining > 0) {
+        if (currentBase === 'stuck-in-the-middle') {
+          baseTimelines.set(orgPlan.teamId, 'playoff-hopeful');
+        }
+      }
+    }
+  }
   const initialRankPct = (teamId: string): number => rankPctFor(initialTalentRanks.get(teamId) ?? teamCount, teamCount);
 
   let focusLeagueProfile = buildFocusLeagueProfile(initialState);
@@ -203,28 +246,37 @@ export function createUniverseFranchiseAiDriver(initialState: UniverseState): Un
       resumeSnapshot.lastTrainingKeys.map((entry) => [entry.teamId, entry.key] as const),
     );
   }
-  const buildSnapshot = (seasonYear: number): UniverseLivingAiSnapshot => ({
-    version: 1,
-    seasonYear,
-    baseTimelines: [...baseTimelines.entries()].map(([teamId, timeline]) => ({ teamId, timeline })),
-    initialTalentRanks: [...initialTalentRanks.entries()].map(([teamId, rank]) => ({ teamId, rank })),
-    focusProfile: focusLeagueProfile,
-    plans: [...plans.values()],
-    signedPlayerIds: [...signedPlayerIds],
-    callupCounts: [...callupCountByPlayer.entries()].map(([playerId, count]) => ({ playerId, count })),
-    coveredInjuries: [...coveredInjuries.entries()].map(([teamId, playerIds]) => ({ teamId, playerIds: [...playerIds] })),
-    replacementForInjury: [...replacementForInjury.entries()].map(([teamId, pairs]) => ({ teamId, pairs: [...pairs.entries()] })),
-    lastRestSlots: [...lastRestSlotByPlayer.entries()].map(([playerId, slot]) => ({ playerId, slot })),
-    tradePairs: [...tradePairs],
-    proposalKeys: [...proposalKeys],
-    acquiredPlayerIds: [...acquiredPlayerIds],
-    teamTradeCounts: [...teamTradeCounts.entries()].map(([teamId, count]) => ({ teamId, count })),
-    seasonTradeCount,
-    lastTimelineChangeSlots: [...lastTimelineChangeSlot.entries()].map(([teamId, slot]) => ({ teamId, slot })),
-    lastTrainingKeys: [...lastTrainingKey.entries()].map(([teamId, key]) => ({ teamId, key })),
-  });
+  const buildSnapshot = (state: UniverseState): UniverseLivingAiSnapshot => {
+    const sellerTeamIds = new Set<string>();
+    for (const plan of plans.values()) {
+      if (plan.seller) sellerTeamIds.add(plan.teamId);
+    }
+    return {
+      version: 1,
+      seasonYear: state.seasonYear,
+      baseTimelines: [...baseTimelines.entries()].map(([teamId, timeline]) => ({ teamId, timeline })),
+      initialTalentRanks: [...initialTalentRanks.entries()].map(([teamId, rank]) => ({ teamId, rank })),
+      focusProfile: focusLeagueProfile,
+      plans: [...plans.values()],
+      signedPlayerIds: [...signedPlayerIds],
+      callupCounts: [...callupCountByPlayer.entries()].map(([playerId, count]) => ({ playerId, count })),
+      coveredInjuries: [...coveredInjuries.entries()].map(([teamId, playerIds]) => ({ teamId, playerIds: [...playerIds] })),
+      replacementForInjury: [...replacementForInjury.entries()].map(([teamId, pairs]) => ({ teamId, pairs: [...pairs.entries()] })),
+      lastRestSlots: [...lastRestSlotByPlayer.entries()].map(([playerId, slot]) => ({ playerId, slot })),
+      tradePairs: [...tradePairs],
+      proposalKeys: [...proposalKeys],
+      acquiredPlayerIds: [...acquiredPlayerIds],
+      teamTradeCounts: [...teamTradeCounts.entries()].map(([teamId, count]) => ({ teamId, count })),
+      seasonTradeCount,
+      lastTimelineChangeSlots: [...lastTimelineChangeSlot.entries()].map(([teamId, slot]) => ({ teamId, slot })),
+      lastTrainingKeys: [...lastTrainingKey.entries()].map(([teamId, key]) => ({ teamId, key })),
+      organizationalPlans,
+      preseasonExpectations,
+      tradeAvailability: buildLeagueTradeAvailability(state, organizationalPlans, sellerTeamIds),
+    };
+  };
   const persistStateSnapshot = (state: UniverseState): void => {
-    state.livingAi = buildSnapshot(state.seasonYear);
+    state.livingAi = buildSnapshot(state);
   };
 
   /**
@@ -1140,11 +1192,34 @@ export function createUniverseFranchiseAiDriver(initialState: UniverseState): Un
     }
   };
 
+  const hasEventDrivenTradeTrigger = (state: UniverseState, slot: number): boolean => {
+    if (slot < 10 || slot > deadline) return false;
+    // Allow organic trade activity outside scheduled checkpoints when a major
+    // injury, sharp slump, star demand, or expectation miss hits a franchise.
+    for (const team of state.teams) {
+      if (team.teamId === state.userTeamId) continue;
+      const plan = plans.get(team.teamId);
+      if (plan === undefined) continue;
+      const ranked = sortedByOverall(teamRoster(state, team.teamId));
+      const majorInjury = ranked
+        .slice(0, 5)
+        .some((player) => (injuryEntry(state, team.teamId, player.playerId)?.injuryGamesRemaining ?? 0) >= 15);
+      if (majorInjury && (plan.timeline === 'all-in-contender' || plan.timeline === 'playoff-hopeful')) return true;
+      const slump = (plan.timeline === 'all-in-contender' || plan.timeline === 'playoff-hopeful') && plan.last10Pct <= 0.3 && slot >= 20;
+      if (slump) return true;
+      const frustratedStar = ranked.slice(0, 3).some((player) => player.starPatience < 32);
+      if (frustratedStar) return true;
+    }
+    return false;
+  };
+
   const livingAfterSlotTrades = (state: UniverseState, slot: number): void => {
-    if (!checkpoints.has(slot)) return;
+    const isScheduled = checkpoints.has(slot);
+    const isEventDriven = !isScheduled && hasEventDrivenTradeTrigger(state, slot) && slot % 3 === 0;
+    if (!isScheduled && !isEventDriven) return;
     const window = tradeWindowForSlot(slot, deadline);
-    const maxPerSlot = window === 'early' ? 1 : window === 'ramp-up' ? 1 : 2;
-    const totalCap = 16;
+    const maxPerSlot = isEventDriven ? 1 : window === 'early' ? 1 : window === 'ramp-up' ? 1 : 2;
+    const totalCap = 24;
     const rng = createRng(`${state.runSeed}:living-ai-trade:${String(state.seasonYear)}:${String(slot)}`);
     const attemptsBudget = window === 'deadline-day' ? 9 : window === 'deadline-week' ? 6 : 4;
     const maxAttemptsPerTrade = window === 'deadline-day' ? 4 : window === 'deadline-week' ? 3 : 2;
@@ -1784,7 +1859,7 @@ export function createUniverseFranchiseAiDriver(initialState: UniverseState): Un
       return plans.get(teamId) ?? null;
     },
     snapshot() {
-      return buildSnapshot(initialState.seasonYear);
+      return buildSnapshot(initialState);
     },
   };
 

@@ -69,6 +69,9 @@ export function createUniverseRuntimeDriver(initialState: UniverseState): Univer
   };
 
   const persist = (state: UniverseState): void => {
+    if (living !== null) {
+      state.livingAi = living.snapshot();
+    }
     state.franchiseSystems = {
       ...(state.franchiseSystems ?? {}),
       era: { repriced: true },

@@ -511,7 +511,7 @@
                 </div>
 
                 <header class="hs-prospect-card-head">
-                  <div class="min-w-0">
+                  <div class="hs-prospect-head-main">
                     <p class="hs-prospect-kicker">
                       {s.primaryPosition} · Age {s.age} · {scouting}
                       {#if workedOut}
@@ -532,7 +532,53 @@
                       <p class="hs-prospect-hype">{selectedProspect.hypeTag}</p>
                     {/if}
                   </div>
-                  <RatingRing overall={s.scoutedOverall} size="lg" />
+
+                  <dl
+                    class="hs-physicals"
+                    title={combineConfidenceLabel(report?.combineConfidence)}
+                    aria-label={`Physicals — ${combineConfidenceLabel(report?.combineConfidence)}`}
+                  >
+                    <div>
+                      <dt>Height</dt>
+                      <dd>{formatHeightInches(selectedProspect.heightInches)}</dd>
+                    </div>
+                    <div>
+                      <dt>Wingspan</dt>
+                      <dd>{formatCombineValue(report?.wingspanInches ?? report?.combine.wingspanInches, '″')}</dd>
+                    </div>
+                    <div>
+                      <dt>Vert</dt>
+                      <dd>{formatCombineValue(report?.combine.verticalInches, '″')}</dd>
+                    </div>
+                    <div>
+                      <dt>Weight</dt>
+                      <dd>{formatWeightLbs(selectedProspect.weightLbs)}</dd>
+                    </div>
+                    <div>
+                      <dt>Reach</dt>
+                      <dd>{formatCombineValue(report?.combine.standingReachInches, '″')}</dd>
+                    </div>
+                    <div>
+                      <dt>Lane</dt>
+                      <dd>{formatCombineValue(report?.combine.laneAgilitySeconds)}</dd>
+                    </div>
+                    <div>
+                      <dt>Build</dt>
+                      <dd>{bodyTypeLabelOf(report?.bodyType)}</dd>
+                    </div>
+                    <div>
+                      <dt>Sprint</dt>
+                      <dd>{formatCombineValue(report?.combine.threeQuarterSprintSeconds)}</dd>
+                    </div>
+                    <div>
+                      <dt>Bench</dt>
+                      <dd>{formatCombineValue(report?.combine.benchPressReps)}</dd>
+                    </div>
+                  </dl>
+
+                  <span class="hs-prospect-ring">
+                    <RatingRing overall={s.scoutedOverall} size="lg" />
+                  </span>
                 </header>
 
                 <div class="hs-prospect-card-body">
@@ -578,53 +624,6 @@
                 {#if selectedProspect.shadesOf}
                   <p class="hs-prospect-shades">Shades of {selectedProspect.shadesOf.join(' · ')}</p>
                 {/if}
-
-                <section class="hs-prospect-section hs-physicals" aria-label="Physicals">
-                  <div class="hs-prospect-section-head">
-                    <h4>Physicals</h4>
-                    <span>{combineConfidenceLabel(report?.combineConfidence)}</span>
-                  </div>
-                  <dl class="hs-physicals-grid hs-physicals-frame">
-                    <div>
-                      <dt>Height</dt>
-                      <dd>{formatHeightInches(selectedProspect.heightInches)}</dd>
-                    </div>
-                    <div>
-                      <dt>Weight</dt>
-                      <dd>{formatWeightLbs(selectedProspect.weightLbs)}</dd>
-                    </div>
-                    <div>
-                      <dt>Wingspan</dt>
-                      <dd>{formatCombineValue(report?.wingspanInches ?? report?.combine.wingspanInches, '″')}</dd>
-                    </div>
-                    <div>
-                      <dt>Reach</dt>
-                      <dd>{formatCombineValue(report?.combine.standingReachInches, '″')}</dd>
-                    </div>
-                    <div>
-                      <dt>Build</dt>
-                      <dd>{bodyTypeLabelOf(report?.bodyType)}</dd>
-                    </div>
-                  </dl>
-                  <dl class="hs-physicals-grid hs-physicals-testing" aria-label="Athletic testing">
-                    <div>
-                      <dt>Vert</dt>
-                      <dd>{formatCombineValue(report?.combine.verticalInches, '″')}</dd>
-                    </div>
-                    <div>
-                      <dt>Lane</dt>
-                      <dd>{formatCombineValue(report?.combine.laneAgilitySeconds)}</dd>
-                    </div>
-                    <div>
-                      <dt>Sprint</dt>
-                      <dd>{formatCombineValue(report?.combine.threeQuarterSprintSeconds)}</dd>
-                    </div>
-                    <div>
-                      <dt>Bench</dt>
-                      <dd>{formatCombineValue(report?.combine.benchPressReps)}</dd>
-                    </div>
-                  </dl>
-                </section>
 
                 {#if report !== undefined}
                   <section class="hs-prospect-section hs-scout-report" aria-label="Scout report">
@@ -694,36 +693,29 @@
                 <div class="hs-prospect-actions">
                   {#if !selectedProspect.summerLeagueInvited}
                     <Button
-                      size="sm"
                       tone="ghost"
                       disabled={controller.busy || summerInvitesRemaining === 0}
                       onclick={() => dispatchInvite(s.prospectId, s.displayName)}
                     >
-                      <Sun size={14} aria-hidden="true" />
+                      <Sun size={15} aria-hidden="true" />
                       Summer league ({summerInvitesRemaining} left)
                     </Button>
                   {:else}
                     <span class="hs-prospect-sent">
-                      <Check size={13} strokeWidth={3} aria-hidden="true" /> Vegas invite sent
+                      <Check size={14} strokeWidth={3} aria-hidden="true" /> Vegas invite sent
                     </span>
                   {/if}
                   <Button
-                    size="sm"
                     tone="secondary"
                     disabled={controller.busy || workedOut || draftBoard.workoutsRemaining === 0}
                     onclick={() => dispatchScout(s.prospectId, s.displayName)}
                   >
-                    <Eye size={14} aria-hidden="true" />
+                    <Eye size={15} aria-hidden="true" />
                     {workedOut ? 'Workout complete' : `Workout (${draftBoard.workoutsRemaining} left)`}
                   </Button>
                   {#if draftBoard.onClock}
-                    <Button
-                      size="sm"
-                      tone="primary"
-                      disabled={controller.busy}
-                      onclick={() => dispatchDraftPick(s.prospectId, s.displayName)}
-                    >
-                      <Sparkles size={14} aria-hidden="true" />
+                    <Button tone="primary" disabled={controller.busy} onclick={() => dispatchDraftPick(s.prospectId, s.displayName)}>
+                      <Sparkles size={15} aria-hidden="true" />
                       Draft #{draftBoard.currentPickNumber}
                     </Button>
                   {:else if nextUserSlot !== null}
@@ -954,15 +946,17 @@
   .hs-prospect-card {
     position: relative;
     display: grid;
-    gap: 0.8rem;
+    gap: 0.9rem;
     overflow: hidden;
-    padding: 1.1rem 1.2rem 1.15rem;
+    padding: 1.15rem 1.25rem 1.2rem;
     border: 1px solid color-mix(in oklab, var(--hs-rim) 38%, var(--hs-line));
     border-radius: var(--hs-radius);
     background:
       radial-gradient(75% 55% at 8% 0%, color-mix(in oklab, var(--hs-rim) 20%, transparent), transparent 65%),
       linear-gradient(160deg, #151a24 0%, #0c0f15 100%);
     box-shadow: var(--hs-shadow-panel);
+    container-type: inline-size;
+    container-name: hs-prospect;
   }
 
   .hs-prospect-card-bg {
@@ -970,17 +964,101 @@
     top: 0.3rem;
     right: 0.8rem;
     color: rgb(243 241 235 / 0.05);
-    font-size: 3.6rem;
+    font-size: 3.8rem;
     letter-spacing: 0.02em;
     pointer-events: none;
   }
 
   .hs-prospect-card-head {
     position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: start;
+    gap: 0.55rem 1rem;
+  }
+
+  .hs-prospect-head-main {
+    grid-column: 1;
+    grid-row: 1;
+    min-width: 0;
+  }
+
+  .hs-prospect-ring {
+    display: inline-flex;
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  /* Physicals ride the header's empty right shoulder (left of the OVR ring)
+     as a flat 3×3 stat cluster, so they cost no extra vertical space. */
+  .hs-physicals {
+    display: grid;
+    grid-column: 2;
+    grid-row: 1;
+    grid-template-columns: auto auto auto;
+    align-self: center;
+    gap: 0.28rem 0.8rem;
+    margin: 0.2rem 0 0;
+    padding-left: 0.85rem;
+    border-left: 1px solid var(--hs-line-soft);
+  }
+
+  .hs-physicals > div {
     display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 0.7rem;
+    align-items: baseline;
+    gap: 0.35rem;
+    white-space: nowrap;
+  }
+
+  .hs-physicals dt {
+    color: var(--hs-muted);
+    font-family: var(--hs-font-body);
+    font-size: 0.78rem;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
+  .hs-physicals dd {
+    margin: 0;
+    color: var(--hs-ink);
+    font-family: var(--hs-font-display);
+    font-size: clamp(1.05rem, 1.4vw, 1.25rem);
+    font-weight: 800;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Narrower cards drop the physicals cluster under the name row and stretch
+     it edge to edge (still 3×3), keeping the ring top-right. */
+  @container hs-prospect (max-width: 640px) {
+    .hs-prospect-card-head {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .hs-prospect-ring {
+      grid-column: 2;
+      grid-row: 1;
+    }
+
+    .hs-physicals {
+      grid-column: 1 / -1;
+      grid-row: 2;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      align-self: stretch;
+      gap: 0.35rem 0.8rem;
+      margin: 0;
+      padding: 0.55rem 0 0;
+      border-top: 1px solid var(--hs-line-soft);
+      border-left: 0;
+    }
+
+    .hs-physicals > div {
+      gap: 0.3rem;
+    }
+
+    .hs-physicals dd {
+      font-size: 1.2rem;
+    }
   }
 
   .hs-prospect-kicker {
@@ -991,7 +1069,7 @@
     margin: 0;
     color: var(--hs-rim-text);
     font-family: var(--hs-font-body);
-    font-size: 0.82rem;
+    font-size: 0.86rem;
     font-weight: 700;
     letter-spacing: 0.03em;
     line-height: 1.35;
@@ -1003,7 +1081,7 @@
     align-items: center;
     gap: 0.25rem;
     color: var(--hs-good);
-    font-size: 0.78rem;
+    font-size: 0.8rem;
     font-weight: 700;
     letter-spacing: 0;
     text-transform: none;
@@ -1011,10 +1089,10 @@
   }
 
   .hs-prospect-name {
-    margin: 0.2rem 0 0;
+    margin: 0.22rem 0 0;
     color: var(--hs-ink);
     font-family: var(--hs-font-display);
-    font-size: clamp(2rem, 3.2vw, 2.55rem);
+    font-size: clamp(2.2rem, 3.4vw, 2.9rem);
     font-weight: 800;
     letter-spacing: -0.01em;
     line-height: 0.9;
@@ -1031,9 +1109,9 @@
   }
 
   .hs-prospect-archetype {
-    margin: 0.22rem 0 0;
+    margin: 0.25rem 0 0;
     color: var(--hs-muted);
-    font-size: 0.92rem;
+    font-size: 0.98rem;
     font-weight: 600;
     line-height: 1.35;
   }
@@ -1042,7 +1120,7 @@
     margin: 0.35rem 0 0;
     color: var(--hs-gold-bright);
     font-family: var(--hs-font-body);
-    font-size: 0.82rem;
+    font-size: 0.86rem;
     font-weight: 700;
     letter-spacing: 0.02em;
     line-height: 1.25;
@@ -1051,8 +1129,8 @@
   .hs-prospect-card-body {
     position: relative;
     display: grid;
-    grid-template-columns: 9.75rem minmax(0, 1fr);
-    gap: 1rem;
+    grid-template-columns: 10.75rem minmax(0, 1fr);
+    gap: 1.1rem;
     align-items: stretch;
   }
 
@@ -1061,7 +1139,7 @@
     display: flex;
     align-items: flex-end;
     justify-content: center;
-    min-height: 11.5rem;
+    min-height: 12.6rem;
     overflow: hidden;
     border-radius: 0.4rem;
     background: radial-gradient(88% 78% at 50% 100%, color-mix(in oklab, var(--hs-rim) 36%, #131923) 0%, transparent 78%), #0a0e15;
@@ -1075,7 +1153,7 @@
   .hs-prospect-card-detail {
     display: flex;
     flex-direction: column;
-    gap: 0.55rem;
+    gap: 0.65rem;
     min-width: 0;
   }
 
@@ -1085,14 +1163,14 @@
     justify-content: space-between;
     gap: 0.5rem;
     color: var(--hs-muted);
-    font-size: 0.88rem;
+    font-size: 0.98rem;
     font-weight: 600;
   }
 
   .hs-prospect-range-head strong {
     color: var(--hs-gold-bright);
     font-family: var(--hs-font-display);
-    font-size: 1.3rem;
+    font-size: 1.5rem;
     font-weight: 800;
     letter-spacing: 0.02em;
     line-height: 1;
@@ -1120,18 +1198,22 @@
   }
 
   .hs-prospect-skill span {
+    max-width: 100%;
+    overflow: hidden;
     color: var(--hs-muted);
     font-family: var(--hs-font-body);
-    font-size: 0.74rem;
+    font-size: 0.82rem;
     font-weight: 600;
     letter-spacing: 0.01em;
     line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .hs-prospect-skill strong {
     color: var(--hs-ink);
     font-family: var(--hs-font-display);
-    font-size: 1.55rem;
+    font-size: 1.85rem;
     font-weight: 800;
     line-height: 1;
   }
@@ -1139,7 +1221,7 @@
   .hs-prospect-blurb {
     margin: 0;
     color: color-mix(in oklab, var(--hs-ink) 86%, var(--hs-muted));
-    font-size: 0.95rem;
+    font-size: 1.02rem;
     line-height: 1.48;
   }
 
@@ -1148,7 +1230,7 @@
     flex-wrap: wrap;
     gap: 0.25rem 0.8rem;
     margin: 0;
-    font-size: 0.84rem;
+    font-size: 0.9rem;
     font-weight: 600;
   }
 
@@ -1164,7 +1246,7 @@
     position: relative;
     margin: 0;
     color: var(--hs-ink);
-    font-size: 0.95rem;
+    font-size: 1.02rem;
     line-height: 1.5;
   }
 
@@ -1172,16 +1254,16 @@
     position: relative;
     margin: 0;
     color: var(--hs-muted);
-    font-size: 0.78rem;
+    font-size: 0.84rem;
     font-weight: 600;
     letter-spacing: 0.02em;
   }
 
-  /* Flat hairlined sections: Physicals (frame + testing) and Scout report. */
+  /* Flat hairlined Scout report section. */
   .hs-prospect-section {
     display: grid;
-    gap: 0.5rem;
-    padding-top: 0.75rem;
+    gap: 0.55rem;
+    padding-top: 0.8rem;
     border-top: 1px solid var(--hs-line-soft);
   }
 
@@ -1196,7 +1278,7 @@
     margin: 0;
     color: var(--hs-ink);
     font-family: var(--hs-font-display);
-    font-size: 1.12rem;
+    font-size: 1.25rem;
     font-weight: 800;
     letter-spacing: 0.04em;
     line-height: 1;
@@ -1205,84 +1287,35 @@
 
   .hs-prospect-section-head span {
     color: var(--hs-muted);
-    font-size: 0.78rem;
+    font-size: 0.84rem;
     font-weight: 600;
-    white-space: nowrap;
-  }
-
-  .hs-physicals-grid {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    margin: 0;
-    padding-top: 0.45rem;
-    border-top: 1px solid var(--hs-line-soft);
-  }
-
-  .hs-physicals-testing {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-
-  .hs-physicals-grid > div {
-    display: grid;
-    gap: 0.15rem;
-    min-width: 0;
-    padding: 0.2rem 0.55rem;
-    border-left: 1px solid var(--hs-line-soft);
-  }
-
-  .hs-physicals-grid > div:first-child {
-    padding-left: 0;
-    border-left: 0;
-  }
-
-  .hs-physicals-grid dt {
-    overflow: hidden;
-    color: var(--hs-muted);
-    font-family: var(--hs-font-body);
-    font-size: 0.78rem;
-    font-weight: 600;
-    line-height: 1.2;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .hs-physicals-grid dd {
-    margin: 0;
-    overflow: hidden;
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
-    font-size: clamp(1.1rem, 1.55vw, 1.35rem);
-    font-weight: 800;
-    line-height: 1;
-    font-variant-numeric: tabular-nums;
-    text-overflow: ellipsis;
     white-space: nowrap;
   }
 
   .hs-scout-origin {
     margin: 0;
     color: var(--hs-muted);
-    font-size: 0.92rem;
+    font-size: 1rem;
     line-height: 1.45;
   }
 
   .hs-scout-reads {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.25rem 1.1rem;
+    gap: 0.3rem 1.2rem;
   }
 
   .hs-scout-reads span {
     display: inline-flex;
     align-items: baseline;
     gap: 0.3rem;
-    font-size: 0.88rem;
+    font-size: 0.94rem;
     font-weight: 600;
     line-height: 1.4;
   }
 
   .hs-scout-reads i {
-    font-size: 1rem;
+    font-size: 1.05rem;
     font-style: normal;
     font-weight: 800;
     line-height: 1;
@@ -1299,7 +1332,7 @@
   .hs-scout-swing {
     margin: 0;
     color: var(--hs-muted);
-    font-size: 0.9rem;
+    font-size: 0.96rem;
     line-height: 1.5;
   }
 
@@ -1314,7 +1347,7 @@
     gap: 0.1rem 0.2rem;
     margin-left: 0.55rem;
     color: var(--hs-muted);
-    font-size: 0.82rem;
+    font-size: 0.88rem;
     font-weight: 600;
   }
 
@@ -1326,17 +1359,17 @@
 
   .hs-scout-meters {
     display: grid;
-    gap: 0.4rem;
+    gap: 0.45rem;
   }
 
   .hs-scout-meter {
     --meter-color: var(--hs-muted);
     display: grid;
-    grid-template-columns: 6.6rem minmax(0, 1fr) auto;
+    grid-template-columns: 7.2rem minmax(0, 1fr) auto;
     align-items: center;
-    gap: 0.55rem;
+    gap: 0.6rem;
     color: var(--hs-muted);
-    font-size: 0.86rem;
+    font-size: 0.92rem;
   }
 
   .hs-scout-meter[data-tone='good'] {
@@ -1358,7 +1391,7 @@
 
   .hs-scout-meter-bar {
     display: block;
-    height: 0.5rem;
+    height: 0.55rem;
     overflow: hidden;
     border-radius: 999px;
     background: rgb(243 241 235 / 0.09);
@@ -1373,7 +1406,7 @@
 
   .hs-scout-meter strong {
     color: var(--meter-color);
-    font-size: 0.84rem;
+    font-size: 0.9rem;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     text-align: right;
@@ -1386,13 +1419,13 @@
     gap: 0.15rem 0.45rem;
     margin: 0;
     color: var(--hs-muted);
-    font-size: 0.86rem;
+    font-size: 0.92rem;
     line-height: 1.45;
   }
 
   .hs-scout-health > strong {
     color: var(--hs-ink);
-    font-size: 0.8rem;
+    font-size: 0.84rem;
     font-weight: 800;
     letter-spacing: 0.03em;
     text-transform: uppercase;
@@ -1420,12 +1453,13 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.45rem;
+    gap: 0.5rem;
     padding-top: 0.15rem;
   }
 
   .hs-prospect-actions :global(.ui-btn) {
-    min-height: 2.6rem;
+    min-height: 2.75rem;
+    font-size: 0.9rem;
     font-weight: 700;
   }
 
@@ -1434,13 +1468,13 @@
     align-items: center;
     gap: 0.3rem;
     color: var(--hs-good);
-    font-size: 0.82rem;
+    font-size: 0.88rem;
     font-weight: 700;
   }
 
   .hs-prospect-next {
     color: var(--hs-muted);
-    font-size: 0.82rem;
+    font-size: 0.88rem;
   }
 
   .hs-prospect-next strong {
@@ -1597,19 +1631,15 @@
     .hs-scout-meter {
       grid-template-columns: 5.2rem minmax(0, 1fr) auto;
     }
-    .hs-physicals-grid {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      row-gap: 0.45rem;
+    .hs-physicals {
+      gap: 0.35rem 0.5rem;
     }
-    .hs-physicals-testing {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+    .hs-physicals > div {
+      flex-wrap: wrap;
+      gap: 0.05rem 0.3rem;
     }
-    .hs-physicals-frame > div:nth-child(3n + 1) {
-      padding-left: 0;
-      border-left: 0;
-    }
-    .hs-physicals-grid > div {
-      padding: 0.1rem 0.45rem;
+    .hs-physicals dt {
+      font-size: 0.72rem;
     }
     .hs-udfa-row {
       grid-template-columns: 2.3rem minmax(0, 1fr);

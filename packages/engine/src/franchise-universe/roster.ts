@@ -332,12 +332,40 @@ export function rosterMovePhaseError(state: UniverseState): string | null {
   return null;
 }
 
+export function unsignedPlayerMarketRejectionReason(
+  state: UniverseState,
+  teamId: string,
+  player: UniversePlayer,
+  contractKind: UniverseSigningKind,
+): string | null {
+  if (contractKind !== 'standard-minimum') return null;
+  const overall = player.summaryRatings.overallRating;
+  // Replacement-level players always accept minimum deals quickly.
+  if (overall < 74) return null;
+  // Late-season desperation softens market demands across the board.
+  if (state.phase === 'regular-season' && state.season.completedRegularSlots >= 55) return null;
+  const games = state.season.games.filter((game) => game.phase === 'regular' && (game.homeTeamId === teamId || game.awayTeamId === teamId));
+  if (games.length < 10) return null;
+  const wins = games.filter((game) =>
+    game.homeTeamId === teamId ? game.homePoints > game.awayPoints : game.awayPoints > game.homePoints,
+  ).length;
+  const winPct = wins / games.length;
+  if (overall >= 80 && winPct < 0.45) {
+    return `${player.displayName} (${String(Math.round(overall))} OVR) is holding out for a contender or above-minimum deal.`;
+  }
+  if (overall >= 74 && winPct < 0.35 && player.age >= 26) {
+    return `${player.displayName} prefers a stronger winning situation before taking a minimum contract.`;
+  }
+  return null;
+}
+
 export function signFreeAgentToTeam(input: {
   readonly state: UniverseState;
   readonly teamId: string;
   readonly playerId: string;
   readonly contractKind: UniverseSigningKind;
   readonly years?: number | undefined;
+  readonly bypassMarketPreference?: boolean | undefined;
 }): UniverseSigningOutcome {
   const { state, teamId, playerId, contractKind } = input;
   const poolIndex = state.freeAgentPlayers.findIndex((entry) => entry.playerId === playerId);
@@ -347,6 +375,12 @@ export function signFreeAgentToTeam(input: {
   }
   if (state.season.health[UNIVERSE_FREE_AGENT_HEALTH_KEY]?.players[player.playerId]?.careerEnding === true) {
     throw new Error(`hot seat roster: ${player.displayName} suffered a career-ending injury and cannot be signed`);
+  }
+  if (input.bypassMarketPreference !== true) {
+    const marketRejection = unsignedPlayerMarketRejectionReason(state, teamId, player, contractKind);
+    if (marketRejection !== null) {
+      throw new Error(`hot seat roster: ${marketRejection}`);
+    }
   }
   const counts = rosterCountsForTeam(state, teamId);
   const previousTeamId = player.teamId;

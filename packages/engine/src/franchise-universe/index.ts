@@ -328,10 +328,18 @@ export {
   twoWayConversionReason,
   twoWayEligibilityReason,
   twoWayGamesPlayedForTeam,
+  unsignedPlayerMarketRejectionReason,
   waivePlayerFromTeam,
   type UniverseRosterCounts,
   type UniverseSigningKind,
 } from './roster.ts';
+export {
+  buildLeagueTradeAvailability,
+  buildOrCarryOverOrganizationalPlans,
+  buildPreseasonExpectations,
+  classifyPlayerTradeAvailability,
+  deriveChampionshipWindow,
+} from './organizational-plans.ts';
 export {
   PROMISE_OPPORTUNITY_GAMES,
   ROLE_EXPECTED_MINUTES,
