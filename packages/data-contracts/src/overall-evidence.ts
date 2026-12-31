@@ -45,3 +45,4 @@ export const recognitionPriorsSchema = z.object({
 });
 export type IndividualHonor = z.infer<typeof individualHonorSchema>;
 export type OverallSeasonEvidence = z.infer<typeof overallSeasonEvidenceSchema>;
+export type RecognitionPriors = z.infer<typeof recognitionPriorsSchema>;

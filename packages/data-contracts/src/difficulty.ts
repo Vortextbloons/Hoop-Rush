@@ -6,3 +6,5 @@ export const difficultyProfileSchema = z.object({
   leagueMedianPercentileBand: z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)]),
   teamPercentileBand: z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)]),
 });
+
+export type DifficultyProfile = z.infer<typeof difficultyProfileSchema>;

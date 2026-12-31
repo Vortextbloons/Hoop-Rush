@@ -6,7 +6,7 @@ export {
   advanceRewriteRegular,
   rewriteNextUserFixture,
 } from './simulate.ts';
-export { rewriteAwards, rewriteFidelity, rewriteHistoryTracker, rewriteLastTenRecord, rewriteLeaderboards, rewritePlayerAggregates, rewriteRealVsSim, rewriteRosterStats, rewriteSeriesNeededWins, rewriteSeriesWinner, rewriteStandings, rewriteStoryMoments, rewriteTeamStats } from './stats.ts';
+export { rewriteAwards, rewriteFidelity, rewriteHistoryTracker, rewriteLastTenRecord, rewriteLeaderboards, rewritePlayerAggregates, rewriteRosterStats, rewriteSeriesNeededWins, rewriteSeriesWinner, rewriteStandings, rewriteStoryMoments, rewriteTeamStats } from './stats.ts';
 export type { RewriteRosterStatsRow } from './stats.ts';
 export {
   buildStorySparkReport,

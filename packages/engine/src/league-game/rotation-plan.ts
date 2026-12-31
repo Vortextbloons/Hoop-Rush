@@ -777,23 +777,26 @@ export function planSubstitution(
   }
 
   if (isGarbageTimeWindow(context)) {
-    // Decided game: empty the bench. Sit the highest-priority player who may
-    // leave for the lowest-priority eligible bench player, mirroring real
-    // garbage-time rotation instead of running the closing five up 20+.
+    // Decided game: empty the bench. Sit a core player (starting or closing
+    // five) who may leave for the deepest eligible bench player, mirroring
+    // real garbage-time rotation instead of running closers up 20+.
+    const core = new Set([...snapshot.plan.startingSlots, ...snapshot.plan.closingSlots]);
     let outSlot = -1;
     let outIndex = -1;
     for (const [slot, index] of snapshot.slots.entries()) {
-      if (!mayLeave(snapshot, index)) continue;
+      if (!mayLeave(snapshot, index) || !core.has(index)) continue;
       if (outIndex === -1 || priorityOf(snapshot, index) > priorityOf(snapshot, outIndex)) {
         outSlot = slot;
         outIndex = index;
       }
     }
     if (outIndex !== -1) {
-      const candidates = slotCandidatesFor(snapshot, outSlot, bench);
+      const eligible = slotCandidatesFor(snapshot, outSlot, bench);
+      const deepBench = eligible.filter((index) => !core.has(index));
+      const pool = deepBench.length > 0 ? deepBench : eligible;
       let replacement: number | null = null;
-      for (const index of candidates) {
-        if (priorityOf(snapshot, index) >= priorityOf(snapshot, outIndex)) continue;
+      for (const index of pool) {
+        if (core.has(index)) continue;
         if (
           replacement === null ||
           priorityOf(snapshot, index) < priorityOf(snapshot, replacement) ||

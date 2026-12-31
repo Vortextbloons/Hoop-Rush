@@ -77,7 +77,7 @@ export {
   continueUniverseRunState,
   type UniverseRollSummary,
 } from './phases/next-season.ts';
-export { applyUniverseCommand, executeUniverseTrade, universeTradeEvaluationForPartner, universeTradeOffersForPlayer, universeTradeOffersForUserBestPlayer, type UniverseCommandEnvironment, type UniverseCommandOutcome } from './commands.ts';
+export { applyUniverseCommand, executeUniverseTrade, universeTradeOffersForPlayer, universeTradeOffersForUserBestPlayer, type UniverseCommandEnvironment, type UniverseCommandOutcome } from './commands.ts';
 export {
   createUniverseProspect,
   createUniverseProspectClass,
@@ -124,9 +124,7 @@ export {
   UNIVERSE_YOUNG_CORE_MIN_RETURN_RATIO,
   expireUniverseIncomingOffers,
   fizzleLapsedUniverseOffseasonRumors,
-  universeAllTradeAcceptances,
   universeHasLiveOffseasonOffer,
-  universeIncomingTradeOffers,
   universeLegalTradeCounters,
   universePartnerTradeAcceptance,
   universePendingIncomingOffers,
@@ -137,7 +135,6 @@ export {
   universeTeamTradeAcceptanceForIndex,
   universeTradeBlock,
   universeTradeDirectionFor,
-  universeTradeOffersForDraftAsset,
   universeTradeRosterBoundsForPhase,
   universeTradeVerdict,
   universeUserTradeEvaluation,
@@ -167,7 +164,6 @@ export {
   executeUniverseSignAndTrade,
   universeOffseasonBoard,
   universeOffseasonOfferPreview,
-  universeUsedToolsForSession,
   meetUniverseFreeAgent,
   offerUniverseExtension,
   setUniverseOffseasonDelegation,

@@ -80,6 +80,8 @@ export const achievementIdSchema = z.enum([
   ...collectionAchievementIdSchema.options,
 ]);
 export type AchievementId = z.infer<typeof achievementIdSchema>;
+export type LegacyAchievementId = z.infer<typeof legacyAchievementIdSchema>;
+
 export const achievementUnlockSchema = z.object({
   id: collectionAchievementIdSchema,
   evidence: z.string().min(1).max(250),

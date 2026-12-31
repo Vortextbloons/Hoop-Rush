@@ -1,4 +1,9 @@
-import type { UniverseCommand, UniverseCommandRejection, UniverseGamePlayback, UniverseState } from '@hoop-rush/data-contracts';
+import type {
+  UniverseCommand,
+  UniverseCommandRejection,
+  UniverseGamePlayback,
+  UniverseState,
+} from '@hoop-rush/data-contracts';
 import type { UniverseCommandEnvironment, UniverseCommandOutcome } from '../command-results.ts';
 
 export type { UniverseCommandEnvironment, UniverseCommandOutcome };
@@ -21,7 +26,17 @@ export interface CommandContext<C extends UniverseCommand = UniverseCommand> {
   readonly next: UniverseState;
   readonly command: C;
   readonly env: UniverseCommandEnvironment;
-}export function ok(
+}
+
+export type CommandHandler<K extends UniverseCommand['type']> = (
+  ctx: CommandContext<Extract<UniverseCommand, { type: K }>>,
+) => CommandHandlerResult;
+
+export type CommandHandlerMap = {
+  [K in UniverseCommand['type']]: CommandHandler<K>;
+};
+
+export function ok(
   summary: string,
   notes: readonly string[] = [],
   playback?: UniverseGamePlayback | null,

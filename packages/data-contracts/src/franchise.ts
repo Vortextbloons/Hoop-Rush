@@ -4,7 +4,9 @@ export const modernFranchiseSlotSchema = z.object({
   franchiseId: franchiseIdSchema,
   displayName: z.string().min(1).max(64),
   teamExternalId: teamExternalIdSchema,
-});export const historicalLogoCandidateSchema = z.object({
+});
+export type ModernFranchiseSlot = z.infer<typeof modernFranchiseSlotSchema>;
+export const historicalLogoCandidateSchema = z.object({
   url: z.url(),
   source: z.string().min(1).max(64),
   attribution: z.string().min(1).max(256).optional(),
