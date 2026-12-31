@@ -23,6 +23,19 @@ export const ENGINE_CONSTANTS = {
     creationPassingExponent: 0.75,
   },
 
+  // Skill-curve volume tuner: efficiency falls when a player's projected
+  // usage in this lineup exceeds the role his efficiency was established at
+  // (his historical attempts/36 baseline). Research anchors (Witus 2008
+  // lineup study via Paine; APBRmetrics regression; Oliver skill curves)
+  // put the causal cost near 0.3-0.9 TS points per excess usage point;
+  // 0.5 is the conservative middle. Excess-only, with a deadband, so
+  // players at their established role are untouched.
+  volumeEfficiency: {
+    tsPointsPerUsagePoint: 0.5,
+    deadbandUsagePoints: 3,
+    maxTsPoints: 9,
+  },
+
   zoneBaseMake: {
     rim: 0.62,
     shortMid: 0.46,

@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { HotSeatState } from '@hoop-rush/data-contracts';
   import { tick } from 'svelte';
-  import { RefreshCw } from '@lucide/svelte';
+  import { CheckCircle2, RefreshCw, TriangleAlert, X } from '@lucide/svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import HotSeatAutomationSettingsDialog from './HotSeatAutomationSettingsDialog.svelte';
@@ -105,21 +105,23 @@
   {#if controller.notice !== null}
     <div
       role="status"
-      class={[
-        'hs-hub-notice flex items-center justify-between gap-3 rounded-[0.3rem] border px-3 py-2 hs-type-ui leading-snug',
-        controller.notice.tone === 'negative'
-          ? 'border-[rgb(239_77_77/0.45)] bg-[rgb(239_77_77/0.1)] text-[#fca5a5]'
-          : 'border-[var(--hs-line)] bg-[var(--hs-surface-1)] text-[var(--hs-ink)]',
-      ]}
+      class="hs-hub-notice hs-type-ui"
+      data-tone={controller.notice.tone === 'negative' ? 'negative' : 'positive'}
     >
-      <span class="min-w-0">{controller.notice.text}</span>
-      <Button
-        variant="surface"
-        class="shrink-0 cursor-pointer rounded-[0.2rem] px-2 py-0.5 hs-type-label font-semibold text-[var(--hs-muted)] hover:bg-white/[0.06] hover:text-[var(--hs-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--hs-select)]"
+      {#if controller.notice.tone === 'negative'}
+        <TriangleAlert size={16} class="hs-hub-notice-icon" aria-hidden="true" />
+      {:else}
+        <CheckCircle2 size={16} class="hs-hub-notice-icon" aria-hidden="true" />
+      {/if}
+      <span class="hs-hub-notice-text">{controller.notice.text}</span>
+      <button
+        type="button"
+        class="hs-hub-notice-close"
+        aria-label="Dismiss notification"
         onclick={() => controller.clearNotice()}
       >
-        Dismiss
-      </Button>
+        <X size={14} aria-hidden="true" />
+      </button>
     </div>
   {/if}
 
@@ -166,21 +168,66 @@
 />
 
 <style>
-  /* The notice is dispatch feedback and fires on every button click, so it
-     renders as a fixed toast instead of an in-flow banner — appearing or
-     dismissing it never pushes the panel content around. The entrance
-     keyframe carries the centering transform so the fill mode can't
-     override it after the animation ends. */
+  /* The notice is dispatch feedback, so it renders as a fixed toast instead
+     of an in-flow banner — appearing or expiring never pushes panel content
+     around. The controller auto-expires it (see showNotice); the close
+     button is just an early exit. The entrance keyframe carries the
+     centering transform so the fill mode can't override it afterwards. */
   .hs-hub-notice {
     position: fixed;
     left: 50%;
     bottom: max(1rem, env(safe-area-inset-bottom, 0px));
     z-index: 70;
-    width: min(34rem, calc(100vw - 2rem));
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    width: min(30rem, calc(100vw - 1.5rem));
     max-height: 40dvh;
     overflow-y: auto;
+    padding: 0.6rem 0.55rem 0.6rem 0.8rem;
+    border: 1px solid var(--hs-line-strong);
+    border-radius: 0.6rem;
+    background: color-mix(in oklab, var(--hs-surface-2) 92%, #000 8%);
+    color: var(--hs-ink);
+    line-height: 1.35;
     box-shadow: 0 18px 44px -16px rgb(0 0 0 / 0.85);
     animation: hs-hub-notice-in 260ms ease-out both;
+  }
+  .hs-hub-notice[data-tone='negative'] {
+    border-color: rgb(239 77 77 / 0.5);
+    background: color-mix(in oklab, #2a1416 88%, var(--hs-surface-2));
+    color: #fecaca;
+  }
+  .hs-hub-notice-icon {
+    flex: none;
+    color: var(--hs-good);
+  }
+  .hs-hub-notice[data-tone='negative'] .hs-hub-notice-icon {
+    color: #f87171;
+  }
+  .hs-hub-notice-text {
+    flex: 1;
+    min-width: 0;
+  }
+  .hs-hub-notice-close {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border: 0;
+    border-radius: 0.4rem;
+    background: transparent;
+    color: var(--hs-muted);
+    cursor: pointer;
+  }
+  .hs-hub-notice-close:hover {
+    background: rgb(243 241 235 / 0.08);
+    color: var(--hs-ink);
+  }
+  .hs-hub-notice-close:focus-visible {
+    outline: 2px solid var(--hs-select);
+    outline-offset: 2px;
   }
   @keyframes hs-hub-notice-in {
     from {

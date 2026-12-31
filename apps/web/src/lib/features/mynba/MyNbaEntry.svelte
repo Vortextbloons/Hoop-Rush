@@ -235,7 +235,7 @@
 {/snippet}
 
 <div
-  class="fu-root hs-grid-safe grid w-full min-w-0 gap-5 sm:gap-6"
+  class="fu-root hs-grid-safe grid w-full min-w-0 gap-4 sm:gap-6"
   data-mynba-entry
   data-variant={variant}
   style={teamVars(featuredTeam?.teamId)}
@@ -1561,7 +1561,7 @@
    * Responsive layout
    * ------------------------------------------------------------------------ */
 
-  @media (min-width: 560px) {
+  @media (min-width: 480px) {
     .fu-picker-controls {
       grid-template-columns: minmax(10rem, 0.72fr) minmax(0, 1.28fr);
     }
@@ -1602,6 +1602,154 @@
 
     .fu-variant-slot :global(.fu-variant-card[data-selected='true']) {
       transform: none;
+    }
+  }
+
+  /* --------------------------------------------------------------------------
+   * Phone layout: compact hero, horizontal spotlight + preview banners,
+   * and variant choices as slim rows instead of three tall stacked cards.
+   * Every element survives — it just stops eating the whole viewport.
+   * ------------------------------------------------------------------------ */
+
+  @media (max-width: 759px) {
+    .fu-hero {
+      gap: 0.9rem;
+      padding: 1rem;
+    }
+    .fu-hero-title {
+      font-size: clamp(2.2rem, 9vw, 2.9rem);
+    }
+    .fu-hero-pills li {
+      flex: 1 1 auto;
+      justify-content: center;
+    }
+    .fu-spotlight {
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 0.55rem 0.8rem;
+      justify-items: stretch;
+      padding: 0.85rem 0.9rem;
+      text-align: left;
+    }
+    .fu-spotlight-top {
+      grid-column: 1 / -1;
+    }
+    .fu-spotlight-crest {
+      width: 4.6rem;
+      height: 4.6rem;
+      padding: 0.5rem;
+    }
+    .fu-spotlight-crest :global(.team-logo[data-size='hero']) {
+      width: 3.6rem;
+      height: 3.6rem;
+    }
+    .fu-spotlight-copy {
+      align-self: center;
+    }
+    .fu-spotlight-copy h2 {
+      max-width: none;
+      font-size: 1.45rem;
+    }
+    .fu-spotlight-colors {
+      grid-column: 1 / -1;
+      max-width: none;
+    }
+    .fu-spotlight-watermark {
+      font-size: 4.5rem;
+    }
+    .fu-spotlight-empty {
+      grid-column: 1 / -1;
+    }
+  }
+
+  @media (max-width: 919px) {
+    .fu-preview {
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 0.55rem 0.85rem;
+      padding: 0.85rem 0.9rem;
+    }
+    .fu-preview-top {
+      grid-column: 1 / -1;
+    }
+    .fu-preview-crest {
+      width: 4.6rem;
+      height: 4.6rem;
+      margin: 0;
+      padding: 0.5rem;
+    }
+    .fu-preview-crest :global(.team-logo[data-size='hero']) {
+      width: 3.6rem;
+      height: 3.6rem;
+    }
+    .fu-preview-name {
+      align-self: center;
+      text-align: left;
+    }
+    .fu-preview-name h3 {
+      font-size: 1.5rem;
+    }
+    .fu-preview-colors {
+      grid-column: 1 / -1;
+    }
+    .fu-preview-facts {
+      grid-column: 1 / -1;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.5rem;
+    }
+    .fu-preview-facts div {
+      flex-direction: column;
+      align-items: center;
+      gap: 0.15rem;
+      text-align: center;
+    }
+    .fu-preview-facts dd {
+      text-align: center;
+    }
+    .fu-preview-save {
+      grid-column: 1 / -1;
+    }
+    .fu-preview :global(.fu-start-btn) {
+      grid-column: 1 / -1;
+    }
+    .fu-preview-empty {
+      grid-column: 1 / -1;
+    }
+  }
+
+  @media (max-width: 639px) {
+    .fu-variant-slot :global(.fu-variant-card) {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: center;
+      text-align: left;
+    }
+    .fu-variant-slot :global(.fu-variant-card[data-selected='true']) {
+      transform: none;
+    }
+    .fu-variant-slot :global(.fu-variant-card .ui-mode-card-icon) {
+      margin: 0.7rem 0 0.7rem 0.8rem;
+    }
+    .fu-variant-slot :global(.fu-variant-card .ui-mode-card-body) {
+      padding: 0.65rem 0.7rem;
+    }
+    .fu-variant-slot :global(.fu-variant-card .ui-mode-card-title) {
+      font-size: 1.25rem;
+    }
+    .fu-variant-slot :global(.fu-variant-card .ui-mode-card-description) {
+      min-height: 0;
+    }
+    .fu-variant-slot :global(.fu-variant-card .ui-mode-card-cta) {
+      align-self: center;
+      padding: 0.65rem 0.8rem 0.65rem 0.4rem;
+      border-top: 0;
+    }
+    .fu-variant-slot :global(.fu-variant-card .ui-mode-card-cta-arrow) {
+      display: none;
+    }
+    .fu-stage-body {
+      padding: 0.9rem;
+    }
+    .fu-stage-head {
+      padding: 0.9rem;
     }
   }
 </style>

@@ -67,6 +67,7 @@ export class HotSeatController {
     { revision: number; promise: Promise<void> }
   >();
   private disposed = false;
+  private noticeTimer: ReturnType<typeof setTimeout> | null = null;
   private batchActive = false;
   private pendingShopTarget: HotSeatTradeShopTarget | null = null;
   private consumedTradeViewRequest = 0;
@@ -301,7 +302,7 @@ export class HotSeatController {
     this.busyLabel = `Starting ${kindLabel}…`;
     this.saveStatus = 'saving';
     this.error = null;
-    this.notice = null;
+    this.clearNotice();
     try {
       const state = await measurePerf('fu:create-save', () =>
         this.browserSession.session.startMyNba(setup, name),
@@ -318,13 +319,13 @@ export class HotSeatController {
       this.frontOfficeSection = defaultFrontOfficeSectionFor(state);
       this.saveStatus = 'saved';
       const label = name.trim();
-      this.notice = {
+      this.showNotice({
         tone: 'positive',
         text:
           label.length > 0
             ? `Started “${label}”. Save created locally.`
             : `Started your ${kindLabel}. Save created locally.`,
-      };
+      });
       void this.refreshSlots();
       if (this.viewMode === 'report') void this.ensureOutcome();
       else void this.loadVisibleQueries();
@@ -365,10 +366,10 @@ export class HotSeatController {
       this.teamSection = 'roster';
       this.frontOfficeSection = defaultFrontOfficeSectionFor(state);
       this.saveStatus = 'saved';
-      this.notice = {
+      this.showNotice({
         tone: 'positive',
         text: slotName !== undefined ? `Loaded “${slotName}”.` : 'Save loaded.',
-      };
+      });
       void this.refreshSlots();
       if (this.viewMode === 'report') void this.ensureOutcome();
       else void this.loadVisibleQueries();
@@ -394,7 +395,7 @@ export class HotSeatController {
     try {
       await this.browserSession.session.branchSlot(runId);
       if (this.isDisposed()) return false;
-      this.notice = { tone: 'positive', text: 'Save branched — timeline copied.' };
+      this.showNotice({ tone: 'positive', text: 'Save branched — timeline copied.' });
       void this.refreshSlots();
       return true;
     } catch (cause) {
@@ -426,7 +427,7 @@ export class HotSeatController {
         this.viewMode = 'shelf';
         this.saveStatus = 'idle';
       }
-      this.notice = { tone: 'positive', text: 'Save deleted.' };
+      this.showNotice({ tone: 'positive', text: 'Save deleted.' });
       void this.refreshSlots();
       return true;
     } catch (cause) {
@@ -449,7 +450,7 @@ export class HotSeatController {
     try {
       await this.browserSession.session.renameSlot(runId, name);
       if (this.isDisposed()) return false;
-      this.notice = { tone: 'positive', text: 'Save renamed.' };
+      this.showNotice({ tone: 'positive', text: 'Save renamed.' });
       void this.refreshSlots();
       return true;
     } catch (cause) {
@@ -704,7 +705,7 @@ export class HotSeatController {
         ) {
           const freshOffers = _newPendingOffers(offersBefore, after);
           if (freshOffers.length > 0) {
-            this.notice = { tone: 'positive', text: _newOfferPauseText(freshOffers) };
+            this.showNotice({ tone: 'positive', text: _newOfferPauseText(freshOffers) }, 7000);
             break;
           }
         }
@@ -777,7 +778,7 @@ export class HotSeatController {
         if (pauseForOffers) {
           const freshOffers = _newPendingOffers(offersBefore, after);
           if (freshOffers.length > 0) {
-            this.notice = { tone: 'positive', text: _newOfferPauseText(freshOffers) };
+            this.showNotice({ tone: 'positive', text: _newOfferPauseText(freshOffers) }, 7000);
             break;
           }
         }
@@ -969,7 +970,35 @@ export class HotSeatController {
   }
 
   clearNotice(): void {
+    this.cancelNoticeTimer();
     this.notice = null;
+  }
+
+  /**
+   * Shows dispatch feedback as a transient toast: it clears itself (3.5s,
+   * 6s for rejections, or the caller's hold) so the player never has to
+   * hunt for a Dismiss button after every move. A new notice restarts the
+   * clock; clearNotice (the toast's close affordance) cancels it.
+   */
+  private showNotice(notice: HotSeatNotice, holdMs?: number): void {
+    this.cancelNoticeTimer();
+    this.notice = notice;
+    const ms = holdMs ?? (notice.tone === 'negative' ? 6000 : 3500);
+    const timer = setTimeout(() => {
+      if (this.noticeTimer === timer) this.noticeTimer = null;
+      if (!this.isDisposed()) this.notice = null;
+    }, ms);
+    this.noticeTimer = timer;
+    if (typeof timer === 'object' && timer !== null && 'unref' in timer) {
+      (timer as { unref: () => void }).unref();
+    }
+  }
+
+  private cancelNoticeTimer(): void {
+    if (this.noticeTimer !== null) {
+      clearTimeout(this.noticeTimer);
+      this.noticeTimer = null;
+    }
   }
 
   async dispatch(
@@ -1005,16 +1034,22 @@ export class HotSeatController {
       this.run = outcome.state;
       if (outcome.result.status === 'rejected') {
         this.saveStatus = 'idle';
-        this.notice = { tone: 'negative', text: outcome.result.summary };
+        this.showNotice({ tone: 'negative', text: outcome.result.summary });
         return false;
       }
       this.saveStatus = 'saved';
-      this.notice = {
-        tone: 'positive',
-        text: options.successPrefix
-          ? `${options.successPrefix} ${outcome.result.summary}`
-          : outcome.result.summary,
-      };
+      // Batch sims dispatch once per game: toasting every summary would
+      // flicker over the live status line, so only single moves announce.
+      if (options.fromBatch !== true) {
+        this.showNotice({
+          tone: 'positive',
+          text: options.successPrefix
+            ? `${options.successPrefix} ${outcome.result.summary}`
+            : outcome.result.summary,
+        });
+      } else {
+        this.clearNotice();
+      }
       if (outcome.result.playback !== undefined) {
         const playback = outcome.result.playback;
         this.playback = {
@@ -1366,6 +1401,7 @@ export class HotSeatController {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.cancelNoticeTimer();
     this.simStopRequested = true;
     this.abortAllQueries();
     this.browserSession.dispose();

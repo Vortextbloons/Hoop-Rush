@@ -512,7 +512,7 @@
 </script>
 
 <div class="hs-grid-safe grid w-full min-w-0 max-w-full gap-4">
-  <div class="flex min-w-0 flex-wrap items-center justify-between gap-2">
+  <div class="hs-fo-sections flex min-w-0 flex-wrap items-center justify-between gap-2">
     <SegmentedControl
       label="Office section"
       value={section}
@@ -2438,5 +2438,20 @@
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 0.28),
       0 12px 26px -12px color-mix(in oklab, var(--hs-rim) 75%, transparent);
+  }
+  /* Phones: the three office sections as equal thirds, full width, instead
+     of a shrink-wrapped segmented pill floating at the left. */
+  @media (max-width: 639px) {
+    .hs-fo-sections :global(.ui-segmented) {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      width: 100%;
+    }
+    .hs-fo-sections :global(.ui-segmented button) {
+      min-height: 3rem;
+      padding-inline: 0.4rem;
+      font-size: 0.82rem;
+      line-height: 1.15;
+    }
   }
 </style>

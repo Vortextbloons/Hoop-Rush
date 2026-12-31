@@ -2,7 +2,7 @@
   import type { HotSeatScenarioId } from '@hoop-rush/data-contracts';
   import { onMount } from 'svelte';
   import { resolve } from '$app/paths';
-  import { ArrowLeft } from '@lucide/svelte';
+  import { ArrowLeft, CheckCircle2, TriangleAlert, X } from '@lucide/svelte';
   import LiteModeToggle from '#lib/components/LiteModeToggle.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Button from '#lib/components/ui/Button.svelte';
@@ -117,20 +117,26 @@
     <div
       role="status"
       class={[
-        'flex items-center justify-between gap-3 rounded-[0.3rem] border px-3 py-2 hs-type-ui leading-snug',
+        'flex items-center gap-2.5 rounded-[0.4rem] border px-3 py-2 hs-type-ui leading-snug',
         controller.notice.tone === 'negative'
           ? 'border-[rgb(239_77_77/0.45)] bg-[rgb(239_77_77/0.1)] text-[#fca5a5]'
           : 'border-[var(--hs-line)] bg-[var(--hs-surface-1)] text-[var(--hs-ink)]',
       ]}
     >
-      <span class="min-w-0">{controller.notice.text}</span>
-      <Button
-        variant="surface"
-        class="shrink-0 cursor-pointer rounded-[0.2rem] px-2 py-0.5 hs-type-label font-semibold text-[var(--hs-muted)] hover:bg-white/[0.06] hover:text-[var(--hs-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--hs-select)]"
+      {#if controller.notice.tone === 'negative'}
+        <TriangleAlert size={16} class="shrink-0 text-[#f87171]" aria-hidden="true" />
+      {:else}
+        <CheckCircle2 size={16} class="shrink-0 text-[var(--hs-good)]" aria-hidden="true" />
+      {/if}
+      <span class="min-w-0 flex-1">{controller.notice.text}</span>
+      <button
+        type="button"
+        class="grid shrink-0 cursor-pointer place-items-center rounded-[0.35rem] p-1.5 text-[var(--hs-muted)] hover:bg-white/[0.06] hover:text-[var(--hs-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--hs-select)]"
+        aria-label="Dismiss notification"
         onclick={() => controller?.clearNotice()}
       >
-        Dismiss
-      </Button>
+        <X size={14} aria-hidden="true" />
+      </button>
     </div>
   {/if}
 {/snippet}

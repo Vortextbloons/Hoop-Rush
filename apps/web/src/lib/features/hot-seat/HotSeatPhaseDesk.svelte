@@ -266,6 +266,28 @@
     min-width: 0;
   }
 
+  /* Phones: the desk's desktop padding/type would eat most of the width;
+     actions go full-width so the one job of the screen is thumb-sized. */
+  @media (max-width: 759px) {
+    .hs-phase-desk {
+      gap: 1rem;
+      padding: 1.1rem 0.95rem 1.15rem;
+    }
+    .hs-phase-title {
+      font-size: clamp(2rem, 9vw, 2.6rem);
+    }
+    .hs-phase-side-year {
+      font-size: clamp(2.2rem, 8vw, 2.9rem);
+    }
+    .hs-phase-actions :global(.ui-btn) {
+      flex: 1 1 100%;
+      justify-content: center;
+    }
+    .hs-phase-actions :global(.ui-btn:only-child) {
+      flex-basis: 100%;
+    }
+  }
+
   @media (min-width: 760px) {
     .hs-phase-desk {
       grid-template-columns: minmax(0, 1fr) minmax(16rem, 20rem);

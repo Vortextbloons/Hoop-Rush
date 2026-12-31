@@ -140,7 +140,8 @@ export function _buildCachedTeamTables(
     const player = team.players[playerIndex];
     if (player === undefined) continue;
     const anchor = prep.twoPointAnchor.get(keyOf(player)) ?? null;
-    const baseData = _shotBaseDataForPlayer(player, profile, anchor);
+    const penalty = prep.volumePenalty.get(keyOf(player)) ?? 0;
+    const baseData = _shotBaseDataForPlayer(player, profile, anchor, penalty);
     const offset = playerIndex * perPlayerCells;
     for (let component = 0; component < 7; component += 1) {
       const dst0 = shotStart + component * cellCount + offset;

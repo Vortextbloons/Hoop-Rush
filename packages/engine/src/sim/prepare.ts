@@ -25,7 +25,14 @@ import { rebounderWeights, teamMean } from './rebounding.ts';
 import { foulerWeights, freeThrowProbability, freeThrowShooterWeights } from './fouls.ts';
 import { responsibilityModifiersForSlot } from './position-responsibilities.ts';
 import { ENGINE_CONSTANTS, type PositionResponsibilityModifiers } from './constants.ts';
-import { finishingDemand, OFFENSIVE_ALLOCATION_VERSION, type FinishingDemand } from './offense.ts';
+import {
+  baselineAttemptsPer36,
+  finishingDemand,
+  OFFENSIVE_ALLOCATION_VERSION,
+  shotVolumePenalty,
+  teamFieldGoalAttemptsPer36,
+  type FinishingDemand,
+} from './offense.ts';
 export function enginePlayerKey(player: SimulationPlayer): string {
   return player.playerVersionId ?? player.playerId;
 }
@@ -67,6 +74,8 @@ export interface TeamPrep {
   spacing: number;
   zonePrep: Map<string, ZonePrep>;
   twoPointAnchor: Map<string, number | null>;
+  /** Make-probability points subtracted per shot for excess projected volume. */
+  volumePenalty: ReadonlyMap<string, number>;
   positionModifiers: ReadonlyMap<string, PositionResponsibilityModifiers>;
   defenderBase: DefenderBase;
   freeThrowP: number[];
@@ -145,6 +154,110 @@ function playerStaticPrepFor(
     pressure: cached.pressure,
     actionWeights: weights,
     actionPickTables: tables,
+  };
+}
+
+function computeShotShares(input: {
+  readonly players: readonly SimulationPlayer[];
+  readonly keyOf: (player: SimulationPlayer) => string;
+  readonly creatorShares: readonly number[];
+  readonly actionWeightsByPlayer: ReadonlyMap<string, number[]>;
+  readonly passPByPlayer: ReadonlyMap<string, number[]>;
+  readonly teammateShotsByPlayer: ReadonlyMap<string, TeammateShots>;
+  readonly slotByPlayerId: ReadonlyMap<string, number>;
+}): number[] {
+  const { players, keyOf, creatorShares, actionWeightsByPlayer, passPByPlayer } = input;
+  const shotShares = players.map(() => 0);
+  players.forEach((player, index) => {
+    const key = keyOf(player);
+    const actions = actionWeightsByPlayer.get(key) ?? [];
+    const total = actions.reduce((sum, weight) => sum + weight, 0);
+    ACTION_TYPES.forEach((_, actionIndex) => {
+      const mass =
+        ((creatorShares[index] ?? 0) * (actions[actionIndex] ?? 0)) / Math.max(1e-9, total);
+      const pass = passPByPlayer.get(key)?.[actionIndex] ?? 0;
+      shotShares[index] = (shotShares[index] ?? 0) + mass * (1 - pass);
+      const receivers = input.teammateShotsByPlayer.get(key)?.byAction[actionIndex];
+      const receiverTotal = receivers?.pickTable.total ?? 0;
+      receivers?.teammates.forEach((receiver, receiverIndex) => {
+        const slot = input.slotByPlayerId.get(keyOf(receiver));
+        if (slot === undefined) return;
+        shotShares[slot] =
+          (shotShares[slot] ?? 0) +
+          (mass * pass * (receivers.weights[receiverIndex] ?? 0)) / Math.max(1e-9, receiverTotal);
+      });
+    });
+  });
+  return shotShares;
+}
+
+function volumePenaltiesFor(input: {
+  readonly players: readonly SimulationPlayer[];
+  readonly keyOf: (player: SimulationPlayer) => string;
+  readonly demands: readonly FinishingDemand[];
+  readonly shotShares: readonly number[];
+  readonly teamFgaPer36: number;
+}): Map<string, number> {
+  // Tendency-fallback demands are relative weights, not absolute attempts:
+  // rescale them so the unit's baselines sum to the era team total. Anchored
+  // demands are already absolute historical attempts/36 and stay as-is.
+  const demandTotal = input.demands.reduce((sum, demand) => sum + demand.attemptsPer36, 0);
+  const fallbackScale =
+    demandTotal > 0 ? input.teamFgaPer36 / demandTotal : 1;
+  const penalties = new Map<string, number>();
+  input.players.forEach((player, index) => {
+    const demand = input.demands[index];
+    if (demand === undefined) return;
+    const baselineAtt36 =
+      demand.source === 'tendency'
+        ? demand.attemptsPer36 * fallbackScale
+        : baselineAttemptsPer36(demand);
+    penalties.set(
+      input.keyOf(player),
+      shotVolumePenalty({
+        baselineAtt36,
+        projectedAtt36: (input.shotShares[index] ?? 0) * input.teamFgaPer36,
+        teamFgaPer36: input.teamFgaPer36,
+      }),
+    );
+  });
+  return penalties;
+}
+
+/**
+ * Recompute projected shot shares and volume penalties from a prep's current
+ * allocation fields. Tactics/hierarchy rewrites call this so forced volume
+ * is priced the same way prepareTeam prices lineup-driven volume.
+ */
+export function withShotVolumePenalties(
+  prep: TeamPrep,
+  players: readonly SimulationPlayer[],
+  profile: EraSimulationProfile,
+): TeamPrep {
+  const creatorTotal = prep.initiatorWeights.reduce((sum, weight) => sum + weight, 0);
+  const creatorShares = prep.initiatorWeights.map(
+    (weight) => weight / Math.max(1e-9, creatorTotal),
+  );
+  const shotShares = computeShotShares({
+    players,
+    keyOf: prep.keyOf,
+    creatorShares,
+    actionWeightsByPlayer: prep.actionWeights,
+    passPByPlayer: prep.passP,
+    teammateShotsByPlayer: prep.teammateShots,
+    slotByPlayerId: prep.slotByPlayerId,
+  });
+  const teamFgaPer36 = teamFieldGoalAttemptsPer36(profile);
+  return {
+    ...prep,
+    offense: { ...prep.offense, creatorShares, shotShares },
+    volumePenalty: volumePenaltiesFor({
+      players,
+      keyOf: prep.keyOf,
+      demands: prep.offense.demands,
+      shotShares,
+      teamFgaPer36,
+    }),
   };
 }
 
@@ -238,26 +351,22 @@ export function prepareTeam(
   const initiatorWeights = teamInitiatorWeights(team, positionModifiersByPlayer, keyOf);
   const creatorTotal = initiatorWeights.reduce((sum, weight) => sum + weight, 0);
   const creatorShares = initiatorWeights.map((weight) => weight / Math.max(1e-9, creatorTotal));
-  const shotShares = players.map(() => 0);
-  players.forEach((player, index) => {
-    const key = keyOf(player);
-    const actions = actionWeightsByPlayer.get(key) ?? [];
-    const total = actions.reduce((sum, weight) => sum + weight, 0);
-    ACTION_TYPES.forEach((_, actionIndex) => {
-      const mass =
-        ((creatorShares[index] ?? 0) * (actions[actionIndex] ?? 0)) / Math.max(1e-9, total);
-      const pass = passPByPlayer.get(key)?.[actionIndex] ?? 0;
-      shotShares[index] = (shotShares[index] ?? 0) + mass * (1 - pass);
-      const receivers = teammateShotsByPlayer.get(key)?.byAction[actionIndex];
-      const receiverTotal = receivers?.pickTable.total ?? 0;
-      receivers?.teammates.forEach((receiver, receiverIndex) => {
-        const slot = slotByPlayerId.get(keyOf(receiver));
-        if (slot === undefined) return;
-        shotShares[slot] =
-          (shotShares[slot] ?? 0) +
-          (mass * pass * (receivers.weights[receiverIndex] ?? 0)) / Math.max(1e-9, receiverTotal);
-      });
-    });
+  const shotShares = computeShotShares({
+    players,
+    keyOf,
+    creatorShares,
+    actionWeightsByPlayer,
+    passPByPlayer,
+    teammateShotsByPlayer,
+    slotByPlayerId,
+  });
+  const teamFgaPer36 = teamFieldGoalAttemptsPer36(profile);
+  const volumePenalty = volumePenaltiesFor({
+    players,
+    keyOf,
+    demands,
+    shotShares,
+    teamFgaPer36,
   });
   const offensiveRebounderWeights = rebounderWeights(
     team,
@@ -312,6 +421,7 @@ export function prepareTeam(
     spacing: teamSpacing(team),
     zonePrep: zonePrepByPlayer,
     twoPointAnchor: twoPointAnchorByPlayer,
+    volumePenalty,
     positionModifiers: positionModifiersByPlayer,
     defenderBase: defenderBase(
       team,

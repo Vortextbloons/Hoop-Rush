@@ -275,7 +275,10 @@
             surface="none"
           />
         {:else}
-          <ul class="grid max-h-[24rem] gap-2 overflow-y-auto pr-1" aria-label="Available players">
+          <ul
+            class="hs-fantasy-pool grid max-h-[24rem] gap-2 overflow-y-auto pr-1"
+            aria-label="Available players"
+          >
             {#each visiblePlayers as player (player.playerId)}
               <li>
                 <DraftProspectRow
@@ -481,5 +484,13 @@
     min-width: 0;
     padding-bottom: 0.7rem;
     border-bottom: 1px solid var(--hs-line-soft);
+  }
+  /* Phones: the pool scrolls in a viewport-relative window so the
+     "Your twelve" panel and Start button stay within easy reach. */
+  @media (max-width: 639px) {
+    .hs-fantasy-pool {
+      max-height: 40dvh;
+      padding-right: 0;
+    }
   }
 </style>

@@ -174,7 +174,24 @@
   }
   @media (max-width: 639px) {
     .hs-schedule {
-      padding: 0.65rem;
+      padding: 0.75rem 0.8rem;
+      gap: 0.6rem;
+    }
+    /* Game / Record / Deadline as three equal cells instead of ragged
+       wrapped pills under the title. */
+    .hs-schedule-meta {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      width: 100%;
+    }
+    .hs-schedule-meta-item,
+    .hs-schedule-deadline {
+      justify-content: center;
+      min-width: 0;
+      padding-inline: 0.35rem;
+      text-align: center;
+      white-space: normal;
+      line-height: 1.25;
     }
   }
 </style>

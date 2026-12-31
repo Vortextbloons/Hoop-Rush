@@ -771,36 +771,166 @@
       justify-content: flex-end;
     }
   }
+  /* Phones: one symmetric stack — identity row, an equal two-cell
+     Record | Payroll scorebar with the seat/deadline strip full-width
+     beneath it, one row of utility buttons, then the Sim primary as a
+     full-width thumb target. Nothing wraps into a ragged scatter. */
   @media (max-width: 639px) {
     .hs-shell-header {
-      padding: 0.8rem 0.8rem 0.55rem;
+      padding: 0.75rem 0.75rem 0.55rem;
+      gap: 0.5rem;
     }
-    .hs-shell-sim-cluster {
+    .hs-shell-banner {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.6rem;
+    }
+    .hs-shell-identity {
+      gap: 0.6rem;
+    }
+    .hs-shell-crest {
+      width: 3.1rem;
+      height: 3.1rem;
+    }
+    .hs-shell-team {
+      font-size: clamp(1.35rem, 6vw, 1.65rem);
+    }
+    .hs-shell-kicker {
+      font-size: 0.62rem;
+      letter-spacing: 0.04em;
+      line-height: 1.35;
+    }
+    .hs-shell-seed {
+      min-width: 0;
+      min-height: 1.4rem;
+      padding: 0.15rem 0.45rem;
+    }
+    .hs-shell-right {
+      display: grid;
+      gap: 0.5rem;
       width: 100%;
-      --sim-action-primary-width: min(10.25rem, 58vw);
+      margin-left: 0;
     }
-    .hs-shell-actions :global(.hs-sim-pref) {
-      min-width: 2.75rem;
+    .hs-shell-pulse {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0;
+      justify-content: stretch;
+      width: 100%;
+      overflow: hidden;
+      border: 1px solid var(--hs-line-soft);
+      border-radius: 0.4rem;
+      background: rgb(8 10 14 / 0.45);
     }
     .hs-shell-record {
+      flex-direction: column;
+      align-items: center;
+      gap: 0.15rem;
       width: auto;
-      min-width: 8.6rem;
+      min-width: 0;
+      padding: 0.5rem 0.4rem 0.45rem;
+      text-align: center;
+    }
+    .hs-shell-record-label {
+      text-align: center;
+    }
+    .hs-shell-record-value {
+      font-size: 1.15rem;
+    }
+    .hs-shell-payroll {
+      flex-direction: column;
+      align-items: center;
+      gap: 0.3rem;
+      min-width: 0;
+      padding: 0.5rem 0.5rem 0.45rem;
+      border-left: 1px solid var(--hs-line-soft);
+      text-align: center;
+    }
+    .hs-payroll-id {
+      justify-items: center;
+    }
+    .hs-payroll-amount {
+      min-width: 0;
+      font-size: 1.15rem;
+    }
+    .hs-payroll-barwrap {
+      width: 100%;
+      min-width: 0;
+    }
+    .hs-shell-payroll :global(.ui-badge) {
+      padding: 0.12rem 0.5rem;
+      font-size: 0.68rem;
+    }
+    .hs-shell-seat {
+      grid-column: 1 / -1;
+      justify-content: center;
+      min-width: 0;
+      padding: 0.45rem 0.5rem;
+      border-top: 1px solid var(--hs-line-soft);
+      background: rgb(243 241 235 / 0.03);
     }
     .hs-shell-deadline {
       min-width: 0;
+      font-size: 0.75rem;
+      line-height: 1.25;
+      white-space: normal;
+      text-align: center;
+    }
+    .hs-shell-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      width: 100%;
+    }
+    .hs-shell-nav-actions {
+      flex: 1 1 auto;
+    }
+    .hs-shell-nav-actions .hs-shell-modes {
+      flex: 1 1 auto;
+      justify-content: center;
+    }
+    .hs-shell-nav-actions :global(.ui-btn),
+    .hs-shell-tool-actions :global(.ui-btn) {
+      flex: none;
     }
     .hs-shell-actions :global(.ui-btn) {
       min-height: 2.75rem;
     }
-    .hs-shell-crest {
-      width: 3.4rem;
-      height: 3.4rem;
+    .hs-shell-sim-cluster {
+      flex: 1 1 100%;
+      width: 100%;
+      margin-left: 0;
+      padding-left: 0;
+      border: 0;
+      --sim-action-primary-width: auto;
+      --sim-action-primary-height: 3rem;
     }
+    .hs-shell-sim-cluster :global(.ui-sim-action-cluster) {
+      display: flex;
+      flex-wrap: nowrap;
+      width: 100%;
+    }
+    .hs-shell-sim-cluster :global(.ui-sim-action-cluster-utilities) {
+      flex: none;
+    }
+    .hs-shell-sim-cluster :global(.ui-sim-action-cluster-primary) {
+      flex: 1 1 auto;
+      width: auto;
+      min-height: 3rem;
+    }
+    .hs-shell-sim-cluster :global(.ui-sim-action-primary) {
+      font-size: 0.95rem;
+    }
+    .hs-shell-actions :global(.hs-sim-pref) {
+      min-width: 2.75rem;
+    }
+  }
+  @media (max-width: 374px) {
     .hs-shell-team {
-      font-size: 1.65rem;
+      font-size: 1.3rem;
     }
-    .hs-shell-record-value {
-      font-size: 1.15rem;
+    .hs-shell-seat {
+      flex-wrap: wrap;
     }
   }
   @media (min-width: 1280px) {

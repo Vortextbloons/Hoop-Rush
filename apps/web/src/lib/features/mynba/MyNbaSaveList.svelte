@@ -541,6 +541,14 @@
     justify-content: center;
   }
 
+  /* Phones: filter chips share the row evenly instead of ragged wraps. */
+  @media (max-width: 639px) {
+    .fu-save-filters :global(.ui-btn) {
+      flex: 1 1 9rem;
+      justify-content: center;
+    }
+  }
+
   @media (min-width: 720px) {
     .fu-save-card {
       grid-template-columns: auto minmax(0, 1fr) auto;

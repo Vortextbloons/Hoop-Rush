@@ -78,11 +78,21 @@
     box-shadow: inset 0 -3px 0 var(--hs-select);
   }
 
-  @media (max-width: 520px) {
-    :global(.hs-team-tabs) :global(.ui-tab) {
-      padding-inline: 0.3rem;
-      font-size: 0.86rem;
+  /* Phones: four long labels ("Coaching & War Room" …) as an even 2×2
+     grid instead of four squeezed cells with ragged wrap heights. */
+  @media (max-width: 639px) {
+    :global(.hs-team-tabs.ui-tabs[data-variant='underline']) {
+      flex-wrap: wrap;
+      overflow-x: visible;
+    }
+    :global(.hs-team-tabs.ui-tabs[data-variant='underline'] .ui-tab) {
+      flex: 1 1 40%;
+      padding-inline: 0.4rem;
+      font-size: 0.88rem;
       letter-spacing: 0.01em;
+    }
+    :global(.hs-team-tabs.ui-tabs[data-variant='underline'] .ui-tab:nth-child(3)) {
+      border-left: 0;
     }
   }
 </style>

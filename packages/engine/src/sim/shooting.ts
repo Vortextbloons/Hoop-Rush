@@ -18,6 +18,8 @@ export interface ShotPrep {
   spacing: number;
   twoPointAnchor: number | null;
   defenderResponsibilitySlot?: number;
+  /** Excess-volume make-probability penalty for this shooter (see constants.volumeEfficiency). */
+  volumePenalty?: number;
 }
 export function teamSpacing(team: SimulationTeam): number {
   return (
@@ -44,6 +46,7 @@ export function shotComponents(
   spacing: number,
   twoPointAnchor: number | null,
   evidence: HavocEvidence | undefined,
+  volumePenalty = 0,
 ): readonly [number, number, number, number, number, number, number] {
   const C = ENGINE_CONSTANTS;
   const three = isThreePointZone(zone);
@@ -76,7 +79,8 @@ export function shotComponents(
       : (profile.parameters.leagueTsPct - 0.55) * C.eraEfficiencyWeight;
   const spacingBonus = three ? 0 : (spacing - 0.5) * C.spacingBonusScale;
   const quality = three ? 0 : shotQualityBonus(action, zone);
-  const calibration = three && !hasObserved ? C.threePointCalibrationOffset : 0;
+  const calibration =
+    (three && !hasObserved ? C.threePointCalibrationOffset : 0) - volumePenalty;
   const floor =
     three && reconstructed !== undefined
       ? zone === 'cornerThree'
@@ -249,6 +253,7 @@ export function makeProbability(
     prep.spacing,
     prep.twoPointAnchor,
     havoc?.shooterEvidence,
+    prep.volumePenalty ?? 0,
   );
   const contestScale = havoc?.contestScale ?? 1;
   const contest =

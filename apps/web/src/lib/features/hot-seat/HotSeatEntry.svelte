@@ -1,7 +1,16 @@
 <script lang="ts">
   import type { HotSeatScenarioRecord } from '@hoop-rush/application/hot-seat';
   import type { HotSeatScenarioId, HotSeatState } from '@hoop-rush/data-contracts';
-  import { ArrowRight, Clock3, RotateCcw, ShieldCheck, Trophy } from '@lucide/svelte';
+  import {
+    ArrowRight,
+    CheckCircle2,
+    Clock3,
+    RotateCcw,
+    ShieldCheck,
+    TriangleAlert,
+    Trophy,
+    X,
+  } from '@lucide/svelte';
   import { staticAsset } from '#lib/asset-url.js';
   import ScenarioShelf from '#lib/components/screens/ScenarioShelf.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
@@ -115,21 +124,27 @@
     <div
       role="status"
       class={[
-        'flex items-center justify-between gap-3 rounded-[0.3rem] border px-3 py-2 hs-type-ui leading-snug',
+        'flex items-center gap-2.5 rounded-[0.4rem] border px-3 py-2 hs-type-ui leading-snug',
         notice.tone === 'negative'
           ? 'border-[rgb(239_77_77/0.45)] bg-[rgb(239_77_77/0.1)] text-[#fca5a5]'
           : 'border-[var(--hs-line)] bg-[var(--hs-surface-1)] text-[var(--hs-ink)]',
       ]}
     >
-      <span class="min-w-0">{notice.text}</span>
+      {#if notice.tone === 'negative'}
+        <TriangleAlert size={16} class="shrink-0 text-[#f87171]" aria-hidden="true" />
+      {:else}
+        <CheckCircle2 size={16} class="shrink-0 text-[var(--hs-good)]" aria-hidden="true" />
+      {/if}
+      <span class="min-w-0 flex-1">{notice.text}</span>
       {#if onDismissNotice}
-        <Button
-          variant="surface"
-          class="shrink-0 cursor-pointer rounded-[0.2rem] px-2 py-0.5 hs-type-label font-semibold text-[var(--hs-muted)] hover:bg-white/[0.06] hover:text-[var(--hs-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--hs-select)]"
+        <button
+          type="button"
+          class="grid shrink-0 cursor-pointer place-items-center rounded-[0.35rem] p-1.5 text-[var(--hs-muted)] hover:bg-white/[0.06] hover:text-[var(--hs-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--hs-select)]"
+          aria-label="Dismiss notification"
           onclick={onDismissNotice}
         >
-          Dismiss
-        </Button>
+          <X size={14} aria-hidden="true" />
+        </button>
       {/if}
     </div>
   {/if}
@@ -274,7 +289,7 @@
 
       {#key item.id}
         <div
-          class="hs-enter relative z-[1] grid gap-7 p-[clamp(1.25rem,3.4vw,2.75rem)] min-[900px]:min-h-[28.5rem] min-[900px]:grid-cols-[minmax(0,1.25fr)_minmax(19rem,0.92fr)] min-[900px]:items-center"
+          class="hs-hero-featured hs-enter relative z-[1] grid gap-7 p-[clamp(1.25rem,3.4vw,2.75rem)] min-[900px]:min-h-[28.5rem] min-[900px]:grid-cols-[minmax(0,1.25fr)_minmax(19rem,0.92fr)] min-[900px]:items-center"
         >
           <div class="grid min-w-0 content-center gap-5">
             <div class="flex flex-wrap items-center gap-2.5">
@@ -371,7 +386,7 @@
               </div>
 
               <div
-                class="relative z-[2] flex h-68 w-76 items-end justify-center sm:h-80 sm:w-96"
+                class="hs-hero-star relative z-[2] flex h-68 w-76 items-end justify-center sm:h-80 sm:w-96"
                 aria-hidden="true"
               >
                 <PlayerPortrait
@@ -519,6 +534,21 @@
 
     .hs-hero-fact dd {
       font-size: 1.2rem;
+    }
+  }
+
+  /* Phones: the fixed 19rem star well plus 18rem gaps pushed the CTAs far
+     below the fold; shrink the well and tighten the stack. */
+  @media (max-width: 639px) {
+    .hs-hero-featured {
+      gap: 1.25rem;
+      padding: 1rem;
+    }
+    .hs-hero-star {
+      width: 100%;
+      max-width: 15rem;
+      height: 12.5rem;
+      margin-inline: auto;
     }
   }
 

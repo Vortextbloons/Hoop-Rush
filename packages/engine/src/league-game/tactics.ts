@@ -8,7 +8,7 @@ import {
 } from '@hoop-rush/data-contracts';
 import { SHOT_ZONES } from '../domain/zones.ts';
 import type { EffectsHook } from '../game/effects.ts';
-import type { TeamPrep } from '../sim/prepare.ts';
+import { withShotVolumePenalties, type TeamPrep } from '../sim/prepare.ts';
 import type { SideIndex } from '../sim/recorder.ts';
 import { buildTrustedWeightedPickTable } from '../sim/rng.ts';
 import { twoPointAnchorFactor } from '../sim/shooting.ts';
@@ -191,7 +191,9 @@ export function applyFullCourtTacticsToPrep(
   if (hierarchy !== undefined) {
     next = applyFullCourtHierarchyToPrep(next, players, hierarchy, opponentDefense);
   }
-  return next;
+  // Allocation rewrites above (hierarchy, ball movement) change who is
+  // projected to shoot; reprice excess volume on the final allocation.
+  return next === prep ? next : withShotVolumePenalties(next, players, profile);
 }
 
 export function applyFullCourtHierarchyToPrep(

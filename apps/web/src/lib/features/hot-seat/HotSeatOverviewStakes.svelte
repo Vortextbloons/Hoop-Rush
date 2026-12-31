@@ -563,6 +563,21 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* Phones: ten form dots in two even rows of five (no ragged last row),
+     slightly tighter section padding to match other decks. */
+  @media (max-width: 639px) {
+    .hs-stakes-section {
+      padding: 0.85rem 0.9rem;
+    }
+    .hs-form-dots {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+    .hs-form-dots > span {
+      max-width: none;
+    }
+  }
+
   @media (min-width: 760px) and (max-width: 1099px) {
     .hs-stakes {
       grid-template-columns: repeat(2, minmax(0, 1fr));

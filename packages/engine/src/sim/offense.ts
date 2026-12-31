@@ -1,4 +1,4 @@
-import type { SimulationPlayer } from '@hoop-rush/data-contracts';
+import type { EraSimulationProfile, SimulationPlayer } from '@hoop-rush/data-contracts';
 import { creationScore } from '../domain/archetypes.ts';
 import type { HavocEvidence } from './havoc-runtime.ts';
 import { ENGINE_CONSTANTS } from './constants.ts';
@@ -65,6 +65,43 @@ export function finishingDemand(
     source: 'tendency',
     confidence: 0.25,
   };
+}
+
+/** Team field-goal attempts per 36 minutes implied by the era profile targets. */
+export function teamFieldGoalAttemptsPer36(profile: EraSimulationProfile): number {
+  const t = profile.targets;
+  const fta = t.freeThrowsAttemptedPerGame.value;
+  const denom = 2 * t.fieldGoalPct.value + t.threePointRate.value * t.threePointPct.value;
+  if (denom <= 0) return 66;
+  const fgaPerGame = (t.pointsPerGame.value - fta * t.freeThrowPct.value) / denom;
+  return fgaPerGame > 0 ? (fgaPerGame * 36) / 48 : 66;
+}
+
+/** The volume at which this player's efficiency evidence was established. */
+export function baselineAttemptsPer36(demand: FinishingDemand): number {
+  return demand.observedAttemptsPer36 ?? demand.attemptsPer36;
+}
+
+/**
+ * Make-probability penalty (points subtracted from every shot) for usage
+ * projected above the player's established baseline. Zero at or below the
+ * baseline (plus deadband), linear beyond it, capped. See the
+ * `volumeEfficiency` tuner in constants.ts.
+ */
+export function shotVolumePenalty(input: {
+  readonly baselineAtt36: number;
+  readonly projectedAtt36: number;
+  readonly teamFgaPer36: number;
+}): number {
+  const tuner = ENGINE_CONSTANTS.volumeEfficiency;
+  if (input.teamFgaPer36 <= 0 || input.projectedAtt36 <= input.baselineAtt36) return 0;
+  const excessUsagePoints =
+    ((input.projectedAtt36 - input.baselineAtt36) / input.teamFgaPer36) * 100;
+  const effective = Math.max(0, excessUsagePoints - tuner.deadbandUsagePoints);
+  const tsPoints = Math.min(tuner.maxTsPoints, effective * tuner.tsPointsPerUsagePoint);
+  // A make-probability point is worth roughly a TS point (see shooting.ts
+  // calibration), so convert TS points to probability points 1:100.
+  return tsPoints / 100;
 }
 
 export function creationResponsibility(player: SimulationPlayer): number {

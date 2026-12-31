@@ -59,7 +59,10 @@ const playerBlockCache = new WeakMap<
 >();
 const playerShotBaseCache = new WeakMap<
   EraSimulationProfile,
-  WeakMap<SimulationPlayer, { readonly anchor: number | null; readonly data: Float64Array }>
+  WeakMap<
+    SimulationPlayer,
+    { readonly anchor: number | null; readonly penalty: number; readonly data: Float64Array }
+  >
 >();
 const playerAssistPasserCache = new WeakMap<
   EraSimulationProfile,
@@ -145,6 +148,7 @@ export function _shotBaseDataForPlayer(
   player: SimulationPlayer,
   profile: EraSimulationProfile,
   anchor: number | null,
+  penalty = 0,
 ): Float64Array {
   let byPlayer = playerShotBaseCache.get(profile);
   if (byPlayer === undefined) {
@@ -152,7 +156,8 @@ export function _shotBaseDataForPlayer(
     playerShotBaseCache.set(profile, byPlayer);
   }
   const existing = byPlayer.get(player);
-  if (existing !== undefined && existing.anchor === anchor) return existing.data;
+  if (existing !== undefined && existing.anchor === anchor && existing.penalty === penalty)
+    return existing.data;
   const actionCount = ACTION_TYPES.length;
   const zoneCount = SHOT_ZONES.length;
   const cells = actionCount * zoneCount;
@@ -164,13 +169,13 @@ export function _shotBaseDataForPlayer(
       const zone = SHOT_ZONES[zoneIndex];
       if (zone === undefined) continue;
       const cell = actionIndex * zoneCount + zoneIndex;
-      const values = shotComponents(player, profile, zone, action, 0.5, anchor, undefined);
+      const values = shotComponents(player, profile, zone, action, 0.5, anchor, undefined, penalty);
       for (let component = 0; component < 7; component += 1) {
         data[component * cells + cell] = values[component] ?? 0;
       }
     }
   }
-  byPlayer.set(player, { anchor, data });
+  byPlayer.set(player, { anchor, penalty, data });
   return data;
 }
 
@@ -369,6 +374,7 @@ export function buildShotVariants(
     const arrays = Array.from({ length: 7 }, () => new Array<number>(players.length * 7 * 5));
     players.forEach((player, playerIndex) => {
       const anchor = prep.twoPointAnchor.get(keyOf(player)) ?? null;
+      const penalty = prep.volumePenalty.get(keyOf(player)) ?? 0;
       for (const action of ACTION_TYPES) {
         for (const zone of SHOT_ZONES) {
           const index =
@@ -381,6 +387,7 @@ export function buildShotVariants(
             prep.spacing,
             anchor,
             variants[variant]?.(player),
+            penalty,
           );
           for (let component = 0; component < 7; component += 1) {
             const array = arrays[component];

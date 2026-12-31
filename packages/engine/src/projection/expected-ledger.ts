@@ -636,6 +636,7 @@ function shotPrepFor(prep: TeamPrep, shooter: SimulationPlayer): ShotPrep {
   return {
     spacing: prep.spacing,
     twoPointAnchor: prep.twoPointAnchor.get(engineKey(shooter)) ?? null,
+    volumePenalty: prep.volumePenalty.get(engineKey(shooter)) ?? 0,
   };
 }
 function shotPrepAt(
