@@ -9,8 +9,6 @@
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
-  import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
-  import type { PlayerStatsSort } from '#lib/components/player-stats-table.js';
   import HotSeatPlayerProfileDialog from './HotSeatPlayerProfileDialog.svelte';
   import HotSeatPlayerProduction from './HotSeatPlayerProduction.svelte';
   import {
@@ -104,29 +102,6 @@
     splits.played > 0 ? `Last 10: ${splits.last10Wins}–${splits.last10Losses}` : null,
   );
   const topAverageValue = $derived(topAverage !== null ? String(Math.round(topAverage)) : '—');
-
-  // Segmented presets map onto the shared table's column sorts; a header
-  // click outside the presets leaves the segmented control unpressed.
-  const sortPresetByMode: Readonly<Record<string, string>> = {
-    minutes: 'min',
-    rating: 'ovr',
-    scoring: 'pts',
-    salary: 'salary',
-  };
-  const sortModeByKey: Readonly<Record<string, string>> = {
-    min: 'minutes',
-    ovr: 'rating',
-    pts: 'scoring',
-    salary: 'salary',
-  };
-  const sortOptions: readonly { value: string; label: string }[] = [
-    { value: 'minutes', label: 'Minutes' },
-    { value: 'rating', label: 'Rating' },
-    { value: 'scoring', label: 'Scoring' },
-    { value: 'salary', label: 'Salary' },
-  ];
-  let rosterSort = $state<PlayerStatsSort>({ key: 'min', dir: 'desc' });
-  const sortMode = $derived(sortModeByKey[rosterSort.key] ?? '');
 
   let profilePlayerId = $state<string | null>(null);
   const profilePlayer = $derived(
@@ -246,15 +221,6 @@
       </div>
       <div class="hs-team-roster-tools">
         <Badge tone={capTierTone(payrollTier)}>{capTierLabel(payrollTier)}</Badge>
-        <SegmentedControl
-          label="Sort roster"
-          value={sortMode}
-          onchange={(next) => {
-            const key = sortPresetByMode[next];
-            if (key !== undefined) rosterSort = { key, dir: 'desc' };
-          }}
-          options={sortOptions}
-        />
       </div>
     </div>
 
@@ -264,8 +230,6 @@
       {healthPlayers}
       {flavorByPlayerId}
       onOpenProfile={(playerId) => (profilePlayerId = playerId)}
-      sort={rosterSort}
-      onSortChange={(next) => (rosterSort = next)}
       ariaLabel={`${team.displayName} roster production`}
       note="Tap a player for their full profile. Tap a column to sort."
     />
@@ -441,8 +405,8 @@
     overflow-x: auto;
   }
   :global(.ui-dialog-sheet.hs-team-sheet-dialog) {
-    width: min(64rem, calc(100vw - 2rem)) !important;
-    max-width: min(64rem, calc(100vw - 2rem)) !important;
+    width: min(68rem, calc(100vw - 2rem)) !important;
+    max-width: min(68rem, calc(100vw - 2rem)) !important;
     max-height: 92dvh;
   }
   :global(.ui-dialog-sheet.hs-team-sheet-dialog .hs-team-sheet-wrap) {

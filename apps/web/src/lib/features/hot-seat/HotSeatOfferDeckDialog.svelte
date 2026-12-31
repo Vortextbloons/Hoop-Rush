@@ -100,8 +100,8 @@
   {onOpenChange}
   size="fill"
   layout="center"
-  maxWidth="min(44rem, calc(100vw - 1rem))"
-  width="min(44rem, calc(100vw - 1rem))"
+  maxWidth="min(56rem, calc(100vw - 1rem))"
+  width="min(56rem, calc(100vw - 1rem))"
   {closeLabel}
   contentClass="hs-theme hs-dialog hs-offer-dialog"
   overlayClass="hs-dialog-overlay"

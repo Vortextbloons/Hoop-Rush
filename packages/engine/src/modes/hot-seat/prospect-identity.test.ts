@@ -10,6 +10,7 @@ import {
   seedFromString,
   seedSchema,
   type HotSeatPlayer,
+  type HotSeatPlayerSeasonStats,
   type HotSeatState,
   type Seed,
   type TradeProposal,
@@ -1039,6 +1040,78 @@ describe('identity sim effects', () => {
     expect(ratingSum(relentlessHero)).toBeGreaterThan(ratingSum(lowHero));
     expect(relentlessHero.summaryRatings.overallRating).toBeGreaterThanOrEqual(
       lowHero.summaryRatings.overallRating,
+    );
+  });
+
+  test('buried prospects lose ceiling (dynamic potential) while played twins keep pace', () => {
+    const makeState = (actualMinutes: number): HotSeatState => {
+      const state = buildLeague();
+      const prospect = createHotSeatProspect({
+        draftYear: 2027,
+        index: 4,
+        classSeed: RUN_SEED,
+        profileSeed: testSeed('twin'),
+      });
+      const userPlayers = state.players.filter((p) => p.teamId === state.userTeamId);
+      const hero = must(userPlayers[0], 'first user player');
+      const twin: HotSeatPlayer = {
+        ...hero,
+        // Age 23 puts the Steady peak window (25-27) close enough that a
+        // zero-minutes season genuinely falls behind the required pace.
+        age: 23,
+        trajectory: 'Steady',
+        summaryRatings: { overallRating: 70, offenseRating: 70, defenseRating: 70 },
+        detailedRatings: prospect.detailedRatings,
+        tendencies: prospect.tendencies,
+        stamina: prospect.stamina,
+        durability: prospect.durability,
+        potentialOverall: 92,
+        peakOverall: 70,
+        identity: { ...must(prospect.identity, 'prospect identity'), workEthicScore: 60 },
+      };
+      state.players = state.players.map((p) => (p.playerId === hero.playerId ? twin : p));
+      const gamesPlayed = actualMinutes > 0 ? 60 : 0;
+      const row: HotSeatPlayerSeasonStats = {
+        playerId: hero.playerId,
+        teamId: hero.teamId,
+        gamesPlayed,
+        starts: 0,
+        seconds: actualMinutes * gamesPlayed * 60,
+        points: 0,
+        rebounds: 0,
+        offRebounds: 0,
+        assists: 0,
+        steals: 0,
+        blocks: 0,
+        turnovers: 0,
+        fouls: 0,
+        fgm: 0,
+        fga: 0,
+        tpm: 0,
+        tpa: 0,
+        ftm: 0,
+        fta: 0,
+      };
+      state.season.playerStats.push(row);
+      return state;
+    };
+    const playedState = makeState(26);
+    const buriedState = makeState(0);
+    advanceHotSeatProgression(playedState);
+    advanceHotSeatProgression(buriedState);
+    const heroId = playedState.players.find((p) => p.age === 24)?.playerId;
+    const playedHero = must(
+      playedState.players.find((p) => p.playerId === heroId),
+      'played hero',
+    );
+    const buriedHero = must(
+      buriedState.players.find((p) => p.playerId === heroId),
+      'buried hero',
+    );
+    expect(buriedHero.potentialOverall).toBeLessThan(92);
+    expect(playedHero.potentialOverall).toBeGreaterThanOrEqual(buriedHero.potentialOverall);
+    expect(playedHero.summaryRatings.overallRating).toBeGreaterThan(
+      buriedHero.summaryRatings.overallRating,
     );
   });
 });

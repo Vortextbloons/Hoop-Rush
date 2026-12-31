@@ -11,7 +11,7 @@ import {
 import { compareIds } from '../util.ts';
 import { historicalSeasonOf, historicalSeasonKeys } from './catalog.ts';
 import { hotSeatScenarioDefinition } from './definitions.ts';
-import { buildScenarioPlayers } from './players.ts';
+import { buildScenarioCustomUserRoster, buildScenarioPlayers } from './players.ts';
 import type { CreateHotSeatScenarioStateInput, HotSeatScenarioDefinition } from './types.ts';
 
 export function applyScenarioPickObligations(
@@ -156,7 +156,28 @@ export function createHotSeatScenarioState(input: CreateHotSeatScenarioStateInpu
     abbreviation: team.abbreviation,
     conference: team.conference,
   }));
-  const players = buildScenarioPlayers(definition, season, input.runSeed);
+  const leaguePlayers = buildScenarioPlayers(definition, season, input.runSeed);
+  // Custom-roster scenarios (det-2023) discard the user franchise's catalog
+  // roster entirely: the rest of the league stays historical, the user team
+  // starts from seeded synthetic minimum-contract players.
+  const players =
+    definition.customUserRoster === undefined
+      ? leaguePlayers
+      : [
+          ...leaguePlayers.filter((player) => player.teamId !== definition.userTeamId),
+          ...buildScenarioCustomUserRoster({
+            definition,
+            runSeed: input.runSeed,
+            takenNames: new Set(
+              leaguePlayers
+                .filter((player) => player.teamId !== definition.userTeamId)
+                .map((player) => player.displayName),
+            ),
+          }),
+        ].sort(
+          (left, right) =>
+            compareIds(left.teamId, right.teamId) || compareIds(left.playerId, right.playerId),
+        );
   const base = createHotSeatState({
     runId: input.runId,
     runSeed: input.runSeed,

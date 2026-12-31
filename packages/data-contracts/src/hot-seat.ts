@@ -328,6 +328,14 @@ const SCENARIO_MANDATE_ALIGNMENT: Readonly<
     targetTitles: null,
     targetSeriesWins: 1,
   },
+  'det-2023': {
+    kind: 'win-playoff-series',
+    label: 'Win a Playoff Series From Nothing',
+    description:
+      'Start with twelve 40-overall minimums and win a playoff series inside the 4-year window.',
+    targetTitles: null,
+    targetSeriesWins: 1,
+  },
 };
 
 function alignScenarioMandateWith(
@@ -349,7 +357,9 @@ function alignScenarioMandateWith(
 
 export {
   HOT_SEAT_SCENARIO_IDS,
+  HOT_SEAT_STARTABLE_SCENARIO_IDS,
   hotSeatScenarioIdSchema,
+  hotSeatStartableScenarioIdSchema,
   MYNBA_RUN_VARIANTS,
   myNbaRunVariantSchema,
   HOT_SEAT_PHASES,
@@ -374,6 +384,7 @@ export {
 } from './hot-seat-core.ts';
 export type {
   HotSeatScenarioId,
+  HotSeatStartableScenarioId,
   MyNbaRunVariant,
   HotSeatPhase,
   HotSeatStatus,

@@ -57,7 +57,13 @@
   } = $props();
 
   const heroArtUrl = staticAsset('images/modes/hot-seat.png');
-  const scenario = $derived(scenarioMetaOf(selectedId));
+  // Retired scenarios (legacy phi-2013 saves) are not on the shelf: show the
+  // first startable scenario's hero; the saved-run banner above still
+  // describes and resumes the actual run.
+  const scenario = $derived(
+    HOT_SEAT_SCENARIO_UI_LIST.find((item) => item.id === selectedId) ??
+      scenarioMetaOf(HOT_SEAT_SCENARIO_UI_LIST[0]!.id),
+  );
   const activeScenarioId = $derived(activeRun?.header.scenarioId ?? null);
   const activeIsFinished = $derived(
     activeRun !== null && (activeRun.status === 'completed' || activeRun.status === 'fired'),

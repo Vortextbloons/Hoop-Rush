@@ -187,33 +187,58 @@ export function _hotSeatIncomingTradeOffersWithIndex(
   options: { readonly maxOffers?: number } = {},
 ): TradeOffer[] {
   const limit = Math.max(1, Math.min(5, options.maxOffers ?? 3));
-  const userPlayers = [...(index.playersByTeam.get(state.userTeamId) ?? [])]
-    .sort(
-      (left, right) => right.overall - left.overall || compareIds(left.playerId, right.playerId),
-    )
-    .slice(0, 2);
-  const offers: TradeOffer[] = [];
+  const ranked = [...(index.playersByTeam.get(state.userTeamId) ?? [])].sort(
+    (left, right) => right.overall - left.overall || compareIds(left.playerId, right.playerId),
+  );
+  // Rotate a three-player window through the top eight by overall as the
+  // season advances, so rival interest is not forever aimed at the same
+  // two names. The window is a pure function of the slot: stable within a
+  // slot, different next week.
+  const pool = ranked.slice(0, 8);
+  const windowStart = pool.length === 0 ? 0 : state.season.completedRegularSlots % pool.length;
+  const userPlayers =
+    pool.length <= 3 ? pool : [0, 1, 2].map((offset) => pool[(windowStart + offset) % pool.length]);
+  const perTarget: TradeOffer[][] = [];
   const seen = new Set<string>();
   for (const player of userPlayers) {
+    if (player === undefined) continue;
     const playerOffers = shopTradeTargetWithIndex(
       state,
       index,
       { kind: 'player', playerId: player.playerId },
       { maxOffers: limit },
     );
+    const fresh: TradeOffer[] = [];
     for (const offer of playerOffers) {
       const key = `${offer.partnerTeamId}:${(offer.proposal.sides[0]?.playerIds ?? []).join(',')}:${(offer.proposal.sides[1]?.playerIds ?? []).join(',')}:${(offer.proposal.sides[1]?.assetIds ?? []).join(',')}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      offers.push(offer);
+      fresh.push(offer);
     }
+    fresh.sort(
+      (left, right) =>
+        right.returnValueToShopTeam -
+          right.outgoingValueFromShopTeam -
+          (left.returnValueToShopTeam - left.outgoingValueFromShopTeam) ||
+        compareIds(left.offerId, right.offerId),
+    );
+    perTarget.push(fresh);
   }
-  offers.sort(
-    (left, right) =>
-      right.returnValueToShopTeam - left.returnValueToShopTeam ||
-      compareIds(left.offerId, right.offerId),
-  );
-  return offers.slice(0, limit);
+  // Round-robin across targets so the preview shows interest in several
+  // players instead of five offers for the single most valuable one.
+  const offers: TradeOffer[] = [];
+  for (let round = 0; offers.length < limit; round += 1) {
+    let added = false;
+    for (const targetOffers of perTarget) {
+      const offer = targetOffers[round];
+      if (offer === undefined) continue;
+      offers.push(offer);
+      added = true;
+      if (offers.length >= limit) break;
+    }
+    if (!added) break;
+  }
+  return offers;
 }
 
 export function hotSeatIncomingTradeOffers(

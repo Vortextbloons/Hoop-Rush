@@ -18,6 +18,15 @@
   const showTrailing = $derived(
     valueLabel !== null || (line.kind === 'player' && line.overall !== null),
   );
+  // Render " · "-separated meta/stat segments as unbreakable units so
+  // wrapping happens cleanly between segments, never after a separator
+  // dot or inside a value like "top-3".
+  const metaParts = $derived(line.meta.split(' · ').filter((part) => part !== ''));
+  const statParts = $derived(
+    line.kind === 'player' && line.statLine
+      ? line.statLine.split(' · ').filter((part) => part !== '')
+      : [],
+  );
 </script>
 
 <li class="trade-asset-line" data-compact={compact ? 'true' : undefined}>
@@ -43,9 +52,19 @@
   {/if}
   <span class="trade-asset-copy">
     <strong>{line.label}</strong>
-    <span class="trade-asset-meta">{line.meta}</span>
-    {#if line.kind === 'player' && line.statLine}
-      <span class="trade-asset-statline">{line.statLine}</span>
+    <span class="trade-asset-meta trade-asset-parts">
+      {#each metaParts as part, index (index)}
+        {#if index > 0}<span class="trade-asset-part-sep" aria-hidden="true">·</span>{/if}
+        <span class="trade-asset-part">{part}</span>
+      {/each}
+    </span>
+    {#if statParts.length > 0}
+      <span class="trade-asset-statline trade-asset-parts">
+        {#each statParts as part, index (index)}
+          {#if index > 0}<span class="trade-asset-part-sep" aria-hidden="true">·</span>{/if}
+          <span class="trade-asset-part">{part}</span>
+        {/each}
+      </span>
     {/if}
     {#if line.kind === 'player' && line.locked}
       <span class="trade-asset-lock">
@@ -100,16 +119,34 @@
   .trade-asset-copy {
     display: grid;
     flex: 1 1 auto;
-    gap: 0.08rem;
+    gap: 0.14rem;
     min-width: 0;
   }
 
   .trade-asset-copy strong {
+    overflow: hidden;
     color: var(--hs-ink, #f3f1eb);
     font-size: 0.84rem;
     font-weight: 700;
     line-height: 1.2;
-    overflow-wrap: break-word;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .trade-asset-parts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 0.42em;
+    row-gap: 0.08rem;
+  }
+
+  .trade-asset-part {
+    white-space: nowrap;
+  }
+
+  .trade-asset-part-sep {
+    color: var(--hs-dim, #8b95a7);
   }
 
   .trade-asset-meta {
@@ -117,7 +154,6 @@
     font-size: 0.68rem;
     font-variant-numeric: tabular-nums;
     line-height: 1.3;
-    overflow-wrap: normal;
   }
 
   .trade-asset-statline {
@@ -126,7 +162,6 @@
     font-size: 0.62rem;
     font-variant-numeric: tabular-nums;
     line-height: 1.25;
-    overflow-wrap: normal;
   }
 
   .trade-asset-lock {
@@ -201,11 +236,15 @@
     color: #a7f3d0;
   }
 
+  /* Value pill stacked over the ring keeps the trailing column one ring
+     wide, giving the name/meta copy the full remaining width. */
   .trade-asset-trailing {
     display: inline-flex;
     flex: none;
-    align-items: center;
-    gap: 0.45rem;
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 0.28rem;
   }
 
   .trade-asset-value {
@@ -253,7 +292,7 @@
       height: 2.66rem;
     }
     .trade-asset-copy {
-      gap: 0.0976rem;
+      gap: 0.1708rem;
     }
     .trade-asset-copy strong {
       font-size: 1.0004rem;

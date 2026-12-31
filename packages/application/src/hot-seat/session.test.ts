@@ -13,6 +13,7 @@ import {
   type HotSeatFrozenOutcome,
   type HotSeatGrade,
   type HotSeatScenarioId,
+  type HotSeatStartableScenarioId,
   type HotSeatState,
 } from '@hoop-rush/data-contracts';
 import { createHotSeatState, createSyntheticHotSeatPlayer } from '@hoop-rush/engine';
@@ -39,6 +40,7 @@ const SCENARIO_YEARS: Record<HotSeatScenarioId, number> = {
   'phi-2013': 2013,
   'bkn-2013': 2013,
   'sas-2023': 2023,
+  'det-2023': 2023,
 };
 
 function buildState(input: {
@@ -472,7 +474,7 @@ const ADVANCE: HotSeatCommandDraft = { type: 'advance-hot-seat-regular', slots: 
 
 function startHotSeat(
   session: HotSeatSession,
-  scenarioId: HotSeatScenarioId,
+  scenarioId: HotSeatStartableScenarioId,
 ): Promise<HotSeatState> {
   return session.startMyNba({ kind: 'hot-seat', scenarioId }, `Save ${scenarioId}`);
 }
@@ -497,8 +499,8 @@ describe('HotSeatSession', () => {
 
     // A second start creates a new independent slot rather than refusing or
     // replacing: both saves survive and the newest becomes active.
-    const second = await startHotSeat(session, 'phi-2013');
-    expect(second.header.scenarioId).toBe('phi-2013');
+    const second = await startHotSeat(session, 'det-2023');
+    expect(second.header.scenarioId).toBe('det-2023');
     expect(repository.active?.runId).toBe(second.runId);
     expect(repository.slots.size).toBe(2);
     expect(repository.slots.get(state.runId)?.state.header.scenarioId).toBe('okc-2012');
@@ -573,7 +575,7 @@ describe('HotSeatSession', () => {
 
   test('serializes concurrent dispatches so revisions never race', async () => {
     const { session, repository, worker } = makeSession();
-    await startHotSeat(session, 'phi-2013');
+    await startHotSeat(session, 'det-2023');
     worker.dispatchDelayMs = 25;
 
     const [first, second] = await Promise.all([
@@ -592,7 +594,7 @@ describe('HotSeatSession', () => {
 
   test('supports every scenario through the same API and preserves manual draft/free-agency state on resume', async () => {
     const { session, repository, worker } = makeSession();
-    for (const scenarioId of ['okc-2012', 'phi-2013', 'bkn-2013', 'sas-2023'] as const) {
+    for (const scenarioId of ['okc-2012', 'bkn-2013', 'sas-2023', 'det-2023'] as const) {
       const state = await startHotSeat(session, scenarioId);
       expect(state.header.scenarioId).toBe(scenarioId);
     }

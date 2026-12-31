@@ -5,6 +5,7 @@
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import PlayerStatsSection from '#lib/components/basketball/PlayerStatsSection.svelte';
   import RatingRing from '#lib/components/basketball/RatingRing.svelte';
+  import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
   import {
     nextPlayerStatsSort,
     sortPlayerStatRows,
@@ -15,6 +16,9 @@
   import { formatMoneyForScenario } from './hot-seat-presentation.js';
   import {
     buildHotSeatPlayerProduction,
+    hotSeatProductionDefaultSort,
+    hotSeatProductionSortModeOf,
+    hotSeatProductionSortPresets,
     type HotSeatPlayerProductionRow,
   } from './hot-seat-team-stats.ts';
 
@@ -24,8 +28,6 @@
     healthPlayers = {},
     flavorByPlayerId = undefined,
     onOpenProfile = undefined,
-    sort = null,
-    onSortChange = undefined,
     note = null,
     ariaLabel = 'Player production',
   }: {
@@ -34,9 +36,6 @@
     healthPlayers?: Readonly<Record<string, HotSeatPlayerHealth | undefined>>;
     flavorByPlayerId?: ReadonlyMap<string, HotSeatPlayerFlavor> | undefined;
     onOpenProfile?: ((playerId: string) => void) | undefined;
-    /** Controlled sort (e.g. a caller's sort segmented control); omit for column-header sorts with a minutes-first default. */
-    sort?: PlayerStatsSort | null;
-    onSortChange?: ((sort: PlayerStatsSort) => void) | undefined;
     note?: string | null;
     ariaLabel?: string;
   } = $props();
@@ -44,8 +43,19 @@
   const scenarioId = $derived(run.header.scenarioId);
   const productionRows = $derived(buildHotSeatPlayerProduction(players, run.season.playerStats));
 
-  let internalSort = $state<PlayerStatsSort>({ key: 'min', dir: 'desc' });
-  const activeSort = $derived(sort ?? internalSort);
+  // Sort presets own the default (scoring-first); column headers sort any
+  // column and toggle direction on repeat clicks.
+  let activeSort = $state<PlayerStatsSort>({ ...hotSeatProductionDefaultSort });
+  const sortMode = $derived(hotSeatProductionSortModeOf(activeSort));
+  const sortOptions = hotSeatProductionSortPresets.map((preset) => ({
+    value: preset.mode,
+    label: preset.label,
+  }));
+
+  function applySortPreset(mode: string): void {
+    const preset = hotSeatProductionSortPresets.find((candidate) => candidate.mode === mode);
+    if (preset !== undefined) activeSort = { key: preset.key, dir: 'desc' };
+  }
 
   function salaryOf(row: HotSeatPlayerProductionRow): string {
     return formatMoneyForScenario(row.player.contract.salaryDollars, scenarioId);
@@ -159,9 +169,7 @@
   );
 
   function handleSortChange(column: { key: string }): void {
-    const next = nextPlayerStatsSort(columns, activeSort, column.key);
-    if (sort === null) internalSort = next;
-    onSortChange?.(next);
+    activeSort = nextPlayerStatsSort(columns, activeSort, column.key);
   }
 </script>
 
@@ -187,8 +195,17 @@
 {:else}
   <div
     class="hs-prod"
-    style="--ui-stats-line:var(--hs-line);--ui-stats-row-line:var(--hs-line-soft);--ui-stats-muted:var(--hs-muted);--ui-stats-player-width:19rem;"
+    style="--ui-stats-line:var(--hs-line);--ui-stats-row-line:var(--hs-line-soft);--ui-stats-muted:var(--hs-muted);--ui-stats-player-width:20rem;"
   >
+    <div class="hs-prod-sortbar">
+      <span class="hs-prod-sortlabel" aria-hidden="true">Sort by</span>
+      <SegmentedControl
+        label="Sort players"
+        value={sortMode}
+        onchange={applySortPreset}
+        options={sortOptions}
+      />
+    </div>
     <PlayerStatsSection
       {ariaLabel}
       surface="none"
@@ -221,12 +238,15 @@
               {player.displayName}
               {@render injuryBadge(row)}
             </span>
-            <span class="ui-stats-player-meta">
+            <span
+              class="ui-stats-player-meta"
+              title={`${player.positions.primary}${flavor !== null ? ` · ${flavor.archetype}` : ''} · Age ${player.age}${flavor?.developmentTell != null ? ` · ${flavor.developmentTell}` : ''} · ${salaryOf(row)}`}
+            >
               {player.positions.primary}{#if flavor !== null}
-                · {flavor.archetype}{/if} · Age {player.age}{#if flavor?.developmentTell != null}
-                · {flavor.developmentTell}{/if}<span class="hs-prod-salary">
-                · {salaryOf(row)}</span
-              >
+                · {flavor.archetype}{/if} · Age {player.age}{#if flavor?.developmentTellShort != null}
+                · {flavor.developmentTellShort}{/if}<span class="hs-prod-salary">
+                · {salaryOf(row)}
+              </span>
             </span>
           </span>
         </span>
@@ -325,15 +345,31 @@
 {/if}
 
 <style>
+  .hs-prod-sortbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.4rem 0.55rem;
+    margin-bottom: 0.6rem;
+  }
+  .hs-prod-sortlabel {
+    color: var(--hs-muted);
+    font-family: var(--hs-font-mono);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
   /* Generous scale: the shared stats table is intentionally compact, so the
      production board (the stats home + team sheets) overrides it larger. */
   .hs-prod :global(.ui-stats-table) {
-    min-width: 62rem;
+    min-width: 60rem;
     font-size: 1.02rem;
   }
   .hs-prod :global(.ui-stats-table th),
   .hs-prod :global(.ui-stats-table td) {
-    padding: 0.72rem 0.85rem;
+    padding: 0.68rem 0.58rem;
   }
   .hs-prod :global(.ui-stats-table thead th) {
     font-size: 0.82rem;
@@ -349,6 +385,7 @@
   }
   .hs-prod :global(.ui-stats-player-meta) {
     font-size: 0.78rem;
+    letter-spacing: 0.04em;
   }
   .hs-prod :global(td.hs-prod-pts-cell) {
     color: var(--hs-ink);
@@ -513,7 +550,9 @@
     font-variant-numeric: tabular-nums;
   }
 
-  @media (min-width: 1024px) {
+  /* The larger scale waits for 1280px so the table still fits its panel
+     (and the team-sheet dialog) at 1024px laptop widths. */
+  @media (min-width: 1280px) {
     .hs-prod :global(.ui-stats-table) {
       font-size: 1.12rem;
     }

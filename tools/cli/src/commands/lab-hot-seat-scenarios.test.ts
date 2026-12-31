@@ -18,7 +18,7 @@ import { labHotSeat, resolveHotSeatSeed } from './lab-hot-seat.ts';
 describe('lab hot seat scenario ids and eras', () => {
   test('accepts the four historical scenarios and rejects others', () => {
     expect(parseHotSeatLabScenarioId('okc-2012')).toBe('okc-2012');
-    expect(parseHotSeatLabScenarioId(' PHI-2013 ')).toBe('phi-2013');
+    expect(parseHotSeatLabScenarioId(' DET-2023 ')).toBe('det-2023');
     expect(parseHotSeatLabScenarioId('bkn-2013')).toBe('bkn-2013');
     expect(parseHotSeatLabScenarioId('sas-2023')).toBe('sas-2023');
     expect(() => parseHotSeatLabScenarioId('lal-2020')).toThrow(UsageError);
@@ -27,7 +27,7 @@ describe('lab hot seat scenario ids and eras', () => {
 
   test('labels each scenario goal from its definition', () => {
     expect(goalLabelForHotSeatScenario('okc-2012')).toBe('2 championships');
-    expect(goalLabelForHotSeatScenario('phi-2013')).toBe('1 playoff series win');
+    expect(goalLabelForHotSeatScenario('det-2023')).toBe('1 playoff series win');
     expect(goalLabelForHotSeatScenario('bkn-2013')).toBe('1 Finals appearance');
     expect(goalLabelForHotSeatScenario('sas-2023')).toBe('1 playoff series win');
   });

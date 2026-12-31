@@ -247,7 +247,7 @@ describe('hot seat audit corrections', () => {
     expect(okc.header.ownerMandate.targetTitles).toBe(2);
     expect(okc.header.ownerMandate.targetPlayoffs).toBeNull();
     expect(hotSeatScenarioDefinition('okc-2012').mandate.kind).toBe('win-titles');
-    expect(hotSeatScenarioDefinition('phi-2013').mandate.kind).toBe('win-playoff-series');
+    expect(hotSeatScenarioDefinition('det-2023').mandate.kind).toBe('win-playoff-series');
     expect(hotSeatScenarioDefinition('bkn-2013').mandate.kind).toBe('reach-finals');
     expect(hotSeatScenarioDefinition('sas-2023').mandate.kind).toBe('win-playoff-series');
 

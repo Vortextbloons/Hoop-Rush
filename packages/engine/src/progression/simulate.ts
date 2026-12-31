@@ -38,6 +38,7 @@ import {
   mentorshipVarianceMultiplier,
   minutesDeclineWearMultiplier,
   minutesGrowthMultiplier,
+  peakPaceFactor,
   resolveCareerTrajectoryProfile,
   trajectoryGrowthMultiplier,
 } from './trajectories.ts';
@@ -210,6 +211,10 @@ export function simulatePlayerProgression(input: PlayerProgressionInput): Player
       ),
     2,
   );
+  // Effective ceiling can rarely break upward by a point or two when a young
+  // player first reaches it (boom overshoot); normally it stays as seeded.
+  let effectivePotentialOverall = potentialOverall;
+  let ceilingBreakUsed = false;
   const initialFamilyScores = roundFamilyScores(skillFamilyScores(ratings));
   const initialRole =
     player.role ?? progressionRoleOf(initialSummary.overall, player.minutesPerGame);
@@ -244,7 +249,7 @@ export function simulatePlayerProgression(input: PlayerProgressionInput): Player
     const minutesPerGame = input.minutesByYear?.[year - 1] ?? player.minutesPerGame;
     const mentorship: ProgressionMentorship = initialMentorship;
     const beforeFamilies = skillFamilyScores(ratings);
-    const headroom = growthHeadroomFactor(previousOverall, potentialOverall);
+    const headroom = growthHeadroomFactor(previousOverall, effectivePotentialOverall);
     const growthMultiplier = trajectoryGrowthMultiplier(profile, targetAge);
     const minutesMultiplier = minutesGrowthMultiplier(targetAge, minutesPerGame);
     const declineWear = minutesDeclineWearMultiplier(targetAge, minutesPerGame);
@@ -252,6 +257,11 @@ export function simulatePlayerProgression(input: PlayerProgressionInput): Player
     const varianceMultiplier =
       profile.varianceMultiplier * mentorshipVarianceMultiplier(targetAge, mentorship);
     const iqBonus = mentorshipIqBonus(targetAge, mentorship);
+    const paceFactor = peakPaceFactor(
+      profile,
+      targetAge,
+      effectivePotentialOverall - previousOverall,
+    );
 
     const nextRatings = { ...ratings };
     for (const family of PROGRESSION_SKILL_FAMILIES) {
@@ -261,7 +271,8 @@ export function simulatePlayerProgression(input: PlayerProgressionInput): Player
       const baseDelta = progressionBaseDelta(family, targetAge);
       let delta: number;
       if (baseDelta >= 0 && growthMultiplier >= 0) {
-        delta = baseDelta * growthMultiplier * headroom * minutesMultiplier * mentorGrowth;
+        delta =
+          baseDelta * growthMultiplier * headroom * minutesMultiplier * mentorGrowth * paceFactor;
       } else if (baseDelta >= 0) {
         delta =
           baseDelta * growthMultiplier * minutesMultiplier * (1 / Math.max(0.75, mentorGrowth));
@@ -304,6 +315,28 @@ export function simulatePlayerProgression(input: PlayerProgressionInput): Player
     const role = player.role ?? progressionRoleOf(nextSummary.overall, minutesPerGame);
     const previousPeak = peakOverall;
     peakOverall = Math.max(peakOverall, nextSummary.overall);
+    // Rare ceiling break on first crossing into the ceiling zone before peak
+    // start: at most once per crossing and +2, so exceeding the seeded
+    // potential stays a boom-only event.
+    if (
+      !ceilingBreakUsed &&
+      targetAge <= profile.peakStartAge &&
+      previousOverall < effectivePotentialOverall - 1 &&
+      nextSummary.overall >= effectivePotentialOverall - 1 &&
+      nextSummary.overall > previousOverall &&
+      effectivePotentialOverall < 99
+    ) {
+      ceilingBreakUsed = true;
+      const breakRng = createRng(
+        `${seed}/progression/${player.playerId}/year/${String(year + yearOffset)}/ceiling-break`,
+      );
+      if (breakRng.chance(0.3)) {
+        effectivePotentialOverall = Math.min(
+          99,
+          effectivePotentialOverall + (breakRng.next() < 0.65 ? 1 : 2),
+        );
+      }
+    }
     const probability = retirementProbability({
       age: targetAge,
       overall: nextSummary.overall,
@@ -354,7 +387,7 @@ export function simulatePlayerProgression(input: PlayerProgressionInput): Player
     startingAge,
     trajectory,
     peakOverall: Math.round(peakOverall),
-    potentialOverall,
+    potentialOverall: effectivePotentialOverall,
     rows,
     retirement,
     retirementYear: retirement?.year ?? null,

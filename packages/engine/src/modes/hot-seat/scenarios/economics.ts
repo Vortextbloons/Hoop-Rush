@@ -1,8 +1,17 @@
 import { OFFSEASON_CAP_LINE_DOLLARS } from '@hoop-rush/data-contracts';
 import { roundToHundredThousands } from '../../../offseason/index.ts';
-import { HOT_SEAT_SCENARIO_IDS } from './types.ts';
-import { hotSeatScenarioDefinition } from './definitions.ts';
-import type { HotSeatScenarioId } from './types.ts';
+
+/**
+ * Opening season-start year per scenario id, including the retired
+ * `phi-2013` so legacy saves keep their era dollar display.
+ */
+const SCENARIO_OPENING_YEAR: Readonly<Record<string, number>> = {
+  'okc-2012': 2012,
+  'phi-2013': 2013,
+  'bkn-2013': 2013,
+  'sas-2023': 2023,
+  'det-2023': 2023,
+};
 
 // Keyed by season start year (2012 = the 2012-13 season). Figures are
 // the league-announced caps (NBA Communications releases per season).
@@ -28,18 +37,21 @@ export function historicalOpeningCapDollarsForYear(seasonYear: number): number {
 }
 
 export function historicalOpeningCapDollarsForScenario(scenarioId: string): number {
-  return historicalOpeningCapDollarsForYear(
-    hotSeatScenarioDefinition(scenarioId as HotSeatScenarioId).seasonYear,
-  );
+  const seasonYear = SCENARIO_OPENING_YEAR[scenarioId];
+  if (seasonYear === undefined) {
+    throw new Error(`hot seat scenario: unknown scenario ${scenarioId}`);
+  }
+  return historicalOpeningCapDollarsForYear(seasonYear);
 }
 
 /**
- * Hot Seat scenario dollars scaling only applies to the four researched
- * Hot Seat starts. Other run ids (historical challenge ids) already work in
- * simulation dollars and stay unscaled.
+ * Hot Seat scenario dollars scaling only applies to the researched Hot Seat
+ * starts (including the retired `phi-2013` for legacy-save display). Other
+ * run ids (historical challenge ids) already work in simulation dollars
+ * and stay unscaled.
  */
 function scenarioScaleFor(scenarioId: string): number | null {
-  if (!(HOT_SEAT_SCENARIO_IDS as readonly string[]).includes(scenarioId)) return null;
+  if (!Object.hasOwn(SCENARIO_OPENING_YEAR, scenarioId)) return null;
   return OFFSEASON_CAP_LINE_DOLLARS / historicalOpeningCapDollarsForScenario(scenarioId);
 }
 

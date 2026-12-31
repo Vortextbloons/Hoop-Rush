@@ -7,8 +7,15 @@ import type {
   SeasonKey,
 } from '@hoop-rush/data-contracts';
 
-export const HOT_SEAT_SCENARIO_IDS = ['okc-2012', 'phi-2013', 'bkn-2013', 'sas-2023'] as const;
-export type HotSeatScenarioId = (typeof HOT_SEAT_SCENARIO_IDS)[number];
+/**
+ * Startable scenario ids. This mirrors `HOT_SEAT_STARTABLE_SCENARIO_IDS` in
+ * data-contracts. The `HotSeatScenarioId` type additionally keeps the
+ * retired `phi-2013` (matching the save-carried union in data-contracts) so
+ * the legacy definition still types; it cannot be started because it is
+ * absent from this list and from `HOT_SEAT_SCENARIOS`.
+ */
+export const HOT_SEAT_SCENARIO_IDS = ['okc-2012', 'bkn-2013', 'sas-2023', 'det-2023'] as const;
+export type HotSeatScenarioId = (typeof HOT_SEAT_SCENARIO_IDS)[number] | 'phi-2013';
 
 export interface HotSeatHistoricalPlayer extends SeasonDraftCandidate {
   readonly age?: number;
@@ -79,6 +86,19 @@ export interface HotSeatScenarioGoal {
   readonly playoffBerths?: number;
 }
 
+/**
+ * A fully custom user-team roster (the generic custom-scenario lever): the
+ * user franchise's catalog players are discarded and replaced with seeded
+ * synthetic players at `overallTarget` on expiring veteran-minimum deals.
+ * The rest of the league still comes from the historical catalog season.
+ */
+export interface HotSeatScenarioCustomRosterSpec {
+  /** Overall fed to the synthetic factory; summaries land within ~3 of it. */
+  readonly overallTarget: number;
+  /** Exact roster size built for the user team (the mode minimum). */
+  readonly rosterSize: number;
+}
+
 export interface HotSeatScenarioDefinition {
   readonly id: HotSeatScenarioId;
   readonly title: string;
@@ -93,6 +113,11 @@ export interface HotSeatScenarioDefinition {
   readonly rosterMoves: readonly HotSeatScenarioRosterMove[];
   readonly contractSpecs: readonly HotSeatScenarioContractSpec[];
   readonly pickObligations: readonly HotSeatScenarioPickObligation[];
+  /**
+   * When set, the user team starts from a custom synthetic roster instead
+   * of its catalog roster (see `HotSeatScenarioCustomRosterSpec`).
+   */
+  readonly customUserRoster?: HotSeatScenarioCustomRosterSpec;
   readonly dataNotes: readonly string[];
 }
 

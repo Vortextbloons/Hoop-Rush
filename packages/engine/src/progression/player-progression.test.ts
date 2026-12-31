@@ -21,7 +21,13 @@ import {
 import { retirementProbability } from './retirement.ts';
 import { progressionRoleOf, progressionSummaryOf, simulatePlayerProgression } from './simulate.ts';
 import { applyPlaystyleReinvention, type RatingRecord, type TendencyRecord } from './tendencies.ts';
-import { assignProgressionTrajectory, resolveCareerTrajectoryProfile } from './trajectories.ts';
+import {
+  assignProgressionTrajectory,
+  growthHeadroomFactor,
+  minutesGrowthMultiplier,
+  peakPaceFactor,
+  resolveCareerTrajectoryProfile,
+} from './trajectories.ts';
 
 function seedOf(value: string): Seed {
   return seedSchema.parse(seedFromString(value));
@@ -181,6 +187,9 @@ describe('hidden career trajectories', () => {
     expect(bust).toBeDefined();
     expect(boom?.ceilingMultiplier ?? 0).toBeGreaterThan(steady.ceilingMultiplier);
     expect(bust?.ceilingMultiplier ?? 1).toBeLessThan(steady.ceilingMultiplier);
+    // Busts stall near their draft level; they do not actively regress
+    // through their age-23 window.
+    expect(bust?.growthMultiplier ?? 0).toBeGreaterThan(0);
     expect(boom?.varianceMultiplier ?? 0).toBeGreaterThan(steady.varianceMultiplier);
     expect(bust?.varianceMultiplier ?? 0).toBeGreaterThan(steady.varianceMultiplier);
 
@@ -286,6 +295,97 @@ describe('minutes, mentorship, and role factors', () => {
     expect(progressionRoleOf(78, 30)).toBe('starter');
     expect(progressionRoleOf(72, 22)).toBe('rotation');
     expect(progressionRoleOf(68, 10)).toBe('bench');
+  });
+});
+
+describe('young-player development pace', () => {
+  it('floors low-minutes growth for young players without touching veterans', () => {
+    expect(minutesGrowthMultiplier(20, 8)).toBeGreaterThanOrEqual(0.5);
+    expect(minutesGrowthMultiplier(20, 14)).toBeGreaterThanOrEqual(0.7);
+    expect(minutesGrowthMultiplier(20, 26)).toBeGreaterThanOrEqual(1.2);
+    expect(minutesGrowthMultiplier(32, 8)).toBe(1);
+  });
+
+  it('gives played young prospects visible year-one and three-year gains across seeds', () => {
+    const oneYearGains: number[] = [];
+    const threeYearGains: number[] = [];
+    for (let index = 0; index < 48; index += 1) {
+      const seed = seedOf(`pace-floor-${String(index)}`);
+      const oneYear = simulatePlayerProgression({
+        seed,
+        years: 1,
+        player: prospect({ age: 20, minutesPerGame: 26, trajectory: 'Steady' }),
+      });
+      oneYearGains.push((oneYear.rows[1]?.overall ?? 0) - (oneYear.rows[0]?.overall ?? 0));
+      const threeYear = simulatePlayerProgression({
+        seed,
+        years: 3,
+        player: prospect({ age: 20, minutesPerGame: 26, trajectory: 'Steady' }),
+      });
+      threeYearGains.push((threeYear.rows[3]?.overall ?? 0) - (threeYear.rows[0]?.overall ?? 0));
+    }
+    const mean = (values: readonly number[]): number =>
+      values.reduce((sum, value) => sum + value, 0) / values.length;
+    expect(mean(oneYearGains)).toBeGreaterThanOrEqual(1.75);
+    expect(
+      oneYearGains.filter((gain) => gain <= 0).length / oneYearGains.length,
+    ).toBeLessThanOrEqual(0.15);
+    expect(mean(threeYearGains)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('scales growth with the remaining gap and the deadline to peak start', () => {
+    expect(growthHeadroomFactor(65, 66)).toBeLessThan(0.5);
+    expect(growthHeadroomFactor(70, 85)).toBeGreaterThan(1.2);
+    expect(growthHeadroomFactor(70, 95)).toBeGreaterThan(growthHeadroomFactor(70, 85));
+    const steady = resolveCareerTrajectoryProfile(SEED_A, 'p-hidden', 'Steady');
+    expect(peakPaceFactor(steady, 21, 18)).toBeGreaterThan(1.2);
+    expect(peakPaceFactor(steady, steady.peakStartAge, 10)).toBe(0.6);
+    expect(peakPaceFactor(steady, steady.peakEndAge + 1, 10)).toBe(0.5);
+  });
+
+  it('assigns seeded per-player peak windows by trajectory', () => {
+    for (let index = 0; index < 20; index += 1) {
+      const seed = seedOf(`peak-window-${String(index)}`);
+      const prodigy = resolveCareerTrajectoryProfile(seed, 'p-hidden', 'Prodigy');
+      expect(prodigy.peakStartAge).toBeGreaterThanOrEqual(24);
+      expect(prodigy.peakStartAge).toBeLessThanOrEqual(26);
+      expect(prodigy.peakEndAge).toBeGreaterThan(prodigy.peakStartAge);
+      const late = resolveCareerTrajectoryProfile(seed, 'p-hidden', 'Late Bloomer');
+      expect(late.peakStartAge).toBeGreaterThanOrEqual(27);
+      expect(late.peakStartAge).toBeLessThanOrEqual(29);
+      const boomBust = resolveCareerTrajectoryProfile(seed, 'p-hidden', 'Boom-or-Bust');
+      if (boomBust.boomOrBustOutcome === 'boom') {
+        expect(boomBust.peakStartAge).toBeGreaterThanOrEqual(26);
+      } else {
+        expect(boomBust.peakStartAge).toBeLessThanOrEqual(25);
+      }
+    }
+  });
+
+  it('lets young players exceed seeded potential rarely, by a couple points at most', () => {
+    let exceeded = 0;
+    let maxOver = 0;
+    for (let index = 0; index < 60; index += 1) {
+      const result = simulatePlayerProgression({
+        seed: seedOf(`ceiling-break-${String(index)}`),
+        years: 6,
+        player: prospect({
+          age: 19,
+          minutesPerGame: 30,
+          trajectory: 'Steady',
+          potentialOverall: 78,
+        }),
+      });
+      const peakRow = Math.max(...result.rows.map((row) => row.overall));
+      maxOver = Math.max(maxOver, peakRow - 78);
+      if (peakRow > 78) exceeded += 1;
+      // A broken ceiling is reflected in the reported potential, never +3.
+      expect(result.potentialOverall).toBeLessThanOrEqual(80);
+      expect(result.potentialOverall).toBeGreaterThanOrEqual(78);
+    }
+    expect(exceeded).toBeGreaterThan(0);
+    expect(exceeded).toBeLessThanOrEqual(18);
+    expect(maxOver).toBeLessThanOrEqual(3);
   });
 });
 

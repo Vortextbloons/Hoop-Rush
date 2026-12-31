@@ -13,6 +13,7 @@ export {
   mentorshipVarianceMultiplier,
   minutesDeclineWearMultiplier,
   minutesGrowthMultiplier,
+  peakPaceFactor,
   progressionTrajectoryWeights,
   resolveCareerTrajectoryProfile,
   trajectoryGrowthMultiplier,

@@ -6,7 +6,9 @@ import type {
   TradeProposal,
 } from '@hoop-rush/data-contracts';
 import type { Rng } from '../../sim/rng.ts';
+import { toTradeLeagueIndex } from './projections.ts';
 import {
+  _neutralTradeRatiosForIndex,
   hotSeatPendingIncomingOffers,
   hotSeatShopTradeAsset,
   hotSeatShopTradePlayer,
@@ -91,18 +93,53 @@ export function _maybeCreateIncomingOffer(
     const lastCreated = createdSlots.length > 0 ? Math.max(...createdSlots) : null;
     if (lastCreated !== null && slot - lastCreated < 5) return false;
   }
+  // Rotate targets through the roster instead of pitching the same best
+  // player every time: jitter the ranking of the top rotation pool and
+  // penalize assets/partners already pitched repeatedly this season.
+  const targetCounts = new Map<string, number>();
+  const partnerCounts = new Map<string, number>();
+  const seenProposalKeys = new Set<string>();
+  for (const previous of state.incomingTradeOffers) {
+    if (previous.seasonKey !== state.seasonKey) continue;
+    seenProposalKeys.add(_proposalKey(previous.proposal));
+    partnerCounts.set(previous.partnerTeamId, (partnerCounts.get(previous.partnerTeamId) ?? 0) + 1);
+    const previousUserSide = previous.proposal.sides.find(
+      (side) => side.teamId === state.userTeamId,
+    );
+    for (const id of previousUserSide?.playerIds ?? []) {
+      targetCounts.set(id, (targetCounts.get(id) ?? 0) + 1);
+    }
+    for (const id of previousUserSide?.assetIds ?? []) {
+      targetCounts.set(id, (targetCounts.get(id) ?? 0) + 1);
+    }
+  }
   const collected: ReturnType<typeof hotSeatShopTradePlayer> = [];
-  const userPlayers = [...state.players]
+  const playerPool = [...state.players]
     .filter((player) => player.teamId === state.userTeamId)
     .filter(
       (player) => !(player.age <= 23 && Math.round(player.summaryRatings.overallRating) >= 85),
     )
+    .filter((player) => player.contract.noTradeClause !== true)
     .sort(
       (left, right) =>
         right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
         compareIds(left.playerId, right.playerId),
     )
-    .slice(0, 4);
+    .slice(0, 10);
+  const userPlayers = playerPool
+    .map((player) => ({
+      player,
+      draw:
+        player.summaryRatings.overallRating +
+        rng.next() * 12 -
+        (targetCounts.get(player.playerId) ?? 0) * 6,
+    }))
+    .sort(
+      (left, right) =>
+        right.draw - left.draw || compareIds(left.player.playerId, right.player.playerId),
+    )
+    .slice(0, 5)
+    .map((entry) => entry.player);
   for (const player of userPlayers) {
     try {
       collected.push(...hotSeatShopTradePlayer(state, player.playerId, { maxOffers: 2 }));
@@ -110,7 +147,7 @@ export function _maybeCreateIncomingOffer(
       // Player may have moved since the snapshot; skip quietly.
     }
   }
-  const userPicks = state.draftAssets
+  const firstRoundPool = state.draftAssets
     .filter(
       (asset) =>
         asset.ownerTeamId === state.userTeamId &&
@@ -118,8 +155,29 @@ export function _maybeCreateIncomingOffer(
         asset.round === 1 &&
         asset.draftYear > state.seasonYear,
     )
-    .sort((left, right) => compareIds(left.pickId, right.pickId))
-    .slice(0, 2);
+    .sort((left, right) => compareIds(left.pickId, right.pickId));
+  const secondRoundPool =
+    firstRoundPool.length > 0
+      ? []
+      : state.draftAssets
+          .filter(
+            (asset) =>
+              asset.ownerTeamId === state.userTeamId &&
+              asset.kind === 'pick' &&
+              asset.round === 2 &&
+              asset.draftYear > state.seasonYear,
+          )
+          .sort((left, right) => compareIds(left.pickId, right.pickId));
+  const userPicks = [...firstRoundPool, ...secondRoundPool]
+    .map((asset) => ({
+      asset,
+      draw: rng.next() * 3 - (targetCounts.get(asset.pickId) ?? 0) * 2,
+    }))
+    .sort(
+      (left, right) => right.draw - left.draw || compareIds(left.asset.pickId, right.asset.pickId),
+    )
+    .slice(0, 2)
+    .map((entry) => entry.asset);
   for (const asset of userPicks) {
     try {
       collected.push(...hotSeatShopTradeAsset(state, asset.pickId, { maxOffers: 2 }));
@@ -128,14 +186,50 @@ export function _maybeCreateIncomingOffer(
     }
   }
   if (collected.length === 0) return false;
-  collected.sort(
-    (left, right) =>
-      right.returnValueToShopTeam -
-        right.outgoingValueFromShopTeam -
-        (left.returnValueToShopTeam - left.outgoingValueFromShopTeam) ||
-      compareIds(left.offerId, right.offerId),
+  // Rival offers should be deals the rival can plausibly believe in: on a
+  // personality-free valuation the partner must not be fleeced, and the
+  // user must not walk away with a stacked return. Fall back through wider
+  // tiers only when a thin roster/league yields nothing in the tight band.
+  const fresh = collected.filter((entry) => !seenProposalKeys.has(_proposalKey(entry.proposal)));
+  const candidates = fresh.length > 0 ? fresh : collected;
+  const index = toTradeLeagueIndex(state);
+  const withNeutral = candidates.map((entry) => {
+    const ratios = _neutralTradeRatiosForIndex(index, entry.proposal);
+    const userIndex = entry.proposal.sides.findIndex((side) => side.teamId === state.userTeamId);
+    const partnerIndex = entry.proposal.sides.findIndex(
+      (side) => side.teamId === entry.partnerTeamId,
+    );
+    return {
+      offer: entry,
+      userRatio: userIndex < 0 ? null : (ratios[userIndex] ?? null),
+      partnerRatio: partnerIndex < 0 ? null : (ratios[partnerIndex] ?? null),
+    };
+  });
+  const tier1 = withNeutral.filter(
+    (entry) =>
+      (entry.partnerRatio === null || entry.partnerRatio >= 0.85) &&
+      (entry.userRatio === null || entry.userRatio <= 1.2),
   );
-  const offer = collected[rng.nextInt(0, Math.min(collected.length, 3) - 1)] ?? collected[0];
+  const tier2 = withNeutral.filter(
+    (entry) =>
+      (entry.partnerRatio === null || entry.partnerRatio >= 0.78) &&
+      (entry.userRatio === null || entry.userRatio <= 1.28),
+  );
+  const pool = tier1.length > 0 ? tier1 : tier2.length > 0 ? tier2 : withNeutral;
+  const scored = pool.map((entry) => {
+    const userSide = entry.offer.proposal.sides.find((side) => side.teamId === state.userTeamId);
+    const repeatPenalty =
+      (userSide?.playerIds ?? []).reduce((sum, id) => sum + (targetCounts.get(id) ?? 0) * 10, 0) +
+      (userSide?.assetIds ?? []).reduce((sum, id) => sum + (targetCounts.get(id) ?? 0) * 6, 0) +
+      (partnerCounts.get(entry.offer.partnerTeamId) ?? 0) * 8;
+    const realism = entry.partnerRatio === null ? 0 : Math.abs(entry.partnerRatio - 1) * 40;
+    return { ...entry, score: -realism - repeatPenalty + rng.next() * 4 };
+  });
+  scored.sort(
+    (left, right) =>
+      right.score - left.score || compareIds(left.offer.offerId, right.offer.offerId),
+  );
+  const offer = scored[0]?.offer;
   if (offer === undefined) return false;
   const partnerName = _teamNameOf(state, offer.partnerTeamId);
   const userAcceptance = hotSeatTeamTradeAcceptance(state, offer.proposal, state.userTeamId);

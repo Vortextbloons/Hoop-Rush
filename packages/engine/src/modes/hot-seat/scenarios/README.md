@@ -5,25 +5,31 @@ No file or network access here: callers inject a parsed historical catalog.
 
 ## Scenario ids (header.scenarioId contract)
 
-`okc-2012`, `phi-2013`, `bkn-2013`, `sas-2023` — these strings are the
+`okc-2012`, `bkn-2013`, `sas-2023`, `det-2023` — these strings are the
 `header.scenarioId` values. The header schema carries the field as
 optional; `withHeaderScenarioId` attaches it after creation and
-revalidates (see `initialize.ts`).
+revalidates (see `initialize.ts`). `phi-2013` (The Process) is retired:
+it remains in the save-carried id union, mandate alignment, scenario
+rules, and era-economics map so existing saves keep validating and
+scoring, but it is no longer startable (`HOT_SEAT_STARTABLE_SCENARIO_IDS`
+in data-contracts gates setup validation; the engine list
+`HOT_SEAT_SCENARIO_IDS` in `types.ts` is the startable list).
 
 | id | season | user team | mandate | binding goal |
 | --- | --- | --- | --- | --- |
 | `okc-2012` | 2012-13 | thunder | win-titles x2 | 2 championships |
-| `phi-2013` | 2013-14 | sixers | win-playoff-series x1 | 1 playoff series win |
 | `bkn-2013` | 2013-14 | nets | reach-finals | NBA Finals |
 | `sas-2023` | 2023-24 | spurs | win-playoff-series x1 | 1 playoff series win |
+| `det-2023` | 2023-24 | pistons | win-playoff-series x1 | 1 playoff series win (custom roster) |
 
 Mandate labels state the binding goal (keep the trio and win two
-titles, win a series through the draft, reach the Finals, keep Wemby
-and win a series) — these are mandatory objectives, not optional
+titles, reach the Finals, keep Wemby and win a series, win a series
+from a 40-overall roster) — these are mandatory objectives, not optional
 extras. Scoring ownership sits with the schema/rules layer
 (`scenario-rules.ts`), which supplies the runtime labels and
 requirements; these definition mandates are the initialization
-defaults and carry the same intent.
+defaults and carry the same intent. The retired `phi-2013` rule and
+mandate alignment are retained for legacy saves only.
 
 ## APIs
 
@@ -43,7 +49,11 @@ import {
   and contract-spec players, applies pick obligations/swaps to
   `draftAssets`, attaches `header.scenarioId` when the schema allows, and
   schema-validates the result. Throws listing available seasons when the
-  catalog lacks the scenario season.
+  catalog lacks the scenario season. When a definition carries
+  `customUserRoster`, initialization instead discards the user franchise's
+  catalog roster after the league build and installs
+  `buildScenarioCustomUserRoster` output (below); the rest of the league
+  stays historical.
 - `buildHistoricalDraftClass({ catalog, draftYear, runSeed, excludePlayerIds?, classSize? })`
   — pure adapter returning `{ draftYear, classSeed, prospects, realCount,
   syntheticCount }`. Real members are players in the rookie season whose
@@ -56,6 +66,15 @@ import {
   historical catalog is supplied, keyed by the existing draft class seed
   and passing `state.players` ids as `excludePlayerIds`; runs without a
   catalog keep the synthetic generator.
+- `buildScenarioCustomUserRoster({ definition, runSeed, takenNames? })`
+  — the custom-scenario lever behind `det-2023`: seeded synthetic
+  veterans at `customUserRoster.overallTarget` (~±3 summary) filling
+  `rosterSize` slots across all five positions on one-year
+  veteran-minimum contracts. Featured names lead the roster when they
+  clear the league's taken names; the rest draw from the shared
+  synthetic name pools probing clear of `takenNames`. A custom scenario
+  is therefore a definition plus this builder — no new catalog data,
+  because the rest of the league still comes from the season catalog.
 - Catalog adapters: `historicalCatalogFromRewrite(RewriteCatalog)` (exact
   for 2023-24 Spurs, nearest league otherwise; draftYear only for rookies)
   and `historicalCatalogFromDraftCatalog(SeasonDraftCatalog)` (fallback
@@ -101,6 +120,13 @@ import {
   is fully synthetic-seeded.
 - Rosters trim to Hot Seat max 12 by minutes (featured/spec players
   protected), matching existing draft-graduation roster behavior.
+- `det-2023` (Start With Nothing) is fully custom on the user side: the
+  real 2023-24 Pistons are discarded for twelve seeded synthetic
+  veterans at ~40 overall (featured: Eddie Brickman, Tommy Vance, Ray
+  Kowalski, Hank Delaney) on expiring veteran minimums, with every own
+  pick unprotected and no modeled debts. The mandate (win a playoff
+  series in four years, two-season rebuilding grace) mirrors the
+  retired Process ramp, hardened for a worse starting roster.
 
 ### Regenerating and verifying the packaged catalog
 

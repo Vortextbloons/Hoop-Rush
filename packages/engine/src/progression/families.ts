@@ -21,16 +21,18 @@ export const PROGRESSION_SKILL_FAMILIES = [
   'rebounding',
 ] as const satisfies readonly ProgressionSkillFamily[];
 
+// Young curves (<=27) are sized so a played rookie closes most of his
+// potential gap by his mid-20s; the post-28 decline segment is unchanged.
 const CURVE_KEYFRAMES: Record<
   ProgressionSkillFamily,
   readonly (readonly [age: number, delta: number])[]
 > = {
   athleticism: [
-    [16, 1.9],
-    [19, 1.75],
-    [21, 1.45],
-    [23, 0.85],
-    [25, 0.35],
+    [16, 3.0],
+    [19, 2.8],
+    [21, 2.4],
+    [23, 1.7],
+    [25, 0.8],
     [27, 0.0],
     [28, -0.45],
     [30, -1.2],
@@ -42,10 +44,10 @@ const CURVE_KEYFRAMES: Record<
     [45, -5.5],
   ],
   shooting: [
-    [16, 1.15],
-    [19, 1.15],
-    [22, 1.0],
-    [25, 0.65],
+    [16, 1.9],
+    [19, 1.9],
+    [22, 1.75],
+    [25, 1.25],
     [28, 0.35],
     [30, 0.15],
     [32, 0.0],
@@ -57,10 +59,10 @@ const CURVE_KEYFRAMES: Record<
     [45, -2.2],
   ],
   iq: [
-    [16, 1.6],
-    [19, 1.45],
-    [22, 1.15],
-    [25, 0.8],
+    [16, 2.3],
+    [19, 2.3],
+    [22, 1.95],
+    [25, 1.4],
     [28, 0.5],
     [30, 0.35],
     [32, 0.2],
@@ -72,10 +74,10 @@ const CURVE_KEYFRAMES: Record<
     [45, -1.4],
   ],
   defense: [
-    [16, 1.0],
-    [19, 0.95],
-    [22, 0.8],
-    [25, 0.45],
+    [16, 1.7],
+    [19, 1.7],
+    [22, 1.5],
+    [25, 0.9],
     [27, 0.15],
     [29, -0.2],
     [31, -0.6],
@@ -86,10 +88,10 @@ const CURVE_KEYFRAMES: Record<
     [45, -3.0],
   ],
   rebounding: [
-    [16, 1.15],
-    [19, 1.0],
-    [22, 0.8],
-    [25, 0.4],
+    [16, 1.7],
+    [19, 1.7],
+    [22, 1.45],
+    [25, 0.85],
     [27, 0.05],
     [29, -0.2],
     [31, -0.5],

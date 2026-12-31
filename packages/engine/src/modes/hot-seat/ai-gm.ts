@@ -22,6 +22,33 @@ export interface RunProactiveAiTradesOptions {
   readonly onlyOffers?: boolean;
 }
 
+/**
+ * Prefer candidates the market has not just been whispering about. A player
+ * with an open rumor (or one resolved in the last two weeks) sits out the
+ * next pick when alternatives exist, so deadline-week chatter rotates
+ * through names instead of circling one player.
+ */
+function _preferFreshCandidates(
+  candidates: readonly _MarketCandidate[],
+  state: HotSeatState,
+  slot: number | null,
+): _MarketCandidate[] {
+  const recent = new Set<string>();
+  for (const rumor of state.tradeRumors) {
+    if (rumor.seasonKey !== state.seasonKey || rumor.playerId === null) continue;
+    if (rumor.status === 'open') {
+      recent.add(rumor.playerId);
+    } else if (slot !== null && rumor.slot !== null && slot - rumor.slot <= 14) {
+      recent.add(rumor.playerId);
+    }
+  }
+  if (recent.size === 0) return [...candidates];
+  const fresh = candidates.filter(
+    (candidate) => candidate.playerId === null || !recent.has(candidate.playerId),
+  );
+  return fresh.length > 0 ? fresh : [...candidates];
+}
+
 export function runProactiveAiTrades(
   state: HotSeatState,
   slot: number,
@@ -68,7 +95,11 @@ export function runProactiveAiTrades(
   ).length;
   const rumorChance = window === 'deadline-week' ? 0.55 : window === 'ramp-up' ? 0.38 : 0.2;
   if ((slot === deadline || rumorRng.chance(rumorChance)) && openCount < openCap) {
-    const candidates = _marketCandidates(state, rumorRng, includeUserTeamAsAi);
+    const candidates = _preferFreshCandidates(
+      _marketCandidates(state, rumorRng, includeUserTeamAsAi),
+      state,
+      slot,
+    );
     if (candidates.length > 0) {
       const demandCandidates = candidates.filter((entry) => entry.kind === 'star-demand');
       const useDemand = demandCandidates.length > 0 && rumorRng.chance(0.55);
@@ -132,7 +163,11 @@ export function runProactiveAiTrades(
     (slot === deadline && tradesExecuted === 0) ||
     (directChance > 0 && dealRng.chance(directChance));
   if (shouldTryDirect && tradesExecuted < dailyCap && seasonDeals < 14) {
-    const candidates = _marketCandidates(state, dealRng, includeUserTeamAsAi);
+    const candidates = _preferFreshCandidates(
+      _marketCandidates(state, dealRng, includeUserTeamAsAi),
+      state,
+      slot,
+    );
     const demandCandidates = candidates.filter((entry) => entry.kind === 'star-demand');
     const playerCandidates = candidates.filter((entry) => entry.playerId !== null);
     const maxAttempts =
@@ -248,14 +283,14 @@ export function runHotSeatOffseasonAiTrades(state: HotSeatState): {
   const attempts = rng.nextInt(3, 5);
   const triedKeys = new Set<string>();
   for (let attempt = 0; attempt < attempts; attempt += 1) {
-    const candidates = _marketCandidates(state, rng);
-    if (candidates.length === 0) break;
-    const demandCandidates = candidates.filter(
-      (entry) =>
-        entry.kind === 'star-demand' &&
-        !triedKeys.has(`${entry.sellerTeamId}:${entry.playerId ?? ''}`),
+    const candidates = _preferFreshCandidates(_marketCandidates(state, rng), state, null).filter(
+      (entry) => !triedKeys.has(`${entry.sellerTeamId}:${entry.playerId ?? ''}`),
     );
-    const pool = demandCandidates.length > 0 ? demandCandidates : candidates;
+    if (candidates.length === 0) break;
+    const demandCandidates = candidates.filter((entry) => entry.kind === 'star-demand');
+    // Demand stars headline the offseason wire, but they should not consume
+    // every attempt when one exists.
+    const pool = demandCandidates.length > 0 && rng.chance(0.5) ? demandCandidates : candidates;
     const candidate = pool[rng.nextInt(0, pool.length - 1)];
     if (candidate === undefined) break;
     triedKeys.add(`${candidate.sellerTeamId}:${candidate.playerId ?? ''}`);

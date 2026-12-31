@@ -32,6 +32,10 @@ export const HOT_SEAT_YOUNG_CORE_MIN_OVERALL = 85;
 export const HOT_SEAT_YOUNG_CORE_MIN_RETURN_RATIO = 0.75;
 
 export {
+  HOT_SEAT_AI_TRADE_NEUTRAL_MAX_RATIO,
+  HOT_SEAT_AI_TRADE_NEUTRAL_MIN_RATIO,
+  _neutralTradeRatiosForIndex,
+  _passesNeutralFairnessForIndex,
   hotSeatAllTradeAcceptances,
   hotSeatPartnerTradeAcceptance,
   hotSeatTeamTradeAcceptance,

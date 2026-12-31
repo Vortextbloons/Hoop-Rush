@@ -13,7 +13,9 @@ import {
   SKILL_FAMILY_RATINGS,
   progressionRoleOf,
   progressionSummaryOf,
+  resolveCareerTrajectoryProfile,
   simulatePlayerProgression,
+  type CareerTrajectoryProfile,
 } from '../../../progression/index.ts';
 import { createRng } from '../../../sim/rng.ts';
 import { minutesBaselineOf } from '../../../league/rotation.ts';
@@ -116,6 +118,19 @@ export function hotSeatTrainingModifiers(input: {
   };
 }
 
+/**
+ * Fractional extras (training, work ethic) on integer ratings: deterministic
+ * seeded rounding keeps the expected value, so a +0.3 extra pays off roughly
+ * 30% of seasons instead of rounding away to nothing every single year.
+ */
+function applyFractionalDelta(current: number, extra: number, seedKey: string): number {
+  const exact = current + extra;
+  const floor = Math.floor(exact);
+  const fraction = exact - floor;
+  if (fraction <= 0) return floor;
+  return createRng(seedKey).next() < fraction ? floor + 1 : floor;
+}
+
 function applyTrainingToRatings(input: {
   readonly ratings: SimulationRatings;
   readonly familyDeltas: Readonly<Record<ProgressionSkillFamily, number>>;
@@ -124,6 +139,7 @@ function applyTrainingToRatings(input: {
   readonly developmentFocus: boolean;
   readonly developmentMinutes: number;
   readonly age: number;
+  readonly seedKey: string;
 }): SimulationRatings {
   const { modifiers } = input;
   if (!modifiers.active) return input.ratings;
@@ -144,7 +160,11 @@ function applyTrainingToRatings(input: {
     const extra = delta * (multiplier - 1);
     for (const key of SKILL_FAMILY_RATINGS[family]) {
       const current = next[key] ?? 0;
-      next[key] = clamp(Math.round(current + extra), 0, 100);
+      next[key] = clamp(
+        applyFractionalDelta(current, extra, `${input.seedKey}:training:${family}:${key}`),
+        0,
+        100,
+      );
     }
   }
   // Development focus with real minutes earns a visible rep bonus in the
@@ -172,6 +192,7 @@ function applyIdentityToRatings(input: {
   readonly ratings: SimulationRatings;
   readonly familyDeltas: Readonly<Record<ProgressionSkillFamily, number>>;
   readonly identity: HotSeatPlayer['identity'];
+  readonly seedKey: string;
 }): SimulationRatings {
   const growth = workEthicGrowthMultiplier(input.identity);
   if (growth === 1) return input.ratings;
@@ -183,7 +204,11 @@ function applyIdentityToRatings(input: {
     const extra = delta * (multiplier - 1);
     if (extra === 0) continue;
     for (const key of SKILL_FAMILY_RATINGS[family]) {
-      next[key] = clamp(Math.round((next[key] ?? 0) + extra), 0, 100);
+      next[key] = clamp(
+        applyFractionalDelta(next[key] ?? 0, extra, `${input.seedKey}:identity:${family}:${key}`),
+        0,
+        100,
+      );
     }
   }
   return next as SimulationRatings;
@@ -324,6 +349,50 @@ function controlledChaosRatingShift(input: {
   return { ratings: next as SimulationRatings, deltaApplied: shift };
 }
 
+/**
+ * 2K-style living potential: before peak start, a player behind the pace
+ * needed to reach his ceiling by his peak age gets marked down toward his
+ * current overall (buried/injured prospects lose ceiling), while hitting
+ * the ceiling early can nudge it up. During the peak plateau potential
+ * converges to overall; after peak end it reflects the historical peak.
+ */
+function dynamicPotentialAfterSeason(input: {
+  readonly runSeed: HotSeatState['runSeed'];
+  readonly seasonYear: number;
+  readonly player: HotSeatPlayer;
+  readonly profile: CareerTrajectoryProfile;
+  readonly previousOverall: number;
+  readonly finalOverall: number;
+  readonly nextAge: number;
+  readonly resultPotentialOverall: number;
+  readonly resultPeakOverall: number;
+}): number {
+  const { player, profile } = input;
+  let potential = Math.max(input.resultPotentialOverall, input.finalOverall);
+  if (input.nextAge < profile.peakStartAge) {
+    const roomBefore = Math.max(0, player.potentialOverall - input.previousOverall);
+    const yearsToPeak = Math.max(1, profile.peakStartAge - player.age);
+    const paceNeeded = roomBefore / yearsToPeak;
+    const gained = Math.max(0, input.finalOverall - input.previousOverall);
+    const shortfall = Math.max(0, paceNeeded - gained);
+    potential = clamp(potential - shortfall * 0.6, input.finalOverall, 99);
+    // Already exceeded the seeded ceiling (chaos/noise): rarely extend it a
+    // little further so the new level sticks instead of snapping back.
+    if (input.finalOverall > player.potentialOverall && roomBefore > 0) {
+      const roll = createRng(
+        `${input.runSeed}:hs-potential-boom:${String(input.seasonYear)}:${player.playerId}`,
+      ).next();
+      potential = clamp(potential + (roll < 0.08 ? 2 : roll < 0.3 ? 1 : 0), input.finalOverall, 99);
+    }
+  } else if (input.nextAge < profile.peakEndAge) {
+    const roomNow = Math.max(0, potential - input.finalOverall);
+    potential = input.finalOverall + roomNow * 0.65;
+  } else {
+    potential = Math.max(input.finalOverall, input.resultPeakOverall);
+  }
+  return Math.round(clamp(potential, input.finalOverall, 99));
+}
+
 export function advanceHotSeatProgression(
   state: HotSeatState,
   options?: { readonly experiment?: HotSeatRuntimeHooks },
@@ -378,17 +447,23 @@ export function advanceHotSeatProgression(
       continue;
     }
     const stats = statsByPlayer.get(player.playerId);
+    // Minutes actually played drive development. A zero-appearance season
+    // earns only capped practice reps, not full baseline-minutes credit —
+    // sitting behind veterans cannot out-develop playing 8 MPG.
     const minutes =
-      stats !== undefined && stats.gamesPlayed > 0
-        ? stats.seconds / 60 / stats.gamesPlayed
-        : minutesBaselineOf(player);
+      stats === undefined
+        ? minutesBaselineOf(player)
+        : stats.gamesPlayed > 0
+          ? stats.seconds / 60 / stats.gamesPlayed
+          : clamp(minutesBaselineOf(player) * 0.35, 0, 8);
     const minutesPerGame = clamp(Math.round(minutes * 10) / 10, 0, 48);
     const role: ProgressionRole = progressionRoleOf(
       player.summaryRatings.overallRating,
       minutesPerGame,
     );
+    const careerSeed = hotSeatProgressionCareerSeed(state.runSeed, player.playerId);
     const result = simulatePlayerProgression({
-      seed: hotSeatProgressionCareerSeed(state.runSeed, player.playerId),
+      seed: careerSeed,
       years: 1,
       yearOffset: seasonIndex,
       player: {
@@ -462,6 +537,7 @@ export function advanceHotSeatProgression(
         active: true,
       };
     }
+    const fractionalSeedKey = `${state.runSeed}:hs-fractional:${String(state.seasonYear)}:${player.playerId}`;
     const trainingAdjusted = applyTrainingToRatings({
       ratings: last.ratings,
       familyDeltas: last.familyDeltas,
@@ -470,11 +546,13 @@ export function advanceHotSeatProgression(
       developmentFocus,
       developmentMinutes,
       age: player.age,
+      seedKey: fractionalSeedKey,
     });
     const identityRatings = applyIdentityToRatings({
       ratings: trainingAdjusted,
       familyDeltas: last.familyDeltas,
       identity: player.identity,
+      seedKey: fractionalSeedKey,
     });
     const chaos = controlledChaosRatingShift({
       state,
@@ -550,6 +628,17 @@ export function advanceHotSeatProgression(
       potentialOverall: Math.round(player.potentialOverall),
       ...(statsSnapshot === null ? {} : { stats: statsSnapshot }),
     };
+    const nextPotentialOverall = dynamicPotentialAfterSeason({
+      runSeed: state.runSeed,
+      seasonYear: state.seasonYear,
+      player,
+      profile: resolveCareerTrajectoryProfile(careerSeed, player.playerId, player.trajectory),
+      previousOverall: Math.round(player.summaryRatings.overallRating),
+      finalOverall,
+      nextAge: last.age,
+      resultPotentialOverall: result.potentialOverall,
+      resultPeakOverall: result.peakOverall,
+    });
     nextPlayers.push({
       ...player,
       developmentHistory: [...(player.developmentHistory ?? []), developmentEntry].slice(-20),
@@ -563,7 +652,7 @@ export function advanceHotSeatProgression(
         defenseRating: Math.round(summary.defense),
       },
       peakOverall: Math.max(player.peakOverall, result.peakOverall, finalOverall),
-      potentialOverall: Math.max(result.potentialOverall, finalOverall),
+      potentialOverall: nextPotentialOverall,
       trajectory: result.trajectory,
     });
   }

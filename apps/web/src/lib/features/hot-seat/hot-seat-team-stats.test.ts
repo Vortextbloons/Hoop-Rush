@@ -7,7 +7,13 @@ import type {
   HotSeatState,
   HotSeatTeam,
 } from '@hoop-rush/data-contracts';
-import { buildHotSeatPlayerProduction, buildHotSeatTeamStats } from './hot-seat-team-stats.ts';
+import {
+  buildHotSeatPlayerProduction,
+  buildHotSeatTeamStats,
+  hotSeatProductionDefaultSort,
+  hotSeatProductionSortModeOf,
+  hotSeatProductionSortPresets,
+} from './hot-seat-team-stats.ts';
 
 const TEAMS = [
   {
@@ -292,5 +298,31 @@ describe('buildHotSeatPlayerProduction', () => {
 
     expect(rows.map((row) => String(row.player.playerId))).toEqual(['p-high', 'p-low']);
     expect(rows.every((row) => row.line === null)).toBe(true);
+  });
+});
+
+describe('hot-seat production sort presets', () => {
+  test('defaults to scoring-first with presets for the headline sorts', () => {
+    expect(hotSeatProductionDefaultSort).toEqual({ key: 'pts', dir: 'desc' });
+    expect(hotSeatProductionSortPresets.map((preset) => preset.mode)).toEqual([
+      'scoring',
+      'minutes',
+      'rating',
+      'salary',
+    ]);
+    expect(hotSeatProductionSortPresets.map((preset) => preset.key)).toEqual([
+      'pts',
+      'min',
+      'ovr',
+      'salary',
+    ]);
+  });
+
+  test('only a descending preset sort presses its preset', () => {
+    expect(hotSeatProductionSortModeOf({ key: 'pts', dir: 'desc' })).toBe('scoring');
+    expect(hotSeatProductionSortModeOf({ key: 'salary', dir: 'desc' })).toBe('salary');
+    // Ascending (header toggle) and non-preset columns leave presets unpressed.
+    expect(hotSeatProductionSortModeOf({ key: 'pts', dir: 'asc' })).toBe('');
+    expect(hotSeatProductionSortModeOf({ key: 'reb', dir: 'desc' })).toBe('');
   });
 });

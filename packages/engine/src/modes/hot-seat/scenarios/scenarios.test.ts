@@ -401,6 +401,18 @@ function buildFixtureCatalog(): HotSeatHistoricalCatalog {
               'SAS F6',
             ]),
           ]),
+          // The real 2023-24 Pistons exist in the fixture only to prove the
+          // det-2023 custom roster discards them.
+          team(
+            'pistons',
+            'DET',
+            'east',
+            fillerRoster(
+              'pistons',
+              s2023,
+              east8.map((n) => `REAL ${n}`),
+            ),
+          ),
           team(
             'hawks',
             'ATL',
@@ -485,28 +497,33 @@ const catalog = buildFixtureCatalog();
 
 describe('hot seat scenario definitions', () => {
   test('ships exactly the four coordinated scenarios with exact header ids', () => {
-    expect(HOT_SEAT_SCENARIO_IDS).toEqual(['okc-2012', 'phi-2013', 'bkn-2013', 'sas-2023']);
+    // phi-2013 is retired (legacy saves only); det-2023 takes its shelf slot.
+    expect(HOT_SEAT_SCENARIO_IDS).toEqual(['okc-2012', 'bkn-2013', 'sas-2023', 'det-2023']);
     expect(HOT_SEAT_SCENARIOS.map((scenario) => scenario.id)).toEqual([...HOT_SEAT_SCENARIO_IDS]);
     expect(HOT_SEAT_SCENARIOS.map((scenario) => scenario.seasonYear)).toEqual([
-      2012, 2013, 2013, 2023,
+      2012, 2013, 2023, 2023,
     ]);
     expect(hotSeatScenarioDefinition('okc-2012').userTeamId).toBe(
       franchiseIdSchema.parse('thunder'),
     );
-    expect(hotSeatScenarioDefinition('phi-2013').userTeamId).toBe(
-      franchiseIdSchema.parse('sixers'),
-    );
     expect(hotSeatScenarioDefinition('bkn-2013').userTeamId).toBe(franchiseIdSchema.parse('nets'));
     expect(hotSeatScenarioDefinition('sas-2023').userTeamId).toBe(franchiseIdSchema.parse('spurs'));
+    expect(hotSeatScenarioDefinition('det-2023').userTeamId).toBe(
+      franchiseIdSchema.parse('pistons'),
+    );
     for (const definition of HOT_SEAT_SCENARIOS) {
       expect(definition.clockYears).toBe(4);
       expect(definition.mandate.label.length).toBeGreaterThan(0);
       expect(definition.pickObligations.length).toBeGreaterThan(0);
     }
     expect(hotSeatScenarioDefinition('okc-2012').goal.championships).toBe(2);
-    expect(hotSeatScenarioDefinition('phi-2013').goal.playoffSeriesWins).toBe(1);
     expect(hotSeatScenarioDefinition('bkn-2013').goal.finalsAppearances).toBe(1);
     expect(hotSeatScenarioDefinition('sas-2023').goal.playoffSeriesWins).toBe(1);
+    expect(hotSeatScenarioDefinition('det-2023').goal.playoffSeriesWins).toBe(1);
+    expect(hotSeatScenarioDefinition('det-2023').customUserRoster).toEqual({
+      overallTarget: 40,
+      rosterSize: HOT_SEAT_MIN_ROSTER_SIZE,
+    });
   });
 });
 
@@ -565,6 +582,13 @@ describe('createHotSeatScenarioState', () => {
         const roster = state.players.filter((player) => player.teamId === team.teamId);
         expect(roster.length).toBeGreaterThanOrEqual(HOT_SEAT_MIN_ROSTER_SIZE);
         const supplemental = roster.filter((player) => player.playerId.startsWith('hs-depth-'));
+        if (scenarioId === 'det-2023' && team.teamId === franchiseIdSchema.parse('pistons')) {
+          // Custom roster: the whole user team is synthetic bums, no depth padding.
+          expect(roster).toHaveLength(HOT_SEAT_MIN_ROSTER_SIZE);
+          expect(roster.every((player) => player.playerId.startsWith('hs-nothing-'))).toBe(true);
+          expect(supplemental).toHaveLength(0);
+          continue;
+        }
         // Fixture catalogs carry eight historical players per team (after
         // scenario moves), so exactly the missing slots are supplemental.
         expect(supplemental).toHaveLength(4);
@@ -666,32 +690,86 @@ describe('createHotSeatScenarioState', () => {
     expect(pierce?.contract.yearsRemaining).toBe(1);
   });
 
-  test('phi-2013 keeps protected incoming picks and protected featured rookies survive trimming', () => {
-    const state = createHotSeatScenarioState({
-      scenarioId: 'phi-2013',
-      runId: 'run-phi',
-      catalog,
-      runSeed: RUN_SEED,
-      nowIso: NOW,
-    });
+  test('det-2023 replaces the Pistons with twelve ~40-overall minimum-contract bums', () => {
+    const make = (seed: typeof RUN_SEED) =>
+      createHotSeatScenarioState({
+        scenarioId: 'det-2023',
+        runId: 'run-det',
+        catalog,
+        runSeed: seed,
+        nowIso: NOW,
+      });
+    const state = make(RUN_SEED);
     expect(hotSeatStateSchema.parse(state)).toEqual(state);
-    const sixers = state.players.filter((player) => player.teamId === 'sixers');
-    expect(sixers.map((player) => player.displayName)).toContain('Nerlens Noel');
-    expect(sixers.map((player) => player.displayName)).toContain('Michael Carter-Williams');
-    const kingsPick = state.draftAssets.find(
-      (asset) =>
-        asset.kind === 'pick' && asset.originalTeamId === 'kings' && asset.draftYear === 2014,
+    expect(state.seasonYear).toBe(2023);
+    expect(state.userTeamId).toBe(franchiseIdSchema.parse('pistons'));
+    expect(state.header.ownerMandate.kind).toBe('win-playoff-series');
+
+    const pistons = state.players.filter((player) => player.teamId === 'pistons');
+    expect(pistons).toHaveLength(HOT_SEAT_MIN_ROSTER_SIZE);
+    // The real fixture Pistons are gone entirely; the featured bums lead.
+    expect(pistons.map((player) => player.displayName)).not.toContain('REAL A One');
+    expect(pistons.map((player) => player.displayName)).toContain('Eddie Brickman');
+    expect(pistons.map((player) => player.displayName)).toContain('Tommy Vance');
+    // Genuine bums: every summary overall clusters at the 40 target.
+    for (const bum of pistons) {
+      expect(bum.summaryRatings.overallRating).toBeLessThanOrEqual(46);
+      expect(bum.summaryRatings.overallRating).toBeGreaterThanOrEqual(35);
+      expect(bum.contract.contractType).toBe('veteran-minimum');
+      expect(bum.contract.yearsRemaining).toBe(1);
+      expect(bum.isRookie).toBe(false);
+      expect(bum.draftYear).toBeNull();
+    }
+    const meanOverall =
+      pistons.reduce((sum, player) => sum + player.summaryRatings.overallRating, 0) /
+      pistons.length;
+    expect(meanOverall).toBeLessThanOrEqual(44);
+    // Clean cap sheet: twelve minimums are a fraction of the cap line.
+    const payroll = pistons.reduce((sum, player) => sum + player.contract.salaryDollars, 0);
+    expect(payroll).toBeLessThan(OFFSEASON_CAP_LINE_DOLLARS / 4);
+    // Rotation-viable position coverage across all five spots.
+    const primaries = new Set(pistons.map((player) => player.positions.primary));
+    for (const position of ['PG', 'SG', 'SF', 'PF', 'C'] as const) {
+      expect(primaries.has(position)).toBe(true);
+    }
+    // Untouched clean sheet of picks: Detroit's own firsts stay home unprotected.
+    for (const year of [2024, 2025]) {
+      const own = state.draftAssets.find(
+        (asset) =>
+          asset.kind === 'pick' && asset.originalTeamId === 'pistons' && asset.draftYear === year,
+      );
+      expect(own?.ownerTeamId).toBe(franchiseIdSchema.parse('pistons'));
+      expect(own?.protection).toBe('unprotected');
+    }
+    // The rest of the league is still the real catalog — Wemby kept his Spurs.
+    expect(
+      state.players.some(
+        (player) => player.displayName === 'Victor Wembanyama' && player.teamId === 'spurs',
+      ),
+    ).toBe(true);
+    // Deterministic: same seed rebuilds the identical bum roster, a new seed reshuffles it.
+    const again = make(RUN_SEED);
+    expect(
+      again.players
+        .filter((player) => player.teamId === 'pistons')
+        .map((player) => [
+          player.playerId,
+          player.displayName,
+          player.summaryRatings.overallRating,
+        ]),
+    ).toEqual(
+      pistons.map((player) => [
+        player.playerId,
+        player.displayName,
+        player.summaryRatings.overallRating,
+      ]),
     );
-    expect(kingsPick?.ownerTeamId).toBe(franchiseIdSchema.parse('sixers'));
-    expect(kingsPick?.protection).toBe('lottery');
-    const lakersPick = state.draftAssets.find(
-      (asset) =>
-        asset.kind === 'pick' && asset.originalTeamId === 'lakers' && asset.draftYear === 2015,
-    );
-    expect(lakersPick?.ownerTeamId).toBe(franchiseIdSchema.parse('sixers'));
-    const noel = sixers.find((player) => player.displayName === 'Nerlens Noel');
-    expect(noel?.contract.rookieScale).toBe(true);
-    expect(noel?.contract.yearsRemaining).toBe(4);
+    const alt = make(testSeed('hot-seat-scenario-det-alt'));
+    expect(
+      alt.players
+        .filter((player) => player.teamId === 'pistons')
+        .map((player) => player.displayName),
+    ).not.toEqual(pistons.map((player) => player.displayName));
   });
 
   test('sas-2023 starts Wembanyama on a No.1 rookie-scale deal', () => {
@@ -867,7 +945,9 @@ describe('historical economics', () => {
     expect(historicalOpeningCapDollarsForYear(2016)).toBe(94_143_000);
     expect(historicalOpeningCapDollarsForYear(2023)).toBe(136_021_000);
     expect(historicalOpeningCapDollarsForScenario('okc-2012')).toBe(58_044_000);
+    // Retired phi-2013 keeps its era cap for legacy-save display.
     expect(historicalOpeningCapDollarsForScenario('phi-2013')).toBe(58_679_000);
+    expect(historicalOpeningCapDollarsForScenario('det-2023')).toBe(136_021_000);
     expect(historicalOpeningCapDollarsForScenario('bkn-2013')).toBe(58_679_000);
     expect(historicalOpeningCapDollarsForScenario('sas-2023')).toBe(136_021_000);
     expect(historicalOpeningCapDollarsForYear(2012)).not.toBe(
@@ -948,7 +1028,7 @@ describe('historical economics', () => {
 
   test('mandate labels state the full scenario goal', () => {
     expect(hotSeatScenarioDefinition('okc-2012').mandate.label).toContain('Two Championships');
-    expect(hotSeatScenarioDefinition('phi-2013').mandate.label).toContain('Playoff Series');
+    expect(hotSeatScenarioDefinition('det-2023').mandate.label).toContain('Playoff Series');
     expect(hotSeatScenarioDefinition('bkn-2013').mandate.label).toContain('Finals');
     expect(hotSeatScenarioDefinition('sas-2023').mandate.label).toContain('Wemby');
   });

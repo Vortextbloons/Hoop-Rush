@@ -2,7 +2,11 @@ import type { HotSeatState, TradeProposal } from '@hoop-rush/data-contracts';
 import { evaluateTeamTradeSide } from '../../trade/gm.ts';
 import { tradePredecessorIndex } from '../../trade/legality.ts';
 import type { TradeLeagueIndex } from '../../trade/valuation.ts';
-import { draftAssetTradeValue, playerTradeValue } from '../../trade/valuation.ts';
+import {
+  draftAssetTradeValue,
+  neutralPackageTradeValue,
+  playerTradeValue,
+} from '../../trade/valuation.ts';
 import { toTradeLeagueIndex } from './projections.ts';
 import {
   HOT_SEAT_TRADE_GAIN_RATIO_LIMIT,
@@ -141,6 +145,53 @@ export function hotSeatAllTradeAcceptances(
     if (acceptance !== null) acceptances.push(acceptance);
   }
   return acceptances;
+}
+
+/**
+ * Neutral fairness band for AI-generated deals. Each side's incoming
+ * package, valued without any personality distortion, must be worth
+ * between 78% and 128% of what it sends out. The raw-value safeguards
+ * (0.625x-1.6x) stay as the outer anti-fleecing rail for user-negotiated
+ * trades; this tighter band is what stops the AI from manufacturing deals
+ * that only "work" because two GMs price the same assets wildly
+ * differently (a win-now GM pricing firsts at 60 cents on the dollar
+ * against a tank pricing them at 145).
+ */
+export const HOT_SEAT_AI_TRADE_NEUTRAL_MIN_RATIO = 0.78;
+export const HOT_SEAT_AI_TRADE_NEUTRAL_MAX_RATIO = 1.28;
+
+/** Neutral incoming/outgoing ratio per side, or null when outgoing value is not positive. */
+export function _neutralTradeRatiosForIndex(
+  index: ReturnType<typeof toTradeLeagueIndex>,
+  proposal: TradeProposal,
+): (number | null)[] {
+  return proposal.sides.map((side, sideIndex) => {
+    const incoming = incomingSideFor(proposal, sideIndex);
+    if (incoming === undefined) return null;
+    try {
+      const outgoingValue = neutralPackageTradeValue(index, side);
+      if (!(outgoingValue > 0)) return null;
+      const incomingValue = neutralPackageTradeValue(index, incoming);
+      return incomingValue / outgoingValue;
+    } catch {
+      // Refs outside the snapshot (e.g. picks beyond the valuation window)
+      // cannot be neutral-priced; the remaining safeguards still apply.
+      return null;
+    }
+  });
+}
+
+export function _passesNeutralFairnessForIndex(
+  index: ReturnType<typeof toTradeLeagueIndex>,
+  proposal: TradeProposal,
+  minRatio: number = HOT_SEAT_AI_TRADE_NEUTRAL_MIN_RATIO,
+  maxRatio: number = HOT_SEAT_AI_TRADE_NEUTRAL_MAX_RATIO,
+): boolean {
+  for (const ratio of _neutralTradeRatiosForIndex(index, proposal)) {
+    if (ratio === null) continue;
+    if (ratio < minRatio || ratio > maxRatio) return false;
+  }
+  return true;
 }
 
 export function hotSeatPartnerTradeAcceptance(

@@ -5,6 +5,7 @@ import type {
 } from '@hoop-rush/data-contracts';
 import { hotSeatRegularStatsRows } from '@hoop-rush/engine';
 import { formatAverage, formatSigned, trueShootingRate } from '#lib/format.js';
+import type { PlayerStatsSort } from '#lib/components/player-stats-table.js';
 import { perGameOf, seasonLineOf, type PlayerPerGame } from './hot-seat-league.ts';
 
 export interface TeamStatLine {
@@ -65,6 +66,33 @@ export function buildHotSeatPlayerProduction(
       left.player.playerId.localeCompare(right.player.playerId)
     );
   });
+}
+
+export interface HotSeatProductionSortPreset {
+  readonly mode: string;
+  readonly label: string;
+  /** Production-table column key this preset sorts by, most-first. */
+  readonly key: string;
+}
+
+/**
+ * Sort presets for the production board, scoring-first to match
+ * `buildHotSeatPlayerProduction`'s order. Every column header also sorts
+ * directly; a header sort outside these presets (or ascending) leaves the
+ * preset control unpressed.
+ */
+export const hotSeatProductionSortPresets: readonly HotSeatProductionSortPreset[] = [
+  { mode: 'scoring', label: 'Scoring', key: 'pts' },
+  { mode: 'minutes', label: 'Minutes', key: 'min' },
+  { mode: 'rating', label: 'Rating', key: 'ovr' },
+  { mode: 'salary', label: 'Salary', key: 'salary' },
+];
+
+export const hotSeatProductionDefaultSort: PlayerStatsSort = { key: 'pts', dir: 'desc' };
+
+export function hotSeatProductionSortModeOf(sort: PlayerStatsSort): string {
+  if (sort.dir !== 'desc') return '';
+  return hotSeatProductionSortPresets.find((preset) => preset.key === sort.key)?.mode ?? '';
 }
 
 interface TeamTotals {

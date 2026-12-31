@@ -466,6 +466,37 @@ export function packageTradeValueForTeam(
   return packageTradeValue(values);
 }
 
+/**
+ * Personality-free ("balanced") values: what a package is worth before any
+ * GM's distorted lens (pick discounts/premiums, chaos multipliers, age
+ * biases). AI-generated deals are judged against these so a proposal cannot
+ * look fair to both sides purely through valuation arbitrage.
+ */
+export function neutralPlayerTradeValue(index: TradeLeagueIndex, playerId: string): number {
+  const player = index.playerById.get(playerId);
+  if (player === undefined) throw new Error(`unknown player ${playerId}`);
+  return playerBaseTradeValue(player, index.snapshot.seasonYear);
+}
+
+export function neutralDraftAssetTradeValue(index: TradeLeagueIndex, assetId: string): number {
+  const asset = index.assetById.get(assetId);
+  if (asset === undefined) throw new Error(`unknown draft asset ${assetId}`);
+  const owner = index.assetOwnerById.get(assetId);
+  if (owner === undefined) throw new Error(`draft asset ${assetId} has no owner`);
+  return draftAssetMarketValue(index, asset, owner.teamId);
+}
+
+export function neutralPackageTradeValue(index: TradeLeagueIndex, refs: TradeAssetRefs): number {
+  const values: number[] = [];
+  for (const playerId of refs.playerIds) {
+    values.push(neutralPlayerTradeValue(index, playerId));
+  }
+  for (const assetId of refs.assetIds) {
+    values.push(neutralDraftAssetTradeValue(index, assetId));
+  }
+  return packageTradeValue(values);
+}
+
 export function isImmediateStarter(player: TradePlayer): boolean {
   return player.overall >= 78;
 }

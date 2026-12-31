@@ -72,7 +72,7 @@
   });
 
   async function startHotSeatSlot(
-    scenarioId: 'okc-2012' | 'phi-2013' | 'bkn-2013' | 'sas-2023',
+    scenarioId: 'okc-2012' | 'bkn-2013' | 'sas-2023' | 'det-2023',
   ): Promise<void> {
     if (controller === null) return;
     // New runs always create an independent slot (never replace a save).
@@ -186,8 +186,10 @@
         {#if isMyNba}
           <span
             class="hs-mode-surface font-display hs-type-ui font-extrabold uppercase text-[var(--hs-dim)] whitespace-nowrap"
-            aria-hidden="true">{FRANCHISE_UNIVERSE_NAME}</span
+            aria-hidden="true"
           >
+            {FRANCHISE_UNIVERSE_NAME}
+          </span>
         {/if}
         <LiteModeToggle />
       </div>

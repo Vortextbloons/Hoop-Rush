@@ -37,6 +37,10 @@ import {
 } from './index.ts';
 import { applyHotSeatCommand } from './commands.ts';
 import { hotSeatTradeWindowForSlot } from './ai-gm.ts';
+import { createRng } from '../../sim/rng.ts';
+import { _marketCandidates, _proposalPassesSafeguards } from './ai-gm-market.ts';
+import { _maybeCreateIncomingOffer } from './ai-gm-rumors.ts';
+import { _neutralTradeRatiosForIndex } from './trade-acceptance.ts';
 
 const RUN_SEED: Seed = seedSchema.parse('fedcba9876543210fedcba9876543210');
 const NOW = '2026-01-01T00:00:00.000Z';
@@ -510,5 +514,110 @@ describe('hot seat offseason AI deals', () => {
     expect(second).toEqual({ tradesExecuted: 0, rumorsCreated: 0, offersCreated: 0 });
     expect(state.tradeRumors.every((rumor) => rumor.marketWindow === 'offseason')).toBe(true);
     expect(hotSeatStateSchema.parse(state)).toEqual(state);
+  });
+});
+
+describe('hot seat AI trade intelligence', () => {
+  test('neutral fairness band rejects lopsided AI proposals but passes an even swap', () => {
+    const state = buildLeague();
+    for (const teamId of ['team-01', 'team-02'] as const) {
+      const team = state.teams.find((entry) => entry.teamId === teamId);
+      if (team === undefined) throw new Error('missing team');
+      team.gmPersonality = 'balanced';
+    }
+    const headA = state.players.find((player) => player.teamId === 'team-01');
+    const headB = state.players.find((player) => player.teamId === 'team-02');
+    if (headA === undefined || headB === undefined) throw new Error('missing heads');
+    equalize(headA, 82);
+    equalize(headB, 82);
+    const index = toTradeLeagueIndex(state);
+    const evenSwap: TradeProposal = {
+      sides: [
+        { teamId: franchiseIdSchema.parse('team-01'), playerIds: [headA.playerId], assetIds: [] },
+        { teamId: franchiseIdSchema.parse('team-02'), playerIds: [headB.playerId], assetIds: [] },
+      ],
+    };
+    expect(_proposalPassesSafeguards(index, evenSwap)).toBe(true);
+
+    const scrub = [...state.players]
+      .filter((player) => player.teamId === 'team-02')
+      .sort(
+        (left, right) => left.summaryRatings.overallRating - right.summaryRatings.overallRating,
+      )[0];
+    if (scrub === undefined) throw new Error('missing scrub');
+    const fleecing: TradeProposal = {
+      sides: [
+        { teamId: franchiseIdSchema.parse('team-01'), playerIds: [headA.playerId], assetIds: [] },
+        { teamId: franchiseIdSchema.parse('team-02'), playerIds: [scrub.playerId], assetIds: [] },
+      ],
+    };
+    expect(_proposalPassesSafeguards(index, fleecing)).toBe(false);
+  });
+
+  test('incoming offers rotate targets and partners without repeating a package', () => {
+    const state = buildLeague();
+    const rng = createRng('hot-seat-incoming-variety-test');
+    const created: HotSeatIncomingTradeOffer[] = [];
+    for (let slot = 6; slot <= 240 && created.length < 6; slot += 6) {
+      const before = state.incomingTradeOffers.length;
+      const made = _maybeCreateIncomingOffer(
+        state,
+        slot,
+        hotSeatTradeWindowForSlot(state, slot),
+        rng,
+      );
+      if (!made) continue;
+      const offer = state.incomingTradeOffers[before];
+      if (offer === undefined) continue;
+      created.push(offer);
+      // Decline so the pending cap does not block the next probe; the
+      // anti-repeat history deliberately still counts declined pitches.
+      offer.status = 'declined';
+    }
+    expect(created.length).toBeGreaterThanOrEqual(4);
+    const targets = new Set<string>();
+    const proposalKeys = new Set<string>();
+    for (const offer of created) {
+      const userSide = offer.proposal.sides.find((side) => side.teamId === state.userTeamId);
+      for (const playerId of userSide?.playerIds ?? []) targets.add(playerId);
+      for (const assetId of userSide?.assetIds ?? []) targets.add(assetId);
+      proposalKeys.add(
+        JSON.stringify(
+          offer.proposal.sides.map((side) => ({
+            teamId: side.teamId,
+            playerIds: [...side.playerIds].sort(),
+            assetIds: [...side.assetIds].sort(),
+          })),
+        ),
+      );
+    }
+    expect(targets.size).toBeGreaterThanOrEqual(2);
+    expect(proposalKeys.size).toBe(created.length);
+    // No pitched rival offer fleeces the partner on neutral value or hands
+    // the user a stacked return beyond the wider fallback tier.
+    const index = toTradeLeagueIndex(state);
+    for (const offer of created) {
+      const ratios = _neutralTradeRatiosForIndex(index, offer.proposal);
+      const userIndex = offer.proposal.sides.findIndex((side) => side.teamId === state.userTeamId);
+      const partnerIndex = offer.proposal.sides.findIndex(
+        (side) => side.teamId === offer.partnerTeamId,
+      );
+      const userRatio = ratios[userIndex] ?? null;
+      const partnerRatio = ratios[partnerIndex] ?? null;
+      if (partnerRatio !== null) expect(partnerRatio).toBeGreaterThanOrEqual(0.75);
+      if (userRatio !== null) expect(userRatio).toBeLessThanOrEqual(1.3);
+    }
+  });
+
+  test('market candidates span rotation swaps, not only expiring veterans and stars', () => {
+    const state = buildLeague();
+    const candidates = _marketCandidates(state, createRng('hot-seat-market-candidates-test'));
+    const kinds = new Set(candidates.map((candidate) => candidate.kind));
+    expect(kinds.has('salary-dump')).toBe(true);
+    expect(kinds.has('quiet-feeler')).toBe(true);
+    const playerIds = new Set(
+      candidates.map((candidate) => candidate.playerId).filter((id) => id !== null),
+    );
+    expect(playerIds.size).toBeGreaterThanOrEqual(8);
   });
 });

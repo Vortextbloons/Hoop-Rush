@@ -15,6 +15,20 @@ export interface CareerTrajectoryProfile {
   varianceMultiplier: number;
   longevityYears: number;
   reinventionMultiplier: number;
+  /** Age the growth phase ends and the plateau begins (2K-style peak start). */
+  peakStartAge: number;
+  /** Age the plateau ends and steady decline begins (2K-style peak end). */
+  peakEndAge: number;
+}
+
+function peakAgesFor(
+  rng: Rng,
+  startRange: readonly [number, number],
+  endRange: readonly [number, number],
+): { peakStartAge: number; peakEndAge: number } {
+  const peakStartAge = rng.nextInt(startRange[0], startRange[1]);
+  const peakEndAge = Math.max(peakStartAge + 2, rng.nextInt(endRange[0], endRange[1]));
+  return { peakStartAge, peakEndAge };
 }
 
 const TRAJECTORY_WEIGHTS: Readonly<Record<ProgressionTrajectory, number>> = {
@@ -40,6 +54,7 @@ export function resolveCareerTrajectoryProfile(
   playerId: string,
   trajectory: ProgressionTrajectory,
 ): CareerTrajectoryProfile {
+  const peakRng = createRng(`${seed}/progression/${playerId}/peak-ages`);
   switch (trajectory) {
     case 'Prodigy':
       return {
@@ -51,6 +66,7 @@ export function resolveCareerTrajectoryProfile(
         varianceMultiplier: 0.75,
         longevityYears: 0,
         reinventionMultiplier: 0.95,
+        ...peakAgesFor(peakRng, [24, 26], [30, 33]),
       };
     case 'Steady':
       return {
@@ -62,6 +78,7 @@ export function resolveCareerTrajectoryProfile(
         varianceMultiplier: 0.7,
         longevityYears: 0,
         reinventionMultiplier: 1,
+        ...peakAgesFor(peakRng, [25, 27], [30, 32]),
       };
     case 'Late Bloomer':
       return {
@@ -73,6 +90,7 @@ export function resolveCareerTrajectoryProfile(
         varianceMultiplier: 0.9,
         longevityYears: 1,
         reinventionMultiplier: 1,
+        ...peakAgesFor(peakRng, [27, 29], [31, 34]),
       };
     case 'Boom-or-Bust': {
       const rng = createRng(`${seed}/progression/${playerId}/trajectory-outcome`);
@@ -87,16 +105,18 @@ export function resolveCareerTrajectoryProfile(
             varianceMultiplier: 1.7,
             longevityYears: 0,
             reinventionMultiplier: 1,
+            ...peakAgesFor(peakRng, [26, 28], [30, 33]),
           }
         : {
             trajectory,
             boomOrBustOutcome: 'bust',
             ceilingMultiplier: 0.12,
-            growthMultiplier: -0.25,
+            growthMultiplier: 0.15,
             declineMultiplier: 1.25,
             varianceMultiplier: 1.35,
             longevityYears: 0,
             reinventionMultiplier: 1,
+            ...peakAgesFor(peakRng, [23, 25], [27, 30]),
           };
     }
     case 'Ageless Ironman':
@@ -109,6 +129,7 @@ export function resolveCareerTrajectoryProfile(
         varianceMultiplier: 0.65,
         longevityYears: 3,
         reinventionMultiplier: 0.8,
+        ...peakAgesFor(peakRng, [26, 28], [34, 38]),
       };
   }
 }
@@ -118,7 +139,7 @@ export function trajectoryGrowthMultiplier(
   targetAge: number,
 ): number {
   if (profile.trajectory === 'Late Bloomer') {
-    if (targetAge <= 23) return profile.growthMultiplier * 0.55;
+    if (targetAge <= 23) return profile.growthMultiplier * 0.7;
     if (targetAge <= 29) return profile.growthMultiplier * 1.55;
   }
   return profile.growthMultiplier;
@@ -130,27 +151,29 @@ export function careerPotentialOverall(
   profile: CareerTrajectoryProfile,
   rng: Rng,
 ): number {
-  const growthYears = clamp(29 - age, 0, 12);
-  const baseHeadroom = growthYears * 0.95;
+  const growthYears = clamp(profile.peakStartAge - age, 0, 12);
+  const baseHeadroom = growthYears * 1.35;
   const noise = (rng.next() + rng.next() + rng.next() - 1.5) * 2.4;
   const weightedNoise = noise * (0.45 + profile.varianceMultiplier * 0.45);
-  if (age >= 29) {
+  if (age >= profile.peakStartAge) {
     return clamp(currentOverall + Math.max(0, weightedNoise) * 0.25, currentOverall, 99);
   }
   const headroom = Math.max(0, baseHeadroom * profile.ceilingMultiplier + weightedNoise);
   return clamp(currentOverall + headroom, currentOverall, 99);
 }
 
+// Low/mid-minutes multipliers are floored high enough that rotation
+// rookies (8-18 MPG) still develop visibly; the 36+ MPG ceiling is unchanged.
 const MINUTES_GROWTH_KEYFRAMES: readonly (readonly [minutes: number, multiplier: number])[] = [
-  [0, 0.15],
-  [6, 0.28],
-  [12, 0.45],
-  [18, 0.75],
-  [22, 0.9],
-  [24, 1],
-  [28, 1.18],
-  [32, 1.38],
-  [36, 1.5],
+  [0, 0.2],
+  [6, 0.5],
+  [12, 0.78],
+  [18, 1.0],
+  [22, 1.15],
+  [24, 1.15],
+  [28, 1.3],
+  [32, 1.45],
+  [36, 1.55],
   [40, 1.55],
   [48, 1.55],
 ];
@@ -196,6 +219,30 @@ export function mentorshipIqBonus(
 export function growthHeadroomFactor(currentOverall: number, potentialOverall: number): number {
   const room = potentialOverall - currentOverall;
   if (room <= 0) return 0;
-  if (room >= 8) return 1.0;
-  return (room / 8) * 1.0;
+  // Bigger remaining gap grows faster (2K's OVR-to-POT driver), capped so
+  // extreme upside swings do not explode past ~1.45x.
+  if (room >= 8) return Math.min(1 + (room - 8) * 0.045, 1.45);
+  // Gentle sqrt taper: high-floor prospects keep closing the last points
+  // toward their ceiling instead of stalling ~3 short for years.
+  return Math.pow(room / 8, 0.55);
+}
+
+/**
+ * Deadline pace toward the player's peak-start age: the OVR-per-year still
+ * needed to reach potential by peak start, relative to a ~1.6/yr on-pace
+ * baseline. Behind schedule accelerates (up to 1.9x); in the peak plateau
+ * growth slows to 0.6x but does not stop while room remains.
+ */
+export function peakPaceFactor(
+  profile: CareerTrajectoryProfile,
+  targetAge: number,
+  room: number,
+): number {
+  if (room <= 0) return 1;
+  if (targetAge > profile.peakEndAge) return 0.5;
+  if (targetAge >= profile.peakStartAge) return 0.6;
+  const yearsToPeak = Math.max(1, profile.peakStartAge - targetAge + 1);
+  // On-pace growth is never slowed in the growth phase (the headroom taper
+  // handles easing near the ceiling); behind schedule accelerates to 1.9x.
+  return clamp(room / yearsToPeak / 1.6, 1, 1.9);
 }

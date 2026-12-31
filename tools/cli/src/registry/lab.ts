@@ -209,7 +209,7 @@ export const labCommands: CommandSpec[] = [
                          --variant <variant>  hot-seat|franchise|fantasy-draft (default hot-seat)
                          --legacy-morale      Disable shipped persisted morale for comparison
                          --manifest <path>    Manifest path (default apps/web/static/data/manifest.json)
-                         --scenario <id>      Historical run: okc-2012|phi-2013|bkn-2013|sas-2023
+                         --scenario <id>      Historical run: okc-2012|bkn-2013|sas-2023|det-2023
                                               (30-team league, scenario user team/mandate/clock,
                                               era profile by season year, featured core players
                                               are never shopped by the hands-off auto GM)
@@ -221,7 +221,7 @@ export const labCommands: CommandSpec[] = [
                            for s in 1 2 3 4 5; do
                              bun run hoop-rush lab hot-seat --scenario okc-2012 --seed $s --format json
                            done
-                         (repeat with phi-2013, bkn-2013, sas-2023; a fired outcome is a
+                         (repeat with bkn-2013, sas-2023, det-2023; a fired outcome is a
                          legitimate terminal result, not a lab failure)`,
     run: async (args) => {
       const { labHotSeat } = await import('../commands/lab-hot-seat.ts');

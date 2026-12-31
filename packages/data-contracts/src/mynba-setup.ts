@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { franchiseIdSchema, playerIdSchema, seasonKeySchema } from './ids.ts';
-import { hotSeatScenarioIdSchema } from './hot-seat.ts';
+import { hotSeatStartableScenarioIdSchema } from './hot-seat.ts';
 import { addIssue } from './validation-issue.ts';
 
 export const MYNBA_SETUP_KINDS = ['franchise', 'hot-seat', 'historical', 'fantasy-draft'] as const;
@@ -22,7 +22,7 @@ export const myNbaSetupSchema = z
     }),
     z.object({
       kind: z.literal('hot-seat'),
-      scenarioId: hotSeatScenarioIdSchema,
+      scenarioId: hotSeatStartableScenarioIdSchema,
       injuryFrequency: injuryFrequencySchema,
     }),
     z.object({

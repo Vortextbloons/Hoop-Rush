@@ -1,6 +1,7 @@
 import type { HotSeatScenarioId, HotSeatState, HotSeatTeam } from '@hoop-rush/data-contracts';
 import {
   BKN_2013_SCENARIO,
+  DET_2023_SCENARIO,
   OKC_2012_SCENARIO,
   PHI_2013_SCENARIO,
   SAS_2023_SCENARIO,
@@ -62,30 +63,6 @@ export const HOT_SEAT_SCENARIO_UI_LIST: readonly HotSeatScenarioUiMeta[] = [
     ruleTag: 'Keep Trio',
   },
   {
-    id: PHI_2013_SCENARIO.id,
-    teamId: PHI_2013_SCENARIO.userTeamId,
-    teamName: 'Philadelphia 76ers',
-    shortName: 'Sixers',
-    seasonKey: PHI_2013_SCENARIO.seasonKey,
-    seasonYear: PHI_2013_SCENARIO.seasonYear,
-    startYear: '2013',
-    conference: 'east',
-    abbreviation: 'PHI',
-    rim: '#006bb6',
-    rimSecondary: '#ed174c',
-    title: PHI_2013_SCENARIO.title,
-    subtitle: 'Draft & Asset Rebuild',
-    mandateShort: 'Draft Core · Win a Series',
-    premise: PHI_2013_SCENARIO.premise,
-    heroStarName: 'Michael Carter-Williams',
-    featuredPlayerNames: PHI_2013_SCENARIO.featuredPlayerNames,
-    stakes: 'Longest view in the room',
-    difficulty: 'Moderate',
-    keyPressureLabel: 'Mandate',
-    keyPressureValue: '1 Series Win',
-    ruleTag: 'Draft Build',
-  },
-  {
     id: BKN_2013_SCENARIO.id,
     teamId: BKN_2013_SCENARIO.userTeamId,
     teamName: 'Brooklyn Nets',
@@ -133,13 +110,74 @@ export const HOT_SEAT_SCENARIO_UI_LIST: readonly HotSeatScenarioUiMeta[] = [
     keyPressureValue: '1 Series Win',
     ruleTag: 'Keep Wemby',
   },
+  {
+    id: DET_2023_SCENARIO.id,
+    teamId: DET_2023_SCENARIO.userTeamId,
+    teamName: 'Detroit Pistons',
+    shortName: 'Pistons',
+    seasonKey: DET_2023_SCENARIO.seasonKey,
+    seasonYear: DET_2023_SCENARIO.seasonYear,
+    startYear: '2023',
+    conference: 'east',
+    abbreviation: 'DET',
+    rim: '#c8102e',
+    rimSecondary: '#1d42ba',
+    title: DET_2023_SCENARIO.title,
+    subtitle: 'Twelve 40s. No Stars.',
+    mandateShort: 'Win a Series · From Zero',
+    premise: DET_2023_SCENARIO.premise,
+    heroStarName: 'Eddie Brickman',
+    featuredPlayerNames: DET_2023_SCENARIO.featuredPlayerNames,
+    stakes: 'Clean cap. Empty cupboard.',
+    difficulty: 'Brutal',
+    keyPressureLabel: 'Mandate',
+    keyPressureValue: '1 Series Win',
+    ruleTag: 'Zero Roster',
+  },
 ];
 
-/** Known scripted-scenario meta, or null for ordinary franchise/Fantasy/Historical runs. */
+/**
+ * Retired scenarios that existing saves may still carry (`phi-2013`): kept
+ * out of the startable shelf list above, but still resolvable so legacy
+ * runs theme and present correctly.
+ */
+const LEGACY_SCENARIO_UI_META: Readonly<Record<string, HotSeatScenarioUiMeta>> = {
+  'phi-2013': {
+    id: PHI_2013_SCENARIO.id,
+    teamId: PHI_2013_SCENARIO.userTeamId,
+    teamName: 'Philadelphia 76ers',
+    shortName: 'Sixers',
+    seasonKey: PHI_2013_SCENARIO.seasonKey,
+    seasonYear: PHI_2013_SCENARIO.seasonYear,
+    startYear: '2013',
+    conference: 'east',
+    abbreviation: 'PHI',
+    rim: '#006bb6',
+    rimSecondary: '#ed174c',
+    title: PHI_2013_SCENARIO.title,
+    subtitle: 'Draft & Asset Rebuild',
+    mandateShort: 'Draft Core · Win a Series',
+    premise: PHI_2013_SCENARIO.premise,
+    heroStarName: 'Michael Carter-Williams',
+    featuredPlayerNames: PHI_2013_SCENARIO.featuredPlayerNames,
+    stakes: 'Longest view in the room',
+    difficulty: 'Moderate',
+    keyPressureLabel: 'Mandate',
+    keyPressureValue: '1 Series Win',
+    ruleTag: 'Draft Build',
+  },
+};
+
+/** Known scripted-scenario meta (startable or retired-legacy), or null for ordinary franchise/Fantasy/Historical runs. */
 export function scenarioMetaForId(
   scenarioId: string | null | undefined,
 ): HotSeatScenarioUiMeta | null {
-  return HOT_SEAT_SCENARIO_UI_LIST.find((item) => item.id === scenarioId) ?? null;
+  if (scenarioId == null) return null;
+  return (
+    HOT_SEAT_SCENARIO_UI_LIST.find((item) => item.id === scenarioId) ??
+    LEGACY_SCENARIO_UI_META[scenarioId] ??
+    null
+  );
 }
 
 /**

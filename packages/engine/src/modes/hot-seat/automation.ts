@@ -179,12 +179,6 @@ export function applyHotSeatStaffAutomation(
           if (result.completed) {
             notes.push('Staff completed the offseason.');
             const holdForOffer = settings.pauseOnLiveOffer && hasLiveOffseasonOffer(state);
-            console.error('DEBUG', {
-              holdForOffer,
-              phase: state.phase,
-              pause: settings.pauseOnLiveOffer,
-              offers: state.incomingTradeOffers.map((o) => [o.status, o.marketWindow]),
-            });
             if (!holdForOffer && state.phase === 'options-extensions-fa') {
               state.phase = 'progression-and-retirements';
             }

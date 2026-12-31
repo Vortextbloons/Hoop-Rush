@@ -10,7 +10,13 @@ import type { TeamTradeEvaluation } from '../../trade/gm.ts';
 import { tradeDestinationIndex, tradeIncomingRefs, validateTrade } from '../../trade/legality.ts';
 import { hotSeatPatienceAfterTeamMove } from './patience.ts';
 import { hotSeatHardCapViolationMessage, hotSeatTeamPayrollDollars } from './hard-cap.ts';
-import { hotSeatTeamTradeAcceptance, hotSeatTradeRosterBoundsForPhase } from './trade-tools.ts';
+import {
+  HOT_SEAT_AI_TRADE_NEUTRAL_MAX_RATIO,
+  HOT_SEAT_AI_TRADE_NEUTRAL_MIN_RATIO,
+  _neutralTradeRatiosForIndex,
+  hotSeatTeamTradeAcceptance,
+  hotSeatTradeRosterBoundsForPhase,
+} from './trade-tools.ts';
 import { toTradeLeagueIndex } from './projections.ts';
 import { hotSeatLedgerEntryId } from './seeds.ts';
 import { round1 } from './util.ts';
@@ -277,9 +283,10 @@ export function _proposalHardCapLegal(state: HotSeatState, proposal: TradePropos
 
 /**
  * Check whether an AI trade moves at least one player and passes every
- * legality/roster/hard-cap gate. When `demandDriven` is true (a star has
- * formally requested a trade), the seller accepts a realistic multi-pick
- * + player haul without the strict diminishing-returns deadlock.
+ * legality/roster/hard-cap gate plus the neutral fairness band. When
+ * `demandDriven` is true (a star has formally requested a trade), the
+ * seller accepts a realistic multi-pick + player haul without the strict
+ * diminishing-returns deadlock, but still at a fair raw return.
  */
 export function _executeAiTrade(
   state: HotSeatState,
@@ -302,26 +309,36 @@ export function _executeAiTrade(
   }
   const evaluations: TeamTradeEvaluation[] = [];
   const demandDriven = options.demandDriven === true;
+  const neutralRatios = _neutralTradeRatiosForIndex(index, proposal);
   for (let sideIndex = 0; sideIndex < proposal.sides.length; sideIndex += 1) {
     const side = proposal.sides[sideIndex];
     if (side === undefined) return false;
     const acceptance = hotSeatTeamTradeAcceptance(state, proposal, side.teamId);
     if (acceptance === null) return false;
+    const neutralRatio = neutralRatios[sideIndex] ?? null;
     if (demandDriven) {
       // For a formal trade demand, the seller (side 0) accepts a realistic
-      // haul (raw return >= 0.58x of outgoing) and buyers must still pass
-      // normal acceptance (never fleeced).
+      // haul (raw return >= 0.75x of outgoing) and buyers must still pass
+      // normal acceptance (never fleeced, never neutral-fleeced).
       const isSeller = sideIndex === 0;
       if (isSeller) {
-        if (acceptance.gainRatio !== null && acceptance.gainRatio < 0.58) return false;
-      } else if (!acceptance.accepted || acceptance.fleeced || acceptance.youngCoreBlocked) {
+        if (acceptance.gainRatio !== null && acceptance.gainRatio < 0.75) return false;
+      } else if (
+        !acceptance.accepted ||
+        acceptance.fleeced ||
+        acceptance.youngCoreBlocked ||
+        (neutralRatio !== null && neutralRatio < 0.75)
+      ) {
         return false;
       }
     } else if (
       !acceptance.accepted ||
       acceptance.fleecing ||
       acceptance.fleeced ||
-      acceptance.youngCoreBlocked
+      acceptance.youngCoreBlocked ||
+      (neutralRatio !== null &&
+        (neutralRatio < HOT_SEAT_AI_TRADE_NEUTRAL_MIN_RATIO ||
+          neutralRatio > HOT_SEAT_AI_TRADE_NEUTRAL_MAX_RATIO))
     ) {
       return false;
     }

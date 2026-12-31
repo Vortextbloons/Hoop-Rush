@@ -1825,7 +1825,7 @@ export function createHotSeatAiExperiment(
               compareIds(left.playerId, right.playerId)
             );
           })
-          .slice(0, 3);
+          .slice(0, 5);
         for (const player of sellable) {
           const injuryNeedBoost = injuredBuyerNeeds.has(classifyHotSeatPlayerRole(player))
             ? 2.5
@@ -1839,7 +1839,7 @@ export function createHotSeatAiExperiment(
             injuryNeedBoost +
             (player.contract.yearsRemaining === 1 ? 2 : 0) +
             (player.age >= 30 ? 1 : 0) +
-            rng.next() * 1.5;
+            rng.next() * 3;
           targetCandidates.push({
             seller: seller.plan,
             player,
@@ -2044,6 +2044,10 @@ export function createHotSeatAiExperiment(
                 if (asset === undefined) return sum;
                 return sum + (asset.kind === 'pick' ? (asset.round === 1 ? 22 : 8) : 6);
               }, 0) ?? 0;
+            const sellerReturnRatio =
+              offer.outgoingValueFromShopTeam > 0
+                ? offer.returnValueToShopTeam / offer.outgoingValueFromShopTeam
+                : 1;
             const score =
               target.player.summaryRatings.overallRating +
               fit * 0.35 +
@@ -2051,7 +2055,8 @@ export function createHotSeatAiExperiment(
               (buyerPlan.gmPersonality === 'win-now-desperate' ? 6 : 0) +
               (isDemandDeal ? 6 : 0) +
               (injuredNeed !== undefined ? 6 : 0) -
-              pickValue * 0.15 +
+              pickValue * 0.15 -
+              Math.abs(sellerReturnRatio - 1) * 12 +
               rng.next() * 5;
             return { offer, buyerId, buyerPlan, score };
           })

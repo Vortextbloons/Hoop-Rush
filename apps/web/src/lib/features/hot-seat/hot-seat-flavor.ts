@@ -56,6 +56,8 @@ export interface HotSeatPlayerFlavor {
   readonly contractTell: string | null;
   readonly moodTell: string | null;
   readonly developmentTell: string | null;
+  /** Compact delta form (`+2`, `−1`, `Steady`) for crowded table meta lines. */
+  readonly developmentTellShort: string | null;
   readonly physicalTell: string | null;
   readonly historicalMpgTell: string | null;
   readonly motivationTell: string | null;
@@ -245,14 +247,19 @@ function moodTellOf(player: HotSeatPlayer, context: FlavorContext): string | nul
   return player.starPatience >= 45 ? 'Restless' : 'Losing patience';
 }
 
-function developmentTellOf(player: HotSeatPlayer): string | null {
+function developmentTellsOf(player: HotSeatPlayer): {
+  readonly tell: string | null;
+  readonly short: string | null;
+} {
   const history = player.developmentHistory ?? [];
   const last = history.at(-1);
-  if (last === undefined) return null;
+  if (last === undefined) return { tell: null, short: null };
   const currentOverall = Math.round(player.summaryRatings.overallRating);
   const delta = currentOverall - Math.round(last.overall);
-  if (delta > 0) return `+${String(delta)} last summer`;
-  if (delta === 0) return 'Held steady last summer';
+  if (delta > 0) {
+    return { tell: `+${String(delta)} last summer`, short: `+${String(delta)}` };
+  }
+  if (delta === 0) return { tell: 'Held steady last summer', short: 'Steady' };
   const priorDeltas: number[] = [];
   for (let index = 1; index < history.length; index += 1) {
     const entry = history[index];
@@ -262,7 +269,11 @@ function developmentTellOf(player: HotSeatPlayer): string | null {
     }
   }
   const firstDrop = priorDeltas.every((value) => value >= 0);
-  return `−${String(Math.abs(delta))} last summer${firstDrop ? ' · first drop' : ''}`;
+  const magnitude = String(Math.abs(delta));
+  return {
+    tell: `−${magnitude} last summer${firstDrop ? ' · first drop' : ''}`,
+    short: `−${magnitude}`,
+  };
 }
 
 function physicalTellOf(player: HotSeatPlayer): string | null {
@@ -328,6 +339,7 @@ export function playerFlavorOf(player: HotSeatPlayer, context: FlavorContext): H
   ];
   const topTrait = strengths[0]?.label ?? habits[0]?.label ?? null;
   const contractTells = contractTellsOf(player, context);
+  const developmentTells = developmentTellsOf(player);
   const identity = player.identity;
   return {
     archetype,
@@ -340,7 +352,8 @@ export function playerFlavorOf(player: HotSeatPlayer, context: FlavorContext): H
     contractTells,
     contractTell: contractTells[0] ?? null,
     moodTell: moodTellOf(player, context),
-    developmentTell: developmentTellOf(player),
+    developmentTell: developmentTells.tell,
+    developmentTellShort: developmentTells.short,
     physicalTell: physicalTellOf(player),
     historicalMpgTell:
       identity === undefined && player.draftYear !== null && player.stamina.historicalMpg >= 28

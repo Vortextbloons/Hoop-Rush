@@ -175,7 +175,7 @@
 
   .trade-package-lines {
     display: grid;
-    gap: 0.45rem;
+    gap: 0.6rem;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -194,12 +194,12 @@
   }
 
   .trade-package[data-compact='true'] .trade-package-side {
-    gap: 0.4rem;
-    padding: 0.58rem 0.62rem;
+    gap: 0.5rem;
+    padding: 0.7rem 0.75rem;
   }
 
   .trade-package[data-compact='true'] .trade-package-lines {
-    gap: 0.38rem;
+    gap: 0.55rem;
   }
 
   .trade-package-exchange :global(svg) {
@@ -261,17 +261,17 @@
       font-size: 0.9144rem;
     }
     .trade-package-lines {
-      gap: 0.549rem;
+      gap: 0.732rem;
     }
     .trade-package[data-compact='true'] {
       gap: 0.5124rem;
     }
     .trade-package[data-compact='true'] .trade-package-side {
-      gap: 0.488rem;
-      padding: 0.7076rem 0.7564rem;
+      gap: 0.61rem;
+      padding: 0.854rem 0.915rem;
     }
     .trade-package[data-compact='true'] .trade-package-lines {
-      gap: 0.4636rem;
+      gap: 0.671rem;
     }
   }
 </style>

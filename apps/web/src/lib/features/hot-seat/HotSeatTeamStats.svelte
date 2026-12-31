@@ -160,7 +160,7 @@
         title="Player stats"
         description={playerView === 'impact'
           ? 'Points added or lost per 100 possessions versus an average rotation player, built from recorded lineup pairs.'
-          : 'Per-game averages in rotation order — most minutes first. Tap a column to sort, tap a player for their full profile.'}
+          : 'Per-game averages, scoring-first by default. Re-sort with Sort by or a column tap; tap a player for their full profile.'}
       >
         {#snippet actions()}
           <SegmentedControl

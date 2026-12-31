@@ -50,12 +50,17 @@ export function historySectionDeepLink(tab: MyNbaControllerTab): 'awards' | null
   return tab === 'awards' ? 'awards' : null;
 }
 
-/** The four scripted Hot Seat eras; any other run is ordinary franchise play. */
+/**
+ * Scripted Hot Seat eras a run header may carry, including the retired
+ * `phi-2013` so legacy saves still resolve as scenario runs. Any other id
+ * is ordinary franchise play.
+ */
 const HOT_SEAT_SCENARIO_IDS: ReadonlySet<string> = new Set([
   'okc-2012',
   'phi-2013',
   'bkn-2013',
   'sas-2023',
+  'det-2023',
 ]);
 
 export function isHotSeatScenarioId(scenarioId: string | null | undefined): boolean {

@@ -6,7 +6,7 @@ import type {
   TradeProposal,
   TradeSide,
 } from '@hoop-rush/data-contracts';
-import type { Rng } from '../../sim/rng.ts';
+import { shuffle, type Rng } from '../../sim/rng.ts';
 import { shopTradeDraftAsset, shopTradePlayer } from '../../trade/finder.ts';
 import { validateTrade } from '../../trade/legality.ts';
 import { draftAssetTradeValue, playerTradeValue } from '../../trade/valuation.ts';
@@ -76,6 +76,10 @@ function findStarDemandBlockbuster(
       (left, right) => right.score - left.score || compareIds(left.team.teamId, right.team.teamId),
     );
 
+  // Choose the fairest passing haul across contenders instead of the first
+  // minimally-acceptable one: closeness to a 1.0x raw return for the star,
+  // with a small preference for packages spending fewer picks.
+  let best: { readonly found: _FoundProposal; readonly score: number } | null = null;
   for (const { team: buyer } of contenders.slice(0, 12)) {
     const buyerPlayers = [...(index.playersByTeam.get(buyer.teamId) ?? [])].sort(
       (left, right) =>
@@ -117,9 +121,9 @@ function findStarDemandBlockbuster(
           0,
         );
         const totalSellerRaw = playerRawValue + pickRawValue;
-        // Seller accepts a realistic star-demand haul (at least 0.58x raw).
-        if (starValue > 0 && totalSellerRaw < starValue * 0.58) continue;
-        if (starValue > 0 && totalSellerRaw > starValue * 1.45) continue;
+        // Seller accepts a realistic star-demand haul (0.75x-1.30x raw).
+        if (starValue > 0 && totalSellerRaw < starValue * 0.75) continue;
+        if (starValue > 0 && totalSellerRaw > starValue * 1.3) continue;
         const proposal: TradeProposal = {
           sides: [
             { teamId: sellerTeamId, playerIds: [playerId], assetIds: [] },
@@ -146,17 +150,24 @@ function findStarDemandBlockbuster(
         // (even if diminishing weights penalize outgoing pick stacks).
         const buyerStarValue = playerTradeValue(index, playerId, buyer.teamId);
         const buyerOutgoingRaw = buyerAcceptance.outgoingRawValue;
-        if (buyerOutgoingRaw > 0 && buyerStarValue / buyerOutgoingRaw < 0.85) continue;
+        if (buyerOutgoingRaw > 0 && buyerStarValue / buyerOutgoingRaw < 0.9) continue;
         if (_aiTradePolicyViolation(state, proposal) !== null) continue;
-        return {
-          proposal,
-          partnerTeamId: buyer.teamId,
-          demandDriven: true,
-        };
+        const fairRatio = starValue > 0 ? totalSellerRaw / starValue : 1;
+        const score = Math.abs(fairRatio - 1) + pickCount * 0.03 + outgoingPlayers.length * 0.01;
+        if (best === null || score < best.score) {
+          best = {
+            found: {
+              proposal,
+              partnerTeamId: buyer.teamId,
+              demandDriven: true,
+            },
+            score,
+          };
+        }
       }
     }
   }
-  return null;
+  return best?.found ?? null;
 }
 
 export function _findProposalForCandidate(
@@ -181,9 +192,9 @@ export function _findProposalForCandidate(
   try {
     offers =
       candidate.playerId !== null
-        ? shopTradePlayer(index, candidate.sellerTeamId, candidate.playerId, { maxOffers: 3 })
+        ? shopTradePlayer(index, candidate.sellerTeamId, candidate.playerId, { maxOffers: 5 })
         : shopTradeDraftAsset(index, candidate.sellerTeamId, candidate.assetId ?? '', {
-            maxOffers: 3,
+            maxOffers: 5,
           });
   } catch {
     offers = [];
@@ -196,7 +207,10 @@ export function _findProposalForCandidate(
       _proposalPassesSafeguards(index, offer.proposal),
   );
   if (viable.length > 0) {
-    const offer = viable[rng.nextInt(0, Math.min(viable.length, 3) - 1)] ?? viable[0];
+    // Every viable offer already cleared acceptance and the neutral
+    // fairness band, so pick across the whole set instead of always
+    // taking the seller's single most favorable framework.
+    const offer = viable[rng.nextInt(0, viable.length - 1)] ?? viable[0];
     if (offer !== undefined) {
       return { proposal: offer.proposal, partnerTeamId: offer.partnerTeamId };
     }
@@ -207,6 +221,7 @@ export function _findProposalForCandidate(
       candidate.sellerTeamId,
       candidate.playerId,
       includeUserTeamAsAi,
+      rng,
     );
     if (threeTeam !== null) {
       const partner = threeTeam.sides[1];
@@ -224,13 +239,15 @@ export function _findProposalForCandidate(
 /**
  * Bounded deterministic search for a three-team cycle around one shopped
  * player: seller A sends the target to B, B sends a single piece to C, and
- * C sends a single piece back to A. First passing cycle in sorted order wins.
+ * C sends a single piece back to A. First passing cycle in seeded partner
+ * order wins (sorted order when no rng is supplied).
  */
 export function findHotSeatThreeTeamProposal(
   state: HotSeatState,
   sellerTeamId: FranchiseId,
   playerId: PlayerId,
   includeUserTeamAsAi = false,
+  rng?: Rng,
 ): TradeProposal | null {
   const index = toTradeLeagueIndex(state);
   const target = index.playerById.get(playerId);
@@ -263,12 +280,15 @@ export function findHotSeatThreeTeamProposal(
     }
     return [...players, ...comboItems, ...pickItems];
   };
-  const partnerTeams = [...state.teams]
+  const sortedPartners = [...state.teams]
     .filter(
       (team) =>
         team.teamId !== sellerTeamId && (includeUserTeamAsAi || team.teamId !== state.userTeamId),
     )
     .sort((left, right) => compareIds(left.teamId, right.teamId));
+  // Seeded shuffle so repeated searches do not always land on the first
+  // alphabetical partner/third-team cycle that happens to pass.
+  const partnerTeams = rng === undefined ? sortedPartners : shuffle(sortedPartners, rng);
   let attempts = 0;
   for (const partner of partnerTeams) {
     const partnerItems = itemsFor(partner.teamId, 72, 6);

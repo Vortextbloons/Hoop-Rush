@@ -136,11 +136,14 @@ export function hotSeatLegalTradeCounters(
       if (offer.partnerTeamId === partnerSide.teamId) partnerOffers.push(offer);
     }
   }
+  // A rival countering its own player leads with the package closest to
+  // its own walk-away line, not the framework most generous to the user.
+  // Every listed counter still clears the partner's acceptance threshold.
   partnerOffers.sort(
     (left, right) =>
-      right.returnValueToShopTeam -
-        right.outgoingValueFromShopTeam -
-        (left.returnValueToShopTeam - left.outgoingValueFromShopTeam) ||
+      left.partnerIncomingValue -
+        left.partnerOutgoingValue -
+        (right.partnerIncomingValue - right.partnerOutgoingValue) ||
       compareIds(left.offerId, right.offerId),
   );
   for (const offer of partnerOffers) {

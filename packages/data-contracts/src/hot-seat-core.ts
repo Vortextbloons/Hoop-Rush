@@ -28,9 +28,30 @@ export const _assetIdSchema = z
   .max(80)
   .regex(/^[a-z0-9][a-z0-9._:-]*$/);
 
-export const HOT_SEAT_SCENARIO_IDS = ['okc-2012', 'phi-2013', 'bkn-2013', 'sas-2023'] as const;
+/**
+ * Every scenario id a saved state may carry. `phi-2013` is retired from the
+ * shelf (its ground-up rebuild is superseded by `det-2023`) but stays here
+ * so existing saves keep validating; it is no longer startable.
+ */
+export const HOT_SEAT_SCENARIO_IDS = [
+  'okc-2012',
+  'phi-2013',
+  'bkn-2013',
+  'sas-2023',
+  'det-2023',
+] as const;
 export const hotSeatScenarioIdSchema = z.enum(HOT_SEAT_SCENARIO_IDS);
 export type HotSeatScenarioId = z.infer<typeof hotSeatScenarioIdSchema>;
+
+/** Scenarios a new run may start in (setup validation, CLI lab ids). */
+export const HOT_SEAT_STARTABLE_SCENARIO_IDS = [
+  'okc-2012',
+  'bkn-2013',
+  'sas-2023',
+  'det-2023',
+] as const;
+export const hotSeatStartableScenarioIdSchema = z.enum(HOT_SEAT_STARTABLE_SCENARIO_IDS);
+export type HotSeatStartableScenarioId = z.infer<typeof hotSeatStartableScenarioIdSchema>;
 
 /** Starting conditions a MyNBA run keeps after creation. */
 export const MYNBA_RUN_VARIANTS = ['franchise', 'hot-seat', 'historical', 'fantasy-draft'] as const;

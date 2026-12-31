@@ -266,6 +266,7 @@ describe('player flavor', () => {
       ],
     });
     expect(flavorMapOf(state).get(hero.playerId)?.developmentTell).toBe('Held steady last summer');
+    expect(flavorMapOf(state).get(hero.playerId)?.developmentTellShort).toBe('Steady');
 
     const dropped = heroState({
       overall: 77,
@@ -293,6 +294,7 @@ describe('player flavor', () => {
     expect(flavorMapOf(dropped.state).get(dropped.hero.playerId)?.developmentTell).toBe(
       '−3 last summer · first drop',
     );
+    expect(flavorMapOf(dropped.state).get(dropped.hero.playerId)?.developmentTellShort).toBe('−3');
   });
 
   test('historical workload tell needs a draft year and no generated identity', () => {

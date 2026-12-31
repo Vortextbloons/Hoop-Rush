@@ -6,9 +6,10 @@ import {
   type HotSeatContract,
   type HotSeatPlayer,
   type PlayerId,
+  type Position,
   type Seed,
 } from '@hoop-rush/data-contracts';
-import { rookieScaleDollarsFor } from '../../../offseason/index.ts';
+import { offseasonCapRulesFor, rookieScaleDollarsFor } from '../../../offseason/index.ts';
 import {
   assignProgressionTrajectory,
   careerPotentialOverall,
@@ -20,8 +21,13 @@ import {
   deriveHistoricalIdentity,
   historicalSchemaIdentityFor,
 } from '../prospect-identity.ts';
+import { createSyntheticHotSeatPlayer, syntheticNameForSeed } from '../player-factory.ts';
 import { createHotSeatReplacementPlayer } from '../replacement-player.ts';
-import { hotSeatProgressionCareerSeed } from '../seeds.ts';
+import {
+  hotSeatProgressionCareerSeed,
+  hotSeatReplacementNameSeed,
+  hotSeatReplacementSeed,
+} from '../seeds.ts';
 import { clamp, compareIds } from '../util.ts';
 import type {
   HotSeatHistoricalPlayer,
@@ -359,6 +365,112 @@ export function buildHistoricalSeasonPlayers(
     (left, right) =>
       compareIds(left.teamId, right.teamId) || compareIds(left.playerId, right.playerId),
   );
+}
+
+const CUSTOM_ROSTER_POSITIONS = [
+  'PG',
+  'SG',
+  'SF',
+  'PF',
+  'C',
+  'PG',
+  'SG',
+  'SF',
+  'PF',
+  'C',
+  'PG',
+  'SG',
+] as const;
+
+const CUSTOM_ROSTER_ADJACENT: Readonly<Record<Position, Position>> = {
+  PG: 'SG',
+  SG: 'PG',
+  SF: 'PF',
+  PF: 'SF',
+  C: 'PF',
+};
+
+const CUSTOM_ROSTER_ORIGINS = [
+  'Veteran · G League',
+  'Veteran · Overseas pro',
+  'Veteran · Two-way graduate',
+  'Veteran · Summer-league survivor',
+] as const;
+
+/**
+ * Build a scenario's custom user-team roster (see
+ * `HotSeatScenarioCustomRosterSpec`): seeded synthetic veterans clustered
+ * at the spec's overall target on expiring veteran-minimum contracts, so
+ * the user team starts with a clean cap sheet and no protected core. The
+ * definition's featured names lead the roster when they do not collide
+ * with a supplied league name; every other slot draws a synthetic name
+ * that probes clear of `takenNames` (callers pass every built league
+ * name). Deterministic in `runSeed`.
+ */
+export function buildScenarioCustomUserRoster(input: {
+  readonly definition: HotSeatScenarioDefinition;
+  readonly runSeed: Seed;
+  readonly takenNames?: ReadonlySet<string>;
+}): HotSeatPlayer[] {
+  const { definition, runSeed } = input;
+  const spec = definition.customUserRoster;
+  if (spec === undefined) {
+    throw new Error(
+      `hot seat scenario ${definition.id}: custom user roster requested without a spec`,
+    );
+  }
+  const teamId = definition.userTeamId;
+  const seasonYear = definition.seasonYear;
+  const seasonKey = definition.seasonKey;
+  const taken = new Set<string>(input.takenNames ?? []);
+  const veteranMinimum = offseasonCapRulesFor(seasonYear, seasonYear).veteranMinimumDollars;
+  const players: HotSeatPlayer[] = [];
+  for (let index = 0; index < spec.rosterSize; index += 1) {
+    const slot = index + 1;
+    const primary = CUSTOM_ROSTER_POSITIONS[index % CUSTOM_ROSTER_POSITIONS.length] ?? 'SF';
+    const adjacent = CUSTOM_ROSTER_ADJACENT[primary] ?? 'SG';
+    const playerId =
+      `hs-nothing-${String(seasonYear)}-${teamId}-${String(slot).padStart(2, '0')}` as PlayerId;
+    const draw = createRng(`${runSeed}:nothing-draw:${playerId}`);
+    const featuredName = definition.featuredPlayerNames[index];
+    let displayName: string;
+    if (featuredName !== undefined && !taken.has(featuredName)) {
+      displayName = featuredName;
+    } else {
+      displayName = syntheticNameForSeed({
+        seed: hotSeatReplacementNameSeed(runSeed, seasonYear, teamId, slot),
+        takenNames: taken,
+      });
+    }
+    taken.add(displayName);
+    players.push(
+      createSyntheticHotSeatPlayer({
+        playerId,
+        playerVersionId: playerVersionId(playerId, teamId, 'hot-seat', seasonKey),
+        displayName,
+        teamId,
+        age: 23 + draw.nextInt(0, 10),
+        primaryPosition: primary,
+        playablePositions: [primary, adjacent],
+        overall: spec.overallTarget + draw.nextInt(-1, 2),
+        seed: hotSeatReplacementSeed(runSeed, seasonYear, teamId, slot),
+        trajectorySeed: hotSeatProgressionCareerSeed(runSeed, playerId),
+        contract: {
+          salaryDollars: veteranMinimum,
+          yearsRemaining: 1,
+          optionType: 'none',
+          rookieScale: false,
+          birdRights: false,
+          contractType: 'veteran-minimum',
+          signedSeasonKey: seasonKey,
+        },
+        isRookie: false,
+        draftYear: null,
+        originDetail: draw.pick(CUSTOM_ROSTER_ORIGINS),
+      }),
+    );
+  }
+  return players;
 }
 
 export function buildScenarioPlayers(
