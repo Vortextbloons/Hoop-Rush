@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   HOT_SEAT_MAX_ROSTER_SIZE,
   HOT_SEAT_MIN_ROSTER_SIZE,
+  hotSeatLivingAiSnapshotSchema,
   hotSeatStateSchema,
   franchiseIdSchema,
   playerIdSchema,
@@ -9,6 +10,7 @@ import {
   seedFromString,
   seedSchema,
   type HotSeatCommand,
+  type HotSeatLivingAiSnapshot,
   type HotSeatPlayer,
   type HotSeatState,
   type HotSeatTeam,
@@ -18,6 +20,7 @@ import {
   type Seed,
 } from '@hoop-rush/data-contracts';
 import {
+  DEFAULT_HOT_SEAT_LIVING_AI_FLAGS,
   HOT_SEAT_LIVING_AI_FLAG_IDS,
   HOT_SEAT_PLAYER_ROLES,
   HOT_SEAT_PLAYER_ROLE_LABELS,
@@ -441,6 +444,19 @@ interface AdvanceCommandDraft {
   readonly slots: number;
 }
 
+interface SnapshotContractCheck {
+  readonly version: number;
+  readonly seasonYear: number;
+  readonly plans: number;
+  readonly signedPlayers: number;
+  readonly callupPlayers: number;
+  readonly coveredInjuryTeams: number;
+  readonly proposalKeys: number;
+  readonly tradePairs: number;
+  readonly seasonTrades: number;
+  readonly resumeOk: boolean;
+}
+
 interface ArmRunResult {
   readonly mode: 'baseline' | 'living';
   readonly state: HotSeatState;
@@ -448,6 +464,27 @@ interface ArmRunResult {
   readonly deadlineRows: readonly StandingRow[];
   readonly deadlineSlot: number;
   readonly seasonYear: number;
+  readonly snapshot: HotSeatLivingAiSnapshot;
+  readonly snapshotResumeOk: boolean;
+}
+
+function snapshotContractCheck(input: {
+  snapshot: HotSeatLivingAiSnapshot;
+  resumeOk: boolean;
+}): SnapshotContractCheck {
+  const snapshot = input.snapshot;
+  return {
+    version: snapshot.version,
+    seasonYear: snapshot.seasonYear,
+    plans: snapshot.plans.length,
+    signedPlayers: snapshot.signedPlayerIds.length,
+    callupPlayers: snapshot.callupCounts.length,
+    coveredInjuryTeams: snapshot.coveredInjuries.length,
+    proposalKeys: snapshot.proposalKeys.length,
+    tradePairs: snapshot.tradePairs.length,
+    seasonTrades: snapshot.seasonTradeCount,
+    resumeOk: input.resumeOk,
+  };
 }
 
 function resolveSeed(raw: string | undefined): Seed {
@@ -507,7 +544,25 @@ function runArm(input: {
   const deadlineRows = collectStandingRows(state);
   const seasonYear = state.seasonYear;
   advanceTo(SEASON_GAMES);
-  return { mode: input.mode, state, runtime, deadlineRows, deadlineSlot, seasonYear };
+  const snapshot = hotSeatLivingAiSnapshotSchema.parse(runtime.snapshot());
+  const resumed = createHotSeatAiExperiment({
+    initialState: structuredClone(input.initialState),
+    mode: input.mode,
+    flags: input.flags,
+    snapshot,
+  });
+  const resumedSnapshot = hotSeatLivingAiSnapshotSchema.parse(resumed.snapshot());
+  const snapshotResumeOk = JSON.stringify(resumedSnapshot) === JSON.stringify(snapshot);
+  return {
+    mode: input.mode,
+    state,
+    runtime,
+    deadlineRows,
+    deadlineSlot,
+    seasonYear,
+    snapshot,
+    snapshotResumeOk,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -1794,14 +1849,7 @@ function analyzeArm(
 // ---------------------------------------------------------------------------
 
 export function parseLivingAiFlags(raw: string | undefined): HotSeatLivingAiFlags {
-  const allOn: HotSeatLivingAiFlags = {
-    rotations: true,
-    rest: true,
-    training: true,
-    injuryCover: true,
-    pivots: true,
-    trades: true,
-  };
+  const allOn: HotSeatLivingAiFlags = { ...DEFAULT_HOT_SEAT_LIVING_AI_FLAGS };
   if (raw === undefined || raw.trim() === '' || raw.trim() === 'all') return allOn;
   const trimmed = raw.trim();
   if (trimmed === 'none') {
@@ -1866,6 +1914,32 @@ export const labAiManagementPayloadSchema = z.object({
     injuryCover: z.boolean(),
     pivots: z.boolean(),
     trades: z.boolean(),
+  }),
+  snapshotContract: z.object({
+    baseline: z.object({
+      version: z.number().int(),
+      seasonYear: z.number().int(),
+      plans: z.number().int().nonnegative(),
+      signedPlayers: z.number().int().nonnegative(),
+      callupPlayers: z.number().int().nonnegative(),
+      coveredInjuryTeams: z.number().int().nonnegative(),
+      proposalKeys: z.number().int().nonnegative(),
+      tradePairs: z.number().int().nonnegative(),
+      seasonTrades: z.number().int().nonnegative(),
+      resumeOk: z.boolean(),
+    }),
+    living: z.object({
+      version: z.number().int(),
+      seasonYear: z.number().int(),
+      plans: z.number().int().nonnegative(),
+      signedPlayers: z.number().int().nonnegative(),
+      callupPlayers: z.number().int().nonnegative(),
+      coveredInjuryTeams: z.number().int().nonnegative(),
+      proposalKeys: z.number().int().nonnegative(),
+      tradePairs: z.number().int().nonnegative(),
+      seasonTrades: z.number().int().nonnegative(),
+      resumeOk: z.boolean(),
+    }),
   }),
   baseTimelines: z.array(z.object({ teamId: franchiseIdSchema, timeline: z.string() })),
   trainingGrowth: z.unknown(),
@@ -1980,6 +2054,16 @@ export function labAiManagement(args: LabAiManagementArgs = {}): CliReport {
   const deadlineSlot = baselineRun.deadlineSlot;
   const seasonYearOut = built.seasonYear;
   const seasonKey = seasonKeyForYear(seasonYearOut);
+  const snapshotContract = {
+    baseline: snapshotContractCheck({
+      snapshot: baselineRun.snapshot,
+      resumeOk: baselineRun.snapshotResumeOk,
+    }),
+    living: snapshotContractCheck({
+      snapshot: livingRun.snapshot,
+      resumeOk: livingRun.snapshotResumeOk,
+    }),
+  };
 
   const failures: string[] = [];
   for (const [label, analysis] of [
@@ -1991,6 +2075,12 @@ export function labAiManagement(args: LabAiManagementArgs = {}): CliReport {
         `${label} balance sanity hard issue(s): ${analysis.sanity.hardIssues.join(', ')}`,
       );
     }
+  }
+  if (!snapshotContract.baseline.resumeOk) {
+    failures.push('baseline living-AI snapshot failed resume determinism check');
+  }
+  if (!snapshotContract.living.resumeOk) {
+    failures.push('living living-AI snapshot failed resume determinism check');
   }
 
   const details: string[] = [];
@@ -2305,6 +2395,17 @@ export function labAiManagement(args: LabAiManagementArgs = {}): CliReport {
   printStoryExamples('Living', living.storylines);
   details.push('');
 
+  details.push('LIVING-AI SNAPSHOT CONTRACT');
+  for (const [label, check] of [
+    ['Baseline', snapshotContract.baseline],
+    ['Living', snapshotContract.living],
+  ] as const) {
+    details.push(
+      `  ${label}: version ${String(check.version)} · ${String(check.seasonYear)} · ${String(check.plans)} team plan(s) · signed ${String(check.signedPlayers)} · callups ${String(check.callupPlayers)} · covered injury teams ${String(check.coveredInjuryTeams)} · proposal keys ${String(check.proposalKeys)} · trade pairs ${String(check.tradePairs)} · season trades ${String(check.seasonTrades)} · resume determinism ${check.resumeOk ? 'PASS' : 'FAIL'}`,
+    );
+  }
+  details.push('');
+
   details.push('BALANCE SANITY CHECK');
   for (const [label, arm] of [
     ['Baseline', baseline],
@@ -2342,6 +2443,7 @@ export function labAiManagement(args: LabAiManagementArgs = {}): CliReport {
     seasonKey,
     deadlineSlot,
     flags,
+    snapshotContract,
     baseTimelines: timelineTeams.map((team) => ({
       teamId: team.teamId,
       timeline: baseTimelines.get(team.teamId) ?? 'stuck-in-the-middle',

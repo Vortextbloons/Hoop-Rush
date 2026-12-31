@@ -70,6 +70,11 @@ describe('lab ai-management command', () => {
     expect(payload.teams).toBe(6);
     expect(payload.deadlineSlot).toBe(52);
     expect(payload.baseTimelines).toHaveLength(6);
+    expect(payload.snapshotContract.baseline.plans).toBe(6);
+    expect(payload.snapshotContract.living.plans).toBe(6);
+    expect(payload.snapshotContract.baseline.version).toBe(1);
+    expect(payload.snapshotContract.baseline.resumeOk).toBe(true);
+    expect(payload.snapshotContract.living.resumeOk).toBe(true);
     expect(payload.trainingGrowth).toBeDefined();
     expect(payload.seasonYear).toBeGreaterThanOrEqual(2002);
     expect(payload.flags).toEqual({
@@ -98,6 +103,8 @@ describe('lab ai-management command', () => {
     expect(text).toContain('ROTATION & HEALTH REALITY CHECK');
     expect(text).toContain('TRANSACTION & DEADLINE DIGEST');
     expect(text).toContain('STORYLINE DENSITY TEST');
+    expect(text).toContain('LIVING-AI SNAPSHOT CONTRACT');
+    expect(text).toContain('resume determinism PASS');
     expect(text).toContain('BALANCE SANITY CHECK');
     expect(text).toContain('Trade sanity (living): PASS');
     expect(text).toContain('Smart training focus (living):');

@@ -1,12 +1,6 @@
-import { pickU, s } from './core.ts';
 import { hasOption, parseOption } from '../args.ts';
-import { benchmark } from '../commands/benchmark.ts';
-import { bracketAudit } from '../commands/bracket-audit.ts';
-import { simChallenge } from '../commands/challenge.ts';
-import { DEFAULT_MANIFEST } from '../commands/data-loader.ts';
-import { simSeason } from '../commands/diagnose.ts';
-import { replay } from '../commands/replay.ts';
-import { simBatch, simGame } from '../commands/sim.ts';
+import { DEFAULT_MANIFEST } from '../paths.ts';
+import { pickU, s } from './core.ts';
 
 import type { CommandSpec } from './core.ts';
 
@@ -22,7 +16,10 @@ export const simCommands: CommandSpec[] = [
                           --input <fixture-id>   equal|strong-medium|strong-weak (default none)
                           --seed <hex>           Explicit game seed (required)
                           --profile <path>       Override the packaged 1990s era profile`,
-    run: (args) => simGame(pickU(args, ['input', 'seed', 'profile'])),
+    run: async (args) => {
+      const { simGame } = await import('../commands/sim.ts');
+      return simGame(pickU(args, ['input', 'seed', 'profile']));
+    },
   },
   {
     name: 'sim batch',
@@ -40,8 +37,12 @@ export const simCommands: CommandSpec[] = [
                           --seed-from N --seed-to N   Inclusive seed range
                           --samples N           Convenience for seed-to = seed-from + N - 1
                           --workers N           Chunks; results never depend on the count`,
-    run: (args) =>
-      simBatch(pickU(args, ['fixture', 'seed-from', 'seed-to', 'samples', 'workers', 'profile'])),
+    run: async (args) => {
+      const { simBatch } = await import('../commands/sim.ts');
+      return simBatch(
+        pickU(args, ['fixture', 'seed-from', 'seed-to', 'samples', 'workers', 'profile']),
+      );
+    },
   },
   {
     name: 'sim season',
@@ -49,7 +50,10 @@ export const simCommands: CommandSpec[] = [
     help: `  sim season             Simulate 82-game seasons and check per-game shooting
                          variance against independent per-shot binomial draws.
                           --fixture <id> (default equal) --samples N (default 1, max 10)`,
-    run: (args) => simSeason(pickU(args, ['fixture', 'samples', 'profile'])),
+    run: async (args) => {
+      const { simSeason } = await import('../commands/diagnose.ts');
+      return simSeason(pickU(args, ['fixture', 'samples', 'profile']));
+    },
   },
   {
     name: 'sim challenge',
@@ -73,7 +77,10 @@ export const simCommands: CommandSpec[] = [
                                                packaged era profile)
                          --profile <path>      Override the packaged era profile
                          --bracket <path>      Override the packaged bracket artifact`,
-    run: (args) => simChallenge(pickU(args, ['lineup', 'seed', 'era', 'profile', 'bracket'])),
+    run: async (args) => {
+      const { simChallenge } = await import('../commands/challenge.ts');
+      return simChallenge(pickU(args, ['lineup', 'seed', 'era', 'profile', 'bracket']));
+    },
   },
   {
     name: 'bracket audit',
@@ -83,8 +90,13 @@ export const simCommands: CommandSpec[] = [
                          strength percentiles and median, schedule counts and repeats,
                          and schedule regeneration.
                          --input <path>   Manifest path (default apps/web/static/data/manifest.json)`,
-    run: (args) =>
-      bracketAudit(parseOption(args, 'input', DEFAULT_MANIFEST), hasOption(args, 'verbose')),
+    run: async (args) => {
+      const { bracketAudit } = await import('../commands/bracket-audit.ts');
+      return bracketAudit(
+        parseOption(args, 'input', DEFAULT_MANIFEST),
+        hasOption(args, 'verbose'),
+      );
+    },
   },
   {
     name: 'benchmark',
@@ -108,8 +120,9 @@ export const simCommands: CommandSpec[] = [
                          --baseline <path> Compare matched fingerprints at 125% + noise.
                          --write-baseline <path> Write a versioned JSON baseline.
                          (Prefer: perf engine — canonical perf namespace, same measurement.)`,
-    run: (args) =>
-      benchmark({
+    run: async (args) => {
+      const { benchmark } = await import('../commands/benchmark.ts');
+      return benchmark({
         fixture: s(args, 'fixture'),
         samples: s(args, 'samples'),
         'seed-from': s(args, 'seed-from'),
@@ -122,17 +135,20 @@ export const simCommands: CommandSpec[] = [
         'cpu-load-threads': s(args, 'cpu-load-threads'),
         'memory-pressure-mb': s(args, 'memory-pressure-mb'),
         'storage-latency-ms': s(args, 'storage-latency-ms'),
-      }),
+      });
+    },
   },
   {
     name: 'replay',
     options: { input: 'string', expected: 'string' },
     help: `  replay                 Reproduce a saved game input and compare with an expected result.
                          --input <game-input.json> --expected <game-result.json>`,
-    run: (args) =>
-      replay({
+    run: async (args) => {
+      const { replay } = await import('../commands/replay.ts');
+      return replay({
         input: s(args, 'input'),
         expected: s(args, 'expected'),
-      }),
+      });
+    },
   },
 ];

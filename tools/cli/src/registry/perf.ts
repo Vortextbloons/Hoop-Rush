@@ -1,13 +1,5 @@
 import { hasOption } from '../args.ts';
 import { pickU } from './core.ts';
-import {
-  perfCapRush,
-  perfEngine,
-  perfHarness,
-  perfLatency,
-  perfProjection,
-  perfReport,
-} from '../commands/perf.ts';
 
 import type { CommandSpec } from './core.ts';
 
@@ -31,10 +23,10 @@ const devicePick = [
   'storage-latency-ms',
 ] as const;
 const deviceHelp = `                          --device-profile desktop|low-end
-                          --cpu-load-threads N --memory-pressure-mb N --storage-latency-ms N
-                          (low-end simulates a weak device on this machine: CPU oversubscription,
-                          1 GB held RAM, added storage latency; calibration ops/s and work
-                          units (ops) in the output are device-independent for projection.)`;
+                           --cpu-load-threads N --memory-pressure-mb N --storage-latency-ms N
+                           (low-end simulates a weak device on this machine: CPU oversubscription,
+                           1 GB held RAM, added storage latency; calibration ops/s and work
+                           units (ops) in the output are device-independent for projection.)`;
 
 export const perfCommands: CommandSpec[] = [
   {
@@ -59,8 +51,9 @@ export const perfCommands: CommandSpec[] = [
                           --cap-rush-baseline <p> Cap Rush baseline (default ./perf-cap-rush-baseline.json if present)
                           --latency-path <p>    Latency latest.json (default tools/latency-harness/results/latest.json)
 ${deviceHelp} (device flags apply to the engine section)`,
-    run: (args) =>
-      perfReport({
+    run: async (args) => {
+      const { perfReport } = await import('../commands/perf.ts');
+      return perfReport({
         ...pickU(args, [
           'samples',
           'baseline',
@@ -71,7 +64,8 @@ ${deviceHelp} (device flags apply to the engine section)`,
         ]),
         projection: hasOption(args, 'projection'),
         harness: hasOption(args, 'harness'),
-      }),
+      });
+    },
   },
   {
     name: 'perf engine',
@@ -80,8 +74,10 @@ ${deviceHelp} (device flags apply to the engine section)`,
                           --samples N (default 50) --baseline <path> --write-baseline <path>
 ${deviceHelp}
                           (Canonical home of the former top-level 'benchmark'.)`,
-    run: (args) =>
-      perfEngine(pickU(args, ['samples', 'baseline', 'write-baseline', ...devicePick])),
+    run: async (args) => {
+      const { perfEngine } = await import('../commands/perf.ts');
+      return perfEngine(pickU(args, ['samples', 'baseline', 'write-baseline', ...devicePick]));
+    },
   },
   {
     name: 'perf cap-rush',
@@ -94,8 +90,12 @@ ${deviceHelp}
     help: `  perf cap-rush          Cap Rush draft/season/postseason phase timings.
                           --samples N --cap-rush-baseline <path> --write-baseline <path> --policy <name>
                           (Canonical home of the former 'cap-rush benchmark'.)`,
-    run: (args) =>
-      perfCapRush(pickU(args, ['samples', 'cap-rush-baseline', 'write-baseline', 'policy'])),
+    run: async (args) => {
+      const { perfCapRush } = await import('../commands/perf.ts');
+      return perfCapRush(
+        pickU(args, ['samples', 'cap-rush-baseline', 'write-baseline', 'policy']),
+      );
+    },
   },
   {
     name: 'perf projection',
@@ -103,7 +103,10 @@ ${deviceHelp}
     help: `  perf projection        Projection model lineup scoring timings.
                           --samples N (default 500) --era <eraId> --model <path> --manifest <path>
                           (Canonical home of the former 'projection benchmark'.)`,
-    run: (args) => perfProjection(pickU(args, ['samples', 'manifest', 'model', 'era'])),
+    run: async (args) => {
+      const { perfProjection } = await import('../commands/perf.ts');
+      return perfProjection(pickU(args, ['samples', 'manifest', 'model', 'era']));
+    },
   },
   {
     name: 'perf latency',
@@ -111,11 +114,13 @@ ${deviceHelp}
     help: `  perf latency           Summarize recorded multiplayer latency tracks.
                           --run               Run the Docker latency harness first (needs local Supabase)
                           --latency-path <p>  Results latest.json path`,
-    run: (args) =>
-      perfLatency({
+    run: async (args) => {
+      const { perfLatency } = await import('../commands/perf.ts');
+      return perfLatency({
         run: hasOption(args, 'run'),
         'latency-path': pickU(args, ['latency-path'])['latency-path'],
-      }),
+      });
+    },
   },
   {
     name: 'perf harness',
@@ -137,10 +142,12 @@ ${deviceHelp}
                           --top N               Slowest tasks / test files listed (default 10)
                           Pass = audit succeeded (report readable, no baseline regression);
                           verify pass/fail itself is in totals.failed.`,
-    run: (args) =>
-      perfHarness({
+    run: async (args) => {
+      const { perfHarness } = await import('../commands/perf-harness.ts');
+      return perfHarness({
         run: hasOption(args, 'run'),
         ...pickU(args, ['verify-report', 'baseline', 'write-baseline', 'top', 'root']),
-      }),
+      });
+    },
   },
 ];

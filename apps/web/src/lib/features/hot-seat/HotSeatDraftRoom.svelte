@@ -105,6 +105,16 @@
     }
   });
 
+  function continueToDraftBoard(): void {
+    void controller.ensureDraftBoard(true);
+    const reduce =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document
+      .getElementById('hs-draft-board')
+      ?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+  }
+
   async function revealLottery(mode: 'one' | 'all'): Promise<void> {
     if (revealPending !== null || controller.busy) return;
     const current = lottery;
@@ -246,13 +256,14 @@
         {teamById}
         {revealPending}
         onreveal={revealLottery}
+        oncontinue={continueToDraftBoard}
       />
 
       {#if showDraftBoard && draftBoard !== null}
         <div class="hs-draft-room-bridge hs-enter" aria-hidden="true">
           <span>Draft board unlocked</span>
         </div>
-        <div class="hs-enter min-w-0">
+        <div id="hs-draft-board" class="hs-enter min-w-0">
           <HotSeatDraftBoard {run} {draftBoard} />
         </div>
       {/if}

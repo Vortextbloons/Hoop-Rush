@@ -1,5 +1,4 @@
 import { pickU } from './core.ts';
-import { classicAudit, rewriteAudit, sandboxAudit } from '../commands/mode-audit.ts';
 
 import type { CommandSpec } from './core.ts';
 
@@ -17,7 +16,10 @@ export const modeAuditCommands: CommandSpec[] = [
                           --seed <hex>          Draft seed (default derived)
                           --samples N         Pools to coverage-check (default all)
                           --manifest <path>     Manifest path`,
-    run: (args) => classicAudit(pickU(args, ['seed', 'samples', 'manifest'])),
+    run: async (args) => {
+      const { classicAudit } = await import('../commands/mode-audit.ts');
+      return classicAudit(pickU(args, ['seed', 'samples', 'manifest']));
+    },
   },
   {
     name: 'sandbox audit',
@@ -26,7 +28,10 @@ export const modeAuditCommands: CommandSpec[] = [
                           adapter and schema-validate the simulation player.
                           --samples N         Pools to check (default all)
                           --manifest <path>     Manifest path`,
-    run: (args) => sandboxAudit(pickU(args, ['seed', 'samples', 'manifest'])),
+    run: async (args) => {
+      const { sandboxAudit } = await import('../commands/mode-audit.ts');
+      return sandboxAudit(pickU(args, ['seed', 'samples', 'manifest']));
+    },
   },
   {
     name: 'rewrite audit',
@@ -37,6 +42,9 @@ export const modeAuditCommands: CommandSpec[] = [
                           --slots N           Regular slots per scenario (default 1, max 10)
                           --samples N         Scenarios to check (default all)
                           --manifest <path>     Manifest path`,
-    run: (args) => rewriteAudit(pickU(args, ['seed', 'samples', 'slots', 'manifest'])),
+    run: async (args) => {
+      const { rewriteAudit } = await import('../commands/mode-audit.ts');
+      return rewriteAudit(pickU(args, ['seed', 'samples', 'slots', 'manifest']));
+    },
   },
 ];

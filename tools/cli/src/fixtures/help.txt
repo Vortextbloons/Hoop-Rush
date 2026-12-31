@@ -26,12 +26,33 @@ Commands:
                          source inputs, field-method registry, priors, shrinkage,
                          unclamped values, and version boundaries.
                           --player <id> --season <2024-25> --franchise <id>
-  havoc simulate
-                        --seed --picks --comparison --manifest --format --verbose
-                        (no help entry yet)
-  havoc audit
-                        --input --manifest --format --verbose
-                        (no help entry yet)
+  havoc simulate         Run a headless Havoc draft + simulated battle series.
+                         --seed <hex>          Run seed (required)
+                         --picks <n>           Draft picks per side (default 8)
+                         --comparison          Include a normal-vs-havoc comparison run
+                         --manifest <path>     Manifest path
+  havoc audit            Audit a saved Havoc simulate report for seeded
+                         determinism, accounting, and tape integrity.
+                         --input <report.json>  Report path (or pass it positionally)
+                         --manifest <path>      Manifest path
+  lab                    Generalized lab entry point: lists every registered lab
+                         experiment, the engine systems it exercises, smoke command,
+                         and wiring status. Use --verbose for options/output details.
+                         (Related engine harnesses: sim, replay, audits, calibrate, perf.)
+                         Try: bun run hoop-rush lab info <lab>
+                              bun run hoop-rush lab smoke --only <lab,lab>
+  lab info <lab>         Show full help, options, engine systems, output sections,
+                         examples, and the smoke command for one lab.
+                         <lab> accepts the id (e.g. franchise) or full command
+                         (e.g. "lab franchise" or lab franchise).
+                         --verbose            Also print output section details
+  lab smoke              Run a quick smoke pass across every lab experiment (or a
+                         subset) in parallel CLI subprocesses and report PASS/FAIL,
+                         wall time, first-line summaries, and failures.
+                         --only <lab,lab|all>  Lab ids or commands (default all labs)
+                         --jobs N              Parallel subprocesses (default min(4, cpus-1))
+                         --timeout-ms N        Per-lab timeout (default 300000)
+                         --format json         Machine-readable timings + results
   lab progression        Simulate a seeded offseason player progression cohort from
                          real catalog players and print year-by-year aging tables plus
                          a league-wide sanity summary.
@@ -122,10 +143,15 @@ Commands:
                          phases (regular season, playoffs, lottery/draft, options/
                          extensions/free agency, progression/retirements, next season)
                          and print the mandate header, GM ledger, and A+..F report card.
+                         Also runs Franchise/Fantasy Draft variants with the shipped
+                         persisted morale and persisted living-AI snapshot.
                          --seed <n|hex>       Run seed (folder default 1)
-                         --years <4|5>        Hot Seat clock length (default 4; scenarios fix it at 4)
+                         --years <4|5>        Hot Seat clock length (default 4; scenarios fix it at 4;
+                                              variants run this many seasons)
                          --teams <even 6..30> League size for smoke/lab runs (default 30)
                          --team <franchiseId> User franchise (default first selected team)
+                         --variant <variant>  hot-seat|franchise|fantasy-draft (default hot-seat)
+                         --legacy-morale      Disable shipped persisted morale for comparison
                          --manifest <path>    Manifest path (default apps/web/static/data/manifest.json)
                          --scenario <id>      Historical run: okc-2012|phi-2013|bkn-2013|sas-2023
                                               (30-team league, scenario user team/mandate/clock,
@@ -134,12 +160,75 @@ Commands:
                          --scenario-catalog <path>
                                               Historical catalog JSON (default
                                               apps/web/static/data/hot-seat/catalog.json)
+                         --verbose            Print living-AI plans and extra diagnostics
                          Hands-off audit sweep (5 seeds per scenario, deterministic):
                            for s in 1 2 3 4 5; do
                              bun run hoop-rush lab hot-seat --scenario okc-2012 --seed $s --format json
                            done
                          (repeat with phi-2013, bkn-2013, sas-2023; a fired outcome is a
                          legitimate terminal result, not a lab failure)
+  lab ai-management      TEMPORARY headless A/B lab (no UI, no persistence, no
+                         shipped default changes): Generic Baseline AI vs
+                         Timeline-Aware Living AI over the same seeded league and
+                         the same 82-game regular season (+ deadline checkpoint).
+                         Prints standings/parity diff, rotation & health reality
+                         check, transaction & deadline digest with why tags,
+                         storyline density, and balance sanity flags.
+                         Experimental flags (living arm): rotations, rest,
+                         training, injury-cover, pivots, trades (default all;
+                         pass e.g. --flags rotations,rest or --flags none)
+                         --seed <n|hex>        Run seed (default 1)
+                         --teams <even 6..30>  League size (default 30)
+                         --season <year>       Snapshot season year (default latest)
+                         --flags <list|all|none>  Living-AI feature flags
+                         --manifest <path>     Manifest path (default apps/web/static/data/manifest.json)
+  lab franchise          Headless six-system franchise proving ground: game-day coaching,
+                         living 82-game AI, persisted morale/identities, staff market,
+                         crisis roster, and era fidelity/evolution behind opt-in flags.
+                         All-off runs the shipped Hot Seat path untouched.
+                         Flags (combine freely; default enables all six):
+                           --coaching --living-ai --morale-identity --staff-market
+                           --crisis-roster --era-fidelity --era-evolution
+                           --all             Enable all six (add --era-evolution for drift)
+                           --baseline        Run all-off baseline only (inspection)
+                           --compare         Run baseline + selected arm and print win/guardrail deltas
+                           --stress-drama    Force a season-ending injury crunch (DPE + hardship)
+                                             and a disgruntled star formal demand at season start;
+                                             ideal with --teams 30 --seasons 1 --all (diagnostic
+                                             stress only; cannot combine with --baseline/--compare)
+                         Other options:
+                           --seed <n|hex>    Run seed (default 1)
+                           --teams <6..30 even>  League size (default 6; scenario fixed 30)
+                           --seasons <1..5>  Seasons to run before stopping (default 2)
+                           --team <id>       User franchise for synthetic leagues
+                           --scenario <id>   okc-2012|phi-2013|bkn-2013|sas-2023
+                           --manifest <path> Manifest path (default apps/web/static/data/manifest.json)
+                           --verbose         Print the full event timeline and extra run details
+  lab morale-experiment  TEMPORARY headless A/B lab (no UI, no persistence):
+                         Display-Only Baseline vs Persisted Morale + Historical
+                         Identities over the same seeded Hot Seat league.
+                         Prints the box-score mood-shift probe, drama/trade-demand
+                         audit, historical identity spotlight, and the talent-vs-
+                         vibes guardrail. Shipped defaults are never changed.
+                         --seed <n|hex>       Run seed (folder default 1)
+                         --teams <even 6..30> League size (default 6)
+                         --seasons <1..3>      Seasons per arm (default 3)
+                         --probe-slots <1..41>  Schedule slots per forced-mood
+                                              probe condition (default 30)
+                         --manifest <path>     Manifest path (default apps/web/static/data/manifest.json)
+  lab coaching-experiment  TEMPORARY headless A/B lab (no UI, no persistence, no
+                         shipped-default edits): Baseline vs Scheme + Prep Only vs
+                         Schemes + In-Game Levers over the same seeded games.
+                         Prints scheme/prep rock-paper-scissors matrices, style
+                         fingerprints, lever impact, clutch spotlight traces, a
+                         full-season AI coaching identity spot check, and
+                         league-wide calibration guardrails.
+                         --seed <n|hex>       Run seed (folder default 1)
+                         --games N            Sample games per arm, 20..400 (default 100)
+                         --era <eraId>        Packaged era profile (default 2020s)
+                         --season-teams N     Even stratified season league, 4..18 (default 6)
+                         --season-games N     Games per team in the round-robin season (default 82)
+                         --manifest <path>    Manifest path (default apps/web/static/data/manifest.json)
   lab prospect-gen       Generate consecutive headless draft classes with culturally
                          grounded names, origin-path bios/profiles, hidden arcs, and
                          anti-clone portrait deck assignments; print class spotlights and
@@ -148,6 +237,16 @@ Commands:
                          --class-size N       Prospects per class (default 15 for 20-class deck audits; 60 for full classes)
                          --start-year YYYY    First draft class year (default 2027; classes must end by 2049)
                          --cooldown N         Portrait retirement cooldown in years, 20-25 (default 22)
+                         --seed <n|hex>       Seed: nonnegative integer or 16-64 char hex (default 1)
+                         --deck-manifest <path>  Optional portrait deck manifest JSON (default built-in mock deck)
+  lab portrait-deck    Audit the headless portrait deck across consecutive draft classes
+                         generated by the rookie maker: anti-clone checks, variety mix,
+                         future customization shelf, and an offline headshot generation
+                         blueprint (bucket counts + prompt templates) for JSON export.
+                         --classes N          Consecutive classes to simulate (default 25, max 40)
+                         --class-size N       Prospects per class (default 12; 25x12=300 deals)
+                         --start-year YYYY    First draft class year (default 2025; classes end by 2049)
+                         --cooldown N         Retirement cooldown in years, 20-25 (default 22)
                          --seed <n|hex>       Seed: nonnegative integer or 16-64 char hex (default 1)
                          --deck-manifest <path>  Optional portrait deck manifest JSON (default built-in mock deck)
   benchmark              Measure pool cold/cached, warm single-game, and 82-game throughput.
@@ -166,17 +265,17 @@ Commands:
                           --cap-rush-baseline <p> Cap Rush baseline (default ./perf-cap-rush-baseline.json if present)
                           --latency-path <p>    Latency latest.json (default tools/latency-harness/results/latest.json)
                           --device-profile desktop|low-end
-                          --cpu-load-threads N --memory-pressure-mb N --storage-latency-ms N
-                          (low-end simulates a weak device on this machine: CPU oversubscription,
-                          1 GB held RAM, added storage latency; calibration ops/s and work
-                          units (ops) in the output are device-independent for projection.) (device flags apply to the engine section)
+                           --cpu-load-threads N --memory-pressure-mb N --storage-latency-ms N
+                           (low-end simulates a weak device on this machine: CPU oversubscription,
+                           1 GB held RAM, added storage latency; calibration ops/s and work
+                           units (ops) in the output are device-independent for projection.) (device flags apply to the engine section)
   perf engine            Engine timings (pool cold/cached, single game, 82-game).
                           --samples N (default 50) --baseline <path> --write-baseline <path>
                           --device-profile desktop|low-end
-                          --cpu-load-threads N --memory-pressure-mb N --storage-latency-ms N
-                          (low-end simulates a weak device on this machine: CPU oversubscription,
-                          1 GB held RAM, added storage latency; calibration ops/s and work
-                          units (ops) in the output are device-independent for projection.)
+                           --cpu-load-threads N --memory-pressure-mb N --storage-latency-ms N
+                           (low-end simulates a weak device on this machine: CPU oversubscription,
+                           1 GB held RAM, added storage latency; calibration ops/s and work
+                           units (ops) in the output are device-independent for projection.)
                           (Canonical home of the former top-level 'benchmark'.)
   perf cap-rush          Cap Rush draft/season/postseason phase timings.
                           --samples N --cap-rush-baseline <path> --write-baseline <path> --policy <name>
@@ -207,18 +306,24 @@ Commands:
                          --samples N (default 2000)  --profile <path>  --era <eraId>
   calibrate ratings      Generate the deterministic paired-simulation Ratings v3 artifact.
                           --samples N (default 256) --workers N --output <path>
-  projection base
-                        --fixture --manifest --model --era --reference --format --verbose
-                        (no help entry yet)
-  projection build
-                        --manifest --out --write --format --verbose
-                        (no help entry yet)
-  projection calibrate-base
-                        --manifest --model --samples --era --out --validate --write-model --format --verbose
-                        (no help entry yet)
-  projection validate
-                        --manifest --model --samples --era --out --validate --write-model --format --verbose
-                        (no help entry yet)
+  projection base        Score a fixture lineup through the packaged projection model
+                         and print the base-five projection plus diagnostics.
+                         --fixture <path>      Fixture JSON path
+                         --manifest <path>     Manifest path (default apps/web/static/data/manifest.json)
+                         --model <path>        Projection model artifact override
+                         --era <eraId>         Simulation era (default packaged)
+                         --reference <path>    Reference projection JSON to diff against
+  projection build       Build the projection model artifact from packaged data.
+                         --manifest <path>     Manifest path (default apps/web/static/data/manifest.json)
+                         --out <path>          Output path for the built artifact
+                         --write               Write the artifact to its manifest path
+  projection calibrate-base  Calibrate the projection base-five model against
+                         sampled lineup outcomes.
+                         --manifest <path> --model <path> --samples N --era <eraId>
+                         --out <path> --validate --write-model
+  projection validate    Validate the projection base-five model against sampled
+                         lineup outcomes (read-only validation mode).
+                         --manifest <path> --model <path> --samples N --era <eraId>
   projection benchmark   Projection scoring timings. (Prefer: perf projection.)
   import ratings         Derive ratings/tendencies/traits/contracts from fetched
                          raw-data roster + season-stats (Python stays the fetch
@@ -252,7 +357,7 @@ Commands:
                          --skip-bbref  --pools lakers/1990s
 
 Fixtures:
-  equal, strong-medium, strong-weak, sens-shooting, sens-creation, sens-passing, sens-turnovers, sens-defense, sens-rebounding, sens-fouls, sens-pace, sens-shot-mix
+  equal, strong-medium, strong-weak, sens-shooting, sens-creation, sens-passing, sens-turnovers, sens-defense, sens-rebounding, sens-fouls, sens-pace, sens-shot-mix, roles
 
 Common options:
   --format text|json

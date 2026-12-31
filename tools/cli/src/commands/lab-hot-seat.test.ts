@@ -15,6 +15,11 @@ describe('lab hot seat', () => {
     expect(report.failures).toEqual([]);
     const payload = labHotSeatPayloadSchema.parse(report.payload);
     expect(payload.scenario).toBeNull();
+    expect(payload.variant).toBe('hot-seat');
+    expect(payload.persistedMorale).toBe(true);
+    expect(payload.livingAi).toBeNull();
+    expect(payload.engineVersion.length).toBeGreaterThan(0);
+    expect(payload.dataVersion.length).toBeGreaterThan(0);
     expect(payload.years).toBe(4);
     expect(payload.teamCount).toBe(6);
     expect(payload.status).toBe('completed');
@@ -80,5 +85,35 @@ describe('lab hot seat', () => {
     expect(() => labHotSeat({ years: '3', teams: '6' })).toThrow(UsageError);
     expect(() => labHotSeat({ years: '4', teams: '5' })).toThrow(UsageError);
     expect(() => labHotSeat({ years: '4', teams: '32' })).toThrow(UsageError);
+    expect(() => labHotSeat({ variant: 'historical', teams: '6', seed: '7' })).toThrow(UsageError);
+    expect(() => labHotSeat({ variant: 'nonsense', teams: '6', seed: '7' })).toThrow(UsageError);
+    expect(() =>
+      labHotSeat({ scenario: 'okc-2012', variant: 'franchise', seed: '7' }),
+    ).toThrow(UsageError);
   });
+
+  test('franchise variant wires persisted morale and the living-AI snapshot', () => {
+    const report = labHotSeat({
+      seed: '7',
+      teams: '6',
+      years: '1',
+      variant: 'franchise',
+    });
+    expect(report.ok).toBe(true);
+    expect(report.failures).toEqual([]);
+    const payload = labHotSeatPayloadSchema.parse(report.payload);
+    expect(payload.variant).toBe('franchise');
+    expect(payload.persistedMorale).toBe(true);
+    expect(payload.status).toBe('active');
+    expect(payload.seasonsCompleted).toBe(1);
+    expect(payload.livingAi).not.toBeNull();
+    expect(payload.livingAi?.plans.length).toBeGreaterThan(0);
+    expect(payload.livingAi?.plans.some((plan) => plan.teamId === payload.userTeamId)).toBe(
+      false,
+    );
+    const text = report.details.join('\n');
+    expect(text).toContain('variant franchise');
+    expect(text).toContain('persisted morale on');
+    expect(text).toContain('Living AI snapshot:');
+  }, 120_000);
 });

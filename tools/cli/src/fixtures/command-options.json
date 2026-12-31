@@ -48,6 +48,21 @@
     "format": "string",
     "verbose": "flag"
   },
+  "lab": {
+    "format": "string",
+    "verbose": "flag"
+  },
+  "lab info": {
+    "format": "string",
+    "verbose": "flag"
+  },
+  "lab smoke": {
+    "only": "string",
+    "jobs": "string",
+    "timeout-ms": "string",
+    "format": "string",
+    "verbose": "flag"
+  },
   "lab progression": {
     "seed": "string",
     "years": "string",
@@ -171,10 +186,72 @@
     "scenario": "string",
     "scenario-catalog": "string",
     "manifest": "string",
+    "variant": "string",
+    "legacy-morale": "flag",
+    "format": "string",
+    "verbose": "flag"
+  },
+  "lab ai-management": {
+    "seed": "string",
+    "teams": "string",
+    "season": "string",
+    "flags": "string",
+    "manifest": "string",
+    "format": "string",
+    "verbose": "flag"
+  },
+  "lab franchise": {
+    "seed": "string",
+    "teams": "string",
+    "seasons": "string",
+    "team": "string",
+    "scenario": "string",
+    "scenario-catalog": "string",
+    "manifest": "string",
+    "coaching": "flag",
+    "living-ai": "flag",
+    "morale-identity": "flag",
+    "staff-market": "flag",
+    "crisis-roster": "flag",
+    "era-fidelity": "flag",
+    "era-evolution": "flag",
+    "all": "flag",
+    "baseline": "flag",
+    "compare": "flag",
+    "stress-drama": "flag",
+    "format": "string",
+    "verbose": "flag"
+  },
+  "lab morale-experiment": {
+    "seed": "string",
+    "teams": "string",
+    "seasons": "string",
+    "probe-slots": "string",
+    "manifest": "string",
+    "format": "string",
+    "verbose": "flag"
+  },
+  "lab coaching-experiment": {
+    "seed": "string",
+    "games": "string",
+    "era": "string",
+    "season-teams": "string",
+    "season-games": "string",
+    "manifest": "string",
     "format": "string",
     "verbose": "flag"
   },
   "lab prospect-gen": {
+    "classes": "string",
+    "class-size": "string",
+    "start-year": "string",
+    "cooldown": "string",
+    "seed": "string",
+    "deck-manifest": "string",
+    "format": "string",
+    "verbose": "flag"
+  },
+  "lab portrait-deck": {
     "classes": "string",
     "class-size": "string",
     "start-year": "string",

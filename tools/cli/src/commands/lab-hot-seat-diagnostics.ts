@@ -173,7 +173,7 @@ export const hotSeatDiagnosticsSchema = z.object({
   schemaVersion: z.literal(HOT_SEAT_DIAGNOSTICS_SCHEMA_VERSION),
   seed: z.string().min(1),
   userTeamId: franchiseIdSchema,
-  clockYears: num.int().min(4).max(5),
+  clockYears: num.int().min(1).max(5),
   teamCount: num.int().positive(),
   seasons: z.array(hotSeatSeasonDiagnosticSchema),
   rookieCohorts: z.array(hotSeatRookieCohortDiagnosticSchema),

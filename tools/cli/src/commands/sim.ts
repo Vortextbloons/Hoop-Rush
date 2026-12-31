@@ -19,8 +19,10 @@ import { makeReport, type CliReport } from '../report.ts';
 import { simBatchReportSchema, simGameReportSchema } from '../report-schemas.ts';
 import { simFixtureSchema, type SimFixture } from '../fixture-schema.ts';
 import { parseCount, requireSeed, UsageError } from '../args.ts';
+import { listFixtureIds } from '../fixture-catalog.ts';
 import { formatPercent, round3 } from '../stats.ts';
 import { createPackagedData, resolveEraProfile } from './data-loader.ts';
+export { listFixtureIds };
 export { UsageError };
 const FIXTURES_DIR = fileURLToPath(new URL('../fixtures/', import.meta.url));
 export function loadFixture(fixtureId: string): SimFixture {
@@ -38,22 +40,6 @@ export function loadFixture(fixtureId: string): SimFixture {
     );
   }
   return parsed.data;
-}
-export function listFixtureIds(): string[] {
-  return [
-    'equal',
-    'strong-medium',
-    'strong-weak',
-    'sens-shooting',
-    'sens-creation',
-    'sens-passing',
-    'sens-turnovers',
-    'sens-defense',
-    'sens-rebounding',
-    'sens-fouls',
-    'sens-pace',
-    'sens-shot-mix',
-  ];
 }
 export function fixtureSeed(fixtureId: string, index: number): Seed {
   return seedSchema.parse(hex32(fnv1a32(`${fixtureId}-${String(index)}`)).repeat(4));

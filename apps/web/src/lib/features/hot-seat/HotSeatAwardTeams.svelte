@@ -73,9 +73,11 @@
         <Star size={16} class="hs-gold-text" aria-hidden="true" />
         <h3 class="hs-heading text-[var(--hs-ink)]">All-Star selections</h3>
       </div>
-      <Badge tone={allStarsFinal ? 'accent' : 'neutral'}>
-        {allStarsFinal ? 'Selected' : 'Live ballot'}
-      </Badge>
+      <span class="hs-badge-stamp">
+        <Badge tone={allStarsFinal ? 'accent' : 'neutral'}>
+          {allStarsFinal ? 'Selected' : 'Live ballot'}
+        </Badge>
+      </span>
     </div>
 
     <div class="grid gap-3 min-[900px]:grid-cols-2">
@@ -107,7 +109,7 @@
                   <li
                     animate:flip={{ duration: flipDuration }}
                     data-user={isUser ? 'true' : undefined}
-                    style={`--row-accent:${meta.colors.primary};`}
+                    style={`--row-accent:${meta.colors.primary};--row-i:${i};`}
                   >
                     <span class="hs-slot-chip" data-tier="starter"
                       >{['G', 'G', 'F', 'F', 'C'][i] ?? 'S'}</span
@@ -154,7 +156,7 @@
                   <li
                     animate:flip={{ duration: flipDuration }}
                     data-user={isUser ? 'true' : undefined}
-                    style={`--row-accent:${meta.colors.primary};`}
+                    style={`--row-accent:${meta.colors.primary};--row-i:${group.starters.length + i};`}
                   >
                     <span class="hs-slot-chip" data-tier="reserve">R</span>
                     <div class="hs-face-sm">
@@ -209,9 +211,11 @@
         {/if}
         <h3 class="hs-heading text-[var(--hs-ink)]">All-League teams</h3>
       </div>
-      <Badge tone={regularFinal ? 'accent' : 'neutral'}>
-        {regularFinal ? 'Final' : 'Projected'}
-      </Badge>
+      <span class="hs-badge-stamp">
+        <Badge tone={regularFinal ? 'accent' : 'neutral'}>
+          {regularFinal ? 'Final' : 'Projected'}
+        </Badge>
+      </span>
     </div>
 
     <div
@@ -247,7 +251,7 @@
                 <li
                   animate:flip={{ duration: flipDuration }}
                   data-user={isUser ? 'true' : undefined}
-                  style={`--row-accent:${meta.colors.primary};`}
+                  style={`--row-accent:${meta.colors.primary};--row-i:${i};`}
                 >
                   <span class="hs-slot-chip" data-tier="league">
                     {slotLabelForHonorTeam(team, i)}
@@ -290,15 +294,48 @@
 
 <style>
   .hs-team-card {
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: 0.7rem;
     min-width: 0;
     padding: 0.95rem 1rem;
+    overflow: hidden;
     border: 1px solid var(--hs-line);
     border-radius: var(--hs-radius);
     background: linear-gradient(170deg, var(--hs-surface-2) 0%, var(--hs-surface-1) 68%);
     box-shadow: inset 0 1px 0 rgb(243 241 235 / 0.05);
+    animation: hs-team-card-in 520ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+
+  .hs-team-card:nth-child(2) {
+    animation-delay: 90ms;
+  }
+
+  .hs-team-card:nth-child(3) {
+    animation-delay: 180ms;
+  }
+
+  .hs-team-card::after {
+    content: '';
+    position: absolute;
+    inset: -45% -30%;
+    background: linear-gradient(
+      105deg,
+      transparent 40%,
+      rgb(255 246 220 / 0.12) 50%,
+      transparent 60%
+    );
+    translate: -130% 0;
+    opacity: 0;
+    pointer-events: none;
+    animation: hs-team-card-sheen 1.15s ease-out 220ms backwards;
+  }
+
+  .hs-badge-stamp {
+    display: inline-flex;
+    filter: drop-shadow(0 0 8px color-mix(in oklab, var(--hs-gold) 40%, transparent));
+    animation: hs-badge-stamp 560ms cubic-bezier(0.34, 1.56, 0.64, 1) 120ms both;
   }
 
   .hs-team-card[data-conference='east'] {
@@ -388,6 +425,11 @@
     border-radius: var(--hs-radius-sm);
     background: rgb(8 10 14 / 0.54);
     border: 1px solid var(--hs-line-soft);
+    animation-name: hs-team-row-in;
+    animation-duration: 440ms;
+    animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+    animation-fill-mode: backwards;
+    animation-delay: calc(110ms + var(--row-i, 0) * 42ms);
   }
 
   .hs-roster-list[data-tier='starter'] li {
@@ -451,6 +493,65 @@
     .hs-face-sm {
       width: 2.05rem;
       height: 2.05rem;
+    }
+  }
+
+  @keyframes hs-team-card-in {
+    from {
+      opacity: 0;
+      transform: translateY(14px) scale(0.985);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @keyframes hs-team-card-sheen {
+    0% {
+      translate: -130% 0;
+      opacity: 0;
+    }
+    18% {
+      opacity: 1;
+    }
+    100% {
+      translate: 130% 0;
+      opacity: 0;
+    }
+  }
+
+  @keyframes hs-team-row-in {
+    from {
+      opacity: 0;
+      transform: translateX(-10px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+
+  @keyframes hs-badge-stamp {
+    0% {
+      opacity: 0;
+      transform: scale(1.65) rotate(-7deg);
+    }
+    100% {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hs-team-card,
+    .hs-badge-stamp,
+    .hs-roster-list li {
+      animation: none;
+    }
+
+    .hs-team-card::after {
+      display: none;
     }
   }
 

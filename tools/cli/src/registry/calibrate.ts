@@ -1,8 +1,5 @@
-import { pickU, s } from './core.ts';
 import { hasOption } from '../args.ts';
-import { calibrateOverall } from '../commands/calibrate-overall.ts';
-import { calibrateRatings } from '../commands/calibrate-ratings.ts';
-import { calibrateRun, calibrateSensitivity } from '../commands/calibrate.ts';
+import { pickU, s } from './core.ts';
 
 import type { CommandSpec } from './core.ts';
 
@@ -13,7 +10,10 @@ export const calibrateCommands: CommandSpec[] = [
     help: `  calibrate overall      Freeze the Overall scale from player-seasons
                          across all supported NBA seasons.
                           --output <path>  Ratings model artifact`,
-    run: (args) => calibrateOverall(s(args, 'output')),
+    run: async (args) => {
+      const { calibrateOverall } = await import('../commands/calibrate-overall.ts');
+      return calibrateOverall(s(args, 'output'));
+    },
   },
   {
     name: 'calibrate run',
@@ -32,8 +32,9 @@ export const calibrateCommands: CommandSpec[] = [
                          --samples N (default 2000)  --seed-from N  --profile <path>
                          --era <eraId> (default 1990s; selects the era-matched pool)
                          Exits 1 when any required gate fails.`,
-    run: (args) =>
-      calibrateRun({
+    run: async (args) => {
+      const { calibrateRun } = await import('../commands/calibrate.ts');
+      return calibrateRun({
         samples: s(args, 'samples'),
         'seed-from': s(args, 'seed-from'),
         workers: s(args, 'workers'),
@@ -42,7 +43,8 @@ export const calibrateCommands: CommandSpec[] = [
         'challenge-samples': s(args, 'challenge-samples'),
         'opponent-games': s(args, 'opponent-games'),
         'allow-skipped': hasOption(args, 'allow-skipped'),
-      }),
+      });
+    },
   },
   {
     name: 'calibrate sensitivity',
@@ -53,7 +55,10 @@ export const calibrateCommands: CommandSpec[] = [
     },
     help: `  calibrate sensitivity  A/B the single-dimension sensitivity fixtures.
                          --samples N (default 2000)  --profile <path>  --era <eraId>`,
-    run: (args) => calibrateSensitivity(pickU(args, ['samples', 'profile', 'era'])),
+    run: async (args) => {
+      const { calibrateSensitivity } = await import('../commands/calibrate.ts');
+      return calibrateSensitivity(pickU(args, ['samples', 'profile', 'era']));
+    },
   },
   {
     name: 'calibrate ratings',
@@ -67,9 +72,11 @@ export const calibrateCommands: CommandSpec[] = [
     },
     help: `  calibrate ratings      Generate the deterministic paired-simulation Ratings v3 artifact.
                           --samples N (default 256) --workers N --output <path>`,
-    run: (args) =>
-      calibrateRatings(
+    run: async (args) => {
+      const { calibrateRatings } = await import('../commands/calibrate-ratings.ts');
+      return calibrateRatings(
         pickU(args, ['samples', 'workers', 'output', 'manifest', 'player', 'report']),
-      ),
+      );
+    },
   },
 ];

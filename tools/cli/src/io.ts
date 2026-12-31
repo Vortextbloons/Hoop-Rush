@@ -1,10 +1,13 @@
-import { readJson as readImporterJson } from '@hoop-rush/importer';
-import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-export { sha256Hex } from '@hoop-rush/importer';
+
+export function sha256Hex(data: string | Uint8Array): string {
+  return createHash('sha256').update(data).digest('hex');
+}
 export function readJson(path: string): unknown {
   try {
-    return readImporterJson(path);
+    return JSON.parse(readFileSync(path, 'utf8')) as unknown;
   } catch (error) {
     throw new Error(`cannot read ${path}: ${(error as Error).message}`);
   }

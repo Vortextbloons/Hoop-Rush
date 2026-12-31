@@ -835,7 +835,6 @@
                   label="All-time record"
                   value={`${String(allTimeRecord.wins)}–${String(allTimeRecord.losses)}`}
                   note={allTimeNote}
-                  surface="tile"
                   size="md"
                 />
                 <StatTile
@@ -846,7 +845,6 @@
                   note={bestSeason !== null
                     ? `${bestSeason.seasonKey}${bestSeason.isCurrent ? ' (current)' : ''} · ${winPctText(bestSeason.pct)}`
                     : 'No games played yet'}
-                  surface="tile"
                   size="md"
                 />
                 <StatTile
@@ -857,21 +855,18 @@
                   note={worstSeason !== null
                     ? `${worstSeason.seasonKey}${worstSeason.isCurrent ? ' (current)' : ''} · ${winPctText(worstSeason.pct)}`
                     : 'No games played yet'}
-                  surface="tile"
                   size="md"
                 />
                 <StatTile
                   label="Playoff appearances"
                   value={String(playoffAppearances)}
                   note="All-time"
-                  surface="tile"
                   size="md"
                 />
                 <StatTile
                   label="Championships"
                   value={String(championshipCount)}
                   note={championshipCount === 0 ? 'No banners yet' : 'Banners raised'}
-                  surface="tile"
                   size="md"
                   tone={championshipCount > 0 ? 'accent' : 'default'}
                 />
@@ -879,21 +874,18 @@
                   label="Finals trips"
                   value={String(finalsTrips)}
                   note="NBA Finals appearances"
-                  surface="tile"
                   size="md"
                 />
                 <StatTile
                   label="Series wins"
                   value={String(totalSeriesWins)}
                   note="Playoff series won"
-                  surface="tile"
                   size="md"
                 />
                 <StatTile
                   label="Draft picks made"
                   value={String(draftPicks.length)}
                   note={draftPicks.length === 0 ? 'No picks yet' : 'Via GM ledger'}
-                  surface="tile"
                   size="md"
                 />
                 {#if !ungradedRun}
@@ -903,7 +895,6 @@
                     note={bestReview !== null
                       ? `${bestReview.score.toFixed(1)} / 100 · ${bestReview.seasonKey}`
                       : 'No reviews yet'}
-                    surface="tile"
                     size="md"
                     tone={bestReview !== null && isGoldGrade(bestReview.grade)
                       ? 'accent'

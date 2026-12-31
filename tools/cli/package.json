@@ -16,6 +16,7 @@
     "test:coverage": "bun test --timings=.bun-test-timings.json --update-timings --coverage --parallel=2 --only-failures --dots --timeout 30000",
     "hoop-rush": "bun src/index.ts",
     "gen-fixtures": "bun src/gen-fixtures.ts",
+    "gen-command-surface": "bun src/gen-command-surface.ts",
     "gen-collection-catalog": "bun src/gen-collection-catalog.ts"
   },
   "dependencies": {

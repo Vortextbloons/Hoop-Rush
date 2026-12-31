@@ -172,7 +172,6 @@
       <StatTile
         label={overCapSim > 0 ? 'Over cap' : 'Cap room'}
         size="sm"
-        surface="tile"
         tone={overCapSim > 0 ? 'negative' : 'primary'}
         value={overCapSim > 0 ? moneyOf(overCapSim) : moneyOf(cap?.capSpaceDollars)}
         note={`Cap ${moneyOf(capPresentation.lines.capLineDollars)}`}
@@ -180,7 +179,6 @@
       <StatTile
         label="Luxury tax bill"
         size="sm"
-        surface="tile"
         tone={(luxuryTaxSim ?? 0) > 0 ? 'negative' : 'default'}
         value={luxuryTaxSim === null ? '—' : luxuryTaxSim > 0 ? moneyOf(luxuryTaxSim) : 'None'}
         note={`Tax line ${moneyOf(capPresentation.lines.taxLineDollars)}`}
@@ -188,7 +186,6 @@
       <StatTile
         label="Dead money"
         size="sm"
-        surface="tile"
         tone={deadMoneySim > 0 ? 'accent' : 'default'}
         value={deadMoneySim > 0 ? moneyOf(deadMoneySim) : '$0'}
         note={`Due in ${capSeasonYear}`}
@@ -196,7 +193,6 @@
       <StatTile
         label="Room to 1st apron"
         size="sm"
-        surface="tile"
         tone={firstApronRoomSim === 0 ? 'negative' : 'default'}
         value={firstApronRoomSim > 0 ? moneyOf(firstApronRoomSim) : 'Over'}
         note={`1st apron ${moneyOf(capPresentation.lines.firstApronDollars)}`}

@@ -1,21 +1,63 @@
 import { hasOption } from '../args.ts';
-import { labAiManagement } from '../commands/lab-ai-management.ts';
-import { labCoachingExperiment } from '../commands/lab-coaching-experiment.ts';
-import { labDraft } from '../commands/lab-draft.ts';
-import { labFreeAgency } from '../commands/lab-free-agency.ts';
-import { labFranchise } from '../commands/lab-franchise.ts';
-import { labHotSeat } from '../commands/lab-hot-seat.ts';
-import { labMoraleExperiment } from '../commands/lab-morale-experiment.ts';
-import { labProgression } from '../commands/lab-progression.ts';
-import { labPortraitDeck } from '../commands/lab-portrait-deck.ts';
-import { labProspectGen } from '../commands/lab-prospect-gen.ts';
-import { labTrade } from '../commands/lab-trade.ts';
-import { labWire } from '../commands/wire.ts';
 import { s } from './core.ts';
 
 import type { CommandSpec } from './core.ts';
 
 export const labCommands: CommandSpec[] = [
+  {
+    name: 'lab',
+    options: {},
+    help: `  lab                    Generalized lab entry point: lists every registered lab
+                         experiment, the engine systems it exercises, smoke command,
+                         and wiring status. Use --verbose for options/output details.
+                         (Related engine harnesses: sim, replay, audits, calibrate, perf.)
+                         Try: bun run hoop-rush lab info <lab>
+                              bun run hoop-rush lab smoke --only <lab,lab>`,
+    run: async (args) => {
+      const { labOverview } = await import('../commands/lab-overview.ts');
+      return labOverview({
+        verbose: hasOption(args, 'verbose'),
+        extraTokens: args.command.slice(1).concat(args.positional),
+      });
+    },
+  },
+  {
+    name: 'lab info',
+    options: {},
+    help: `  lab info <lab>         Show full help, options, engine systems, output sections,
+                         examples, and the smoke command for one lab.
+                         <lab> accepts the id (e.g. franchise) or full command
+                         (e.g. "lab franchise" or lab franchise).
+                         --verbose            Also print output section details`,
+    run: async (args) => {
+      const { labInfo } = await import('../commands/lab-overview.ts');
+      const inline = args.command.slice(2).join(' ').trim();
+      const trailing = args.positional.join(' ').trim();
+      return labInfo({
+        id: inline !== '' ? inline : trailing,
+        verbose: hasOption(args, 'verbose'),
+      });
+    },
+  },
+  {
+    name: 'lab smoke',
+    options: { only: 'string', jobs: 'string', 'timeout-ms': 'string' },
+    help: `  lab smoke              Run a quick smoke pass across every lab experiment (or a
+                         subset) in parallel CLI subprocesses and report PASS/FAIL,
+                         wall time, first-line summaries, and failures.
+                         --only <lab,lab|all>  Lab ids or commands (default all labs)
+                         --jobs N              Parallel subprocesses (default min(4, cpus-1))
+                         --timeout-ms N        Per-lab timeout (default 300000)
+                         --format json         Machine-readable timings + results`,
+    run: async (args) => {
+      const { labSmoke } = await import('../commands/lab-smoke.ts');
+      return labSmoke({
+        only: s(args, 'only'),
+        jobs: s(args, 'jobs'),
+        'timeout-ms': s(args, 'timeout-ms'),
+      });
+    },
+  },
   {
     name: 'lab coaching-experiment',
     options: {
@@ -39,15 +81,17 @@ export const labCommands: CommandSpec[] = [
                          --season-teams N     Even stratified season league, 4..18 (default 6)
                          --season-games N     Games per team in the round-robin season (default 82)
                          --manifest <path>    Manifest path (default apps/web/static/data/manifest.json)`,
-    run: (args) =>
-      labCoachingExperiment({
+    run: async (args) => {
+      const { labCoachingExperiment } = await import('../commands/lab-coaching-experiment.ts');
+      return labCoachingExperiment({
         seed: s(args, 'seed'),
         games: s(args, 'games'),
         era: s(args, 'era'),
         seasonTeams: s(args, 'season-teams'),
         seasonGames: s(args, 'season-games'),
         manifest: s(args, 'manifest'),
-      }),
+      });
+    },
   },
   {
     name: 'lab progression',
@@ -65,14 +109,16 @@ export const labCommands: CommandSpec[] = [
                           --mentorship <none|standard|elite>  Veteran mentorship boost (default standard)
                           --manifest <path>     Manifest path (default apps/web/static/data/manifest.json)
                           --verbose             Include hidden potential ceilings and source metadata`,
-    run: (args) =>
-      labProgression({
+    run: async (args) => {
+      const { labProgression } = await import('../commands/lab-progression.ts');
+      return labProgression({
         seed: s(args, 'seed') ?? null,
         years: s(args, 'years') ?? null,
         mentorship: s(args, 'mentorship') ?? null,
         manifest: s(args, 'manifest') ?? null,
         verbose: hasOption(args, 'verbose'),
-      }),
+      });
+    },
   },
   {
     name: 'lab wire',
@@ -110,8 +156,9 @@ export const labCommands: CommandSpec[] = [
                                               NVIDIA_API_KEY, or OPENCODE_API_KEY;
                                               base URL default https://api.openai.com/v1;
                                               model default gpt-4o-mini`,
-    run: (args) =>
-      labWire({
+    run: async (args) => {
+      const { labWire } = await import('../commands/wire.ts');
+      return labWire({
         season: s(args, 'season'),
         scenario: s(args, 'scenario'),
         era: s(args, 'era'),
@@ -127,7 +174,8 @@ export const labCommands: CommandSpec[] = [
         count: s(args, 'count'),
         offline: hasOption(args, 'offline'),
         chaos: !hasOption(args, 'no-chaos'),
-      }),
+      });
+    },
   },
   {
     name: 'lab draft',
@@ -141,12 +189,14 @@ export const labCommands: CommandSpec[] = [
                          --class <year>       Rookie class year (default 2024)
                          --seed <n|hex>       Draft seed (default derived from class year)
                          --scouting-level <level>  basic|full-workout`,
-    run: (args) =>
-      labDraft({
+    run: async (args) => {
+      const { labDraft } = await import('../commands/lab-draft.ts');
+      return labDraft({
         class: s(args, 'class'),
         seed: s(args, 'seed'),
         'scouting-level': s(args, 'scouting-level'),
-      }),
+      });
+    },
   },
   {
     name: 'lab trade',
@@ -159,11 +209,13 @@ export const labCommands: CommandSpec[] = [
                          and the automated cheese stress test.
                          --season <year>      Starting season year, 2002-2026 (default 2026)
                          --seed <n|hex>       Run seed; integers derive a hex seed`,
-    run: (args) =>
-      labTrade({
+    run: async (args) => {
+      const { labTrade } = await import('../commands/lab-trade.ts');
+      return labTrade({
         season: s(args, 'season'),
         seed: s(args, 'seed'),
-      }),
+      });
+    },
   },
   {
     name: 'lab hot-seat',
@@ -175,15 +227,22 @@ export const labCommands: CommandSpec[] = [
       scenario: 'string',
       'scenario-catalog': 'string',
       manifest: 'string',
+      variant: 'string',
+      'legacy-morale': 'flag',
     },
     help: `  lab hot-seat           Run a headless multi-year Hot Seat clock through all six
                          phases (regular season, playoffs, lottery/draft, options/
                          extensions/free agency, progression/retirements, next season)
                          and print the mandate header, GM ledger, and A+..F report card.
+                         Also runs Franchise/Fantasy Draft variants with the shipped
+                         persisted morale and persisted living-AI snapshot.
                          --seed <n|hex>       Run seed (folder default 1)
-                         --years <4|5>        Hot Seat clock length (default 4; scenarios fix it at 4)
+                         --years <4|5>        Hot Seat clock length (default 4; scenarios fix it at 4;
+                                              variants run this many seasons)
                          --teams <even 6..30> League size for smoke/lab runs (default 30)
                          --team <franchiseId> User franchise (default first selected team)
+                         --variant <variant>  hot-seat|franchise|fantasy-draft (default hot-seat)
+                         --legacy-morale      Disable shipped persisted morale for comparison
                          --manifest <path>    Manifest path (default apps/web/static/data/manifest.json)
                          --scenario <id>      Historical run: okc-2012|phi-2013|bkn-2013|sas-2023
                                               (30-team league, scenario user team/mandate/clock,
@@ -192,14 +251,16 @@ export const labCommands: CommandSpec[] = [
                          --scenario-catalog <path>
                                               Historical catalog JSON (default
                                               apps/web/static/data/hot-seat/catalog.json)
+                         --verbose            Print living-AI plans and extra diagnostics
                          Hands-off audit sweep (5 seeds per scenario, deterministic):
                            for s in 1 2 3 4 5; do
                              bun run hoop-rush lab hot-seat --scenario okc-2012 --seed $s --format json
                            done
                          (repeat with phi-2013, bkn-2013, sas-2023; a fired outcome is a
                          legitimate terminal result, not a lab failure)`,
-    run: (args) =>
-      labHotSeat({
+    run: async (args) => {
+      const { labHotSeat } = await import('../commands/lab-hot-seat.ts');
+      return labHotSeat({
         seed: s(args, 'seed'),
         years: s(args, 'years'),
         teams: s(args, 'teams'),
@@ -207,7 +268,11 @@ export const labCommands: CommandSpec[] = [
         scenario: s(args, 'scenario'),
         scenarioCatalog: s(args, 'scenario-catalog'),
         manifest: s(args, 'manifest'),
-      }),
+        variant: s(args, 'variant'),
+        legacyMorale: hasOption(args, 'legacy-morale'),
+        verbose: hasOption(args, 'verbose'),
+      });
+    },
   },
   {
     name: 'lab prospect-gen',
@@ -229,15 +294,17 @@ export const labCommands: CommandSpec[] = [
                          --cooldown N         Portrait retirement cooldown in years, 20-25 (default 22)
                          --seed <n|hex>       Seed: nonnegative integer or 16-64 char hex (default 1)
                          --deck-manifest <path>  Optional portrait deck manifest JSON (default built-in mock deck)`,
-    run: (args) =>
-      labProspectGen({
+    run: async (args) => {
+      const { labProspectGen } = await import('../commands/lab-prospect-gen.ts');
+      return labProspectGen({
         classes: s(args, 'classes'),
         'class-size': s(args, 'class-size'),
         'start-year': s(args, 'start-year'),
         cooldown: s(args, 'cooldown'),
         seed: s(args, 'seed'),
         'deck-manifest': s(args, 'deck-manifest'),
-      }),
+      });
+    },
   },
   {
     name: 'lab portrait-deck',
@@ -259,15 +326,17 @@ export const labCommands: CommandSpec[] = [
                          --cooldown N         Retirement cooldown in years, 20-25 (default 22)
                          --seed <n|hex>       Seed: nonnegative integer or 16-64 char hex (default 1)
                          --deck-manifest <path>  Optional portrait deck manifest JSON (default built-in mock deck)`,
-    run: (args) =>
-      labPortraitDeck({
+    run: async (args) => {
+      const { labPortraitDeck } = await import('../commands/lab-portrait-deck.ts');
+      return labPortraitDeck({
         classes: s(args, 'classes'),
         'class-size': s(args, 'class-size'),
         'start-year': s(args, 'start-year'),
         cooldown: s(args, 'cooldown'),
         seed: s(args, 'seed'),
         'deck-manifest': s(args, 'deck-manifest'),
-      }),
+      });
+    },
   },
   {
     name: 'lab ai-management',
@@ -293,14 +362,16 @@ export const labCommands: CommandSpec[] = [
                          --season <year>       Snapshot season year (default latest)
                          --flags <list|all|none>  Living-AI feature flags
                          --manifest <path>     Manifest path (default apps/web/static/data/manifest.json)`,
-    run: (args) =>
-      labAiManagement({
+    run: async (args) => {
+      const { labAiManagement } = await import('../commands/lab-ai-management.ts');
+      return labAiManagement({
         seed: s(args, 'seed'),
         teams: s(args, 'teams'),
         season: s(args, 'season'),
         flags: s(args, 'flags'),
         manifest: s(args, 'manifest'),
-      }),
+      });
+    },
   },
   {
     name: 'lab franchise',
@@ -344,9 +415,11 @@ export const labCommands: CommandSpec[] = [
                            --seasons <1..5>  Seasons to run before stopping (default 2)
                            --team <id>       User franchise for synthetic leagues
                            --scenario <id>   okc-2012|phi-2013|bkn-2013|sas-2023
-                           --manifest <path> Manifest path (default apps/web/static/data/manifest.json)`,
-    run: (args) =>
-      labFranchise({
+                           --manifest <path> Manifest path (default apps/web/static/data/manifest.json)
+                           --verbose         Print the full event timeline and extra run details`,
+    run: async (args) => {
+      const { labFranchise } = await import('../commands/lab-franchise.ts');
+      return labFranchise({
         seed: s(args, 'seed'),
         teams: s(args, 'teams'),
         seasons: s(args, 'seasons'),
@@ -365,7 +438,9 @@ export const labCommands: CommandSpec[] = [
         baseline: hasOption(args, 'baseline'),
         compare: hasOption(args, 'compare'),
         stressDrama: hasOption(args, 'stress-drama'),
-      }),
+        verbose: hasOption(args, 'verbose'),
+      });
+    },
   },
   {
     name: 'lab morale-experiment',
@@ -388,14 +463,16 @@ export const labCommands: CommandSpec[] = [
                          --probe-slots <1..41>  Schedule slots per forced-mood
                                               probe condition (default 30)
                          --manifest <path>     Manifest path (default apps/web/static/data/manifest.json)`,
-    run: (args) =>
-      labMoraleExperiment({
+    run: async (args) => {
+      const { labMoraleExperiment } = await import('../commands/lab-morale-experiment.ts');
+      return labMoraleExperiment({
         seed: s(args, 'seed'),
         teams: s(args, 'teams'),
         seasons: s(args, 'seasons'),
         probeSlots: s(args, 'probe-slots'),
         manifest: s(args, 'manifest'),
-      }),
+      });
+    },
   },
   {
     name: 'lab free-agency',
@@ -409,10 +486,12 @@ export const labCommands: CommandSpec[] = [
                          motivation tags, and the star patience stress test.
                          --season <year>      Starting season year, 2002-2026 (default 2026)
                          --seed <n|hex>       Run seed; integers derive a hex seed`,
-    run: (args) =>
-      labFreeAgency({
+    run: async (args) => {
+      const { labFreeAgency } = await import('../commands/lab-free-agency.ts');
+      return labFreeAgency({
         season: s(args, 'season'),
         seed: s(args, 'seed'),
-      }),
+      });
+    },
   },
 ];

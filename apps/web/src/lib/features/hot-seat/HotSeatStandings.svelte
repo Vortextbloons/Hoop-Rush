@@ -185,7 +185,6 @@
         <p class="m-0 py-3 text-sm text-[var(--hs-muted)]">No standings yet this season.</p>
       {/if}
     </div>
-
   </HotSeatSectionPanel>
 {/snippet}
 

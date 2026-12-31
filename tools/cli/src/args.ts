@@ -1,12 +1,13 @@
-import { seedSchema, type Seed } from '@hoop-rush/data-contracts';
+import type { Seed } from '@hoop-rush/data-contracts';
+
+const SEED_PATTERN = /^[0-9a-f]{16,64}$/;
 
 export class UsageError extends Error {}
 export function parseSeed(raw: string, invalidMessage?: string): Seed {
-  const parsed = seedSchema.safeParse(raw);
-  if (!parsed.success) {
+  if (!SEED_PATTERN.test(raw)) {
     throw new UsageError(invalidMessage ?? `--seed must be hex (got "${raw}")`);
   }
-  return parsed.data;
+  return raw as Seed;
 }
 export function requireSeed(
   raw: string | null | undefined,

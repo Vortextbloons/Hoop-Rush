@@ -699,12 +699,6 @@
     letter-spacing: -0.01em;
     text-transform: uppercase;
   }
-  .hs-wire-subtitle {
-    margin: 0.3rem 0 0;
-    color: var(--hs-muted);
-    font-size: 0.78rem;
-    line-height: 1.45;
-  }
   .hs-around-head {
     display: flex;
     flex-wrap: wrap;

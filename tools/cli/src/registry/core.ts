@@ -1,5 +1,5 @@
 import { getOptionString, type ParsedArgs } from '../args.ts';
-import { listFixtureIds } from '../commands/sim.ts';
+import { listFixtureIds } from '../fixture-catalog.ts';
 import { EXIT_USAGE_OR_DATA_ERROR, makeReport, type CliReport } from '../report.ts';
 
 export type OptionKind = 'string' | 'flag';

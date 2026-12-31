@@ -20,6 +20,8 @@ export interface TimelineEvent {
   readonly playerId: string | null;
   readonly playerName: string | null;
   readonly teamAbbreviation: string | null;
+  /** Teams pictured on the row: one for single-team events, both sides for trades. */
+  readonly teamIds: readonly string[];
   readonly involvesUserTeam: boolean;
   readonly sortKey: number;
 }
@@ -51,6 +53,7 @@ export function buildHotSeatTimeline(state: HotSeatState): readonly TimelineEven
         teamAbbreviation:
           teamById.get(state.userTeamId)?.abbreviation ??
           state.userTeamId.slice(0, 3).toUpperCase(),
+        teamIds: [state.userTeamId, entry.partnerTeamId],
         involvesUserTeam: true,
         sortKey: seasonYear * 1_000_000 + 450_000 + index,
       });
@@ -69,6 +72,7 @@ export function buildHotSeatTimeline(state: HotSeatState): readonly TimelineEven
         playerName: entry.prospectName,
         teamAbbreviation:
           teamById.get(entry.teamId)?.abbreviation ?? entry.teamId.slice(0, 3).toUpperCase(),
+        teamIds: [entry.teamId],
         involvesUserTeam: true,
         sortKey: seasonYear * 1_000_000 + 800_000 + index,
       });
@@ -95,6 +99,7 @@ export function buildHotSeatTimeline(state: HotSeatState): readonly TimelineEven
       playerId: null,
       playerName: null,
       teamAbbreviation: null,
+      teamIds: [transaction.teamAId, transaction.teamBId],
       involvesUserTeam: involvedUser,
       sortKey: seasonYear * 1_000_000 + 120_000 + (transaction.slot ?? 0) * 4_000 + index,
     });
@@ -128,6 +133,7 @@ export function buildHotSeatTimeline(state: HotSeatState): readonly TimelineEven
       playerName: event.displayName,
       teamAbbreviation:
         teamById.get(event.teamId)?.abbreviation ?? event.teamId.slice(0, 3).toUpperCase(),
+      teamIds: [event.teamId],
       involvesUserTeam: event.teamId === state.userTeamId,
       sortKey: seasonYear * 1_000_000 + event.dayOffset * 1_000 + (event.slot ?? 0) * 10 + index,
     });
@@ -152,6 +158,7 @@ export function buildHotSeatTimeline(state: HotSeatState): readonly TimelineEven
         playerName: signing.displayName,
         teamAbbreviation:
           teamById.get(signing.teamId)?.abbreviation ?? signing.teamId.slice(0, 3).toUpperCase(),
+        teamIds: [signing.teamId],
         involvesUserTeam: signing.teamId === state.userTeamId,
         sortKey: base + index,
       });
@@ -173,6 +180,7 @@ export function buildHotSeatTimeline(state: HotSeatState): readonly TimelineEven
         teamAbbreviation:
           teamById.get(extension.teamId)?.abbreviation ??
           extension.teamId.slice(0, 3).toUpperCase(),
+        teamIds: [extension.teamId],
         involvesUserTeam: extension.teamId === state.userTeamId,
         sortKey: base + 100 + index,
       });
@@ -193,6 +201,7 @@ export function buildHotSeatTimeline(state: HotSeatState): readonly TimelineEven
         playerName: decision.displayName,
         teamAbbreviation:
           teamById.get(decision.teamId)?.abbreviation ?? decision.teamId.slice(0, 3).toUpperCase(),
+        teamIds: [decision.teamId],
         involvesUserTeam: true,
         sortKey: base + 200 + index,
       });

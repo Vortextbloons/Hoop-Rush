@@ -70,7 +70,15 @@ describe('lab franchise', () => {
     expect(payload.crisisRoster).not.toBeNull();
     expect(payload.eraFidelity).not.toBeNull();
     expect(payload.comparison).toBeNull();
+    expect(payload.engineVersion.length).toBeGreaterThan(0);
+    expect(payload.dataVersion.length).toBeGreaterThan(0);
+    expect(payload.durationMs).toBeGreaterThan(0);
+    expect(Object.keys(payload.eventCounts).length).toBeGreaterThan(0);
+    expect(payload.stateSummary.players).toBeGreaterThan(0);
+    expect(payload.stateSummary.teams).toBe(6);
     const text = report.details.join('\n');
+    expect(text).toContain('Run: engine');
+    expect(text).toContain('Events:');
     expect(text).toContain('COACHING AGENCY');
     expect(text).toContain('LIVING 82-GAME');
     expect(text).toContain('PERSISTED MORALE');

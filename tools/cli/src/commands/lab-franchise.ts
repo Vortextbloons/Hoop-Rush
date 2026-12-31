@@ -48,6 +48,7 @@ export interface LabFranchiseArgs {
   baseline?: boolean;
   compare?: boolean;
   stressDrama?: boolean;
+  verbose?: boolean;
 }
 
 const franchiseLabStandingSchema = z.object({
@@ -100,6 +101,17 @@ export const labFranchisePayloadSchema = z.object({
   status: z.string(),
   seasonsCompleted: z.number().int().nonnegative(),
   commandCount: z.number().int().nonnegative(),
+  engineVersion: z.string().min(1).max(64),
+  dataVersion: z.string().min(1).max(64),
+  durationMs: z.number().nonnegative(),
+  eventCounts: z.record(z.string(), z.number().int().nonnegative()),
+  stateSummary: z.object({
+    players: z.number().int().nonnegative(),
+    teams: z.number().int().nonnegative(),
+    gmLedgerEntries: z.number().int().nonnegative(),
+    freeAgents: z.number().int().nonnegative(),
+    archivedSeasons: z.number().int().nonnegative(),
+  }),
   champions: z.array(
     z.object({
       seasonKey: z.string(),
@@ -356,6 +368,7 @@ function diverseStorylines(result: FranchiseLabRunResult, limit: number): string
 }
 
 export function labFranchise(args: LabFranchiseArgs = {}): CliReport {
+  const started = performance.now();
   const seed = resolveHotSeatSeed(args.seed);
   const { config, baselineOnly } = parseConfig(args);
   if (args.stressDrama === true) {
@@ -411,7 +424,7 @@ export function labFranchise(args: LabFranchiseArgs = {}): CliReport {
     });
     initialState = built.initialState;
     profile = built.env.profile;
-    packaged = createPackagedData(args.manifest);
+    packaged = built.packaged;
     protectedPlayerIds = built.protectedPlayerIds;
     historicalCatalog = built.env.historicalCatalog;
     scenarioMeta = { title: built.title, eraId: built.eraId };
@@ -427,6 +440,7 @@ export function labFranchise(args: LabFranchiseArgs = {}): CliReport {
     packaged = built.packaged;
     profile = resolveEraProfile(packaged, undefined, built.eraId);
   }
+  const context = createEngineContext();
   const historicalFactsByPlayerId: ReadonlyMap<string, HistoricalCareerFacts> = careerFactsByPlayer(
     packaged.draftCatalog(),
   );
@@ -438,7 +452,7 @@ export function labFranchise(args: LabFranchiseArgs = {}): CliReport {
     historicalFactsByPlayerId,
     ...(protectedPlayerIds.length > 0 ? { protectedPlayerIds } : {}),
     ...(historicalCatalog === undefined ? {} : { historicalCatalog }),
-    context: createEngineContext(),
+    context,
   };
   const selected = runFranchiseLab({
     initialState,
@@ -459,6 +473,11 @@ export function labFranchise(args: LabFranchiseArgs = {}): CliReport {
 
   const champions = championHistoryOf(selected.state);
   const standings = historyStandings(selected.state);
+  const eventCounts: Record<string, number> = {};
+  for (const event of selected.events) {
+    eventCounts[event.kind] = (eventCounts[event.kind] ?? 0) + 1;
+  }
+  const durationMs = Math.round((performance.now() - started) * 10) / 10;
   const payload = labFranchisePayloadSchema.parse({
     schemaVersion: 1,
     command: 'lab franchise',
@@ -473,6 +492,17 @@ export function labFranchise(args: LabFranchiseArgs = {}): CliReport {
     status: selected.status,
     seasonsCompleted: selected.seasonsCompleted,
     commandCount: selected.commandCount,
+    engineVersion: context.engineVersion,
+    dataVersion: packaged.manifest.dataVersion,
+    durationMs,
+    eventCounts,
+    stateSummary: {
+      players: selected.state.players.length,
+      teams: selected.state.teams.length,
+      gmLedgerEntries: selected.state.gmLedger.length,
+      freeAgents: selected.state.freeAgentPlayers.length,
+      archivedSeasons: selected.state.history.length,
+    },
     champions,
     standings,
     events: selected.events,
@@ -528,9 +558,15 @@ export function labFranchise(args: LabFranchiseArgs = {}): CliReport {
   }
 
   const activeLabel = franchiseLabConfigLabels(payload.config);
+  const eventMix = Object.entries(eventCounts)
+    .sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]))
+    .map(([kind, count]) => `${kind} ${String(count)}`)
+    .join(' · ');
   const details: string[] = [
     `Franchise Lab — six-system headless prototype suite · ${String(selected.state.teams.length)} teams · ${String(selected.seasonsCompleted)}/${String(seasonsRequested)} season(s) · seed ${seed} · ${selected.status}${args.stressDrama === true ? ' · STRESS DRAMA' : ''}`,
     `Systems: ${baselineOnly ? 'baseline (all off)' : activeLabel.length === 0 ? 'baseline (all off)' : activeLabel.join(', ')}${scenarioId === null || scenarioMeta === null ? '' : ` · scenario ${scenarioId} (${scenarioMeta.title}, era ${scenarioMeta.eraId})`}${args.stressDrama === true ? ' · forced DPE injury crunch + disgruntled-star trade demand injected at season start (diagnostic stress, not a balance A/B arm)' : ''}`,
+    `Run: engine ${payload.engineVersion} · data ${payload.dataVersion} · ${durationMs.toFixed(1)} ms · ${String(payload.commandCount)} command(s) · state ${String(payload.stateSummary.players)} players / ${String(payload.stateSummary.gmLedgerEntries)} ledger entries / ${String(payload.stateSummary.freeAgents)} free agents`,
+    `Events: ${String(selected.events.length)}${eventMix === '' ? '' : ` (${eventMix})`}`,
     'Isolation: all six systems are opt-in; all-off executes the shipped Hot Seat path with no experiment driver. No UI, no persistence, no shipped defaults changed.',
     'Seasons:',
     ...(selected.state.history.length === 0
@@ -715,7 +751,14 @@ export function labFranchise(args: LabFranchiseArgs = {}): CliReport {
   if (storylines.length > 0) {
     details.push('', 'STORYLINES (highest-priority events, deduped by kind)', ...storylines);
   }
-
+  if (args.verbose === true && selected.events.length > 0) {
+    details.push('', `FULL EVENT TIMELINE (${String(selected.events.length)} events)`);
+    for (const event of selected.events) {
+      details.push(
+        `  [${event.seasonKey}${event.slot === null ? '' : ` slot ${String(event.slot)}`}] ${event.kind} · importance ${String(event.importance)} · ${event.headline} — ${event.detail}`,
+      );
+    }
+  }
   details.push(
     '',
     `Events logged: ${String(selected.events.length)} · commands: ${String(selected.commandCount)} · guardrail: all-off baseline untouched.`,
@@ -730,6 +773,7 @@ export function labFranchise(args: LabFranchiseArgs = {}): CliReport {
       systems: baselineOnly ? ['baseline'] : activeLabel,
       ...(scenarioId === null ? {} : { scenario: scenarioId }),
       ...(args.compare === true ? { compare: true } : {}),
+      ...(args.verbose === true ? { verbose: true } : {}),
     },
     { details, payload, failures },
   );

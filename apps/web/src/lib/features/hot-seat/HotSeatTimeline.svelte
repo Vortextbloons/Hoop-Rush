@@ -1,6 +1,14 @@
 <script lang="ts">
-  import type { HotSeatState } from '@hoop-rush/data-contracts';
-  import { AlertTriangle, ArrowLeftRight, Check, Sparkles, Ticket } from '@lucide/svelte';
+  import type { HotSeatState, HotSeatTeam } from '@hoop-rush/data-contracts';
+  import {
+    AlertTriangle,
+    ArrowLeftRight,
+    Check,
+    ChevronRight,
+    Sparkles,
+    Ticket,
+  } from '@lucide/svelte';
+  import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import HotSeatPlayerProfileDialog from './HotSeatPlayerProfileDialog.svelte';
@@ -10,9 +18,21 @@
     type TimelineEvent,
     type TimelineEventKind,
   } from './hot-seat-timeline.ts';
-  import { teamColorsOf } from './hot-seat-presentation.js';
+  import { teamColorsOf, teamIdentityOf } from './hot-seat-presentation.js';
 
   let { run }: { run: HotSeatState } = $props();
+
+  const teamById = $derived(new Map<string, HotSeatTeam>(run.teams.map((t) => [t.teamId, t])));
+
+  function identityFor(teamId: string) {
+    const team = teamById.get(teamId);
+    if (team !== undefined) return teamIdentityOf(team);
+    return {
+      teamId: teamId as HotSeatTeam['teamId'],
+      abbreviation: teamId.slice(0, 3).toUpperCase(),
+      colors: teamColorsOf(teamId),
+    };
+  }
 
   type TimelineFilter = 'all' | 'trades' | 'draft' | 'injuries' | 'signings';
   let filter = $state<TimelineFilter>('all');
@@ -73,24 +93,54 @@
   }
 </script>
 
+{#snippet kindIcon(event: TimelineEvent, iconSize: number)}
+  {#if isTradeKind(event.kind)}
+    <ArrowLeftRight size={iconSize} aria-hidden="true" />
+  {:else if event.kind === 'draft'}
+    <Ticket size={iconSize} aria-hidden="true" />
+  {:else if event.kind === 'injury'}
+    <AlertTriangle size={iconSize} aria-hidden="true" />
+  {:else if event.kind === 'signing' || event.kind === 'extension'}
+    <Sparkles size={iconSize} aria-hidden="true" />
+  {:else}
+    <Check size={iconSize} aria-hidden="true" />
+  {/if}
+{/snippet}
+
 {#snippet eventBody(event: TimelineEvent)}
-  <span class="hs-timeline-icon" data-kind={event.kind}>
-    {#if isTradeKind(event.kind)}
-      <ArrowLeftRight size={16} aria-hidden="true" />
-    {:else if event.kind === 'draft'}
-      <Ticket size={16} aria-hidden="true" />
-    {:else if event.kind === 'injury'}
-      <AlertTriangle size={16} aria-hidden="true" />
-    {:else if event.kind === 'signing' || event.kind === 'extension'}
-      <Sparkles size={16} aria-hidden="true" />
+  <span class="hs-timeline-visual">
+    {#if event.teamIds.length === 2}
+      <span class="hs-timeline-logos" aria-hidden="true">
+        {#each event.teamIds as teamId (teamId)}
+          <span class="hs-timeline-logo" style={`--logo-color:${teamColorsOf(teamId).primary}`}>
+            <TeamLogo team={identityFor(teamId)} seasonKey={run.seasonKey} size="sm" />
+          </span>
+        {/each}
+        <ArrowLeftRight size={11} class="hs-timeline-swap" aria-hidden="true" />
+      </span>
+    {:else if event.teamIds.length === 1}
+      <span
+        class="hs-timeline-logo"
+        style={`--logo-color:${teamColorsOf(event.teamIds[0] ?? '').primary}`}
+        aria-hidden="true"
+      >
+        <TeamLogo team={identityFor(event.teamIds[0] ?? '')} seasonKey={run.seasonKey} size="sm" />
+      </span>
     {:else}
-      <Check size={16} aria-hidden="true" />
+      <span class="hs-timeline-icon" data-kind={event.kind}>
+        {@render kindIcon(event, 16)}
+      </span>
+    {/if}
+    {#if event.teamIds.length > 0}
+      <span class="hs-timeline-kind-badge" data-kind={event.kind} aria-hidden="true">
+        {@render kindIcon(event, 9)}
+      </span>
     {/if}
   </span>
   <span class="hs-timeline-card">
     <span class="hs-timeline-card-top">
       <Badge tone={event.tone}>{event.badgeLabel}</Badge>
-      {#if event.teamAbbreviation !== null}
+      {#if event.teamAbbreviation !== null && event.teamIds.length === 0}
         <span class="hs-timeline-team">{event.teamAbbreviation}</span>
       {/if}
       {#if event.involvesUserTeam}
@@ -98,6 +148,9 @@
       {/if}
       {#if event.context !== null}
         <span class="hs-timeline-context">{event.context}</span>
+      {/if}
+      {#if canOpenEvent(event)}
+        <ChevronRight size={14} class="hs-timeline-chevron" aria-hidden="true" />
       {/if}
     </span>
     <strong class="hs-timeline-title">{event.title}</strong>
@@ -180,7 +233,6 @@
 <style>
   .hs-timeline-list {
     display: grid;
-    gap: 0.45rem;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -188,12 +240,12 @@
 
   .hs-timeline-row {
     display: grid;
-    grid-template-columns: 2rem minmax(0, 1fr);
+    grid-template-columns: auto minmax(0, 1fr);
     align-items: start;
-    gap: 0.55rem;
+    gap: 0.65rem;
     width: 100%;
     min-width: 0;
-    padding: 0.15rem 0;
+    padding: 0.45rem 0.1rem;
     border: 0;
     background: transparent;
     color: var(--hs-ink);
@@ -207,8 +259,86 @@
   }
 
   button.hs-timeline-row:hover .hs-timeline-card {
-    border-color: color-mix(in oklab, var(--team-primary, var(--hs-rim)) 42%, var(--hs-line));
-    background: color-mix(in oklab, var(--team-primary, var(--hs-rim)) 8%, var(--hs-surface-well));
+    background: color-mix(in oklab, var(--team-primary, var(--hs-rim)) 8%, transparent);
+  }
+  button.hs-timeline-row:hover :global(.hs-timeline-chevron) {
+    color: var(--hs-ink);
+    transform: translateX(2px);
+  }
+
+  /* Team logos lead the row; trades pair both clubs with a swap marker,
+     and the kind icon rides as a small badge on the logo plate. */
+  .hs-timeline-visual {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    margin-top: 0.15rem;
+  }
+  .hs-timeline-logos {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+  }
+  .hs-timeline-logo {
+    display: inline-grid;
+    place-items: center;
+    width: 2.4rem;
+    height: 2.4rem;
+    padding: 0.2rem;
+    border: 1px solid color-mix(in oklab, var(--logo-color, var(--hs-line)) 55%, var(--hs-line));
+    border-radius: 999px;
+    background: rgb(243 241 235 / 0.06);
+  }
+  .hs-timeline-logos .hs-timeline-logo + .hs-timeline-logo {
+    margin-left: -0.4rem;
+  }
+  :global(.hs-timeline-swap) {
+    position: absolute;
+    bottom: -0.3rem;
+    left: 50%;
+    padding: 0.08rem;
+    border-radius: 999px;
+    background: #10141b;
+    color: var(--hs-gold-bright);
+    transform: translateX(-50%);
+  }
+  .hs-timeline-kind-badge {
+    position: absolute;
+    right: -0.3rem;
+    bottom: -0.3rem;
+    display: grid;
+    place-items: center;
+    width: 1.05rem;
+    height: 1.05rem;
+    border: 1px solid var(--hs-line);
+    border-radius: 999px;
+    background: #10141b;
+    color: var(--hs-muted);
+  }
+  .hs-timeline-kind-badge[data-kind='trade'],
+  .hs-timeline-kind-badge[data-kind='league-trade'] {
+    border-color: color-mix(in oklab, var(--hs-gold) 55%, var(--hs-line));
+    color: var(--hs-gold-bright);
+  }
+  .hs-timeline-kind-badge[data-kind='injury'] {
+    border-color: color-mix(in oklab, var(--hs-bad) 50%, var(--hs-line));
+    color: #fca5a5;
+  }
+  .hs-timeline-kind-badge[data-kind='signing'],
+  .hs-timeline-kind-badge[data-kind='extension'] {
+    border-color: color-mix(in oklab, var(--hs-good) 45%, var(--hs-line));
+    color: var(--hs-good);
+  }
+  .hs-timeline-kind-badge[data-kind='draft'] {
+    border-color: color-mix(in oklab, var(--hs-rim) 55%, var(--hs-line));
+    color: var(--hs-rim-text);
+  }
+  :global(.hs-timeline-chevron) {
+    flex: none;
+    color: var(--hs-dim);
+    transition:
+      transform 120ms ease,
+      color 120ms ease;
   }
 
   button.hs-timeline-row:focus-visible .hs-timeline-card {
@@ -255,13 +385,12 @@
     display: grid;
     gap: 0.25rem;
     min-width: 0;
-    padding: 0.55rem 0.7rem;
-    border: 1px solid var(--hs-line-soft);
-    border-radius: var(--hs-radius-sm);
-    background: var(--hs-surface-well);
-    transition:
-      border-color 120ms ease,
-      background-color 120ms ease;
+    padding: 0.3rem 0.35rem 0.55rem;
+    border-bottom: 1px solid var(--hs-line-soft);
+    transition: background-color 120ms ease;
+  }
+  .hs-timeline-list li:last-child .hs-timeline-card {
+    border-bottom: 0;
   }
 
   .hs-timeline-row[data-user='true'] .hs-timeline-card {
@@ -299,14 +428,14 @@
   }
 
   .hs-timeline-title {
-    font-size: 0.85rem;
+    font-size: 0.95rem;
     font-weight: 700;
     line-height: 1.25;
   }
 
   .hs-timeline-detail {
     color: var(--hs-muted);
-    font-size: 0.75rem;
+    font-size: 0.8rem;
     line-height: 1.45;
   }
 
@@ -319,16 +448,17 @@
   /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
      and bigger player wells. Mobile keeps the compact sizes above. */
   @media (min-width: 1024px) {
-    .hs-timeline-list {
-      gap: 0.549rem;
-    }
     .hs-timeline-row {
       gap: 0.671rem;
-      padding: 0.183rem 0;
+      padding: 0.183rem 0.122rem;
     }
     .hs-timeline-icon {
       width: 2.48rem;
       height: 2.48rem;
+    }
+    .hs-timeline-logo {
+      width: 2.75rem;
+      height: 2.75rem;
     }
     .hs-timeline-card {
       gap: 0.305rem;

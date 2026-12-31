@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import type {
   FranchiseId,
   HotSeatDraftAsset,
+  HotSeatDraftBoardEntry,
   HotSeatPlayer,
   HotSeatTradeEvaluationView,
   PlayerId,
@@ -14,7 +15,10 @@ import {
   buildTradeSideLines,
   draftAssetTradePieceOf,
   draftNightPiecesForTeam,
+  draftPickMarketOf,
+  draftProspectTargetsAtPosition,
   draftTradeVerdictOf,
+  filterDraftTradePieces,
   filterTradePieces,
   formatSignedTradeMoney,
   formatSignedValue,
@@ -381,6 +385,81 @@ describe('hot-seat trade helpers', () => {
     expect(pieces[4]).toMatchObject({ locked: true, lockLabel: 'No-trade' });
     expect(filterTradePieces(pieces, 'swap').map((piece) => piece.id)).toEqual(['swap-1']);
     expect(filterTradePieces(pieces, '  ')).toHaveLength(5);
+  });
+
+  test('pick market surfaces rival live and future picks for targeting, excluding user and frozen picks', () => {
+    const rivalFuture = {
+      ...pickAsset('future-celtics', 2028),
+      ownerTeamId: 'celtics',
+    } as HotSeatDraftAsset;
+    const frozenRival = {
+      ...pickAsset('future-frozen', 2028),
+      ownerTeamId: 'lakers',
+    } as HotSeatDraftAsset;
+    const swap = {
+      ...pickAsset('future-swap', 2028, 'unprotected', 'swap'),
+      ownerTeamId: 'celtics',
+    } as HotSeatDraftAsset;
+    const market = draftPickMarketOf({
+      userId: 'thunder',
+      draftYear: 2026,
+      remainingSlots: [
+        { pickId: 'live-1', pickNumber: 1, round: 1, teamId: 'thunder', originalTeamId: 'thunder' },
+        {
+          pickId: 'live-4',
+          pickNumber: 4,
+          round: 1,
+          teamId: 'lakers',
+          originalTeamId: 'celtics',
+        },
+        { pickId: 'live-2', pickNumber: 2, round: 1, teamId: 'celtics', originalTeamId: 'celtics' },
+      ],
+      draftAssets: [rivalFuture, frozenRival, swap],
+      frozenAssetIds: new Set(['future-frozen']),
+    });
+
+    expect(market.live.map((entry) => [entry.id, entry.pickNumber])).toEqual([
+      ['live-2', 2],
+      ['live-4', 4],
+    ]);
+    expect(market.live[1]).toMatchObject({ originalTeamId: 'celtics', teamId: 'lakers' });
+    expect(market.future.map((entry) => entry.id)).toEqual(['future-celtics']);
+  });
+
+  test('draft-night quick filters isolate picks or one position on both sides', () => {
+    const pieces = draftNightPiecesForTeam({
+      teamId: 'thunder',
+      draftYear: 2026,
+      remainingSlots: [
+        { pickId: 'live-1', pickNumber: 7, round: 1, teamId: 'thunder', originalTeamId: 'thunder' },
+      ],
+      draftAssets: [pickAsset('future-1', 2028)],
+      players: [player('p1', 'Alpha Guard', 88), player('p2', 'Beta Guard', 84)],
+      abbrOf: (id) => id.toUpperCase(),
+      scenarioId: 'okc-2012',
+    });
+    expect(filterDraftTradePieces(pieces, 'picks').map((piece) => piece.id)).toEqual([
+      'live-1',
+      'future-1',
+    ]);
+    expect(filterDraftTradePieces(pieces, 'SG').map((piece) => piece.id)).toEqual(['p1', 'p2']);
+    expect(filterDraftTradePieces(pieces, 'C')).toEqual([]);
+    expect(filterDraftTradePieces(pieces, 'all')).toHaveLength(4);
+  });
+
+  test('draft-lens prospect targets filter by position and stay in big-board order', () => {
+    const entries = [
+      { scouted: { prospectId: 'g1', primaryPosition: 'PG', scoutedOverall: 82, ceilingOverall: 90 }, drafted: false },
+      { scouted: { prospectId: 'c1', primaryPosition: 'C', scoutedOverall: 86, ceilingOverall: 91 }, drafted: false },
+      { scouted: { prospectId: 'g2', primaryPosition: 'PG', scoutedOverall: 79, ceilingOverall: 88 }, drafted: false },
+      { scouted: { prospectId: 'g3', primaryPosition: 'PG', scoutedOverall: 84, ceilingOverall: 86 }, drafted: true },
+    ] as unknown as HotSeatDraftBoardEntry[];
+    expect(
+      draftProspectTargetsAtPosition(entries, 'PG', 3).map((entry) => entry.scouted.prospectId),
+    ).toEqual(['g1', 'g2']);
+    expect(
+      draftProspectTargetsAtPosition(entries, 'all', 2).map((entry) => entry.scouted.prospectId),
+    ).toEqual(['c1', 'g1']);
   });
 
   test('selection lines and availability prune stale draft-night picks', () => {

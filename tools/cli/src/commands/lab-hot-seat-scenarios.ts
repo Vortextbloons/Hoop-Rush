@@ -103,6 +103,7 @@ export interface BuiltHotSeatScenarioRun {
   initialState: ReturnType<typeof createHotSeatScenarioState>;
   env: HotSeatCommandEnvironment;
   protectedPlayerIds: string[];
+  packaged: ReturnType<typeof createPackagedData>;
 }
 
 export function buildHotSeatScenarioRun(args: {
@@ -147,5 +148,6 @@ export function buildHotSeatScenarioRun(args: {
     initialState,
     env,
     protectedPlayerIds,
+    packaged,
   };
 }

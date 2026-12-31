@@ -224,14 +224,12 @@
         <StatTile
           label="Roster"
           size="lg"
-          surface="tile"
           value={String(roster.length)}
           note="Players under contract"
         />
         <StatTile
           label="Out injured"
           size="lg"
-          surface="tile"
           tone={injuredCount > 0 ? 'negative' : 'default'}
           value={String(injuredCount)}
           note={injuredCount === 0 ? 'Everyone available' : `${injuredCount} sidelined`}
@@ -239,7 +237,6 @@
         <StatTile
           label={`Fatigue ≥ ${FATIGUE_ALERT_THRESHOLD}`}
           size="lg"
-          surface="tile"
           tone={highFatigueCount > 0 ? 'accent' : 'default'}
           value={String(highFatigueCount)}
           note={highFatigueCount === 0 ? 'No heavy legs' : 'Flagged for rest'}
@@ -247,7 +244,6 @@
         <StatTile
           label="Training load"
           size="lg"
-          surface="tile"
           tone={trainingLoadTone}
           value={trainingLoad === null ? '—' : String(Math.round(trainingLoad))}
           note={trainingLoad === null ? 'No workload data yet' : 'Team load (0–100)'}
@@ -255,7 +251,6 @@
         <StatTile
           label="Practice intensity"
           size="lg"
-          surface="tile"
           value={trainingIntensityLabel(trainingIntensity)}
           note="Weekly team setting"
         />

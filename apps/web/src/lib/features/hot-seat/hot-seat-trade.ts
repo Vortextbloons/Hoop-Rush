@@ -1,5 +1,6 @@
 import type {
   HotSeatDraftAsset,
+  HotSeatDraftBoardEntry,
   HotSeatIncomingTradeOffer,
   HotSeatPlayer,
   HotSeatState,
@@ -291,7 +292,9 @@ export interface TeamRecord {
   readonly losses: number;
 }
 
-export function teamRecordsMapOf(run: Pick<HotSeatState, 'teams' | 'season'>): Map<string, TeamRecord> {
+export function teamRecordsMapOf(
+  run: Pick<HotSeatState, 'teams' | 'season'>,
+): Map<string, TeamRecord> {
   const records = new Map<string, TeamRecord>();
   for (const team of run.teams) records.set(team.teamId, { wins: 0, losses: 0 });
   for (const game of run.season.games) {
@@ -515,6 +518,109 @@ export interface DraftNightSlot {
  * them: live picks still on the board, future picks, swaps (locked on draft
  * night), then players by overall. No-trade-clause players are locked.
  */
+export type DraftTradeQuickFilter = 'all' | 'picks' | Position;
+
+export interface DraftPickMarketEntry {
+  readonly id: string;
+  readonly source: 'live' | 'future';
+  /** Team that currently owns the pick and would negotiate the deal. */
+  readonly teamId: string;
+  readonly originalTeamId: string;
+  readonly pickNumber: number | null;
+  readonly round: 1 | 2;
+  readonly draftYear: number;
+  readonly protection: string;
+}
+
+export interface DraftPickMarket {
+  readonly live: readonly DraftPickMarketEntry[];
+  readonly future: readonly DraftPickMarketEntry[];
+}
+
+/**
+ * Every pick a team can realistically trade for on draft night: live slots
+ * still on the board plus future first/second-rounders owned by rivals.
+ * Frozen picks and swap rights stay out; the board already knows they can't
+ * be moved. The user's own picks are excluded because they are what you send.
+ */
+export function draftPickMarketOf(input: {
+  readonly userId: string;
+  readonly draftYear: number;
+  readonly remainingSlots: readonly DraftNightSlot[];
+  readonly draftAssets: readonly HotSeatDraftAsset[];
+  readonly frozenAssetIds?: ReadonlySet<string>;
+}): DraftPickMarket {
+  const live: DraftPickMarketEntry[] = input.remainingSlots
+    .filter((slot) => slot.teamId !== input.userId)
+    .map((slot) => ({
+      id: slot.pickId,
+      source: 'live' as const,
+      teamId: slot.teamId,
+      originalTeamId: slot.originalTeamId,
+      pickNumber: slot.pickNumber,
+      round: slot.round === 2 ? (2 as const) : (1 as const),
+      draftYear: input.draftYear,
+      protection: 'unprotected',
+    }))
+    .sort((left, right) => (left.pickNumber ?? 0) - (right.pickNumber ?? 0));
+  const future: DraftPickMarketEntry[] = input.draftAssets
+    .filter(
+      (asset): asset is Extract<(typeof input.draftAssets)[number], { kind: 'pick' }> =>
+        asset.kind === 'pick' &&
+        asset.ownerTeamId !== input.userId &&
+        asset.draftYear > input.draftYear &&
+        !(input.frozenAssetIds?.has(asset.pickId) ?? false),
+    )
+    .map((asset) => ({
+      id: asset.pickId,
+      source: 'future' as const,
+      teamId: asset.ownerTeamId,
+      originalTeamId: asset.originalTeamId,
+      pickNumber: null,
+      round: asset.round === 2 ? (2 as const) : (1 as const),
+      draftYear: asset.draftYear,
+      protection: asset.protection,
+    }))
+    .sort(
+      (left, right) =>
+        left.draftYear - right.draftYear ||
+        left.round - right.round ||
+        left.teamId.localeCompare(right.teamId) ||
+        left.id.localeCompare(right.id),
+    );
+  return { live, future };
+}
+
+/** Quick filters for the two draft-night piece lists: everything, picks, or one position. */
+export function filterDraftTradePieces(
+  pieces: readonly TradePieceOption[],
+  filter: DraftTradeQuickFilter,
+): TradePieceOption[] {
+  if (filter === 'all') return [...pieces];
+  if (filter === 'picks') return pieces.filter((piece) => piece.kind !== 'player');
+  return pieces.filter((piece) => piece.kind === 'player' && piece.meta.startsWith(`${filter} ·`));
+}
+
+/** Top available prospects at a position of need, for the draft-night pick market. */
+export function draftProspectTargetsAtPosition(
+  entries: readonly HotSeatDraftBoardEntry[],
+  position: DraftTradeQuickFilter,
+  limit = 3,
+): HotSeatDraftBoardEntry[] {
+  const matching = entries.filter(
+    (entry) =>
+      !entry.drafted &&
+      (position === 'all' || (position !== 'picks' && entry.scouted.primaryPosition === position)),
+  );
+  return [...matching]
+    .sort(
+      (left, right) =>
+        right.scouted.scoutedOverall - left.scouted.scoutedOverall ||
+        right.scouted.ceilingOverall - left.scouted.ceilingOverall,
+    )
+    .slice(0, Math.max(0, limit));
+}
+
 export function draftNightPiecesForTeam(input: {
   readonly teamId: string;
   readonly draftYear: number;

@@ -4,15 +4,19 @@ import {
   franchiseIdSchema,
   hotSeatGmLedgerEntrySchema,
   hotSeatHeaderSchema,
+  hotSeatLivingAiSnapshotSchema,
   hotSeatReportCardSchema,
   hotSeatSeasonArchiveSchema,
   hotSeatStateSchema,
+  myNbaRunVariantSchema,
   playerVersionId as makePlayerVersionId,
   seedFromString,
   seedSchema,
   type HotSeatCommand,
+  type HotSeatLivingAiSnapshot,
   type HotSeatPlayer,
   type HotSeatState,
+  type MyNbaRunVariant,
   type Position,
   type Seed,
   type TradePlayer,
@@ -25,6 +29,7 @@ import {
   buildTradeLeagueSnapshot,
   championHistoryOf,
   createEngineContext,
+  createHotSeatFranchiseAiDriver,
   createHotSeatState,
   createSyntheticHotSeatPlayer,
   hotSeatTradeOffersForPlayer,
@@ -92,6 +97,8 @@ export function buildInitialHotSeatLeague(args: {
   teamCount: number;
   years: 4 | 5;
   userTeamId?: string;
+  variant?: MyNbaRunVariant;
+  persistedMorale?: boolean;
 }): { state: HotSeatState; packaged: ReturnType<typeof createPackagedData>; eraId: string } {
   const packaged = createPackagedData(args.manifest);
   const catalog = packaged.draftCatalog();
@@ -221,10 +228,10 @@ export function buildInitialHotSeatLeague(args: {
     clockYears: args.years,
     teams: selectedTeams,
     players,
-    // Headless lab leagues keep the legacy derived-only morale behavior
-    // so lab diagnostics stay comparable across the persisted-morale
-    // rollout; the morale experiment toggles its own lab system instead.
-    persistedMorale: false,
+    ...(args.variant === undefined ? {} : { variant: args.variant }),
+    // Default to the shipped persisted-morale path; pass persistedMorale: false
+    // (--legacy-morale) to reproduce the old derived-only behavior for comparison.
+    persistedMorale: args.persistedMorale ?? true,
   });
   return { state, packaged, eraId: packaged.manifest.eraSimulationProfiles[0]?.eraId ?? 'modern' };
 }
@@ -233,11 +240,13 @@ export const labHotSeatPayloadSchema = z.object({
   schemaVersion: z.literal(1),
   command: z.literal('lab hot seat'),
   seed: seedSchema,
-  years: z.number().int().min(4).max(5),
+  years: z.number().int().min(1).max(5),
   teamCount: z.number().int().min(6).max(30),
   userTeamId: franchiseIdSchema,
   seasonKey: z.string().min(1).max(16),
   scenario: z.enum(HOT_SEAT_SCENARIO_IDS).nullable(),
+  variant: myNbaRunVariantSchema,
+  persistedMorale: z.boolean(),
   status: z.enum(['active', 'completed', 'fired', 'continued']),
   seasonsCompleted: z.number().int().nonnegative(),
   playerCount: z.number().int().positive(),
@@ -245,6 +254,10 @@ export const labHotSeatPayloadSchema = z.object({
   tradeDeadlineSlot: z.number().int().min(50).max(55),
   tradesExecuted: z.number().int().nonnegative(),
   draftPicksLogged: z.number().int().nonnegative(),
+  engineVersion: z.string().min(1).max(64),
+  dataVersion: z.string().min(1).max(64),
+  durationMs: z.number().nonnegative(),
+  livingAi: hotSeatLivingAiSnapshotSchema.nullable(),
   header: hotSeatHeaderSchema,
   gmLedger: z.array(hotSeatGmLedgerEntrySchema),
   history: z.array(hotSeatSeasonArchiveSchema),
@@ -268,6 +281,9 @@ export interface LabHotSeatArgs {
   scenario?: string;
   scenarioCatalog?: string;
   manifest?: string;
+  variant?: string;
+  legacyMorale?: boolean;
+  verbose?: boolean;
 }
 
 type HotSeatCommandDraft =
@@ -289,6 +305,7 @@ export interface RunHotSeatLabOptions {
   goalLabel?: string | null;
   maxGuard?: number;
   collector?: HotSeatDiagnosticsCollector;
+  stopAfterSeasons?: number;
 }
 
 export interface RunHotSeatLabResult {
@@ -320,6 +337,11 @@ export function runHotSeatLab(
   let state: HotSeatState = structuredClone(initialState);
   let commandCounter = 0;
   const commandNotes: string[] = [];
+  const commandEnv = (): HotSeatCommandEnvironment => {
+    const driver = createHotSeatFranchiseAiDriver(state);
+    return driver === null ? env : { ...env, experiment: driver };
+  };
+  const ungradedVariant = state.variant === 'franchise' || state.variant === 'fantasy-draft';
   const runCommand = (command: HotSeatCommandDraft) => {
     commandCounter += 1;
     const fullCommand = {
@@ -328,7 +350,7 @@ export function runHotSeatLab(
       runId: state.runId,
       expectedRevision: state.revision,
     } as HotSeatCommand;
-    const outcome = applyHotSeatCommand(state, fullCommand, env);
+    const outcome = applyHotSeatCommand(state, fullCommand, commandEnv());
     if (outcome.result.status !== 'accepted') {
       throw new Error(
         `lab hot seat: command ${fullCommand.type} rejected (${outcome.result.rejection?.code ?? 'unknown'}): ${outcome.result.rejection?.message ?? 'no message'}`,
@@ -341,7 +363,11 @@ export function runHotSeatLab(
   const attemptedTradeSeasons = new Set<number>();
   const maxGuard = options.maxGuard ?? 400;
   let guard = 0;
-  while (state.status === 'active' && guard < maxGuard) {
+  const stoppedAfterSeasons = (): boolean =>
+    ungradedVariant &&
+    options.stopAfterSeasons !== undefined &&
+    state.history.length >= options.stopAfterSeasons;
+  while (state.status === 'active' && guard < maxGuard && !stoppedAfterSeasons()) {
     guard += 1;
     if (state.phase === 'regular-season' && state.season.completedRegularSlots === 0) {
       collector.record(state, 'season-start');
@@ -389,7 +415,7 @@ export function runHotSeatLab(
               expectedRevision: state.revision,
               proposal: offer.proposal,
             } as HotSeatCommand;
-            const outcome = applyHotSeatCommand(state, command, env);
+            const outcome = applyHotSeatCommand(state, command, commandEnv());
             if (outcome.result.status === 'accepted') {
               state = outcome.state;
               commandNotes.push(`${command.type}: ${outcome.result.summary}`);
@@ -444,6 +470,7 @@ export function runHotSeatLab(
 }
 
 export function labHotSeat(args: LabHotSeatArgs = {}): CliReport {
+  const started = performance.now();
   const seed = resolveHotSeatSeed(args.seed);
   const scenarioId: HotSeatLabScenarioId | null =
     args.scenario !== undefined ? parseHotSeatLabScenarioId(args.scenario) : null;
@@ -463,11 +490,36 @@ export function labHotSeat(args: LabHotSeatArgs = {}): CliReport {
         '--team cannot be combined with --scenario (the user team is defined by the scenario)',
       );
     }
+    if (args.variant !== undefined) {
+      throw new UsageError('--variant cannot be combined with --scenario');
+    }
   }
+  let requestedVariant: MyNbaRunVariant | undefined;
+  if (args.variant !== undefined) {
+    const parsedVariant = myNbaRunVariantSchema.safeParse(args.variant.trim().toLowerCase());
+    if (!parsedVariant.success) {
+      throw new UsageError(
+        `--variant must be hot-seat, franchise, or fantasy-draft (historical runs use --scenario) (got "${args.variant}")`,
+      );
+    }
+    if (parsedVariant.data === 'historical') {
+      throw new UsageError('--variant historical is driven by --scenario; pick a scenario id');
+    }
+    requestedVariant = parsedVariant.data === 'hot-seat' ? undefined : parsedVariant.data;
+  }
+  const ungradedVariant =
+    requestedVariant === 'franchise' || requestedVariant === 'fantasy-draft';
   const years = parseCount(args.years, '--years', HOT_SEAT_DEFAULT_YEARS);
-  if (years !== 4 && years !== 5) {
+  if (ungradedVariant) {
+    if (years < 1 || years > 5) {
+      throw new UsageError(
+        `--years must be between 1 and 5 for ${String(requestedVariant)} (got ${String(years)})`,
+      );
+    }
+  } else if (years !== 4 && years !== 5) {
     throw new UsageError(`--years is the Hot Seat clock and must be 4 or 5 (got ${String(years)})`);
   }
+  const persistedMorale = args.legacyMorale !== true;
   const teamCount = parseCount(args.teams, '--teams', HOT_SEAT_DEFAULT_TEAMS);
   if (teamCount < 6 || teamCount > 30 || teamCount % 2 !== 0) {
     throw new UsageError(`--teams must be an even number from 6 to 30 (got ${String(teamCount)})`);
@@ -483,6 +535,7 @@ export function labHotSeat(args: LabHotSeatArgs = {}): CliReport {
   }
   let initialState: HotSeatState;
   let env: HotSeatCommandEnvironment;
+  let packaged: ReturnType<typeof createPackagedData>;
   let protectedPlayerIds: readonly string[] = [];
   let corePlayerNames: readonly string[] = [];
   let goalLabel: string | null = null;
@@ -503,6 +556,7 @@ export function labHotSeat(args: LabHotSeatArgs = {}): CliReport {
     });
     initialState = built.initialState;
     env = built.env;
+    packaged = built.packaged;
     protectedPlayerIds = built.protectedPlayerIds;
     corePlayerNames = built.featuredPlayerNames;
     goalLabel = built.goalLabel;
@@ -514,34 +568,53 @@ export function labHotSeat(args: LabHotSeatArgs = {}): CliReport {
       protectedCount: built.protectedPlayerIds.length,
     };
   } else {
-    const {
-      state: builtState,
-      packaged,
-      eraId,
-    } = buildInitialHotSeatLeague({
+    const built = buildInitialHotSeatLeague({
       manifest: args.manifest,
       seed,
       teamCount,
-      years: years,
-      userTeamId: args.team,
+      years: years as 4 | 5,
+      ...(args.team === undefined ? {} : { userTeamId: args.team }),
+      ...(requestedVariant === undefined ? {} : { variant: requestedVariant }),
+      persistedMorale,
     });
-    initialState = builtState;
-    const profile = resolveEraProfile(packaged, undefined, eraId);
+    initialState = built.state;
+    packaged = built.packaged;
+    const profile = resolveEraProfile(packaged, undefined, built.eraId);
     const context = createEngineContext();
     env = { nowIso: LAB_NOW_ISO, profile, context };
   }
-  const run = runHotSeatLab(initialState, { env, protectedPlayerIds, corePlayerNames, goalLabel });
+  if (args.legacyMorale === true && initialState.persistedMorale !== undefined) {
+    const legacyState = structuredClone(initialState);
+    delete legacyState.persistedMorale;
+    initialState = legacyState;
+  }
+  const run = runHotSeatLab(initialState, {
+    env,
+    protectedPlayerIds,
+    corePlayerNames,
+    goalLabel,
+    ...(ungradedVariant ? { stopAfterSeasons: years } : {}),
+  });
   const validated = run.state;
   const reportCard = run.reportCard;
   const commandCounter = run.commandCount;
   const diagnostics = run.diagnostics;
+  const effectiveVariant = validated.variant ?? 'hot-seat';
+  const effectiveUngraded = effectiveVariant === 'franchise' || effectiveVariant === 'fantasy-draft';
+  const hasPersistedMorale = validated.persistedMorale !== undefined;
+  const livingAi: HotSeatLivingAiSnapshot | null = validated.livingAi ?? null;
   const userTeam = validated.teams.find((team) => team.teamId === validated.userTeamId);
   const tradesExecuted = validated.gmLedger.filter((entry) => entry.kind === 'trade').length;
   const draftPicksLogged = validated.gmLedger.filter((entry) => entry.kind === 'draft-pick').length;
   const failures: string[] = [];
-  if (validated.status === 'active') {
+  if (!effectiveUngraded && validated.status === 'active') {
     failures.push(
       `Hot Seat did not finish its ${String(validated.header.clockYears)}-year clock (phase ${validated.phase}).`,
+    );
+  }
+  if (effectiveUngraded && validated.history.length < years) {
+    failures.push(
+      `${effectiveVariant} variant completed ${String(validated.history.length)}/${String(years)} requested season(s).`,
     );
   }
   if (
@@ -555,6 +628,12 @@ export function labHotSeat(args: LabHotSeatArgs = {}): CliReport {
   if (validated.status === 'fired' && validated.history.length === 0) {
     failures.push('Hot Seat fired outcome carries no archived seasons.');
   }
+  if (livingAi !== null && livingAi.plans.length === 0) {
+    failures.push(`${effectiveVariant} variant produced a living-AI snapshot with zero team plans.`);
+  }
+  const durationMs = Math.round((performance.now() - started) * 10) / 10;
+  const engineVersion = env.context.engineVersion;
+  const dataVersion = packaged.manifest.dataVersion;
   const payload = labHotSeatPayloadSchema.parse({
     schemaVersion: 1,
     command: 'lab hot seat',
@@ -564,6 +643,8 @@ export function labHotSeat(args: LabHotSeatArgs = {}): CliReport {
     userTeamId: validated.userTeamId,
     seasonKey: validated.seasonKey,
     scenario: scenarioId,
+    variant: effectiveVariant,
+    persistedMorale: hasPersistedMorale,
     status: validated.status,
     seasonsCompleted: validated.history.length,
     playerCount: validated.players.length,
@@ -571,6 +652,10 @@ export function labHotSeat(args: LabHotSeatArgs = {}): CliReport {
     tradeDeadlineSlot: validated.header.tradeDeadlineSlot,
     tradesExecuted,
     draftPicksLogged,
+    engineVersion,
+    dataVersion,
+    durationMs,
+    livingAi,
     header: validated.header,
     gmLedger: validated.gmLedger,
     history: validated.history,
@@ -579,17 +664,36 @@ export function labHotSeat(args: LabHotSeatArgs = {}): CliReport {
     champions: championHistoryOf(validated),
   });
   const details: string[] = [
-    `Hot Seat â€” ${userTeam?.displayName ?? validated.userTeamId} Â· clock ${String(validated.header.clockYears)} years Â· ${String(validated.history.length)}/${String(validated.header.clockYears)} seasons Â· ${validated.status}`,
-    `seed ${seed} Â· teams ${String(validated.teams.length)} Â· trade deadline slot ${String(validated.header.tradeDeadlineSlot)} (constant ${String(HOT_SEAT_TRADE_DEADLINE_SLOT)})`,
-    `Owner mandate: ${validated.header.ownerMandate.label} â€” ${validated.header.ownerMandate.description}`,
+    `Hot Seat — ${userTeam?.displayName ?? validated.userTeamId} · clock ${String(validated.header.clockYears)} years · ${String(validated.history.length)}/${String(validated.header.clockYears)} seasons · ${validated.status} · variant ${effectiveVariant}`,
+    `seed ${seed} · teams ${String(validated.teams.length)} · trade deadline slot ${String(validated.header.tradeDeadlineSlot)} (constant ${String(HOT_SEAT_TRADE_DEADLINE_SLOT)}) · persisted morale ${hasPersistedMorale ? 'on' : 'off (legacy-derived)'}`,
+    `engine ${engineVersion} · data ${dataVersion} · ${durationMs.toFixed(1)} ms · ${String(commandCounter)} command(s)`,
+    `Owner mandate: ${validated.header.ownerMandate.label} — ${validated.header.ownerMandate.description}`,
     ...(scenarioId === null || scenarioMeta === null
       ? []
       : [
-          `Scenario: ${scenarioId} â€” ${scenarioMeta.title} Â· goal ${scenarioMeta.goalLabel} Â· era ${scenarioMeta.eraId} Â· historical catalog ${scenarioMeta.catalogVersion} Â· auto-GM protects ${String(scenarioMeta.protectedCount)} featured player(s) from trade offers`,
+          `Scenario: ${scenarioId} — ${scenarioMeta.title} · goal ${scenarioMeta.goalLabel} · era ${scenarioMeta.eraId} · historical catalog ${scenarioMeta.catalogVersion} · auto-GM protects ${String(scenarioMeta.protectedCount)} featured player(s) from trade offers`,
         ]),
     `Stretch badge: ${validated.header.stretchBadge === null ? 'none' : `${validated.header.stretchBadge.label} (${validated.header.stretchBadge.detail})`}`,
     `GM ledger: ${String(tradesExecuted)} trade(s), ${String(draftPicksLogged)} draft pick(s)`,
-    `Report card: ${reportCard.grade} (${reportCard.score.toFixed(1)}) â€” ${reportCard.headline}`,
+    ...(livingAi === null
+      ? []
+      : [
+          `Living AI snapshot: season ${String(livingAi.seasonYear)} · ${String(livingAi.plans.length)} team plan(s) · ${String(livingAi.signedPlayerIds.length)} signing(s) · ${String(livingAi.callupCounts.length)} call-up player(s) · ${String(livingAi.coveredInjuries.length)} covered injury team(s) · ${String(livingAi.lastRestSlots.length)} rest slot(s) · ${String(livingAi.tradePairs.length)} trade pair(s) · ${String(livingAi.seasonTradeCount)} season trade(s)`,
+          ...(args.verbose === true
+            ? livingAi.plans
+                .slice()
+                .sort((left, right) =>
+                  left.teamId < right.teamId ? -1 : left.teamId > right.teamId ? 1 : 0,
+                )
+                .map((plan) => {
+                  const teamName =
+                    validated.teams.find((team) => team.teamId === plan.teamId)?.displayName ??
+                    plan.teamId;
+                  return `  ${teamName} | ${plan.timeline} | GM ${plan.gmPersonality} | training ${plan.trainingIntensity}${plan.trainingFocus === null ? '' : `/${plan.trainingFocus}`} | rotation ${String(plan.rotationSize)} | ${plan.buyer ? 'buyer' : plan.seller ? 'seller' : 'neutral'} | ${String(plan.wins)}-${String(plan.losses)}`;
+                })
+            : []),
+        ]),
+    `Report card: ${reportCard.grade} (${reportCard.score.toFixed(1)}) — ${reportCard.headline}`,
     `  ${reportCard.summary}`,
     'Receipts:',
     ...reportCard.receipts.map(
@@ -598,15 +702,15 @@ export function labHotSeat(args: LabHotSeatArgs = {}): CliReport {
     'Seasons:',
     ...validated.history.map((archive) => {
       const champion = archive.championTeamName ?? archive.championTeamId ?? 'no champion';
-      return `  - ${archive.seasonKey}: champion ${champion} Â· user ${String(archive.userRegularWins)}-${String(archive.userRegularLosses)}, ${archive.userPlayoffFinish} Â· awards ${String(archive.awards.length)} Â· retired ${String(archive.retirements.length)}`;
+      return `  - ${archive.seasonKey}: champion ${champion} · user ${String(archive.userRegularWins)}-${String(archive.userRegularLosses)}, ${archive.userPlayoffFinish} · awards ${String(archive.awards.length)} · retired ${String(archive.retirements.length)}`;
     }),
     'Diagnostics:',
-    `  captures ${String(diagnostics.summary.captureCount)} (starts ${String(diagnostics.summary.seasonStartCount)}, ends ${String(diagnostics.summary.seasonEndCount)}) Â· status ${diagnostics.summary.runStatus} Â· salary units ${diagnostics.summary.salaryUnits} Â· contract anomalies ${String(diagnostics.summary.contractAnomalyCount)} Â· rookie cohorts ${String(diagnostics.rookieCohorts.length)} Â· demand events ${String(diagnostics.summary.demandEventsTotal)} Â· AI trades ${String(diagnostics.summary.aiTradesTotal)}${diagnostics.summary.unevaluatedSeasonKeys.length === 0 ? '' : ` Â· patience unevaluated: ${diagnostics.summary.unevaluatedSeasonKeys.join(', ')} (clock ended before summer)`}${diagnostics.summary.coreRetention === null ? '' : ` Â· core retained ${String(diagnostics.summary.coreRetention.retainedAtLastCapture)}/${String(diagnostics.summary.coreRetention.tracked)}${diagnostics.summary.coreRetention.departedNames.length === 0 ? '' : ` (departed: ${diagnostics.summary.coreRetention.departedNames.join(', ')})`}`}`,
+    `  captures ${String(diagnostics.summary.captureCount)} (starts ${String(diagnostics.summary.seasonStartCount)}, ends ${String(diagnostics.summary.seasonEndCount)}) · status ${diagnostics.summary.runStatus} · salary units ${diagnostics.summary.salaryUnits} · contract anomalies ${String(diagnostics.summary.contractAnomalyCount)} · rookie cohorts ${String(diagnostics.rookieCohorts.length)} · demand events ${String(diagnostics.summary.demandEventsTotal)} · AI trades ${String(diagnostics.summary.aiTradesTotal)}${diagnostics.summary.unevaluatedSeasonKeys.length === 0 ? '' : ` · patience unevaluated: ${diagnostics.summary.unevaluatedSeasonKeys.join(', ')} (clock ended before summer)`}${diagnostics.summary.coreRetention === null ? '' : ` · core retained ${String(diagnostics.summary.coreRetention.retainedAtLastCapture)}/${String(diagnostics.summary.coreRetention.tracked)}${diagnostics.summary.coreRetention.departedNames.length === 0 ? '' : ` (departed: ${diagnostics.summary.coreRetention.departedNames.join(', ')})`}`}`,
     ...diagnostics.seasons
       .filter((season) => season.capture === 'season-end')
       .map(
         (season) =>
-          `  - ${season.seasonKey} end: players ${String(season.playerCount)} Â· roster ${String(season.rosterSizes.min)}-${String(season.rosterSizes.max)} Â· OVR mean ${season.ovr.mean.toFixed(1)} Â· payroll ${scenarioId === null ? `$${(season.payroll.leagueTotalDollars / 1_000_000).toFixed(1)}M sim-$` : `${formatHotSeatScenarioDollars(season.payroll.leagueTotalDollars, scenarioId)} display-$`} Â· star band demands ${String(season.stars.tradeDemand)} Â· demand events ${String(season.patienceEvents.tradeDemandInSeason)} Â· rookies ${String(season.rookies.count)}${season.rookies.meanMinutesPerGame === null ? '' : ` @ ${season.rookies.meanMinutesPerGame.toFixed(1)} MPG`} Â· user trades cum. ${String(season.tradesCumulative)} Â· AI trades cum. ${String(season.aiTrades.cumulative)}${season.core.tracked === 0 ? '' : ` Â· core ${String(season.core.retainedOnUserTeam)}/${String(season.core.tracked)} retained`}`,
+          `  - ${season.seasonKey} end: players ${String(season.playerCount)} · roster ${String(season.rosterSizes.min)}-${String(season.rosterSizes.max)} · OVR mean ${season.ovr.mean.toFixed(1)} · payroll ${scenarioId === null ? `$${(season.payroll.leagueTotalDollars / 1_000_000).toFixed(1)}M sim-$` : `${formatHotSeatScenarioDollars(season.payroll.leagueTotalDollars, scenarioId)} display-$`} · star band demands ${String(season.stars.tradeDemand)} · demand events ${String(season.patienceEvents.tradeDemandInSeason)} · rookies ${String(season.rookies.count)}${season.rookies.meanMinutesPerGame === null ? '' : ` @ ${season.rookies.meanMinutesPerGame.toFixed(1)} MPG`} · user trades cum. ${String(season.tradesCumulative)} · AI trades cum. ${String(season.aiTrades.cumulative)}${season.core.tracked === 0 ? '' : ` · core ${String(season.core.retainedOnUserTeam)}/${String(season.core.tracked)} retained`}`,
       ),
   ];
   return makeReport(
@@ -616,6 +720,8 @@ export function labHotSeat(args: LabHotSeatArgs = {}): CliReport {
       years: validated.header.clockYears,
       teams: validated.teams.length,
       team: validated.userTeamId,
+      variant: effectiveVariant,
+      persistedMorale: hasPersistedMorale,
       ...(scenarioId === null ? {} : { scenario: scenarioId }),
     },
     { details, payload, failures },

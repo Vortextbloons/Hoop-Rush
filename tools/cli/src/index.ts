@@ -77,7 +77,7 @@ async function main(argv: string[]): Promise<{
     return { report, format };
   } catch (error) {
     if (error instanceof UsageError) {
-      return { report: usageError(error.message), format: 'text' };
+      return { report: usageError(error.message), format };
     }
     const message = error instanceof Error ? error.message : String(error);
     return {

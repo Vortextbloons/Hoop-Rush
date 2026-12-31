@@ -221,7 +221,6 @@
             label="Net rating"
             value={netStat.value}
             note="Offense minus defense, per 100 possessions"
-            surface="tile"
             size="xl"
             tone={statTone(netStat.value)}
           />
@@ -231,7 +230,6 @@
             label={stat.label}
             value={stat.value}
             note={stat.note}
-            surface="tile"
             size="lg"
             tone={stat.key === 'point-differential' ? statTone(stat.value) : 'default'}
           />
@@ -360,36 +358,37 @@
                             </span>
                             <span class="hs-stat-card-pts">
                               <span>PTS</span>
-                              <strong>{line === null ? '—' : oneDecimal(line.pointsPerGame)}</strong
-                              >
+                              <strong>
+                                {line === null ? '—' : oneDecimal(line.pointsPerGame)}
+                              </strong>
                             </span>
                           </span>
                           <span class="hs-stat-card-grid">
-                            <span
-                              ><em>MIN</em><strong
-                                >{line === null ? '—' : oneDecimal(line.minutesPerGame)}</strong
-                              ></span
-                            >
-                            <span
-                              ><em>REB</em><strong
-                                >{line === null ? '—' : oneDecimal(line.reboundsPerGame)}</strong
-                              ></span
-                            >
-                            <span
-                              ><em>AST</em><strong
-                                >{line === null ? '—' : oneDecimal(line.assistsPerGame)}</strong
-                              ></span
-                            >
-                            <span
-                              ><em>STL</em><strong
-                                >{line === null ? '—' : oneDecimal(line.stealsPerGame)}</strong
-                              ></span
-                            >
-                            <span
-                              ><em>BLK</em><strong
-                                >{line === null ? '—' : oneDecimal(line.blocksPerGame)}</strong
-                              ></span
-                            >
+                            <span>
+                              <em>MIN</em><strong>
+                                {line === null ? '—' : oneDecimal(line.minutesPerGame)}
+                              </strong>
+                            </span>
+                            <span>
+                              <em>REB</em><strong>
+                                {line === null ? '—' : oneDecimal(line.reboundsPerGame)}
+                              </strong>
+                            </span>
+                            <span>
+                              <em>AST</em><strong>
+                                {line === null ? '—' : oneDecimal(line.assistsPerGame)}
+                              </strong>
+                            </span>
+                            <span>
+                              <em>STL</em><strong>
+                                {line === null ? '—' : oneDecimal(line.stealsPerGame)}
+                              </strong>
+                            </span>
+                            <span>
+                              <em>BLK</em><strong>
+                                {line === null ? '—' : oneDecimal(line.blocksPerGame)}
+                              </strong>
+                            </span>
                             <span><em>TS%</em><strong>{pctText(row.tsPct)}</strong></span>
                           </span>
                         </button>
@@ -545,26 +544,14 @@
         <p class="hs-team-stats-subhead">Per game</p>
         <StatGrid columns={3} mobile={2} gap="sm">
           {#each perGameStats as stat (stat.key)}
-            <StatTile
-              label={stat.label}
-              value={stat.value}
-              note={stat.note}
-              surface="tile"
-              size="lg"
-            />
+            <StatTile label={stat.label} value={stat.value} note={stat.note} size="lg" />
           {/each}
         </StatGrid>
 
         <p class="hs-team-stats-subhead">Advanced</p>
         <StatGrid columns={2} mobile={2} gap="sm">
           {#each detailStats as stat (stat.key)}
-            <StatTile
-              label={stat.label}
-              value={stat.value}
-              note={stat.note}
-              surface="tile"
-              size="lg"
-            />
+            <StatTile label={stat.label} value={stat.value} note={stat.note} size="lg" />
           {/each}
         </StatGrid>
       </HotSeatSectionPanel>
@@ -617,8 +604,19 @@
     border-radius: 999px;
     background: rgb(243 241 235 / 0.05);
   }
-  .hs-hero-headline {
+  :global(.hs-hero-headline) {
     margin-top: 0.85rem;
+  }
+  /* Borderless headline stats divided by hairlines (no tile wells). */
+  :global(.hs-hero-headline .ui-stat + .ui-stat) {
+    padding-left: 0.9rem;
+    border-left: 1px solid var(--hs-line-soft);
+  }
+  @media (max-width: 640px) {
+    :global(.hs-hero-headline .ui-stat:nth-child(odd)) {
+      padding-left: 0;
+      border-left: 0;
+    }
   }
   .hs-hero-badges {
     display: flex;

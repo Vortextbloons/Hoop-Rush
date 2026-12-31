@@ -408,14 +408,15 @@
     --br-gold-bright: #ffe6ac;
     --br-gold-ink: #071427;
     --br-signal: var(--color-primary, #ff6a3d);
-    --br-rail-w: clamp(1rem, 1.55vw, 1.7rem);
-    --br-logo: clamp(1.6rem, 1.8vw, 1.92rem);
-    --br-final-logo: clamp(1.85rem, 2.2vw, 2.2rem);
+    --br-rail-w: clamp(1.25rem, 1.8vw, 2rem);
+    --br-logo: clamp(1.9rem, 2vw, 2.3rem);
+    --br-final-logo: clamp(2.1rem, 2.4vw, 2.6rem);
     --br-team-fallback: #31527b;
     --br-team-fallback-2: #9dc4ff;
     position: relative;
     isolation: isolate;
-    overflow: hidden;
+    overflow-x: auto;
+    overflow-y: hidden;
     container-type: inline-size;
     min-width: 0;
     padding: clamp(0.85rem, 1.35vw, 1.3rem);
@@ -1487,10 +1488,12 @@
           minmax(0, 1fr) var(--br-rail-w) minmax(0, 1fr) var(--br-rail-w) minmax(0, 1fr)
           var(--br-rail-w) minmax(0, 1.45fr) var(--br-rail-w) minmax(0, 1fr) var(--br-rail-w)
           minmax(0, 1fr) var(--br-rail-w) minmax(0, 1fr);
-        grid-template-rows: auto repeat(4, minmax(4.8rem, 1fr));
-        gap: 0.68rem 0;
+        grid-template-rows: auto repeat(4, minmax(5.4rem, 1fr));
+        gap: 0.85rem 0;
         reading-flow: grid-columns;
-        min-height: 27.5rem;
+        /* Never crush the matchups: below this width the board scrolls. */
+        min-width: 72rem;
+        min-height: 30rem;
         align-items: stretch;
         padding-left: 0;
       }
@@ -1542,13 +1545,13 @@
         --br-enter-y: 0px;
         --br-card-radius: 0.42rem;
         --br-card-duration: 600ms;
-        --br-row-gap: clamp(0.2rem, 0.38vw, 0.4rem);
-        --br-row-min-h: clamp(2.15rem, 2.3vw, 2.42rem);
-        --br-row-pad: 0.42rem 0.55rem 0.42rem 0.68rem;
-        --br-row-font: 0.72rem;
-        --br-name-font: clamp(0.9rem, 1.15vw, 1.08rem);
-        --br-wins-font: clamp(1.22rem, 1.38vw, 1.55rem);
-        --br-seed-font: clamp(0.6875rem, 0.8vw, 0.75rem);
+        --br-row-gap: clamp(0.28rem, 0.45vw, 0.5rem);
+        --br-row-min-h: clamp(2.5rem, 2.6vw, 2.8rem);
+        --br-row-pad: 0.55rem 0.7rem 0.55rem 0.8rem;
+        --br-row-font: 0.8rem;
+        --br-name-font: clamp(1rem, 1.25vw, 1.2rem);
+        --br-wins-font: clamp(1.35rem, 1.5vw, 1.7rem);
+        --br-seed-font: clamp(0.75rem, 0.85vw, 0.82rem);
         --br-logo-size: var(--br-logo);
         animation-delay: var(--br-delay, 0ms);
       }
@@ -1559,10 +1562,10 @@
 
       .bracket .series-card[data-round='4'] {
         --br-card-radius: 0.55rem;
-        --br-final-row-min-h: clamp(2.7rem, 3vw, 3.1rem);
-        --br-final-row-pad: 0.55rem 0.7rem 0.55rem 0.82rem;
-        --br-final-name-font: clamp(1.05rem, 1.3vw, 1.32rem);
-        --br-final-wins-font: clamp(1.75rem, 2vw, 2.15rem);
+        --br-final-row-min-h: clamp(3rem, 3.3vw, 3.5rem);
+        --br-final-row-pad: 0.65rem 0.8rem 0.65rem 0.92rem;
+        --br-final-name-font: clamp(1.15rem, 1.45vw, 1.45rem);
+        --br-final-wins-font: clamp(1.9rem, 2.2vw, 2.4rem);
         --br-logo-size: var(--br-final-logo);
       }
 

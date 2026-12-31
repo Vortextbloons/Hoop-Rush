@@ -94,7 +94,14 @@
   const individualHonors = $derived(
     categorized.majorRaces.filter((race) => !isFinalsMvpAward(race.awardId)),
   );
-  const showHonorsSection = $derived(individualHonors.length > 0 || !isArchiveView);
+  const finalsWinnerVisible = $derived(
+    hasChampion &&
+      categorized.finalsMvpWinner !== null &&
+      Boolean(categorized.finalsMvpWinner.displayName),
+  );
+  const showHonorsSection = $derived(
+    individualHonors.length > 0 || !isArchiveView || finalsWinnerVisible,
+  );
   const showAllStarsSection = $derived(categorized.allStars.length > 0 || !isArchiveView);
   const showAllLeagueSection = $derived(
     categorized.allLeagueTeams.length + categorized.otherTeams.length > 0 || !isArchiveView,
@@ -244,122 +251,10 @@
     {/if}
   </header>
 
-  {#if showFinalsSection || showHonorsSection || showAllStarsSection || showAllLeagueSection}
-    <nav class="ui-chip-strip items-center" aria-label="Jump to award section">
-      <span class="text-xs font-bold text-[var(--hs-muted)]">Jump to</span>
-      {#if showFinalsSection}
-        <button
-          type="button"
-          class="ui-chip"
-          onclick={() => jumpToAwardsSection('hs-awards-finals')}
-        >
-          Finals MVP
-        </button>
-      {/if}
-      {#if showHonorsSection}
-        <button
-          type="button"
-          class="ui-chip"
-          onclick={() => jumpToAwardsSection('hs-awards-honors')}
-        >
-          Individual honors
-        </button>
-      {/if}
-      {#if showAllStarsSection}
-        <button
-          type="button"
-          class="ui-chip"
-          onclick={() => jumpToAwardsSection('hs-awards-all-stars')}
-        >
-          All-Stars
-        </button>
-      {/if}
-      {#if showAllLeagueSection}
-        <button
-          type="button"
-          class="ui-chip"
-          onclick={() => jumpToAwardsSection('hs-awards-all-league')}
-        >
-          All-League
-        </button>
-      {/if}
-    </nav>
-  {/if}
-
   {#key displaySeasonKey}
     <div class="hs-enter-fast grid min-w-0 gap-5">
       {#if showFinalsSection}
-        {#if hasChampion && categorized.finalsMvpWinner !== null && categorized.finalsMvpWinner.displayName}
-          {@const fmvp = categorized.finalsMvpWinner}
-          {@const meta = teamMeta(fmvp.teamId, fmvp.teamName)}
-          {@const chips = parseStatChips(fmvp.statLine, 5)}
-          {@const isUser = fmvp.teamId === run.userTeamId}
-          <article
-            id="hs-awards-finals"
-            class="hs-finals-stage hs-awards-anchor"
-            data-user={isUser ? 'true' : undefined}
-            style={`--aw-color:${meta.colors.primary};--aw-color-2:${meta.colors.secondary};`}
-          >
-            <div class="hs-stage-backdrop" aria-hidden="true">
-              <span class="hs-stage-watermark hs-stage-watermark-gold">★</span>
-              <span class="hs-stage-logo-ghost">
-                <TeamLogo team={meta.identity} seasonKey={displaySeasonKey} size="hero" />
-              </span>
-            </div>
-
-            <div class="relative z-[2] grid min-w-0 gap-2 content-center">
-              {#key fmvp.playerId ?? fmvp.displayName}
-                <div class="hs-enter-fast grid gap-2">
-                  <div class="flex flex-wrap items-center gap-2">
-                    <span
-                      class="hs-gold-seal inline-flex items-center gap-1.5 rounded-[0.22rem] px-2 py-0.5 text-xs font-bold"
-                    >
-                      <Trophy size={13} aria-hidden="true" />
-                      {fmvp.title}
-                    </span>
-                    {#if isUser}
-                      <Badge tone="primary">Your franchise</Badge>
-                    {/if}
-                    {#if championTeamName}
-                      <span class="text-xs font-semibold text-[var(--hs-gold-bright)]">
-                        {championTeamName} champion
-                      </span>
-                    {/if}
-                  </div>
-
-                  <div class="flex items-center gap-2 text-xs font-semibold text-[#e6e3da]">
-                    <TeamLogo team={meta.identity} seasonKey={displaySeasonKey} size="xs" />
-                    <span>{meta.name}</span>
-                  </div>
-
-                  <h3 class="hs-finals-name">{fmvp.displayName}</h3>
-
-                  {#if chips.length > 0}
-                    <div class="mt-1 flex flex-wrap gap-1.5">
-                      {#each chips as chip, i (i)}
-                        <span class="hs-stat-chip" data-gold="true">
-                          <strong>{chip.value}</strong>
-                          {#if chip.label}<em>{chip.label}</em>{/if}
-                        </span>
-                      {/each}
-                    </div>
-                  {:else}
-                    <p class="m-0 text-xs text-[var(--hs-muted)]">{fmvp.statLine}</p>
-                  {/if}
-                </div>
-              {/key}
-            </div>
-
-            <div class="hs-finals-cutout" aria-hidden="true">
-              <PlayerPortrait
-                playerId={fmvp.playerId ?? ''}
-                displayName={fmvp.displayName ?? 'Finals MVP'}
-                variant="cutout"
-                eager
-              />
-            </div>
-          </article>
-        {:else if !isArchiveView && run.phase === 'playoffs'}
+        {#if !isArchiveView && run.phase === 'playoffs'}
           <article id="hs-awards-finals" class="hs-pending-banner hs-awards-anchor">
             <div class="flex items-center gap-2.5">
               <Trophy size={18} class="text-[var(--hs-dim)] shrink-0" aria-hidden="true" />
@@ -392,8 +287,51 @@
           id="hs-awards-honors"
           aria-label="Individual honors"
         >
-          <h3 class="hs-heading text-[var(--hs-ink)]">Individual honors</h3>
-          {#if individualHonors.length === 0}
+          <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <h3 class="hs-heading m-0 text-[var(--hs-ink)]">Individual honors</h3>
+            {#if showFinalsSection || showHonorsSection || showAllStarsSection || showAllLeagueSection}
+              <nav class="ui-chip-strip items-center" aria-label="Jump to award section">
+                <span class="text-xs font-bold text-[var(--hs-muted)]">Jump to</span>
+                {#if showFinalsSection}
+                  <button
+                    type="button"
+                    class="ui-chip"
+                    onclick={() => jumpToAwardsSection('hs-awards-finals')}
+                  >
+                    Finals MVP
+                  </button>
+                {/if}
+                {#if showHonorsSection}
+                  <button
+                    type="button"
+                    class="ui-chip"
+                    onclick={() => jumpToAwardsSection('hs-awards-honors')}
+                  >
+                    Individual honors
+                  </button>
+                {/if}
+                {#if showAllStarsSection}
+                  <button
+                    type="button"
+                    class="ui-chip"
+                    onclick={() => jumpToAwardsSection('hs-awards-all-stars')}
+                  >
+                    All-Stars
+                  </button>
+                {/if}
+                {#if showAllLeagueSection}
+                  <button
+                    type="button"
+                    class="ui-chip"
+                    onclick={() => jumpToAwardsSection('hs-awards-all-league')}
+                  >
+                    All-League
+                  </button>
+                {/if}
+              </nav>
+            {/if}
+          </div>
+          {#if individualHonors.length === 0 && !finalsWinnerVisible}
             <Panel as="section" padding="md" class="hs-glass">
               <EmptyState
                 surface="none"
@@ -403,6 +341,78 @@
             </Panel>
           {:else}
             <div class="hs-races-grid">
+              {#if finalsWinnerVisible && categorized.finalsMvpWinner !== null}
+                {@const fmvp = categorized.finalsMvpWinner}
+                {@const meta = teamMeta(fmvp.teamId, fmvp.teamName)}
+                {@const chips = parseStatChips(fmvp.statLine, 5)}
+                {@const isUser = fmvp.teamId === run.userTeamId}
+                <article
+                  id="hs-awards-finals"
+                  class="hs-finals-stage hs-finals-card hs-awards-anchor"
+                  data-featured="true"
+                  data-user={isUser ? 'true' : undefined}
+                  style={`--aw-color:${meta.colors.primary};--aw-color-2:${meta.colors.secondary};`}
+                >
+                  <div class="hs-stage-backdrop" aria-hidden="true">
+                    <span class="hs-stage-watermark hs-stage-watermark-gold">★</span>
+                    <span class="hs-stage-logo-ghost">
+                      <TeamLogo team={meta.identity} seasonKey={displaySeasonKey} size="hero" />
+                    </span>
+                  </div>
+
+                  <div class="relative z-[2] grid min-w-0 gap-2 content-center">
+                    {#key fmvp.playerId ?? fmvp.displayName}
+                      <div class="hs-enter-fast grid gap-2">
+                        <div class="flex flex-wrap items-center gap-2">
+                          <span
+                            class="hs-gold-seal inline-flex items-center gap-1.5 rounded-[0.22rem] px-2 py-0.5 text-xs font-bold"
+                          >
+                            <Trophy size={13} aria-hidden="true" />
+                            {fmvp.title}
+                          </span>
+                          {#if isUser}
+                            <Badge tone="primary">Your franchise</Badge>
+                          {/if}
+                          {#if championTeamName}
+                            <span class="text-xs font-semibold text-[var(--hs-gold-bright)]">
+                              {championTeamName} champion
+                            </span>
+                          {/if}
+                        </div>
+
+                        <div class="flex items-center gap-2 text-xs font-semibold text-[#e6e3da]">
+                          <TeamLogo team={meta.identity} seasonKey={displaySeasonKey} size="xs" />
+                          <span>{meta.name}</span>
+                        </div>
+
+                        <h3 class="hs-finals-name">{fmvp.displayName}</h3>
+
+                        {#if chips.length > 0}
+                          <div class="mt-1 flex flex-wrap gap-1.5">
+                            {#each chips as chip, i (i)}
+                              <span class="hs-stat-chip" data-gold="true">
+                                <strong>{chip.value}</strong>
+                                {#if chip.label}<em>{chip.label}</em>{/if}
+                              </span>
+                            {/each}
+                          </div>
+                        {:else}
+                          <p class="m-0 text-xs text-[var(--hs-muted)]">{fmvp.statLine}</p>
+                        {/if}
+                      </div>
+                    {/key}
+                  </div>
+
+                  <div class="hs-finals-cutout" aria-hidden="true">
+                    <PlayerPortrait
+                      playerId={fmvp.playerId ?? ''}
+                      displayName={fmvp.displayName ?? 'Finals MVP'}
+                      variant="cutout"
+                      eager
+                    />
+                  </div>
+                </article>
+              {/if}
               {#each individualHonors as race (race.awardId)}
                 {@const lockedWinner = winnerByAwardId.get(race.awardId) ?? null}
                 {@const isLocked = lockedWinner !== null || view.regularFinal}
@@ -784,7 +794,20 @@
 
   .hs-races-grid {
     display: grid;
+    align-items: start;
     gap: 0.9rem;
+  }
+  .hs-races-grid > .hs-finals-card:only-child {
+    grid-column: 1 / -1;
+  }
+  /* Finals MVP as a featured grid card beside MVP — same big stage,
+     sized for one column instead of a full-width strip. */
+  .hs-finals-card {
+    grid-template-columns: minmax(0, 1fr) 8.5rem;
+    min-height: 11.4rem;
+  }
+  .hs-finals-card .hs-finals-cutout {
+    height: 9.2rem;
   }
 
   @media (min-width: 720px) {
@@ -796,10 +819,6 @@
   @media (min-width: 1120px) {
     .hs-races-grid {
       grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-
-    .hs-aw-card[data-featured='true'] {
-      grid-column: span 2;
     }
   }
 

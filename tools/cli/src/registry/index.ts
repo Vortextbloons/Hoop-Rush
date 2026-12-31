@@ -41,6 +41,9 @@ data lineage-audit
 data derive
 havoc simulate
 havoc audit
+lab
+lab info
+lab smoke
 lab progression
 cap-rush benchmark
 sim game

@@ -537,7 +537,7 @@
                   </div>
 
                   <div class="hs-prospect-skills" aria-label="Skill grades">
-                    {#each [['SHO', s.skillTiers.shooting], ['CRE', s.skillTiers.creation], ['DEF', s.skillTiers.defense], ['REB', s.skillTiers.rebounding], ['ATH', s.skillTiers.athleticism]] as const as [label, grade] (label)}
+                    {#each [['Shooting', s.skillTiers.shooting], ['Creation', s.skillTiers.creation], ['Defense', s.skillTiers.defense], ['Rebounding', s.skillTiers.rebounding], ['Athleticism', s.skillTiers.athleticism]] as const as [label, grade] (label)}
                       <div class="hs-prospect-skill">
                         <span>{label}</span>
                         <strong>{grade}</strong>
@@ -554,12 +554,12 @@
               {/if}
               {#if selectedProspect.greenFlag || selectedProspect.redFlag}
                 <p class="hs-prospect-flags">
-                  {#if selectedProspect.greenFlag}<span data-kind="strength"
-                      >+ {selectedProspect.greenFlag}</span
-                    >{/if}
-                  {#if selectedProspect.redFlag}<span data-kind="weakness"
-                      >− {selectedProspect.redFlag}</span
-                    >{/if}
+                  {#if selectedProspect.greenFlag}<span data-kind="strength">
+                      + {selectedProspect.greenFlag}
+                    </span>{/if}
+                  {#if selectedProspect.redFlag}<span data-kind="weakness">
+                      − {selectedProspect.redFlag}
+                    </span>{/if}
                 </p>
               {/if}
               {#if selectedProspect.shadesOf}
@@ -583,13 +583,7 @@
                             : 'No combine yet'}
                     </span>
                   </div>
-                  <p class="hs-scout-report-origin">
-                    {r.archetypeDetail} · {r.originLabel} ·
-                    {s.primaryPosition} · Age {s.age}
-                    {#if r.wingspanInches !== null}
-                      · Wingspan {r.wingspanInches}″
-                    {/if}
-                  </p>
+                  <p class="hs-scout-report-origin">{r.archetypeDetail} · {r.originLabel}</p>
                   <div class="hs-scout-chips">
                     {#each r.strengths as strength (strength)}
                       <span class="hs-scout-chip" data-kind="strength">+ {strength}</span>
@@ -681,7 +675,6 @@
                       </strong>
                     </span>
                   </div>
-                  <p class="hs-scout-confidence">{r.confidenceNote}</p>
                 </div>
               {/if}
 
@@ -931,7 +924,7 @@
   }
   .hs-draft-board-grid {
     display: grid;
-    grid-template-columns: minmax(0, 1.18fr) minmax(19.5rem, 0.82fr);
+    grid-template-columns: minmax(0, 1fr) minmax(24rem, 0.92fr);
     gap: 0.95rem;
     align-items: start;
     min-width: 0;
@@ -1087,7 +1080,7 @@
   .hs-range-track {
     position: relative;
     display: block;
-    height: 0.3rem;
+    height: 0.45rem;
     border-radius: 999px;
     background: rgb(243 241 235 / 0.09);
   }
@@ -1096,7 +1089,11 @@
     top: 0;
     bottom: 0;
     border-radius: 999px;
-    background: color-mix(in oklab, var(--hs-rim) 55%, transparent);
+    background: linear-gradient(
+      90deg,
+      color-mix(in oklab, var(--hs-rim) 75%, transparent),
+      color-mix(in oklab, var(--hs-gold) 70%, transparent)
+    );
   }
   .hs-range-pin {
     position: absolute;
@@ -1126,23 +1123,30 @@
   .hs-prospect-card {
     position: relative;
     display: grid;
-    gap: 0.7rem;
+    gap: 0.85rem;
     overflow: hidden;
-    padding: 0.9rem;
+    padding: 1.1rem;
     border: 1px solid color-mix(in oklab, var(--hs-rim) 35%, var(--hs-line));
     border-radius: var(--hs-radius);
-    background: linear-gradient(160deg, #151a24 0%, #0c0f15 100%);
+    background:
+      radial-gradient(
+        75% 55% at 8% 0%,
+        color-mix(in oklab, var(--hs-rim) 20%, transparent),
+        transparent 65%
+      ),
+      linear-gradient(160deg, #151a24 0%, #0c0f15 100%);
     box-shadow: var(--hs-shadow-panel);
   }
   .hs-prospect-card-bg {
     position: absolute;
-    top: -0.7rem;
-    right: 0.4rem;
-    color: rgb(243 241 235 / 0.045);
+    top: 0.35rem;
+    right: 0.8rem;
+    color: rgb(243 241 235 / 0.05);
     font-family: var(--hs-font-display);
-    font-size: 7rem;
+    font-size: 3.4rem;
     font-weight: 800;
     line-height: 1;
+    letter-spacing: 0.02em;
     pointer-events: none;
   }
   .hs-prospect-card-head {
@@ -1162,7 +1166,7 @@
     text-transform: uppercase;
   }
   .hs-prospect-name {
-    font-size: clamp(1.55rem, 2.8vw, 2.1rem);
+    font-size: clamp(1.7rem, 3.2vw, 2.35rem);
     line-height: 0.9;
     letter-spacing: -0.01em;
   }
@@ -1196,7 +1200,7 @@
     position: relative;
     margin: 0;
     color: var(--hs-ink);
-    font-size: 0.72rem;
+    font-size: 0.82rem;
     line-height: 1.5;
   }
   .hs-prospect-flags {
@@ -1245,8 +1249,8 @@
   .hs-prospect-card-body {
     position: relative;
     display: grid;
-    grid-template-columns: 8rem minmax(0, 1fr);
-    gap: 0.8rem;
+    grid-template-columns: 9.5rem minmax(0, 1fr);
+    gap: 1rem;
     align-items: stretch;
   }
   .hs-prospect-card-portrait {
@@ -1254,7 +1258,7 @@
     display: grid;
     align-content: end;
     justify-items: center;
-    min-height: 11.5rem;
+    min-height: 13.5rem;
     overflow: hidden;
     border: 1px solid var(--hs-line);
     border-radius: var(--hs-radius-sm);
@@ -1267,8 +1271,8 @@
       #0d1118;
   }
   .hs-prospect-card-portrait-inner {
-    width: 7.2rem;
-    height: 10.2rem;
+    width: 9rem;
+    height: 13rem;
   }
   .hs-prospect-card-stamp {
     position: absolute;
@@ -1286,8 +1290,8 @@
     font-weight: 700;
   }
   .hs-prospect-card-detail {
-    display: grid;
-    align-content: start;
+    display: flex;
+    flex-direction: column;
     gap: 0.55rem;
     min-width: 0;
   }
@@ -1302,45 +1306,51 @@
     justify-content: space-between;
     gap: 0.4rem;
     color: var(--hs-muted);
-    font-size: 0.62rem;
+    font-size: 0.72rem;
   }
   .hs-prospect-range-head strong {
     color: var(--hs-ink);
     font-family: var(--hs-font-mono);
-    font-size: 0.68rem;
+    font-size: 0.85rem;
   }
+  /* Borderless skill readouts divided by hairlines (no boxed tiles). */
   .hs-prospect-skills {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 0.25rem;
+    margin-top: auto;
+    padding-top: 0.55rem;
+    border-top: 1px solid var(--hs-line-soft);
   }
   .hs-prospect-skill {
     display: grid;
     justify-items: center;
-    gap: 0.1rem;
-    padding: 0.25rem 0.15rem;
-    border: 1px solid var(--hs-line-soft);
-    border-radius: 0.22rem;
-    background: rgb(243 241 235 / 0.035);
+    gap: 0.12rem;
+    padding: 0.45rem 0.1rem;
+  }
+  .hs-prospect-skill + .hs-prospect-skill {
+    padding-left: 0.4rem;
+    border-left: 1px solid var(--hs-line-soft);
   }
   .hs-prospect-skill span {
     color: var(--hs-dim);
     font-family: var(--hs-font-mono);
-    font-size: 0.5rem;
+    font-size: 0.58rem;
     font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
   }
   .hs-prospect-skill strong {
     color: var(--hs-ink);
     font-family: var(--hs-font-display);
-    font-size: 0.95rem;
+    font-size: 1.2rem;
     line-height: 1;
   }
   .hs-prospect-blurb {
     position: relative;
     margin: 0;
-    color: var(--hs-muted);
-    font-size: 0.7rem;
-    line-height: 1.45;
+    color: color-mix(in oklab, var(--hs-ink) 85%, var(--hs-muted));
+    font-size: 0.9rem;
+    line-height: 1.5;
   }
   .hs-prospect-actions {
     display: flex;
@@ -1365,24 +1375,30 @@
     justify-content: space-between;
     gap: 0.5rem;
     margin: 0;
-    font-size: 0.8rem;
+    font-size: 1rem;
     text-transform: none;
+  }
+  .hs-scout-report-head span:first-child {
+    color: var(--hs-ink);
+    font-family: var(--hs-font-display);
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
   }
   .hs-scout-report-head span:last-child {
     color: var(--hs-muted);
     font-family: var(--hs-font-mono);
-    font-size: 0.56rem;
+    font-size: 0.62rem;
     font-weight: 600;
     text-transform: uppercase;
   }
   .hs-scout-report-origin,
   .hs-scout-swing,
-  .hs-scout-health,
-  .hs-scout-confidence {
+  .hs-scout-health {
     margin: 0;
     color: var(--hs-muted);
-    font-size: 0.66rem;
-    line-height: 1.4;
+    font-size: 0.78rem;
+    line-height: 1.45;
   }
   .hs-scout-swing strong {
     color: var(--hs-ink);
@@ -1395,11 +1411,11 @@
   }
   .hs-scout-traits span,
   .hs-scout-chip {
-    padding: 0.12rem 0.36rem;
+    padding: 0.2rem 0.55rem;
     border: 1px solid var(--hs-line-soft);
     border-radius: 999px;
     background: rgb(243 241 235 / 0.035);
-    font-size: 0.58rem;
+    font-size: 0.68rem;
     font-weight: 600;
   }
   .hs-scout-chip[data-kind='strength'] {
@@ -1416,15 +1432,15 @@
   }
   .hs-scout-meter {
     display: grid;
-    grid-template-columns: 5.2rem minmax(0, 1fr) auto;
+    grid-template-columns: 6.4rem minmax(0, 1fr) auto;
     align-items: center;
-    gap: 0.45rem;
+    gap: 0.5rem;
     color: var(--hs-muted);
-    font-size: 0.62rem;
+    font-size: 0.74rem;
   }
   .hs-scout-meter-bar {
     display: block;
-    height: 0.32rem;
+    height: 0.45rem;
     overflow: hidden;
     border-radius: 999px;
     background: rgb(243 241 235 / 0.09);
@@ -1438,7 +1454,7 @@
   .hs-scout-meter strong {
     color: var(--hs-ink);
     font-family: var(--hs-font-mono);
-    font-size: 0.6rem;
+    font-size: 0.72rem;
     text-align: right;
   }
   .hs-scout-health-label {
@@ -1455,32 +1471,37 @@
   .hs-scout-health-label[data-risk='unknown'] {
     color: var(--hs-muted);
   }
+  /* Borderless combine readouts divided by hairlines (no boxed tiles). */
   .hs-combine-strip {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 0.3rem;
+    padding-top: 0.55rem;
+    border-top: 1px solid var(--hs-line-soft);
   }
   .hs-combine-strip > span {
     display: grid;
-    gap: 0.08rem;
-    padding: 0.28rem 0.2rem;
-    border: 1px solid var(--hs-line-soft);
-    border-radius: 0.22rem;
-    background: rgb(243 241 235 / 0.03);
+    gap: 0.12rem;
+    padding: 0.15rem 0.2rem;
     text-align: center;
+  }
+  .hs-combine-strip > span + span {
+    padding-left: 0.5rem;
+    border-left: 1px solid var(--hs-line-soft);
   }
   .hs-combine-strip em {
     color: var(--hs-dim);
     font-family: var(--hs-font-mono);
-    font-size: 0.48rem;
+    font-size: 0.6rem;
     font-style: normal;
     font-weight: 700;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
   }
   .hs-combine-strip strong {
     color: var(--hs-ink);
     font-family: var(--hs-font-mono);
-    font-size: 0.6rem;
+    font-size: 0.85rem;
+    font-variant-numeric: tabular-nums;
   }
   .hs-draft-ticker-list {
     display: grid;

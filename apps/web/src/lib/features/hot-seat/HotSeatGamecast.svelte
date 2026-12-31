@@ -303,7 +303,7 @@
         </div>
       {/if}
 
-      <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="mt-3 flex flex-wrap items-center gap-3">
         <GamecastPlaybackControls
           {paused}
           complete={finished}
@@ -316,12 +316,10 @@
           size="md"
         />
         {#if finished}
-          <Button size="sm" tone="secondary" onclick={() => playback.replay()}>Replay</Button>
+          <div class="ml-auto">
+            <Button size="sm" tone="secondary" onclick={() => playback.replay()}>Replay</Button>
+          </div>
         {/if}
-        <p class="min-w-0 text-xs text-muted-foreground">
-          <span class="ui-label" data-tone="muted">{label}</span>
-          <span> · Read-only replay — the result is already saved.</span>
-        </p>
       </div>
       {#if !finished}
         <label class="mt-2 flex items-center gap-3 text-xs text-muted-foreground">

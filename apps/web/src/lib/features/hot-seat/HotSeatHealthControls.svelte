@@ -388,9 +388,9 @@
         <div class="hs-health-range-ticks" aria-hidden="true">
           <span>Off</span>
           <span data-active={frequency <= 70 ? 'true' : undefined}>55 Arcade</span>
-          <span data-active={frequency > 70 && frequency <= 110 ? 'true' : undefined}
-            >100 Standard</span
-          >
+          <span data-active={frequency > 70 && frequency <= 110 ? 'true' : undefined}>
+            100 Standard
+          </span>
           <span data-active={frequency > 110 ? 'true' : undefined}>150 Max</span>
         </div>
         <p class="hs-health-note">{frequencyHint(frequency)}</p>
@@ -468,7 +468,6 @@
       <StatTile
         label="Available"
         size="lg"
-        surface="tile"
         tone={outCount > 0 ? 'default' : 'primary'}
         value={String(availableCount)}
         note={`${roster.length} under contract`}
@@ -476,7 +475,6 @@
       <StatTile
         label="Out injured"
         size="lg"
-        surface="tile"
         tone={outCount > 0 ? 'negative' : 'default'}
         value={String(outCount)}
         note={outCount === 0 ? 'Full strength' : 'Unavailable'}
@@ -484,7 +482,6 @@
       <StatTile
         label="Returning"
         size="lg"
-        surface="tile"
         tone={recoveringCount > 0 ? 'accent' : 'default'}
         value={String(recoveringCount)}
         note={recoveringCount === 0 ? 'No rust limits' : 'Rust / minutes limit'}
@@ -492,7 +489,6 @@
       <StatTile
         label="Resting"
         size="lg"
-        surface="tile"
         tone={restingCount > 0 ? 'accent' : 'default'}
         value={String(restingCount)}
         note={restingCount === 0 ? 'No planned rest' : 'Rest days set'}
@@ -500,7 +496,6 @@
       <StatTile
         label="Team load"
         size="lg"
-        surface="tile"
         tone={loadTone(teamLoad)}
         value={String(Math.round(teamLoad))}
         note={loadWatchCount > 0 ? `${loadWatchCount} on load watch` : 'Conditioning 0–100'}
@@ -628,8 +623,9 @@
               </span>
               {#if resting}
                 <div class="hs-rest-row">
-                  <Badge tone="accent">Resting until day {String(health?.restUntilDay ?? '')}</Badge
-                  >
+                  <Badge tone="accent">
+                    Resting until day {String(health?.restUntilDay ?? '')}
+                  </Badge>
                   <Button
                     tone="secondary"
                     disabled={controller.busy}

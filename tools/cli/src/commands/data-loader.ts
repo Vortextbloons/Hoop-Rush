@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs';
 import { dirname, isAbsolute, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import {
   DEFAULT_ERA_ID,
   applySeasonPlayoffProfiles,
@@ -24,8 +23,8 @@ import {
 } from '@hoop-rush/data-contracts';
 import { UsageError } from '../args.ts';
 import { sha256Hex } from '../io.ts';
-export const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../');
-export const DEFAULT_MANIFEST = resolve(REPO_ROOT, 'apps/web/static/data/manifest.json');
+import { DEFAULT_MANIFEST, REPO_ROOT } from '../paths.ts';
+export { DEFAULT_MANIFEST, REPO_ROOT };
 function readJsonBytes(path: string): Buffer {
   try {
     return readFileSync(path);
