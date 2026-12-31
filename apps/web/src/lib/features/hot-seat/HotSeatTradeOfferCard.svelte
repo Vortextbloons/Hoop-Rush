@@ -17,7 +17,6 @@
     sent,
     received,
     partnerPersonality,
-    valueDelta,
     variant,
     best = false,
     acceptDisabled,
@@ -32,7 +31,6 @@
     sent: readonly TradeAssetLine[];
     received: readonly TradeAssetLine[];
     partnerPersonality: TradeGmPersonality;
-    valueDelta: number;
     variant: 'shop' | 'incoming';
     best?: boolean;
     acceptDisabled: boolean;
@@ -44,8 +42,6 @@
   } = $props();
 
   const partnerName = $derived(partner?.displayName ?? 'Rival front office');
-  const deltaLabel = $derived(`${valueDelta >= 0 ? '+' : ''}${valueDelta.toFixed(1)}`);
-  const valueTone = $derived(valueDelta > 0 ? 'positive' : valueDelta < 0 ? 'negative' : 'neutral');
 </script>
 
 <article
@@ -75,7 +71,6 @@
           <Badge tone={gmPersonalityTone(partnerPersonality)}>
             {gmPersonalityLabel(partnerPersonality)} GM
           </Badge>
-          <Badge tone={valueTone}>Value {deltaLabel}</Badge>
           {#if expiryLabel !== null}
             <Badge tone="negative">{expiryLabel}</Badge>
           {/if}
@@ -162,11 +157,11 @@
     place-items: center;
     width: 3rem;
     height: 3rem;
-    padding: 0.28rem;
-    border: 1px solid var(--hs-line, rgb(243 241 235 / 0.11));
-    border-radius: 999px;
-    background: radial-gradient(circle at 36% 28%, #263044, #10141c 86%);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12);
+  }
+
+  .trade-offer-logo :global(.team-logo) {
+    width: 100%;
+    height: 100%;
   }
 
   .trade-offer-title {

@@ -91,12 +91,16 @@ describe('lab ai-management command', () => {
     expect(livingSanity.hardIssues).toEqual([]);
     const livingStorylines = armMetric<{
       total: number;
-      extras: { roleCoverCallups: number };
+      extras: { roleCoverCallups: number; restPrimeTime: number };
     }>(payload, 'living', 'storylines');
     expect(livingStorylines.total).toBeGreaterThan(0);
     expect(livingStorylines.extras.roleCoverCallups).toBeGreaterThanOrEqual(0);
     const livingVerification = armMetric<{ okay: boolean }>(payload, 'living', 'tradeVerification');
     expect(livingVerification.okay).toBe(true);
+    const livingHealth = armMetric<{ starRestGames: number }>(payload, 'living', 'health');
+    expect(livingHealth.starRestGames).toBeGreaterThanOrEqual(
+      livingStorylines.extras.restPrimeTime,
+    );
 
     const text = report.details.join('\n');
     expect(text).toContain('STANDINGS & PARITY DIFF');

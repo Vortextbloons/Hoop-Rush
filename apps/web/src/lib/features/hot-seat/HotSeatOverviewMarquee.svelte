@@ -256,20 +256,12 @@
     place-items: center;
     width: 5.2rem;
     height: 5.2rem;
-    padding: 0.3rem;
-    overflow: hidden;
-    border: 1px solid var(--hs-line);
-    border-radius: 999px;
-    background: radial-gradient(circle at 36% 28%, rgb(243 241 235 / 0.16), rgb(9 11 15 / 0.4));
   }
   /* The hero logo box (6rem) is larger than the crest well; without this it
      overflows the circle and each logo renders at its own intrinsic height. */
   .hs-marquee-crest :global(.team-logo[data-size='hero']) {
     width: 100%;
     height: 100%;
-  }
-  .hs-marquee-crest-light {
-    background: rgb(243 241 235 / 0.08);
   }
   .hs-marquee-team-copy {
     display: grid;
@@ -392,7 +384,6 @@
     .hs-marquee-crest {
       width: 3.1rem;
       height: 3.1rem;
-      padding: 0.2rem;
     }
     .hs-marquee-abbr {
       font-size: 1.35rem;

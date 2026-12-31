@@ -1133,8 +1133,8 @@
   }
 
   .hs-envelope-seal :global(.team-logo) {
-    width: 64%;
-    height: 64%;
+    width: 82%;
+    height: 82%;
     filter: drop-shadow(0 2px 4px rgb(0 0 0 / 0.55));
   }
 

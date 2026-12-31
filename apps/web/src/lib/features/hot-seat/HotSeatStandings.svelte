@@ -140,7 +140,7 @@
             <span class="hs-seed-medallion" data-qualified={row.qualified ? 'true' : undefined}>
               {row.seed}
             </span>
-            <span class="hs-logo-plate shrink-0 p-1">
+            <span class="hs-logo-plate shrink-0">
               <TeamLogo team={teamIdentityOf(team)} seasonKey={run.seasonKey} size="xs" />
             </span>
             <span class="min-w-0 text-left">
@@ -200,7 +200,7 @@
       aria-haspopup="dialog"
       onclick={() => onTeamSelect(team.teamId)}
     >
-      <span class="hs-logo-plate shrink-0 p-1.5">
+      <span class="hs-logo-plate shrink-0">
         <TeamLogo team={teamIdentityOf(team)} seasonKey={run.seasonKey} size="sm" />
       </span>
       <span class="min-w-0 flex-1 text-left">

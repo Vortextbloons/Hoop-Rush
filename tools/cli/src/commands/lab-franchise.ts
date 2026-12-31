@@ -574,7 +574,12 @@ export function labFranchise(args: LabFranchiseArgs = {}): CliReport {
     `Systems: ${baselineOnly ? 'baseline (all off)' : activeLabel.length === 0 ? 'baseline (all off)' : activeLabel.join(', ')}${scenarioId === null || scenarioMeta === null ? '' : ` · scenario ${scenarioId} (${scenarioMeta.title}, era ${scenarioMeta.eraId})`}${args.stressDrama === true ? ' · forced DPE injury crunch + disgruntled-star trade demand injected at season start (diagnostic stress, not a balance A/B arm)' : ''}`,
     `Run: engine ${payload.engineVersion} · data ${payload.dataVersion} · ${durationMs.toFixed(1)} ms · ${String(payload.commandCount)} command(s) · state ${String(payload.stateSummary.players)} players / ${String(payload.stateSummary.gmLedgerEntries)} ledger entries / ${String(payload.stateSummary.freeAgents)} free agents`,
     `Events: ${String(selected.events.length)}${eventMix === '' ? '' : ` (${eventMix})`}`,
-    'Isolation: all six systems are opt-in; all-off executes the shipped Hot Seat path with no experiment driver. No UI, no persistence, no shipped defaults changed.',
+    ...(selected.state.teams.length < 30
+      ? [
+          `League size note: ${String(selected.state.teams.length)}-team lab field (${String(selected.state.teams.length / 2)} per conference) is a smoke/proving-ground size; use --teams 30 or --scenario for realistic playoff depth.`,
+        ]
+      : []),
+    'Isolation: all six systems are opt-in; lab franchise clears the shipped persisted-morale store so its lab morale system runs alone (shipped persisted morale runs by default in `lab hot-seat`). No UI, no persistence, no shipped defaults changed.',
     'Seasons:',
     ...(selected.state.history.length === 0
       ? ['  - no archived seasons']

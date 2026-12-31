@@ -271,6 +271,12 @@
           {/key}
         </span>
 
+        {#if canOpenFrozenReport(run)}
+          <Button size="sm" tone="ghost" onclick={() => controller.openFrozenReport()}>
+            {showsChallengeReport(variant) ? 'Challenge report' : 'Report'}
+          </Button>
+        {/if}
+
         <Button
           size="sm"
           tone="ghost"
@@ -280,12 +286,6 @@
           <ArrowLeft size={14} aria-hidden="true" />
           <span class="hidden sm:inline">{ownerPressure ? 'Wall' : 'Saves'}</span>
         </Button>
-
-        {#if canOpenFrozenReport(run)}
-          <Button size="sm" tone="ghost" onclick={() => controller.openFrozenReport()}>
-            {showsChallengeReport(variant) ? 'Challenge report' : 'Report'}
-          </Button>
-        {/if}
 
         <Button size="sm" tone="secondary" onclick={() => controller.setWireOpen(true)}>
           <Newspaper size={14} aria-hidden="true" />
@@ -297,47 +297,62 @@
           {/if}
         </Button>
 
-        <Button
-          size="sm"
-          tone="ghost"
-          aria-pressed={controller.simPreference === 'quick'}
-          aria-label={controller.simPreference === 'quick'
-            ? 'Quick sim mode. Switch to stepped sim mode.'
-            : 'Stepped sim mode with GameCast replays. Switch to quick sim mode.'}
-          title={controller.simPreference === 'quick'
-            ? 'Quick sim: advances in chunks without GameCast'
-            : 'Stepped: game-by-game tick and GameCast on single games'}
-          onclick={() =>
-            controller.setSimPreference(controller.simPreference === 'quick' ? 'stepped' : 'quick')}
-        >
-          {#if controller.simPreference === 'quick'}
-            <Zap size={14} aria-hidden="true" />
-            <span class="hidden lg:inline">Quick sim</span>
-          {:else}
-            <Film size={14} aria-hidden="true" />
-            <span class="hidden lg:inline">Replay on</span>
-          {/if}
-        </Button>
-
-        <LiteModeToggle />
-
-        {#if primaryAction !== null}
+        <span class="hs-shell-sim-cluster">
           <Button
             size="sm"
-            tone="primary"
-            class="hs-shell-primary"
-            loading={controller.busy}
-            onclick={() => primaryAction?.run()}
+            tone="ghost"
+            class="hs-sim-pref"
+            aria-pressed={controller.simPreference === 'quick'}
+            aria-label={controller.simPreference === 'quick'
+              ? 'Quick sim mode. Switch to stepped sim mode.'
+              : 'Stepped sim mode with GameCast replays. Switch to quick sim mode.'}
+            title={controller.simPreference === 'quick'
+              ? 'Quick sim: advances in chunks without GameCast'
+              : 'Stepped: game-by-game tick and GameCast on single games'}
+            onclick={() =>
+              controller.setSimPreference(
+                controller.simPreference === 'quick' ? 'stepped' : 'quick',
+              )}
           >
-            {#key controller.busy && controller.busyLabel ? controller.busyLabel : primaryAction.label}
-              <span class="hs-enter-fast">
-                {controller.busy && controller.busyLabel
-                  ? controller.busyLabel
-                  : primaryAction.label}
-              </span>
-            {/key}
+            {#if controller.simPreference === 'quick'}
+              <Zap size={14} aria-hidden="true" />
+              <span class="hidden lg:inline">Quick sim</span>
+            {:else}
+              <Film size={14} aria-hidden="true" />
+              <span class="hidden lg:inline">Replay on</span>
+            {/if}
           </Button>
-        {/if}
+
+          <LiteModeToggle />
+
+          {#if primaryAction !== null}
+            <Button
+              size="sm"
+              tone="primary"
+              class="hs-shell-primary"
+              loading={controller.busy}
+              onclick={() => primaryAction?.run()}
+            >
+              {#key controller.busy && controller.busyLabel ? controller.busyLabel : primaryAction.label}
+                <span class="hs-enter-fast">
+                  {controller.busy && controller.busyLabel
+                    ? controller.busyLabel
+                    : primaryAction.label}
+                </span>
+              {/key}
+            </Button>
+          {:else}
+            <Button
+              size="sm"
+              tone="primary"
+              class="hs-shell-primary"
+              disabled
+              aria-label="No sim action available right now"
+            >
+              Sim
+            </Button>
+          {/if}
+        </span>
       </div>
     </div>
   </div>
@@ -419,10 +434,6 @@
     place-items: center;
     width: 4.4rem;
     height: 4.4rem;
-    padding: 0.3rem;
-    border: 1px solid rgb(243 241 235 / 0.14);
-    border-radius: 999px;
-    background: radial-gradient(circle at 36% 28%, rgb(243 241 235 / 0.18), rgb(9 11 15 / 0.5));
   }
   .hs-shell-crest :global(.team-logo[data-size='xl']) {
     width: 100%;
@@ -700,10 +711,36 @@
     min-height: 2.65rem;
     padding-inline: 0.85rem;
   }
+  /* Stable sim cluster: pinned right, fixed slot widths so label or
+     presence changes never shift the other header buttons. */
+  .hs-shell-sim-cluster {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin-left: auto;
+    padding-left: 0.8rem;
+    border-left: 1px solid var(--hs-line-soft);
+  }
+  .hs-shell-actions :global(.hs-sim-pref) {
+    min-width: 7.4rem;
+  }
   .hs-shell-actions :global(.hs-shell-primary) {
+    min-width: 7.75rem;
+    max-width: 11rem;
     min-height: 2.85rem;
     padding-inline: 1.15rem;
     font-size: 0.95rem;
+  }
+  .hs-shell-actions :global(.hs-shell-primary > span) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  @media (min-width: 640px) {
+    .hs-shell-seat {
+      min-width: 18.25rem;
+      justify-content: flex-end;
+    }
   }
   @media (max-width: 1100px) {
     /* Title + scorebar no longer fit on one line: stack the scorebar as a

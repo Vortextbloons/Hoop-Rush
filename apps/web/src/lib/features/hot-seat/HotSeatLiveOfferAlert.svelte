@@ -82,7 +82,7 @@
         {#if partnerTeam !== null}
           <TeamLogo team={teamIdentityOf(partnerTeam)} seasonKey={run.seasonKey} size="sm" />
         {:else}
-          <ArrowLeftRight size={18} />
+          <ArrowLeftRight size={26} />
         {/if}
       </span>
       <div class="live-offer-copy">
@@ -174,12 +174,12 @@
     place-items: center;
     width: 2.5rem;
     height: 2.5rem;
-    padding: 0.2rem;
-    overflow: hidden;
-    border: 1px solid color-mix(in oklab, var(--live-primary) 55%, transparent);
-    border-radius: 999px;
-    background: color-mix(in oklab, var(--live-primary) 12%, #10141c);
     color: var(--live-primary);
+  }
+
+  .live-offer-icon :global(.team-logo) {
+    width: 100%;
+    height: 100%;
   }
 
   .live-offer-copy {

@@ -669,10 +669,19 @@
     width: 2.25rem;
     height: 2.25rem;
   }
-  .hs-leader-face[data-team='true'] {
-    border-radius: 0.35rem;
-    background: rgb(8 10 14 / 0.55);
-    padding: 0.18rem;
+  .hs-leader-face[data-team='true'],
+  .hs-pursuit-face[data-team='true'] {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    padding: 0;
+    overflow: visible;
+  }
+
+  .hs-leader-face[data-team='true'] :global(.team-logo),
+  .hs-pursuit-face[data-team='true'] :global(.team-logo) {
+    width: 100%;
+    height: 100%;
   }
   .hs-pursuit-id,
   .hs-leader-id {
@@ -891,6 +900,10 @@
     z-index: 1;
     width: 5.5rem;
     height: 5.5rem;
+  }
+  .hs-spotlight-logo :global(.team-logo) {
+    width: 100%;
+    height: 100%;
   }
   .hs-spotlight-cutout {
     position: relative;

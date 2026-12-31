@@ -753,9 +753,7 @@ function analyzeHealth(
   const starInjuryEvents = state.injuryEvents.filter((event) =>
     starIds.has(event.playerId as string),
   );
-  const starRestEvents = runtime.log.rests.filter(
-    (event) => event.star && event.kind === 'rest',
-  );
+  const starRestEvents = runtime.log.rests.filter((event) => event.star && event.kind === 'rest');
   const starShutdowns = runtime.log.rests.filter(
     (event) => event.star && event.kind === 'shutdown',
   );

@@ -258,6 +258,9 @@ describe('lab morale-experiment command', () => {
     expect(payload.spotlight.length).toBeGreaterThanOrEqual(6);
     expect(payload.spotlight.length).toBeLessThanOrEqual(8);
     expect(['ok', 'flag-eclipses-talent', 'flag-invisible']).toContain(payload.guardrail.verdict);
+    if (Math.abs(payload.guardrail.weakestTeamWinsDelta) >= 6) {
+      expect(payload.guardrail.verdict).toBe('flag-eclipses-talent');
+    }
     expect(payload.arms.experimental.audit.meanSwing).toBeGreaterThanOrEqual(0);
 
     const text = report.details.join('\n');

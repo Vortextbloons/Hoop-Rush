@@ -497,10 +497,19 @@ export interface PlayerProfileDevelopment {
  * saves have no snapshots yet, so the timeline is just the current row
  * until their first offseason under this schema.
  */
+export function previousSeasonKeyOf(seasonKey: string): string | null {
+  const match = /^(\d{4})-(\d{2,4})$/.exec(seasonKey);
+  if (match === null) return null;
+  const year = Number(match[1]) - 1;
+  if (!Number.isFinite(year)) return null;
+  return `${String(year)}-${String((year + 1) % 100).padStart(2, '0')}`;
+}
+
 export function playerProfileDevelopmentOf(
   player: Pick<HotSeatPlayer, 'developmentHistory' | 'summaryRatings' | 'potentialOverall' | 'age'>,
   currentSeasonKey: string,
   currentStats: HotSeatDevelopmentStats | null = null,
+  historicalStatsBySeason: ReadonlyMap<string, HotSeatDevelopmentStats> = new Map(),
 ): PlayerProfileDevelopment {
   const snapshots = (player.developmentHistory ?? []).map((entry) => ({
     seasonKey: entry.seasonKey,
@@ -509,7 +518,7 @@ export function playerProfileDevelopmentOf(
     offense: Math.round(entry.offense),
     defense: Math.round(entry.defense),
     potentialOverall: Math.round(entry.potentialOverall),
-    stats: entry.stats ?? null,
+    stats: entry.stats ?? historicalStatsBySeason.get(entry.seasonKey) ?? null,
     isCurrent: false,
   }));
   const current = {

@@ -61,6 +61,9 @@ describe('lab coaching-experiment', () => {
     expect(payload.leagueSummary.baseline.games).toBe(100);
     expect(payload.leagueSummary.schemePrep.games).toBe(100);
     expect(payload.leagueSummary.schemesLevers.games).toBe(100);
+    expect(payload.leagueSummary.baseline.offRtg).toBeGreaterThan(105);
+    expect(payload.leagueSummary.baseline.offRtg).toBeLessThan(125);
+    expect(payload.guardrails.profileTargets.offensiveRating).toBeCloseTo(112.17, 0);
     expect(payload.pairedOutcomes.baselineVsSchemePrep.games).toBe(100);
 
     expect(payload.rps.schemePrep.matchups.rows).toHaveLength(5);

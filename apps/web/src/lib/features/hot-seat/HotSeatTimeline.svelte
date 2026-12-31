@@ -284,10 +284,11 @@
     place-items: center;
     width: 2.4rem;
     height: 2.4rem;
-    padding: 0.2rem;
-    border: 1px solid color-mix(in oklab, var(--logo-color, var(--hs-line)) 55%, var(--hs-line));
-    border-radius: 999px;
-    background: rgb(243 241 235 / 0.06);
+  }
+
+  .hs-timeline-logo :global(.team-logo) {
+    width: 100%;
+    height: 100%;
   }
   .hs-timeline-logos .hs-timeline-logo + .hs-timeline-logo {
     margin-left: -0.4rem;

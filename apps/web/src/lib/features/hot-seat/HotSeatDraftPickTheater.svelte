@@ -542,10 +542,11 @@
     place-items: center;
     width: 3.4rem;
     height: 3.4rem;
-    padding: 0.35rem;
-    border: 1px solid rgb(255 255 255 / 0.22);
-    border-radius: 999px;
-    background: rgb(8 10 15 / 0.55);
+  }
+
+  .hs-theater-team-logo :global(.team-logo) {
+    width: 100%;
+    height: 100%;
   }
   .hs-theater-team-kicker {
     margin: 0;

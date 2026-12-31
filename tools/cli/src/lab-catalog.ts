@@ -241,6 +241,7 @@ export const LAB_CATALOG: readonly LabCatalogEntry[] = [
     smokeArgs: ['--seed', '1', '--teams', '6', '--seasons', '1', '--all'],
     examples: [
       'bun run hoop-rush lab franchise --seed 7 --teams 6 --seasons 1 --all',
+      'bun run hoop-rush lab franchise --seed 7 --teams 6 --seasons 1 --all --stress-drama --era-evolution',
       'bun run hoop-rush lab franchise --compare --coaching --era-fidelity',
     ],
   },

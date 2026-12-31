@@ -596,13 +596,13 @@
     display: inline-grid;
     flex: none;
     place-items: center;
-    /* The xl logo box is 4.75rem — the plate must contain it, not clip it. */
     width: 4.9rem;
     height: 4.9rem;
-    padding: 0.3rem;
-    border: 1px solid var(--hs-line);
-    border-radius: 999px;
-    background: rgb(243 241 235 / 0.05);
+  }
+
+  .hs-team-stats-logo :global(.team-logo) {
+    width: 100%;
+    height: 100%;
   }
   :global(.hs-hero-headline) {
     margin-top: 0.85rem;

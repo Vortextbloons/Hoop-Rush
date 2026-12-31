@@ -1046,6 +1046,10 @@
     background: rgb(243 241 235 / 0.06);
     color: var(--hs-muted);
   }
+  .hs-around-topic-icon :global(.team-logo) {
+    width: 100%;
+    height: 100%;
+  }
   .hs-around-topic-label {
     display: block;
     overflow: hidden;

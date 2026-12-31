@@ -38,14 +38,15 @@
   } from './hot-seat-trade.js';
   import type { HotSeatPlayerFlavor } from './hot-seat-flavor.js';
 
-  const POSITION_OPTIONS: readonly { readonly value: 'ALL' | Position; readonly label: string }[] = [
-    { value: 'ALL', label: 'All' },
-    { value: 'PG', label: 'PG' },
-    { value: 'SG', label: 'SG' },
-    { value: 'SF', label: 'SF' },
-    { value: 'PF', label: 'PF' },
-    { value: 'C', label: 'C' },
-  ];
+  const POSITION_OPTIONS: readonly { readonly value: 'ALL' | Position; readonly label: string }[] =
+    [
+      { value: 'ALL', label: 'All' },
+      { value: 'PG', label: 'PG' },
+      { value: 'SG', label: 'SG' },
+      { value: 'SF', label: 'SF' },
+      { value: 'PF', label: 'PF' },
+      { value: 'C', label: 'C' },
+    ];
 
   let {
     side,
@@ -318,7 +319,11 @@
     </div>
 
     {#if tab === 'players'}
-      <div class="trade-pos-strip" role="group" aria-label={`Filter ${team.displayName} by position`}>
+      <div
+        class="trade-pos-strip"
+        role="group"
+        aria-label={`Filter ${team.displayName} by position`}
+      >
         {#each POSITION_OPTIONS as opt (opt.value)}
           <button
             type="button"
@@ -340,7 +345,9 @@
       {:else if visiblePlayers.length === 0}
         <div class="trade-slots-empty">
           <p>No players match your filter.</p>
-          <button type="button" class="trade-reset-link" onclick={clearFilters}>Clear filters</button>
+          <button type="button" class="trade-reset-link" onclick={clearFilters}>
+            Clear filters
+          </button>
         </div>
       {:else}
         <div class="trade-slot-list">
@@ -384,7 +391,9 @@
       {:else if visibleAssets.length === 0}
         <div class="trade-slots-empty">
           <p>No picks match your filter.</p>
-          <button type="button" class="trade-reset-link" onclick={clearFilters}>Clear search</button>
+          <button type="button" class="trade-reset-link" onclick={clearFilters}>
+            Clear search
+          </button>
         </div>
       {:else}
         <div class="trade-slot-list">
@@ -513,10 +522,11 @@
     place-items: center;
     width: 3rem;
     height: 3rem;
-    padding: 0.25rem;
-    border: 1px solid color-mix(in oklab, var(--team-primary, var(--hs-rim)) 45%, rgb(243 241 235 / 0.14));
-    border-radius: 999px;
-    background: radial-gradient(circle at 35% 28%, #263044, #10141c 86%);
+  }
+
+  .trade-team-logo :global(.team-logo) {
+    width: 100%;
+    height: 100%;
   }
 
   .trade-team-heading {

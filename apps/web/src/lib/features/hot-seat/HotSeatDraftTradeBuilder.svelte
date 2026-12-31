@@ -1170,13 +1170,11 @@
     place-items: center;
     width: 1.55rem;
     height: 1.55rem;
-    border-radius: 999px;
-    background: rgb(8 10 14 / 0.55);
   }
 
   .hs-market-pick-logo :global(.team-logo) {
-    width: 1.3rem;
-    height: 1.3rem;
+    width: 100%;
+    height: 100%;
   }
 
   .hs-market-pick-action {

@@ -1807,16 +1807,6 @@
     place-items: center;
     width: clamp(4.25rem, 6.2vw, 5.5rem);
     height: clamp(4.25rem, 6.2vw, 5.5rem);
-    padding: 0.48rem;
-    border: 1px solid rgb(255 255 255 / 0.38);
-    border-radius: 999px;
-    background:
-      radial-gradient(circle at 35% 28%, rgb(255 255 255 / 0.22), transparent 56%),
-      rgb(8 10 15 / 0.62);
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.3),
-      0 0 0 6px color-mix(in oklab, var(--pick-primary) 14%, transparent),
-      0 18px 34px -16px rgb(0 0 0 / 0.9);
   }
 
   .hs-lot-team-logo :global(.team-logo) {
@@ -2349,19 +2339,11 @@
     place-items: center;
     width: 1.8rem;
     height: 1.8rem;
-    border-radius: 999px;
-    background: rgb(243 241 235 / 0.05);
-  }
-
-  .hs-order-card:not([data-sealed='true']) .hs-order-logo {
-    background: color-mix(in oklab, var(--row-primary, var(--hs-rim)) 26%, rgb(15 18 25 / 0.9));
-    box-shadow: inset 0 0 0 1px
-      color-mix(in oklab, var(--row-primary, var(--hs-rim)) 42%, transparent);
   }
 
   .hs-order-logo :global(.team-logo) {
-    width: 1.35rem;
-    height: 1.35rem;
+    width: 100%;
+    height: 100%;
   }
 
   .hs-order-copy {

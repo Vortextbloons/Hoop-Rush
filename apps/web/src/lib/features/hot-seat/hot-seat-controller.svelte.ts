@@ -531,7 +531,7 @@ export class HotSeatController {
     void this.loadVisibleQueries();
   }
 
-  /** Route straight to the Trade Room's live Offers view. */
+  /** Route straight to the Trade Room and pop open the incoming offers deck. */
   openTradeOffers(): void {
     this.tradeViewRequest += 1;
     this.activeTab = 'office';

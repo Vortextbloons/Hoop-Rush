@@ -34,6 +34,7 @@
     playerProfileRecentGamesOf,
     playerProfileTagsOf,
     playerProfileVitalsOf,
+    previousSeasonKeyOf,
     type PlayerProfileRecentGame,
   } from './hot-seat-player-profile.ts';
   import { playerProfileCareerChartsOf } from './hot-seat-profile-charts.ts';
@@ -140,8 +141,18 @@
       impactRow,
     ),
   );
+  const priorSeasonStats = $derived.by(() => {
+    type DevelopmentStatsSnapshot = NonNullable<ReturnType<typeof buildHotSeatDevelopmentStats>>;
+    const empty = new Map<string, DevelopmentStatsSnapshot>();
+    const priorKey = previousSeasonKeyOf(run.seasonKey);
+    if (priorKey === null) return empty;
+    const priorLine =
+      run.season.priorRegularStats?.find((row) => row.playerId === player.playerId) ?? null;
+    const snapshot = buildHotSeatDevelopmentStats(priorLine, null);
+    return snapshot === null ? empty : new Map([[priorKey, snapshot]]);
+  });
   const development = $derived(
-    playerProfileDevelopmentOf(player, run.seasonKey, currentStatsSnapshot),
+    playerProfileDevelopmentOf(player, run.seasonKey, currentStatsSnapshot, priorSeasonStats),
   );
   const developmentRows = $derived(development.rows);
   const lastDevelopmentDelta = $derived(developmentRows.at(-1)?.overallDelta ?? null);
@@ -839,100 +850,6 @@
 
     {#if profileTab === 'development'}
       {#if developmentView === 'overview'}
-        <section class="hs-profile-panel hs-profile-drivers" aria-label="Development drivers">
-          <header class="hs-profile-panel-head">
-            <div>
-              <p class="hs-kicker">Development drivers</p>
-              <h3 class="hs-profile-panel-title">What shapes growth</h3>
-            </div>
-          </header>
-          <dl class="hs-profile-facts">
-            <div>
-              <dt>Mentor on roster</dt>
-              <dd>{mentorName ?? 'None'}</dd>
-            </div>
-            <div>
-              <dt>Development focus</dt>
-              <dd>
-                {developmentFocus ? 'Yes' : 'No'}{#if moraleAssessment?.developmentTension}
-                  — needs minutes{/if}
-              </dd>
-            </div>
-            {#if player.identity !== undefined}
-              <div>
-                <dt>Strengths</dt>
-                <dd>{player.identity.strengths.join(' · ')}</dd>
-              </div>
-              <div>
-                <dt>Weaknesses</dt>
-                <dd>{player.identity.weaknesses.join(' · ')}</dd>
-              </div>
-            {/if}
-            {#if outlook.draftYear !== null}
-              <div>
-                <dt>Draft</dt>
-                <dd>{outlook.draftYear}</dd>
-              </div>
-            {/if}
-            {#if flavor.physicalTell !== null}
-              <div>
-                <dt>Frame</dt>
-                <dd>{flavor.physicalTell}</dd>
-              </div>
-            {/if}
-            {#if flavor.historicalMpgTell !== null}
-              <div>
-                <dt>Source season</dt>
-                <dd>{flavor.historicalMpgTell}</dd>
-              </div>
-            {/if}
-            {#if flavor.motivationTell !== null}
-              <div>
-                <dt>Motivation</dt>
-                <dd>{flavor.motivationTell}</dd>
-              </div>
-            {/if}
-            {#if flavor.latestInjuryTell !== null}
-              <div>
-                <dt>Last injury</dt>
-                <dd>{flavor.latestInjuryTell}</dd>
-              </div>
-            {/if}
-            {#if isUserPlayer && flavor.identity !== null}
-              <div>
-                <dt>Origin</dt>
-                <dd>{flavor.identity.originLabel}</dd>
-              </div>
-              <div>
-                <dt>Build</dt>
-                <dd>{flavor.identity.bodyTypeLabel}</dd>
-              </div>
-              {#if flavor.identity.traits.length > 0}
-                <div>
-                  <dt>Persona</dt>
-                  <dd>{flavor.identity.traits.join(' · ')}</dd>
-                </div>
-              {/if}
-              <div>
-                <dt>Swing skill</dt>
-                <dd>{flavor.identity.swingSkill}</dd>
-              </div>
-              <div>
-                <dt>Work ethic</dt>
-                <dd>{flavor.identity.workEthicTier}</dd>
-              </div>
-              <div>
-                <dt>Character</dt>
-                <dd>{flavor.identity.characterTier}</dd>
-              </div>
-              <div>
-                <dt>Medicals</dt>
-                <dd>{flavor.identity.injuryHistoryNote}</dd>
-              </div>
-            {/if}
-          </dl>
-        </section>
-
         <section class="hs-profile-panel hs-profile-development" aria-label="Development overview">
           <header class="hs-profile-panel-head">
             <div>
@@ -970,68 +887,163 @@
                 onclick={() => selectDevelopmentView(tile.key)}
               >
                 <span class="hs-profile-dev-tile-label">{tile.label}</span>
+                <span class="hs-profile-dev-tile-go" aria-hidden="true">›</span>
                 <strong class="hs-profile-dev-tile-value">{tile.value}</strong>
                 <span class="hs-profile-dev-tile-detail">{tile.detail}</span>
-                <span class="hs-profile-dev-tile-cta">{tile.cta}</span>
               </button>
             {/each}
           </div>
 
-          <div class="hs-profile-dev-log-head">
-            <h4>Season log</h4>
-            <span>Ratings, splits, and growth by season</span>
-          </div>
-
-          <ul class="hs-profile-dev-list">
-            {#each developmentRows as row (row.key)}
-              <li
-                class="hs-profile-dev-row"
-                data-current={row.isCurrent ? 'true' : undefined}
-                aria-label={`${row.seasonKey}, age ${String(row.age)}, ${String(row.overall)} overall${row.overallDelta !== null ? `, ${playerProfileDeltaLabel(row.overallDelta)} from previous season` : ''}${row.isCurrent ? ', current season' : ''}`}
-              >
-                <span class="hs-profile-dev-season">
-                  <strong>{row.seasonKey}</strong>
-                  <span>Age {row.age}</span>
-                </span>
-                <span class="hs-profile-dev-ovr">
-                  <span class="hs-profile-dev-track" aria-hidden="true">
-                    <i
-                      style:width={`${row.overall}%`}
-                      style:background={ratingBarColor(row.overall)}
-                    ></i>
-                  </span>
-                  <strong>{row.overall}</strong>
-                  <span class="hs-profile-dev-ovr-label">OVR</span>
-                </span>
-                <span
-                  class="hs-profile-dev-delta"
-                  data-delta={row.overallDelta === null
-                    ? 'none'
-                    : row.overallDelta > 0
-                      ? 'up'
-                      : row.overallDelta < 0
-                        ? 'down'
-                        : 'flat'}
-                >
-                  {playerProfileDeltaLabel(row.overallDelta)}
-                </span>
-                <span class="hs-profile-dev-splits">
-                  OFF <strong>{row.offense}</strong> · DEF <strong>{row.defense}</strong> · POT
-                  <strong>{row.potentialOverall}</strong>
-                </span>
-                {#if row.isCurrent}
-                  <span class="hs-profile-dev-now">Now</span>
+          <aside class="hs-profile-dev-factors" aria-label="Development drivers">
+            <div class="hs-profile-dev-factors-head">
+              <p class="hs-kicker">Development drivers</p>
+              <h4 class="hs-profile-dev-factors-title">What shapes growth</h4>
+            </div>
+            <dl class="hs-profile-dev-factor-grid">
+              <div>
+                <dt>Mentor on roster</dt>
+                <dd>{mentorName ?? 'None'}</dd>
+              </div>
+              <div>
+                <dt>Development focus</dt>
+                <dd>
+                  {developmentFocus ? 'Yes' : 'No'}{#if moraleAssessment?.developmentTension}
+                    — needs minutes{/if}
+                </dd>
+              </div>
+              {#if player.identity !== undefined}
+                <div>
+                  <dt>Strengths</dt>
+                  <dd>{player.identity.strengths.join(' · ')}</dd>
+                </div>
+                <div>
+                  <dt>Weaknesses</dt>
+                  <dd>{player.identity.weaknesses.join(' · ')}</dd>
+                </div>
+              {/if}
+              {#if outlook.draftYear !== null}
+                <div>
+                  <dt>Draft</dt>
+                  <dd>{outlook.draftYear}</dd>
+                </div>
+              {/if}
+              {#if flavor.physicalTell !== null}
+                <div>
+                  <dt>Frame</dt>
+                  <dd>{flavor.physicalTell}</dd>
+                </div>
+              {/if}
+              {#if flavor.historicalMpgTell !== null}
+                <div>
+                  <dt>Source season</dt>
+                  <dd>{flavor.historicalMpgTell}</dd>
+                </div>
+              {/if}
+              {#if flavor.motivationTell !== null}
+                <div>
+                  <dt>Motivation</dt>
+                  <dd>{flavor.motivationTell}</dd>
+                </div>
+              {/if}
+              {#if flavor.latestInjuryTell !== null}
+                <div>
+                  <dt>Last injury</dt>
+                  <dd>{flavor.latestInjuryTell}</dd>
+                </div>
+              {/if}
+              {#if isUserPlayer && flavor.identity !== null}
+                <div>
+                  <dt>Origin</dt>
+                  <dd>{flavor.identity.originLabel}</dd>
+                </div>
+                <div>
+                  <dt>Build</dt>
+                  <dd>{flavor.identity.bodyTypeLabel}</dd>
+                </div>
+                {#if flavor.identity.traits.length > 0}
+                  <div>
+                    <dt>Persona</dt>
+                    <dd>{flavor.identity.traits.join(' · ')}</dd>
+                  </div>
                 {/if}
-              </li>
-            {/each}
-          </ul>
+                <div>
+                  <dt>Swing skill</dt>
+                  <dd>{flavor.identity.swingSkill}</dd>
+                </div>
+                <div>
+                  <dt>Work ethic</dt>
+                  <dd>{flavor.identity.workEthicTier}</dd>
+                </div>
+                <div>
+                  <dt>Character</dt>
+                  <dd>{flavor.identity.characterTier}</dd>
+                </div>
+                <div>
+                  <dt>Medicals</dt>
+                  <dd>{flavor.identity.injuryHistoryNote}</dd>
+                </div>
+              {/if}
+            </dl>
+          </aside>
 
-          {#if developmentRows.length === 1}
-            <p class="hs-profile-dev-note">
-              Development is tracked from this save onward — after the next offseason, this timeline
-              shows exactly what training, minutes, and aging did to his overall and production.
-            </p>
-          {/if}
+          <div class="hs-profile-dev-season-log">
+            <div class="hs-profile-dev-log-head">
+              <h4>Season log</h4>
+              <span>Ratings, splits, and growth by season</span>
+            </div>
+
+            <ul class="hs-profile-dev-list">
+              {#each developmentRows as row (row.key)}
+                <li
+                  class="hs-profile-dev-row"
+                  data-current={row.isCurrent ? 'true' : undefined}
+                  aria-label={`${row.seasonKey}, age ${String(row.age)}, ${String(row.overall)} overall${row.overallDelta !== null ? `, ${playerProfileDeltaLabel(row.overallDelta)} from previous season` : ''}${row.isCurrent ? ', current season' : ''}`}
+                >
+                  <span class="hs-profile-dev-season">
+                    <strong>{row.seasonKey}</strong>
+                    <span>Age {row.age}</span>
+                  </span>
+                  <span class="hs-profile-dev-ovr">
+                    <span class="hs-profile-dev-track" aria-hidden="true">
+                      <i
+                        style:width={`${row.overall}%`}
+                        style:background={ratingBarColor(row.overall)}
+                      ></i>
+                    </span>
+                    <strong>{row.overall}</strong>
+                    <span class="hs-profile-dev-ovr-label">OVR</span>
+                  </span>
+                  <span
+                    class="hs-profile-dev-delta"
+                    data-delta={row.overallDelta === null
+                      ? 'none'
+                      : row.overallDelta > 0
+                        ? 'up'
+                        : row.overallDelta < 0
+                          ? 'down'
+                          : 'flat'}
+                  >
+                    {playerProfileDeltaLabel(row.overallDelta)}
+                  </span>
+                  <span class="hs-profile-dev-splits">
+                    OFF <strong>{row.offense}</strong> · DEF <strong>{row.defense}</strong> · POT
+                    <strong>{row.potentialOverall}</strong>
+                  </span>
+                  {#if row.isCurrent}
+                    <span class="hs-profile-dev-now">Now</span>
+                  {/if}
+                </li>
+              {/each}
+            </ul>
+
+            {#if developmentRows.length === 1}
+              <p class="hs-profile-dev-note">
+                Development is tracked from this save onward — after the next offseason, this
+                timeline shows exactly what training, minutes, and aging did to his overall and
+                production.
+              </p>
+            {/if}
+          </div>
         </section>
       {:else}
         {#if detailChart !== null}
@@ -1318,10 +1330,11 @@
     place-items: center;
     width: 1.8rem;
     height: 1.8rem;
-    border: 1px solid rgb(243 241 235 / 0.16);
-    border-radius: 999px;
-    background: rgb(243 241 235 / 0.06);
-    padding: 0.22rem;
+  }
+
+  .hs-profile-team-logo :global(.team-logo) {
+    width: 100%;
+    height: 100%;
   }
   .hs-profile-team-name {
     color: var(--hs-ink);
@@ -1543,8 +1556,7 @@
     box-shadow: inset 0 1px 0 rgb(243 241 235 / 0.05);
   }
   .hs-profile-ratings,
-  .hs-profile-development,
-  .hs-profile-drivers {
+  .hs-profile-development {
     grid-column: 1 / -1;
   }
   .hs-profile-development {
@@ -1636,38 +1648,90 @@
     :global(.ui-tabs[data-variant='pill'] .ui-tab[role='tab'][aria-selected='true']) {
     color: var(--hs-select-ink);
   }
+  .hs-profile-dev-factors {
+    display: grid;
+    gap: 0.65rem;
+    min-width: 0;
+    padding: 0.85rem 0.95rem 0.9rem;
+    border: 1px solid var(--hs-line-soft);
+    border-radius: var(--hs-radius-sm);
+    background: rgb(8 10 14 / 0.35);
+  }
+  .hs-profile-dev-factors-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 0.75rem;
+  }
+  .hs-profile-dev-factors-title {
+    margin: 0;
+    color: var(--hs-ink);
+    font-family: var(--hs-font-display);
+    font-size: 1.18rem;
+    font-weight: 800;
+    line-height: 1.05;
+    text-transform: uppercase;
+  }
+  .hs-profile-dev-factor-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr));
+    gap: 0.55rem 0.9rem;
+    margin: 0;
+  }
+  .hs-profile-dev-factor-grid > div {
+    display: grid;
+    align-content: start;
+    gap: 0.1rem;
+    min-width: 0;
+    padding: 0.1rem 0 0.1rem 0.65rem;
+    border-left: 2px solid var(--hs-line);
+  }
+  .hs-profile-dev-factor-grid dt {
+    color: var(--hs-muted);
+    font-size: 0.72rem;
+    line-height: 1.3;
+  }
+  .hs-profile-dev-factor-grid dd {
+    margin: 0;
+    color: var(--hs-ink);
+    font-size: 0.9rem;
+    font-weight: 600;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+  .hs-profile-dev-season-log {
+    display: grid;
+    gap: 0.55rem;
+    min-width: 0;
+    padding-top: 0.85rem;
+    border-top: 1px solid var(--hs-line-soft);
+  }
   .hs-profile-dev-tiles {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 0.7rem;
+    gap: 0.65rem;
     min-width: 0;
   }
   .hs-profile-dev-tile {
+    position: relative;
     display: grid;
     align-content: start;
-    gap: 0.2rem;
+    gap: 0.18rem;
     min-width: 0;
-    padding: 0.72rem 0.78rem 0.66rem;
+    padding: 0.68rem 0.78rem 0.62rem;
     border: 1px solid var(--hs-line);
     border-radius: var(--hs-radius-sm);
-    background:
-      radial-gradient(
-        110% 130% at 100% 0%,
-        color-mix(in oklab, var(--team-primary, var(--hs-rim)) 14%, transparent) 0%,
-        transparent 64%
-      ),
-      linear-gradient(180deg, rgb(16 20 27 / 0.9) 0%, rgb(9 11 15 / 0.86) 100%);
+    background: rgb(8 10 14 / 0.35);
     color: var(--hs-ink);
     text-align: left;
     cursor: pointer;
     transition:
       border-color 150ms ease,
-      transform 150ms ease,
       background-color 150ms ease;
   }
   .hs-profile-dev-tile:hover {
     border-color: color-mix(in oklab, var(--hs-gold) 55%, var(--hs-line));
-    transform: translateY(-1px);
+    background: rgb(14 18 24 / 0.6);
   }
   .hs-profile-dev-tile:focus-visible {
     outline: 2px solid var(--hs-select);
@@ -1675,22 +1739,33 @@
   }
   .hs-profile-dev-tile-label {
     color: var(--hs-muted);
-    font-size: 0.76rem;
+    font-size: 0.7rem;
     font-weight: 700;
     letter-spacing: 0.05em;
     text-transform: uppercase;
   }
+  .hs-profile-dev-tile-go {
+    position: absolute;
+    top: 0.48rem;
+    right: 0.62rem;
+    color: var(--hs-dim);
+    font-size: 1.1rem;
+    line-height: 1;
+  }
+  .hs-profile-dev-tile:hover .hs-profile-dev-tile-go {
+    color: var(--hs-gold-bright);
+  }
   .hs-profile-dev-tile-value {
     color: var(--hs-ink);
     font-family: var(--hs-font-display);
-    font-size: 1.9rem;
+    font-size: 1.78rem;
     font-weight: 800;
     line-height: 0.95;
     font-variant-numeric: tabular-nums;
   }
   .hs-profile-dev-tile-detail {
     color: var(--hs-muted);
-    font-size: 0.8rem;
+    font-size: 0.78rem;
     line-height: 1.3;
     overflow-wrap: anywhere;
   }
@@ -1699,13 +1774,6 @@
   }
   .hs-profile-dev-tile[data-tone='negative'] .hs-profile-dev-tile-detail {
     color: #fca5a5;
-  }
-  .hs-profile-dev-tile-cta {
-    margin-top: 0.25rem;
-    color: var(--hs-gold-bright);
-    font-size: 0.72rem;
-    font-weight: 700;
-    letter-spacing: 0.01em;
   }
   .hs-profile-dev-detail {
     grid-column: 1 / -1;
@@ -2309,15 +2377,6 @@
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
   }
-  .hs-profile-drivers .hs-profile-facts > div {
-    padding: 0.52rem 0;
-  }
-  .hs-profile-drivers .hs-profile-facts dt {
-    font-size: 0.86rem;
-  }
-  .hs-profile-drivers .hs-profile-facts dd {
-    font-size: 0.94rem;
-  }
   .hs-profile-facts-compact {
     margin-top: 0.2rem;
   }
@@ -2569,8 +2628,7 @@
     }
     .hs-profile-ratings,
     .hs-profile-development,
-    .hs-profile-contract,
-    .hs-profile-drivers {
+    .hs-profile-contract {
       grid-column: auto;
     }
     .hs-profile-dev-tabs {
@@ -2597,10 +2655,10 @@
       font-size: 1.08rem;
     }
     .hs-profile-dev-tile {
-      padding: 0.62rem 0.66rem 0.58rem;
+      padding: 0.56rem 0.6rem 0.52rem;
     }
     .hs-profile-dev-tile-value {
-      font-size: 1.62rem;
+      font-size: 1.52rem;
     }
     .hs-profile-dev-detail-card {
       padding: 0.8rem 0.72rem 0.85rem;
@@ -2651,9 +2709,6 @@
     }
   }
   @media (max-width: 560px) {
-    .hs-profile-drivers .hs-profile-facts {
-      grid-template-columns: minmax(0, 1fr);
-    }
     .hs-profile-dev-summary {
       font-size: 0.78rem;
     }

@@ -1187,10 +1187,6 @@
     align-items: center;
     gap: 0.35rem;
   }
-  .hs-gd-crests :global(.team-logo[data-size='sm']) {
-    width: 1.5rem;
-    height: 1.5rem;
-  }
   .hs-gd-crest-sep {
     color: var(--hs-dim);
     font-size: 0.6rem;

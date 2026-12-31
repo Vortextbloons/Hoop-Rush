@@ -1395,10 +1395,7 @@ export function summarizeLeague(records: readonly LabGameRecord[]): LeagueStatsS
   const teamGames = games * 2;
   const totalPoints = points;
   const totalPossessions = possessions;
-  const totalPossessionsEstimate = Math.max(
-    1,
-    fga + 0.44 * fta - offensiveRebounds + turnovers,
-  );
+  const totalPossessionsEstimate = Math.max(1, fga + 0.44 * fta - offensiveRebounds + turnovers);
   return {
     games,
     avgPointsPerTeam: teamGames > 0 ? clampRound(totalPoints / teamGames, 2) : 0,

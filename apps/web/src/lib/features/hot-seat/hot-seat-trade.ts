@@ -24,7 +24,7 @@ import type { HotSeatPlayerFlavor } from './hot-seat-flavor.js';
 
 export const TRADE_GOLD = '#ffda46';
 
-export type HotSeatTradeRoomView = 'builder' | 'shop' | 'incoming' | 'rumors';
+export type HotSeatTradeRoomView = 'builder' | 'shop';
 
 // Shared trade-editor view models live with the reusable basketball trade
 // components so other modes (MyNBA) can render the same selection, totals,

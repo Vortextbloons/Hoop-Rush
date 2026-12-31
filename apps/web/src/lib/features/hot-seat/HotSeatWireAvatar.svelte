@@ -439,18 +439,11 @@
     width: 100%;
     height: 100%;
     place-items: center;
-    padding: 0.25rem;
-    background: radial-gradient(
-      circle at 34% 28%,
-      rgb(243 241 235 / 0.26) 0%,
-      rgb(210 219 233 / 0.1) 55%,
-      rgb(10 13 19 / 0.92) 100%
-    );
   }
 
   .hs-wa-team :global(.team-logo[data-size='xs']) {
-    width: 78%;
-    height: 78%;
+    width: 100%;
+    height: 100%;
   }
 
   .hs-wa-initials {
@@ -463,9 +456,4 @@
 
   /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
      and bigger player wells. Mobile keeps the compact sizes above. */
-  @media (min-width: 1024px) {
-    .hs-wa-team {
-      padding: 0.305rem;
-    }
-  }
 </style>

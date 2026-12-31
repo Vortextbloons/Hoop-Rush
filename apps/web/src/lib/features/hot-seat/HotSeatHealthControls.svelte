@@ -26,8 +26,6 @@
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import Meter from '#lib/components/ui/Meter.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
-  import StatGrid from '#lib/components/ui/StatGrid.svelte';
-  import StatTile from '#lib/components/ui/StatTile.svelte';
   import { formatPositions } from '#lib/player-positions.js';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import { useHotSeatController } from './hot-seat-context.js';
@@ -140,14 +138,30 @@
     );
   });
 
-  const outCount = $derived(rows.filter((row) => row.status === 'out').length);
-  const recoveringCount = $derived(rows.filter((row) => row.status === 'returning').length);
-  const restingCount = $derived(rows.filter((row) => row.status === 'resting').length);
-  const loadWatchCount = $derived(rows.filter((row) => row.status === 'load-watch').length);
-  const availableCount = $derived(
-    rows.filter((row) => row.status !== 'out' && row.status !== 'resting').length,
-  );
-  const teamLoad = $derived(teamHealth?.trainingLoad ?? 0);
+  const statusSummary = $derived.by(() => {
+    const counts: Record<HealthStatus, number> = {
+      out: 0,
+      resting: 0,
+      returning: 0,
+      'load-watch': 0,
+      available: 0,
+    };
+    for (const row of rows) counts[row.status] += 1;
+    const order: readonly HealthStatus[] = [
+      'out',
+      'resting',
+      'returning',
+      'load-watch',
+      'available',
+    ];
+    return order
+      .filter((status) => counts[status] > 0)
+      .map((status) => ({
+        status,
+        label: healthStatusLabel(status),
+        count: counts[status],
+      }));
+  });
 
   const recentInjuries = $derived(
     [...run.injuryEvents]
@@ -175,21 +189,16 @@
     return 'positive';
   }
 
-  function loadTone(load: number): 'default' | 'muted' | 'accent' | 'negative' {
-    if (load >= 70) return 'negative';
-    if (load >= 45) return 'accent';
-    return 'default';
-  }
-
   function riskScaleLabel(scale: number): string {
     return `${scale.toFixed(2)}×`;
   }
 
-  function durabilityDeltaLabel(row: HealthBoardRow): string {
-    const delta = row.durabilityRating - row.durabilityBase;
-    if (delta === 0) return '';
-    const sign = delta > 0 ? '+' : '-';
-    return ` (${sign}${String(Math.abs(delta))})`;
+  function durabilityRecordLabel(row: HealthBoardRow): string {
+    const label = durabilityHistoryLabel(row.historyTier);
+    if (row.historyNote === null || row.historyNote === '' || row.historyNote === label) {
+      return label;
+    }
+    return `${label} · ${row.historyNote}`;
   }
 
   function returningConditionLabel(health: HotSeatPlayerHealth): string {
@@ -435,44 +444,6 @@
         </p>
       </section>
     </div>
-
-    <StatGrid columns={5} mobile={2}>
-      <StatTile
-        label="Available"
-        size="lg"
-        tone={outCount > 0 ? 'default' : 'primary'}
-        value={String(availableCount)}
-        note={`${roster.length} under contract`}
-      />
-      <StatTile
-        label="Out injured"
-        size="lg"
-        tone={outCount > 0 ? 'negative' : 'default'}
-        value={String(outCount)}
-        note={outCount === 0 ? 'Full strength' : 'Unavailable'}
-      />
-      <StatTile
-        label="Returning"
-        size="lg"
-        tone={recoveringCount > 0 ? 'accent' : 'default'}
-        value={String(recoveringCount)}
-        note={recoveringCount === 0 ? 'No rust limits' : 'Rust / minutes limit'}
-      />
-      <StatTile
-        label="Resting"
-        size="lg"
-        tone={restingCount > 0 ? 'accent' : 'default'}
-        value={String(restingCount)}
-        note={restingCount === 0 ? 'No planned rest' : 'Rest days set'}
-      />
-      <StatTile
-        label="Team load"
-        size="lg"
-        tone={loadTone(teamLoad)}
-        value={String(Math.round(teamLoad))}
-        note={loadWatchCount > 0 ? `${loadWatchCount} on load watch` : 'Conditioning 0–100'}
-      />
-    </StatGrid>
   </Panel>
 
   <Panel
@@ -481,7 +452,7 @@
     class="hs-glass grid content-start gap-3"
     aria-labelledby="hs-health-chart-heading"
   >
-    <div class="flex flex-wrap items-start justify-between gap-3">
+    <div class="hs-health-chart-head">
       <div class="min-w-0">
         <p class="hs-kicker">Availability · durability · rest</p>
         <h3
@@ -491,6 +462,17 @@
           Medical chart
         </h3>
       </div>
+      {#if statusSummary.length > 0}
+        <div class="hs-health-summary" aria-label="Roster availability summary">
+          {#each statusSummary as entry (entry.status)}
+            <span class="hs-health-summary-chip" data-status={entry.status}>
+              <i aria-hidden="true"></i>
+              {entry.label}
+              <strong>{entry.count}</strong>
+            </span>
+          {/each}
+        </div>
+      {/if}
     </div>
 
     {#if restError !== null}
@@ -507,147 +489,180 @@
         message="Sign players to start tracking health, load, and availability."
       />
     {:else}
-      <ul class="hs-health-board" aria-label={`${team.displayName} medical chart`}>
-        {#each rows as row (row.player.playerId)}
-          {@const health = row.health}
-          {@const statusLabel = healthStatusLabel(row.status)}
-          {@const resting =
-            health !== null && health.restUntilDay !== null && health.restUntilDay !== undefined}
-          <li class="hs-health-row" data-status={row.status}>
-            <div class="hs-health-identity">
-              <span class="hs-health-portrait">
-                <PlayerPortrait
-                  playerId={row.player.playerId}
-                  displayName={row.player.displayName}
-                  variant="circle"
-                />
-              </span>
-              <div class="min-w-0">
-                <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <strong class="hs-health-name">{row.player.displayName}</strong>
-                  <Badge tone={healthStatusTone(row.status)}>{statusLabel}</Badge>
-                  {#if row.status === 'out' && health !== null}
-                    <Badge tone={injurySeverityTone(row.severity)}>
-                      {row.severity === null ? 'Injury' : injurySeverityLabel(row.severity)}
-                    </Badge>
-                  {/if}
-                </div>
-                <span class="hs-health-meta">
-                  {formatPositions(row.player.positions.playable)} · Age {row.player.age} · Durability
-                  {row.durabilityRating}{durabilityDeltaLabel(row)}
+      <div class="hs-health-board" role="group" aria-label={`${team.displayName} medical chart`}>
+        <div class="hs-health-board-head" aria-hidden="true">
+          <span>Player</span>
+          <span>Condition &amp; load</span>
+          <span>Durability</span>
+          <span>Fatigue</span>
+          <span>Rest plan</span>
+        </div>
+        <ul class="hs-health-rows">
+          {#each rows as row (row.player.playerId)}
+            {@const health = row.health}
+            {@const statusLabel = healthStatusLabel(row.status)}
+            {@const resting =
+              health !== null && health.restUntilDay !== null && health.restUntilDay !== undefined}
+            {@const durabilityDelta = row.durabilityRating - row.durabilityBase}
+            <li class="hs-health-row" data-status={row.status}>
+              <div class="hs-health-identity">
+                <span class="hs-health-portrait">
+                  <PlayerPortrait
+                    playerId={row.player.playerId}
+                    displayName={row.player.displayName}
+                    variant="circle"
+                  />
                 </span>
-                <span class="hs-health-history">
-                  {durabilityHistoryLabel(row.historyTier)}{#if row.historyNote !== null}
-                    · {row.historyNote}{/if}
-                </span>
-              </div>
-            </div>
-
-            <div class="hs-health-condition">
-              {#if health !== null && row.status === 'out'}
-                <p class="hs-health-condition-line" data-tone="negative">
-                  {injuryGamesLabel(health)}{#if health.injuryLabel !== null}
-                    · {health.injuryLabel}{/if}
-                </p>
-              {:else if health !== null && row.status === 'resting'}
-                <p class="hs-health-condition-line" data-tone="accent">
-                  Resting through day {String(health.restUntilDay ?? '')}
-                </p>
-              {:else if health !== null && row.status === 'returning'}
-                <p class="hs-health-condition-line" data-tone="accent">
-                  {returningConditionLabel(health)}
-                </p>
-              {:else if row.status === 'load-watch'}
-                <p class="hs-health-condition-line" data-tone="accent">
-                  High fatigue — rest recommended
-                </p>
-              {:else}
-                <p class="hs-health-condition-line" data-tone="positive">Cleared to play</p>
-              {/if}
-              <p class="hs-health-load-line">
-                Load risk <strong>{riskScaleLabel(row.loadRisk)}</strong>
-                <span aria-hidden="true">·</span> GP <strong>{health?.gamesPlayed ?? 0}</strong>
-                <span aria-hidden="true">·</span>
-                <strong>{Math.round(health?.totalMinutes ?? 0)}</strong> min
-                <span aria-hidden="true">·</span> Missed <strong>{health?.gamesMissed ?? 0}</strong>
-              </p>
-            </div>
-
-            <div class="hs-health-fatigue">
-              <div class="hs-health-fatigue-head">
-                <span>Fatigue</span>
-                <strong>{Math.round(row.fatigue)}<small>/100</small></strong>
-              </div>
-              <Meter
-                value={row.fatigue}
-                min={0}
-                max={100}
-                tone={fatigueTone(row.fatigue)}
-                ariaLabel={`Fatigue for ${row.player.displayName}`}
-                valueText={`${Math.round(row.fatigue)} out of 100`}
-              />
-            </div>
-
-            <div class="hs-health-rest">
-              <span class="hs-health-rest-label" id={`hs-rest-label-${row.player.playerId}`}>
-                Rest
-              </span>
-              {#if resting}
-                <div class="hs-rest-row">
-                  <Badge tone="accent">
-                    Resting until day {String(health?.restUntilDay ?? '')}
-                  </Badge>
-                  <Button
-                    tone="secondary"
-                    disabled={controller.busy}
-                    aria-label={`Clear rest for ${row.player.displayName}`}
-                    onclick={() => void setRestDays(row.player, 0)}
-                  >
-                    Clear rest
-                  </Button>
+                <div class="hs-health-id-copy">
+                  <div class="hs-health-name-line">
+                    <strong class="hs-health-name">{row.player.displayName}</strong>
+                    {#if row.status !== 'available'}
+                      <Badge tone={healthStatusTone(row.status)}>{statusLabel}</Badge>
+                    {/if}
+                    {#if row.status === 'out' && health !== null}
+                      <Badge tone={injurySeverityTone(row.severity)}>
+                        {row.severity === null ? 'Injury' : injurySeverityLabel(row.severity)}
+                      </Badge>
+                    {/if}
+                  </div>
+                  <span class="hs-health-meta">
+                    {formatPositions(row.player.positions.playable)} · Age {row.player.age}
+                  </span>
                 </div>
-              {:else}
-                <div
-                  class="hs-rest-pills"
-                  role="group"
-                  aria-labelledby={`hs-rest-label-${row.player.playerId}`}
-                >
-                  <button
-                    type="button"
-                    class="hs-rest-pill"
-                    disabled={controller.busy || row.status === 'out'}
-                    aria-label={`Rest ${row.player.displayName} for the next game`}
-                    onclick={() => void setRestDays(row.player, 1)}
-                  >
-                    Next game
-                  </button>
-                  <button
-                    type="button"
-                    class="hs-rest-pill"
-                    disabled={controller.busy || row.status === 'out'}
-                    aria-label={`Rest ${row.player.displayName} for 3 days`}
-                    onclick={() => void setRestDays(row.player, 3)}
-                  >
-                    3 days
-                  </button>
-                  <button
-                    type="button"
-                    class="hs-rest-pill"
-                    disabled={controller.busy || row.status === 'out'}
-                    aria-label={`Rest ${row.player.displayName} for 7 days`}
-                    onclick={() => void setRestDays(row.player, 7)}
-                  >
-                    7 days
-                  </button>
-                </div>
-                {#if row.status === 'out'}
-                  <span class="hs-health-rest-hint">Out — rest unavailable</span>
+              </div>
+
+              <div class="hs-health-condition">
+                {#if health !== null && row.status === 'out'}
+                  <p class="hs-health-condition-line" data-tone="negative">
+                    {injuryGamesLabel(health)}{#if health.injuryLabel !== null}
+                      · {health.injuryLabel}{/if}
+                  </p>
+                {:else if health !== null && row.status === 'resting'}
+                  <p class="hs-health-condition-line" data-tone="accent">
+                    Resting through day {String(health.restUntilDay ?? '')}
+                  </p>
+                {:else if health !== null && row.status === 'returning'}
+                  <p class="hs-health-condition-line" data-tone="accent">
+                    {returningConditionLabel(health)}
+                  </p>
+                {:else if row.status === 'load-watch'}
+                  <p class="hs-health-condition-line" data-tone="accent">
+                    High fatigue — rest recommended
+                  </p>
+                {:else}
+                  <p class="hs-health-condition-line" data-tone="positive">Cleared to play</p>
                 {/if}
-              {/if}
-            </div>
-          </li>
-        {/each}
-      </ul>
+                {#if (health?.gamesPlayed ?? 0) > 0 || (health?.totalMinutes ?? 0) > 0 || (health?.gamesMissed ?? 0) > 0}
+                  <p class="hs-health-load-line">
+                    Risk <strong>{riskScaleLabel(row.loadRisk)}</strong>
+                    <span aria-hidden="true">·</span>
+                    {health?.gamesPlayed ?? 0} GP
+                    <span aria-hidden="true">·</span>
+                    {Math.round(health?.totalMinutes ?? 0)} min
+                    <span aria-hidden="true">·</span>
+                    {health?.gamesMissed ?? 0} missed
+                  </p>
+                {/if}
+              </div>
+
+              <div class="hs-health-durability">
+                <span class="hs-health-durability-value">
+                  {row.durabilityRating}
+                  {#if durabilityDelta !== 0}
+                    <small data-tone={durabilityDelta > 0 ? 'positive' : 'negative'}>
+                      {durabilityDelta > 0 ? '+' : ''}{durabilityDelta}
+                    </small>
+                  {/if}
+                </span>
+                <span class="hs-health-durability-note">
+                  {durabilityRecordLabel(row)}
+                </span>
+              </div>
+
+              <div class="hs-health-fatigue">
+                <div class="hs-health-fatigue-head">
+                  <span>Fatigue</span>
+                  <strong
+                    data-tone={row.fatigue >= 70
+                      ? 'negative'
+                      : row.fatigue >= 45
+                        ? 'warning'
+                        : 'positive'}
+                  >
+                    {Math.round(row.fatigue)}<small>/100</small>
+                  </strong>
+                </div>
+                <Meter
+                  value={row.fatigue}
+                  min={0}
+                  max={100}
+                  tone={fatigueTone(row.fatigue)}
+                  ariaLabel={`Fatigue for ${row.player.displayName}`}
+                  valueText={`${Math.round(row.fatigue)} out of 100`}
+                />
+              </div>
+
+              <div class="hs-health-rest">
+                <span class="sr-only" id={`hs-rest-label-${row.player.playerId}`}>
+                  Rest plan for {row.player.displayName}
+                </span>
+                {#if resting}
+                  <div class="hs-rest-row">
+                    <Badge tone="accent">
+                      Through day {String(health?.restUntilDay ?? '')}
+                    </Badge>
+                    <Button
+                      size="sm"
+                      tone="secondary"
+                      disabled={controller.busy}
+                      aria-label={`Clear rest for ${row.player.displayName}`}
+                      onclick={() => void setRestDays(row.player, 0)}
+                    >
+                      Clear rest
+                    </Button>
+                  </div>
+                {:else if row.status === 'out'}
+                  <span class="hs-health-rest-hint">Out — rest unavailable</span>
+                {:else}
+                  <div
+                    class="hs-rest-pills"
+                    role="group"
+                    aria-labelledby={`hs-rest-label-${row.player.playerId}`}
+                  >
+                    <button
+                      type="button"
+                      class="hs-rest-pill"
+                      disabled={controller.busy}
+                      aria-label={`Rest ${row.player.displayName} for the next game`}
+                      onclick={() => void setRestDays(row.player, 1)}
+                    >
+                      Next game
+                    </button>
+                    <button
+                      type="button"
+                      class="hs-rest-pill"
+                      disabled={controller.busy}
+                      aria-label={`Rest ${row.player.displayName} for 3 days`}
+                      onclick={() => void setRestDays(row.player, 3)}
+                    >
+                      3 days
+                    </button>
+                    <button
+                      type="button"
+                      class="hs-rest-pill"
+                      disabled={controller.busy}
+                      aria-label={`Rest ${row.player.displayName} for 7 days`}
+                      onclick={() => void setRestDays(row.player, 7)}
+                    >
+                      7 days
+                    </button>
+                  </div>
+                {/if}
+              </div>
+            </li>
+          {/each}
+        </ul>
+      </div>
     {/if}
 
     <div class="hs-health-reports">
@@ -821,14 +836,14 @@
   }
   .hs-health-staff-grid {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.35rem;
+    grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+    gap: 0.45rem;
   }
   .hs-health-staff-card {
     display: grid;
     gap: 0.4rem;
     min-height: 7.5rem;
-    padding: 0.7rem 0.75rem;
+    padding: 0.75rem 0.8rem;
     border: 1px solid var(--hs-line);
     border-radius: var(--hs-radius);
     background: rgb(243 241 235 / 0.03);
@@ -836,9 +851,16 @@
     font: inherit;
     text-align: left;
     cursor: pointer;
+    transition:
+      transform var(--hs-dur-fast) var(--hs-ease-out),
+      border-color var(--hs-dur-fast) var(--hs-ease-out),
+      background-color var(--hs-dur-fast) var(--hs-ease-out),
+      box-shadow var(--hs-dur-fast) var(--hs-ease-out);
   }
   .hs-health-staff-card:hover:not(:disabled) {
     border-color: color-mix(in oklab, var(--hs-rim) 48%, var(--hs-line));
+    box-shadow: 0 6px 16px -10px rgb(0 0 0 / 0.8);
+    transform: translateY(-1px);
   }
   .hs-health-staff-card:focus-visible {
     outline: 2px solid var(--hs-select);
@@ -846,7 +868,8 @@
   }
   .hs-health-staff-card[data-selected='true'] {
     border-color: var(--hs-select);
-    background: color-mix(in oklab, var(--hs-select) 10%, transparent);
+    background: color-mix(in oklab, var(--hs-select) 12%, transparent);
+    box-shadow: 0 0 0 1px var(--hs-select);
   }
   .hs-health-staff-card:disabled {
     opacity: 0.55;
@@ -892,74 +915,163 @@
     font-size: 0.7rem;
     line-height: 1.4;
   }
-  .hs-health-board {
-    display: grid;
+  .hs-health-chart-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.65rem 1rem;
   }
-  /* Borderless medical rows divided by hairlines (no boxed wells). */
+  .hs-health-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+  }
+  .hs-health-summary-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.24rem 0.55rem;
+    border: 1px solid var(--hs-line);
+    border-radius: 999px;
+    background: rgb(8 10 14 / 0.5);
+    color: var(--hs-muted);
+    font-size: 0.74rem;
+    font-weight: 600;
+    line-height: 1.25;
+    white-space: nowrap;
+  }
+  .hs-health-summary-chip i {
+    width: 0.42rem;
+    height: 0.42rem;
+    border-radius: 999px;
+    background: var(--hs-good);
+  }
+  .hs-health-summary-chip[data-status='out'] i {
+    background: var(--hs-bad);
+  }
+  .hs-health-summary-chip[data-status='resting'] i,
+  .hs-health-summary-chip[data-status='returning'] i,
+  .hs-health-summary-chip[data-status='load-watch'] i {
+    background: var(--hs-warn);
+  }
+  .hs-health-summary-chip strong {
+    color: var(--hs-ink);
+    font-family: var(--hs-font-mono);
+    font-size: 0.76rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .hs-health-board {
+    overflow: hidden;
+    border: 1px solid var(--hs-line);
+    border-radius: var(--hs-radius);
+    background: color-mix(in oklab, var(--hs-surface-well) 72%, transparent);
+  }
+  .hs-health-board-head,
+  .hs-health-row {
+    display: grid;
+    grid-template-columns:
+      minmax(14rem, 1.35fr) minmax(12.5rem, 1.25fr) minmax(8.75rem, 0.8fr)
+      minmax(7.5rem, 0.65fr) minmax(12.5rem, 0.95fr);
+    align-items: center;
+    gap: 0.85rem;
+  }
+  .hs-health-board-head {
+    padding: 0.5rem 0.85rem 0.5rem 1rem;
+    border-bottom: 1px solid var(--hs-line);
+    background: rgb(12 16 22 / 0.9);
+    color: var(--hs-muted);
+    font-family: var(--hs-font-mono);
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+  }
+  .hs-health-rows {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
   .hs-health-row {
     position: relative;
-    display: grid;
-    gap: 0.55rem 1rem;
-    padding: 0.65rem 0.4rem 0.65rem 0.8rem;
+    min-width: 0;
+    padding: 0.68rem 0.85rem;
     border-bottom: 1px solid var(--hs-line-soft);
-    border-left: 4px solid var(--hs-good);
+    border-left: 3px solid var(--hs-good);
+    background: transparent;
+    transition: background-color 140ms ease;
   }
   .hs-health-row:last-child {
     border-bottom: 0;
   }
   .hs-health-row[data-status='out'] {
     border-left-color: var(--hs-bad);
-    background: color-mix(in oklab, var(--hs-bad) 6%, transparent);
+    background: color-mix(in oklab, var(--hs-bad) 5%, transparent);
   }
   .hs-health-row[data-status='load-watch'],
   .hs-health-row[data-status='resting'],
   .hs-health-row[data-status='returning'] {
     border-left-color: var(--hs-warn);
   }
+  .hs-health-row:hover {
+    background: color-mix(in oklab, var(--hs-ink) 4%, transparent);
+  }
   .hs-health-identity {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
+    gap: 0.65rem;
     min-width: 0;
   }
   .hs-health-portrait {
     display: block;
     flex: none;
-    width: 3.5rem;
-    height: 3.5rem;
+    width: 2.75rem;
+    height: 2.75rem;
     overflow: hidden;
+    border: 1px solid var(--hs-line-soft);
     border-radius: 999px;
     background: rgb(18 21 30 / 0.9);
   }
+  .hs-health-id-copy {
+    display: grid;
+    gap: 0.12rem;
+    min-width: 0;
+  }
+  .hs-health-name-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.35rem;
+    min-width: 0;
+  }
   .hs-health-name {
+    overflow: hidden;
     font-family: var(--hs-font-display);
-    font-size: 1.25rem;
+    font-size: 1.08rem;
     font-weight: 800;
     line-height: 1.05;
     letter-spacing: 0.01em;
+    text-overflow: ellipsis;
     text-transform: uppercase;
-  }
-  .hs-health-meta,
-  .hs-health-history {
-    display: block;
-    color: var(--hs-muted);
-    font-size: 0.82rem;
-    line-height: 1.45;
+    white-space: nowrap;
   }
   .hs-health-meta {
-    margin-top: 0.15rem;
+    color: var(--hs-muted);
     font-family: var(--hs-font-mono);
+    font-size: 0.72rem;
+    line-height: 1.35;
   }
   .hs-health-condition {
     display: grid;
-    gap: 0.25rem;
+    gap: 0.18rem;
     min-width: 0;
-    align-content: center;
   }
   .hs-health-condition-line {
     margin: 0;
-    font-size: 1.05rem;
-    font-weight: 800;
+    font-size: 0.88rem;
+    font-weight: 700;
     line-height: 1.3;
   }
   .hs-health-condition-line[data-tone='negative'] {
@@ -975,84 +1087,120 @@
     margin: 0;
     color: var(--hs-muted);
     font-family: var(--hs-font-mono);
-    font-size: 0.82rem;
-    line-height: 1.45;
+    font-size: 0.7rem;
+    line-height: 1.4;
   }
   .hs-health-load-line strong {
     color: var(--hs-ink);
+  }
+  .hs-health-durability {
+    display: grid;
+    gap: 0.12rem;
+    min-width: 0;
+  }
+  .hs-health-durability-value {
+    color: var(--hs-ink);
+    font-family: var(--hs-font-display);
+    font-size: 1.45rem;
+    font-weight: 800;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .hs-health-durability-value small {
+    margin-left: 0.2rem;
+    font-family: var(--hs-font-mono);
+    font-size: 0.72rem;
+    font-weight: 700;
+  }
+  .hs-health-durability-value small[data-tone='positive'] {
+    color: #86efac;
+  }
+  .hs-health-durability-value small[data-tone='negative'] {
+    color: #fca5a5;
+  }
+  .hs-health-durability-note {
+    color: var(--hs-dim);
+    font-size: 0.72rem;
+    line-height: 1.35;
   }
   .hs-health-fatigue {
     display: grid;
     gap: 0.3rem;
     min-width: 0;
-    align-content: center;
   }
   .hs-health-fatigue-head {
     display: flex;
     align-items: baseline;
     justify-content: space-between;
-    gap: 0.5rem;
+    gap: 0.4rem;
     color: var(--hs-muted);
     font-family: var(--hs-font-mono);
-    font-size: 0.72rem;
+    font-size: 0.66rem;
     font-weight: 700;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.05em;
     text-transform: uppercase;
   }
   .hs-health-fatigue-head strong {
     color: var(--hs-ink);
     font-family: var(--hs-font-display);
-    font-size: 1.35rem;
+    font-size: 1.15rem;
     font-weight: 800;
     letter-spacing: 0;
     font-variant-numeric: tabular-nums;
   }
   .hs-health-fatigue-head strong small {
-    font-size: 0.75rem;
+    font-size: 0.68rem;
     color: var(--hs-muted);
+  }
+  .hs-health-fatigue-head strong[data-tone='positive'] {
+    color: #86efac;
+  }
+  .hs-health-fatigue-head strong[data-tone='warning'] {
+    color: #fcd34d;
+  }
+  .hs-health-fatigue-head strong[data-tone='negative'] {
+    color: #fca5a5;
   }
   .hs-health-rest {
     display: grid;
-    gap: 0.35rem;
+    gap: 0.3rem;
     align-content: center;
     min-width: 0;
   }
-  .hs-health-rest-label {
-    color: var(--hs-muted);
-    font-family: var(--hs-font-mono);
-    font-size: 0.7rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
+  /* Segmented control look: one joined shell, divided segments. */
   .hs-rest-pills {
     display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem;
+    width: 100%;
+    overflow: hidden;
+    border: 1px solid var(--hs-line-strong);
+    border-radius: 0.45rem;
+    background: rgb(8 10 14 / 0.6);
   }
   .hs-rest-pill {
     flex: 1 1 0;
-    min-width: 4.6rem;
-    min-height: 2.9rem;
-    padding: 0.45rem 0.55rem;
-    border: 1px solid var(--hs-line-strong);
-    border-radius: 999px;
-    background: rgb(243 241 235 / 0.05);
+    min-width: 3.1rem;
+    min-height: 2.45rem;
+    padding: 0.35rem 0.3rem;
+    border: 0;
+    border-right: 1px solid var(--hs-line-soft);
+    background: transparent;
     color: var(--hs-ink);
     font: inherit;
-    font-size: 0.85rem;
+    font-size: 0.8rem;
     font-weight: 700;
     line-height: 1.15;
+    white-space: nowrap;
     cursor: pointer;
     touch-action: manipulation;
     transition:
-      border-color var(--hs-dur-fast) var(--hs-ease-out),
       background-color var(--hs-dur-fast) var(--hs-ease-out),
-      transform var(--hs-dur-fast) var(--hs-ease-out);
+      color var(--hs-dur-fast) var(--hs-ease-out);
+  }
+  .hs-rest-pill:last-child {
+    border-right: 0;
   }
   .hs-rest-pill:hover:not(:disabled) {
-    border-color: var(--hs-select);
-    background: color-mix(in oklab, var(--hs-select) 14%, transparent);
+    background: color-mix(in oklab, var(--hs-rim) 16%, transparent);
   }
   .hs-rest-pill:active:not(:disabled) {
     transform: translateY(1px) scale(0.98);
@@ -1073,23 +1221,14 @@
   }
   .hs-health-rest-hint {
     color: var(--hs-dim);
-    font-size: 0.75rem;
-  }
-  @media (min-width: 900px) {
-    .hs-health-row {
-      grid-template-columns: minmax(15rem, 1.25fr) minmax(11rem, 1fr) minmax(8.5rem, 0.7fr) minmax(
-          13rem,
-          auto
-        );
-      align-items: center;
-    }
-    .hs-rest-pills {
-      flex-wrap: nowrap;
-    }
+    font-size: 0.76rem;
+    line-height: 1.35;
   }
   .hs-health-reports {
     display: grid;
-    gap: 0.3rem;
+    gap: 0.35rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--hs-line-soft);
   }
   .hs-health-wire {
     display: grid;
@@ -1124,9 +1263,40 @@
     font-family: var(--hs-font-mono);
     font-size: 0.72rem;
   }
-  @media (max-width: 899px) {
-    .hs-rest-pills {
-      max-width: 26rem;
+  @media (max-width: 1080px) {
+    .hs-health-board-head {
+      display: none;
+    }
+    .hs-health-row {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas:
+        'identity identity'
+        'condition durability'
+        'fatigue fatigue'
+        'rest rest';
+      align-items: start;
+      gap: 0.55rem 0.85rem;
+      padding: 0.75rem 0.75rem 0.7rem 0.8rem;
+    }
+    .hs-health-identity {
+      grid-area: identity;
+    }
+    .hs-health-condition {
+      grid-area: condition;
+    }
+    .hs-health-durability {
+      grid-area: durability;
+      justify-items: end;
+      text-align: right;
+    }
+    .hs-health-durability-note {
+      max-width: 12rem;
+    }
+    .hs-health-fatigue {
+      grid-area: fatigue;
+    }
+    .hs-health-rest {
+      grid-area: rest;
     }
   }
   @media (max-width: 720px) {
@@ -1138,6 +1308,29 @@
     }
     .hs-health-staff-card {
       min-height: 0;
+    }
+  }
+  @media (max-width: 480px) {
+    .hs-health-portrait {
+      width: 2.5rem;
+      height: 2.5rem;
+    }
+    .hs-health-name {
+      font-size: 1rem;
+    }
+    .hs-rest-pill {
+      min-height: 2.6rem;
+      font-size: 0.78rem;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .hs-health-staff-card,
+    .hs-health-row,
+    .hs-rest-pill {
+      transition: none;
+    }
+    .hs-health-staff-card:hover:not(:disabled) {
+      transform: none;
     }
   }
 </style>

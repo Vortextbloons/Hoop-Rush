@@ -69,6 +69,7 @@ describe('lab franchise', () => {
     expect(payload.staffMarket).not.toBeNull();
     expect(payload.crisisRoster).not.toBeNull();
     expect(payload.eraFidelity).not.toBeNull();
+    expect((payload.eraFidelity as { profileVersion: string }).profileVersion).toContain('2020s');
     expect(payload.comparison).toBeNull();
     expect(payload.engineVersion.length).toBeGreaterThan(0);
     expect(payload.dataVersion.length).toBeGreaterThan(0);

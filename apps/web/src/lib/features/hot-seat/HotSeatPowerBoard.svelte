@@ -391,9 +391,11 @@
     place-items: center;
     width: 3.4rem;
     height: 3.4rem;
-    padding: 0.3rem;
-    border-radius: 999px;
-    background: rgb(243 241 235 / 0.06);
+  }
+
+  .hs-you-logo :global(.team-logo) {
+    width: 100%;
+    height: 100%;
   }
   .hs-you-id {
     display: grid;
@@ -590,9 +592,11 @@
     justify-self: start;
     width: 2.7rem;
     height: 2.7rem;
-    padding: 0.25rem;
-    border-radius: 999px;
-    background: rgb(243 241 235 / 0.05);
+  }
+
+  .hs-power-logo :global(.team-logo) {
+    width: 100%;
+    height: 100%;
   }
   .hs-power-id {
     display: grid;
@@ -896,7 +900,6 @@
       display: inline-grid;
       width: 2.2rem;
       height: 2.2rem;
-      padding: 0.18rem;
       align-self: center;
     }
     .hs-power-id {

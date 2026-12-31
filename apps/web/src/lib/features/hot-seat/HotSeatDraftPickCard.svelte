@@ -221,6 +221,11 @@
     box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.09);
   }
 
+  .pick-club-tile :global(.team-logo) {
+    width: 100%;
+    height: 100%;
+  }
+
   .pick-club-tile-abbr {
     color: var(--hs-ink, #f3f1eb);
     font-family: var(--hs-font-display, 'Barlow Condensed', system-ui, sans-serif);
@@ -481,8 +486,8 @@
       height: 2rem;
     }
     .pick-club-tile :global(.team-logo) {
-      width: 1.5rem;
-      height: 1.5rem;
+      width: 100%;
+      height: 100%;
     }
     .pick-club-tile-abbr {
       font-size: 0.72rem;
@@ -522,8 +527,8 @@
       padding-left: 0.42rem;
     }
     .pick-club-tile :global(.team-logo) {
-      width: 1.3rem;
-      height: 1.3rem;
+      width: 100%;
+      height: 100%;
     }
     .pick-stamp {
       padding: 0.08rem 0.26rem;

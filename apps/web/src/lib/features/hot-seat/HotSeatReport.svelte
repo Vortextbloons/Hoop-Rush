@@ -335,13 +335,15 @@
                         >
                           <strong
                             class="font-display text-base font-extrabold text-[var(--hs-gold-bright)] tabular-nums"
-                            >{chip.value}</strong
                           >
+                            {chip.value}
+                          </strong>
                           {#if chip.label}
                             <em
                               class="text-[0.6875rem] font-semibold text-[var(--hs-muted)] not-italic"
-                              >{chip.label}</em
                             >
+                              {chip.label}
+                            </em>
                           {/if}
                         </span>
                       {/each}
@@ -683,10 +685,11 @@
     place-items: center;
     width: 4rem;
     height: 4rem;
-    padding: 0.25rem;
-    border: 1px solid var(--hs-line);
-    border-radius: 999px;
-    background: rgb(243 241 235 / 0.05);
+  }
+
+  .hs-report-crest :global(.team-logo) {
+    width: 100%;
+    height: 100%;
   }
   .hs-report-headline {
     margin: 0;

@@ -63,6 +63,16 @@ describe('lab hot seat', () => {
     }
   }, 60_000);
 
+  test('builds the synthetic league on the era profile for its season year', () => {
+    const built = buildInitialHotSeatLeague({
+      seed: resolveHotSeatSeed('7'),
+      teamCount: 6,
+      years: 4,
+    });
+    expect(built.eraId).toBe('2020s');
+    expect(built.state.seasonYear).toBeGreaterThanOrEqual(2020);
+  });
+
   test('runner completes from a supplied initial state without mutating it', () => {
     const { state: initialState } = buildInitialHotSeatLeague({
       seed: resolveHotSeatSeed('7'),

@@ -15,6 +15,7 @@ import {
   playerProfileRecentGamesOf,
   playerProfileTagsOf,
   playerProfileVitalsOf,
+  previousSeasonKeyOf,
 } from './hot-seat-player-profile.ts';
 import { playerProfileCareerChartsOf } from './hot-seat-profile-charts.ts';
 import type { PlayerPerGame } from './hot-seat-league.ts';
@@ -448,13 +449,18 @@ describe('playerProfileDevelopmentOf', () => {
       }),
       '2014-15',
       current,
+      new Map([['2013-14', stats({ pointsPerGame: 20.2 })]]),
     );
     expect(development.rows.map((row) => row.stats?.pointsPerGame ?? null)).toEqual([
-      21.4,
-      null,
-      24.1,
+      21.4, 20.2, 24.1,
     ]);
     expect(development.rows.at(-1)?.stats).toEqual(current);
+  });
+
+  test('derives the prior season key for prior-season stat fallback', () => {
+    expect(previousSeasonKeyOf('2017-18')).toBe('2016-17');
+    expect(previousSeasonKeyOf('2000-01')).toBe('1999-00');
+    expect(previousSeasonKeyOf('bad')).toBeNull();
   });
 });
 

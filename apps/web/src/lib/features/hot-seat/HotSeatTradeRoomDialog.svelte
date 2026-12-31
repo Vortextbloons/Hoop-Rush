@@ -6,11 +6,7 @@
   import Badge from '#lib/components/ui/Badge.svelte';
   import Tabs from '#lib/components/ui/Tabs.svelte';
   import HotSeatTradeRoom from './HotSeatTradeRoom.svelte';
-  import {
-    liveHotSeatIncomingOffers,
-    tradeMarketWindowOf,
-    type HotSeatTradeRoomView,
-  } from './hot-seat-trade.js';
+  import { tradeMarketWindowOf, type HotSeatTradeRoomView } from './hot-seat-trade.js';
   import { deadlineStatusOf, themeVarsForRun } from './hot-seat-presentation.js';
 
   let {
@@ -40,17 +36,9 @@
       tradeDeadlineSlot: run.header.tradeDeadlineSlot,
     }),
   );
-  const incomingOfferCount = $derived(liveHotSeatIncomingOffers(run).length);
-
   const tabOptions = $derived([
     { value: 'builder' as const, label: 'Builder', badge: null },
     { value: 'shop' as const, label: 'Shop', badge: null },
-    {
-      value: 'incoming' as const,
-      label: 'Offers',
-      badge: incomingOfferCount > 0 ? String(Math.min(incomingOfferCount, 99)) : null,
-    },
-    { value: 'rumors' as const, label: 'Rumors', badge: null },
   ] satisfies readonly {
     value: HotSeatTradeRoomView;
     label: string;

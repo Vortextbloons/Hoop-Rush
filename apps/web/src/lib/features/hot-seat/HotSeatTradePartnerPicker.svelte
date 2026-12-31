@@ -41,9 +41,7 @@
   let conference = $state<'all' | 'east' | 'west'>('all');
 
   const selectedTeam = $derived(teams.find((team) => team.teamId === selectedTeamId) ?? null);
-  const selectedColors = $derived(
-    selectedTeam === null ? null : teamColorsOf(selectedTeam.teamId),
-  );
+  const selectedColors = $derived(selectedTeam === null ? null : teamColorsOf(selectedTeam.teamId));
   const selectedCapTier = $derived(
     selectedTeam === null ? null : (capTierByTeamId?.get(selectedTeam.teamId) ?? null),
   );
@@ -75,11 +73,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<section
-  class="partner-picker"
-  aria-label={title}
-  onkeydown={handleKeydown}
->
+<section class="partner-picker" aria-label={title} onkeydown={handleKeydown}>
   <div class="partner-picker-top">
     {#if selectedTeam !== null && selectedColors !== null}
       <button
@@ -124,9 +118,7 @@
         </span>
       </button>
     {:else if teams.length === 0}
-      <p class="partner-picker-empty">
-        No rival front offices are available in this franchise.
-      </p>
+      <p class="partner-picker-empty">No rival front offices are available in this franchise.</p>
     {:else}
       <Button size="sm" tone="secondary" onclick={() => (expanded = !expanded)}>
         Choose {title.toLowerCase()}
@@ -284,10 +276,11 @@
     place-items: center;
     width: 2.65rem;
     height: 2.65rem;
-    padding: 0.25rem;
-    border: 1px solid rgb(243 241 235 / 0.16);
-    border-radius: 999px;
-    background: radial-gradient(circle at 35% 28%, #263044, #10141c 86%);
+  }
+
+  .partner-current-logo :global(.team-logo) {
+    width: 100%;
+    height: 100%;
   }
 
   .partner-current-copy {
@@ -496,10 +489,11 @@
     place-items: center;
     width: 2.2rem;
     height: 2.2rem;
-    padding: 0.2rem;
-    border: 1px solid rgb(243 241 235 / 0.14);
-    border-radius: 999px;
-    background: radial-gradient(circle at 36% 28%, #263044, #10141c 86%);
+  }
+
+  .partner-tile-logo :global(.team-logo) {
+    width: 100%;
+    height: 100%;
   }
 
   .partner-tile-copy {
