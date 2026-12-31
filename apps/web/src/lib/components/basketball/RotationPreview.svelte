@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Activity, ClipboardCheck } from '@lucide/svelte';
+  import { Activity } from '@lucide/svelte';
   import {
     splitPlayerName,
     type RotationPreviewModel,
@@ -7,7 +7,7 @@
   } from '#lib/ui/player-view.js';
   import Alert from '../ui/Alert.svelte';
   import Badge from '../ui/Badge.svelte';
-  import Meter, { type MeterSegment } from '../ui/Meter.svelte';
+  import Meter from '../ui/Meter.svelte';
   import PlayerPortrait from './PlayerPortrait.svelte';
   import RatingRing from './RatingRing.svelte';
 
@@ -15,7 +15,6 @@
     model,
     kicker = 'Game plan preview',
     title = 'What the sim will run',
-    description = 'Mirrors game simulation logic. Injured or resting starters are auto-replaced, and returning players follow minutes limits.',
     targetTotal = 240,
     totalLabel = undefined,
     class: className = '',
@@ -23,7 +22,6 @@
     model: RotationPreviewModel;
     kicker?: string;
     title?: string;
-    description?: string;
     targetTotal?: number | null;
     totalLabel?: string | undefined;
     class?: string;
@@ -42,9 +40,6 @@
     model.starters.reduce((sum, row) => sum + row.projectedMinutes, 0),
   );
   const benchMinutes = $derived(model.reserves.reduce((sum, row) => sum + row.projectedMinutes, 0));
-  const starterSharePct = $derived(
-    model.totalMinutes > 0 ? Math.round((starterMinutes / model.totalMinutes) * 100) : 0,
-  );
   const benchSharePct = $derived(
     model.totalMinutes > 0 ? Math.round((benchMinutes / model.totalMinutes) * 100) : 0,
   );
@@ -70,17 +65,6 @@
       row.projectedMinutes > best.projectedMinutes ? row : best,
     );
   });
-  const splitSegments = $derived.by((): ReadonlyArray<MeterSegment> | null => {
-    const denom =
-      targetTotal !== null && model.totalMinutes <= targetTotal ? targetTotal : model.totalMinutes;
-    if (denom <= 0) return null;
-    const over = targetTotal !== null && model.totalMinutes > targetTotal;
-    return [
-      { widthPct: (starterMinutes / denom) * 100, tone: over ? 'negative' : 'primary' },
-      { widthPct: (benchMinutes / denom) * 100, tone: over ? 'warning' : 'accent' },
-    ];
-  });
-
   function flagClass(kind: 'out' | 'warn' | 'gold'): string {
     return `preview-flag-${kind}`;
   }
@@ -157,31 +141,6 @@
       <span class="preview-stat-sub">{benchMinutes} min</span>
     </div>
   </dl>
-
-  {#if splitSegments !== null}
-    <div class="preview-split">
-      <div class="preview-split-head">
-        <span><i data-role="starter"></i>Starters {starterMinutes}m ({starterSharePct}%)</span>
-        <span><i data-role="bench"></i>Bench {benchMinutes}m ({benchSharePct}%)</span>
-      </div>
-      <Meter
-        value={Math.min(model.totalMinutes, targetTotal ?? model.totalMinutes)}
-        min={0}
-        max={targetTotal ?? Math.max(1, model.totalMinutes)}
-        segments={splitSegments}
-        size="md"
-        class="preview-split-meter"
-        ariaLabel="Starter and bench minute share"
-      />
-    </div>
-  {/if}
-
-  {#if description !== ''}
-    <p class="preview-description">
-      <ClipboardCheck size={14} class="preview-description-icon" aria-hidden="true" />
-      <span>{description}</span>
-    </p>
-  {/if}
 
   {#if model.warnings.length > 0}
     <Alert tone="warning" title="Rotation notes">
@@ -287,6 +246,14 @@
     min-width: 0;
     align-content: start;
     gap: 0.85rem;
+    /* Fixed-size rail: the panel scrolls internally instead of stretching
+       the page (and out-growing its own sticky wrapper). */
+    max-height: calc(100dvh - 2rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    scrollbar-color: var(--ui-line-strong, rgb(243 241 235 / 0.3)) transparent;
     padding: 1.05rem;
     border: 1px solid var(--ui-line, rgb(243 241 235 / 0.12));
     border-top: 3px solid var(--ui-accent);
@@ -337,27 +304,21 @@
   .preview-telemetry {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.48rem;
+    gap: 0.9rem 1.2rem;
     margin: 0;
   }
 
+  /* Borderless stats — no boxes inside the panel box. */
   .preview-stat {
     display: grid;
     align-content: start;
     gap: 0.1rem;
-    padding: 0.58rem 0.68rem;
-    border: 1px solid var(--ui-line, rgb(243 241 235 / 0.09));
-    border-radius: 0.38rem;
-    background: color-mix(in oklab, var(--ui-surface-well, #080a0e) 76%, transparent);
+    min-width: 0;
   }
 
   .preview-stat-hero {
     border-top: 2px solid color-mix(in oklab, var(--ui-accent) 62%, transparent);
-    background: linear-gradient(
-      180deg,
-      color-mix(in oklab, var(--ui-accent) 10%, var(--ui-surface-well, #080a0e)) 0%,
-      color-mix(in oklab, var(--ui-surface-well, #080a0e) 82%, transparent) 100%
-    );
+    padding-top: 0.5rem;
   }
 
   .preview-stat dt {
@@ -407,76 +368,6 @@
     line-height: 1.2;
   }
 
-  .preview-split {
-    display: grid;
-    gap: 0.34rem;
-    padding: 0.58rem 0.68rem;
-    border: 1px solid var(--ui-line-soft, rgb(243 241 235 / 0.08));
-    border-radius: 0.36rem;
-    background: color-mix(in oklab, var(--ui-surface-well, #080a0e) 62%, transparent);
-  }
-
-  .preview-split-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.35rem;
-    color: var(--ui-muted, #a8b0be);
-    font-family: var(--ui-font-mono, var(--font-mono));
-    font-size: 0.68rem;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .preview-split-head span {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.32rem;
-  }
-
-  .preview-split-head i {
-    width: 0.5rem;
-    height: 0.5rem;
-    border-radius: 2px;
-  }
-
-  .preview-split-head i[data-role='starter'] {
-    background: var(--ui-accent);
-  }
-
-  .preview-split-head i[data-role='bench'] {
-    background: color-mix(in oklab, var(--ui-accent-2, #c8d0df) 88%, #f3f1eb);
-  }
-
-  .preview-split-meter :global(.ui-meter-segment[data-tone='primary']) {
-    background: var(--ui-accent);
-  }
-
-  .preview-split-meter :global(.ui-meter-segment[data-tone='accent']) {
-    background: color-mix(in oklab, var(--ui-accent-2, #c8d0df) 88%, #f3f1eb);
-  }
-
-  .preview-split-meter :global(.ui-meter-segment + .ui-meter-segment) {
-    border-left: 2px solid var(--ui-surface-well, #080a0e);
-  }
-
-  .preview-description {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.4rem;
-    margin: 0;
-    color: var(--ui-muted, #a8b0be);
-    font-size: 0.78rem;
-    line-height: 1.4;
-  }
-
-  .preview-description :global(.preview-description-icon) {
-    margin-top: 0.14rem;
-    flex: none;
-    color: var(--ui-accent-text, var(--ui-accent));
-  }
-
   .preview-warnings {
     margin: 0;
     padding-left: 1rem;
@@ -523,11 +414,9 @@
     min-width: 0;
     align-items: center;
     gap: 0.65rem;
-    padding: 0.5rem 0.65rem;
-    overflow: hidden;
-    border: 1px solid var(--ui-line-soft, rgb(243 241 235 / 0.08));
-    border-radius: 0.36rem;
-    background: color-mix(in oklab, var(--ui-surface-well, #080a0e) 62%, transparent);
+    padding: 0.55rem 0.3rem;
+    border: 0;
+    border-bottom: 1px solid var(--ui-line-soft, rgb(243 241 235 / 0.08));
   }
 
   .preview-row[data-starter='true'] {

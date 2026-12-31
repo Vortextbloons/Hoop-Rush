@@ -717,6 +717,26 @@
     color: color-mix(in oklab, var(--ui-bad, #ef4d4d) 50%, white);
   }
 
+  /* Keep the portrait figure clear of the name: the art box used to extend
+     past the content's left padding, covering first letters. */
+  .slot-art {
+    width: 3.9rem;
+  }
+  .slot-content {
+    padding-left: 4.15rem;
+  }
+  .slot-name {
+    line-height: 1.12;
+  }
+  @media (max-width: 819px) {
+    .slot-art {
+      width: 3.2rem;
+    }
+    .slot-content {
+      padding-left: 3.4rem;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .lineup-slot,
     .slot-art,

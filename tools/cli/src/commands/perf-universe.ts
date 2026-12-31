@@ -46,16 +46,20 @@ const BASELINE_METRICS = [
   { id: 'serializeSave', label: 'serialize save', noiseMs: 10 },
   { id: 'deserializeSave', label: 'deserialize + validate save', noiseMs: 25 },
   { id: 'cloneState', label: 'clone state (worker transfer proxy)', noiseMs: 25 },
-  { id: 'advanceRegular10', label: 'advance 10 regular-season slots', noiseMs: 100 },
+  // Universe phases run 10-40x longer than Cap Rush phases and the advance /
+  // offseason costs swing with the seed (which players hit free agency), so
+  // allowances scale with phase size; single-sample runs are smoke-only (see
+  // the samples<3 demotion at the comparison site).
+  { id: 'advanceRegular10', label: 'advance 10 regular-season slots', noiseMs: 750 },
   { id: 'tradeOffers', label: 'trade offers for user best player', noiseMs: 25 },
   { id: 'reportCard', label: 'build report card', noiseMs: 25 },
-  { id: 'seasonRegular', label: 'season regular-season remainder', noiseMs: 250 },
-  { id: 'seasonPlayoffs', label: 'season playoffs', noiseMs: 250 },
+  { id: 'seasonRegular', label: 'season regular-season remainder', noiseMs: 2000 },
+  { id: 'seasonPlayoffs', label: 'season playoffs', noiseMs: 750 },
   { id: 'seasonDraft', label: 'season draft', noiseMs: 100 },
-  { id: 'seasonOffseason', label: 'season offseason (options/extensions/FA)', noiseMs: 100 },
-  { id: 'seasonProgression', label: 'season progression + retirements', noiseMs: 100 },
+  { id: 'seasonOffseason', label: 'season offseason (options/extensions/FA)', noiseMs: 750 },
+  { id: 'seasonProgression', label: 'season progression + retirements', noiseMs: 250 },
   { id: 'seasonNextSeason', label: 'season next-season setup', noiseMs: 100 },
-  { id: 'seasonTotal', label: 'full season lifecycle', noiseMs: 500 },
+  { id: 'seasonTotal', label: 'full season lifecycle', noiseMs: 2000 },
 ] as const;
 
 function resolveBaselinePath(value: string): string {
@@ -415,7 +419,16 @@ export function universeBenchmark(args: {
         details,
       });
       payload.baselineComparison = comparison.comparison;
-      failures.push(...comparison.failures);
+      if (samples < 3) {
+        // Medians from 1-2 samples are seed/machine noise (observed swings of
+        // ±35% on advance/offseason with an identical season total); report
+        // them without failing. Regression-gate runs use the default 3+.
+        for (const failure of comparison.failures) {
+          details.push(`baseline warning (samples < 3, not gating): ${failure}`);
+        }
+      } else {
+        failures.push(...comparison.failures);
+      }
     } catch (error) {
       return makeReport(
         'perf universe',

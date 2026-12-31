@@ -272,11 +272,12 @@
             {lockedLabel}
           </span>
         {/if}
-        {#if remainingMinutes !== 0 && onAutoBalance !== null}
+        {#if onAutoBalance !== null}
           <button
             type="button"
             class="min-autobalance"
-            {disabled}
+            data-hidden={remainingMinutes === 0 ? 'true' : undefined}
+            disabled={disabled || remainingMinutes === 0}
             onclick={() => onAutoBalance?.()}
           >
             <RefreshCw size={14} aria-hidden="true" />
@@ -382,7 +383,7 @@
                       {/if}
                       <strong class="min-name">{row.name}</strong>
                       {#if row.overall !== undefined && row.overall !== null}
-                        <RatingRing overall={row.overall} size="sm" />
+                        <RatingRing overall={row.overall} size="sm" label={false} />
                       {/if}
                     </div>
                     <div class="min-meta">
@@ -419,15 +420,15 @@
                   </div>
 
                   <div class="row-controls">
-                    {#if delta !== 0}
-                      <span
-                        class="min-delta"
-                        data-dir={delta > 0 ? 'up' : 'down'}
-                        aria-label={`${delta > 0 ? 'Up' : 'Down'} ${String(Math.abs(delta))} minutes from saved`}
-                      >
-                        {formatDelta(delta)}
-                      </span>
-                    {/if}
+                    <span
+                      class="min-delta"
+                      data-dir={delta > 0 ? 'up' : 'down'}
+                      data-hidden={delta === 0 ? 'true' : undefined}
+                      aria-hidden={delta === 0 ? true : undefined}
+                      aria-label={`${delta > 0 ? 'Up' : 'Down'} ${String(Math.abs(delta))} minutes from saved`}
+                    >
+                      {formatDelta(delta)}
+                    </span>
                     <div class="min-stepper">
                       <button
                         type="button"
@@ -1849,5 +1850,133 @@
   }
   .row-id {
     row-gap: 0.15rem;
+  }
+  /* Controls without boxes-in-boxes: the stepper is a soft borderless well
+     (segment dividers only), the lock is a bare icon button, and the slot
+     chip is a tint without an outline. */
+  .min-stepper {
+    border: 0;
+    background: rgb(243 241 235 / 0.05);
+  }
+  .min-lock {
+    border: 0;
+    background: transparent;
+  }
+  .min-lock:hover:not(:disabled) {
+    background: color-mix(in oklab, var(--ui-accent) 18%, transparent);
+  }
+  .min-slot {
+    border-color: transparent;
+  }
+  .min-number {
+    font-size: 1.15rem;
+  }
+  .min-number-wrap {
+    width: 3.6rem;
+  }
+  /* Standstill while changing minutes: reserve the slots that used to pop
+     in/out (delta readout, auto-balance button, stuck-state legend) and
+     keep meta on one line so rows never grow or shift. */
+  .min-delta {
+    min-width: 2.2rem;
+    text-align: right;
+  }
+  .min-delta[data-hidden='true'],
+  .min-autobalance[data-hidden='true'] {
+    visibility: hidden;
+  }
+  .minutes-board[data-stuck='true'] .min-legend {
+    display: flex;
+    visibility: hidden;
+  }
+  .min-meta {
+    flex-wrap: nowrap;
+    overflow: hidden;
+  }
+  .min-meta > * {
+    flex: none;
+  }
+  .min-status-pill {
+    min-width: 6.5rem;
+    justify-content: center;
+  }
+  /* Both lists cap at the starters' height (five one-line rows) and scroll
+     internally, so Starters and Bench stay the same size instead of the
+     bench stretching the column with void under the starters. */
+  .min-rows {
+    max-height: 19.25rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    scrollbar-color: var(--ui-line-strong, rgb(243 241 235 / 0.3)) transparent;
+    padding-right: 0.35rem;
+  }
+  /* Scroll containers must not compress rows: pack tracks at content height
+     and floor each row so the capped list scrolls instead of overlapping. */
+  .min-rows {
+    align-content: start;
+  }
+  .min-row {
+    min-height: 3.1rem;
+  }
+  /* Restore the tall starter cards (previous size): absolute portrait with
+     fade, identity on top, slider below. Bench is capped at the starters'
+     natural height (five tall rows) and scrolls; starters never scrolls. */
+  .min-row {
+    min-height: 5.35rem;
+    align-items: stretch;
+  }
+  .row-portrait {
+    position: absolute;
+    inset: 0.1rem auto 0 -0.1rem;
+    width: 6.2rem;
+    height: auto;
+    overflow: visible;
+    border-radius: 0;
+    background: transparent;
+  }
+  .row-portrait-fade {
+    display: block;
+  }
+  .row-body {
+    display: grid;
+    align-content: space-between;
+    padding: 0.52rem 0.72rem 0.42rem 5.45rem;
+  }
+  .row-top {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+  }
+  .row-id {
+    display: grid;
+    flex: 1 1 8.5rem;
+    gap: 0.14rem;
+  }
+  .min-slider-wrap {
+    flex: none;
+    height: 1.7rem;
+  }
+  .min-group[data-first='true'] .min-rows {
+    max-height: none;
+    overflow: visible;
+  }
+  .min-group:not([data-first='true']) .min-rows {
+    max-height: 28.35rem;
+  }
+  @container (min-width: 62rem) {
+    .min-rows {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  @container (max-width: 28rem) {
+    .row-portrait {
+      width: 4.3rem;
+      height: auto;
+    }
+    .row-body {
+      padding-left: 3.6rem;
+    }
   }
 </style>
