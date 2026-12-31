@@ -132,9 +132,7 @@
     if (settings.offseasonFreeAgency) items.push('free agency');
     if (settings.autoCompleteOffseason) items.push('advance offseason');
     if (settings.autoProgression) items.push('progression');
-    // Historical runs are one graded season; the engine never auto-rolls them
-    // past it, so don't advertise that duty as active.
-    if (settings.autoNextSeason && variant !== 'historical') items.push('next season');
+    if (settings.autoNextSeason) items.push('next season');
     if (settings.autoDraft) items.push('rookie draft');
     if (settings.autoRotation) items.push('rotation & game plan');
     if (settings.autoHealth) items.push('health & rest');
@@ -548,8 +546,6 @@
                 {:else if run.phase === 'next-season-setup'}
                   {#if ownerPressure}
                     Lock this season into the archive and trigger the next ownership review.
-                  {:else if variant === 'historical'}
-                    Close out the season and compare the result against what actually happened.
                   {:else}
                     Lock this season into the archive and roll the calendar into the next year.
                   {/if}
@@ -1736,8 +1732,8 @@
               <SectionHeading
                 level={2}
                 size="lg"
-                eyebrow={variant === 'historical' ? 'Close the season' : 'Roll the calendar'}
-                title={variant === 'historical' ? 'Complete season' : 'Start next season'}
+                eyebrow="Roll the calendar"
+                title="Start next season"
               />
               <Button
                 tone="primary"
@@ -1748,13 +1744,12 @@
                   void controller.dispatch(
                     { type: 'advance-hot-seat-next-season' },
                     {
-                      busyLabel:
-                        variant === 'historical' ? 'Completing season…' : 'Rolling to next season…',
+                      busyLabel: 'Rolling to next season…',
                     },
                   )}
               >
                 <CalendarDays size={16} aria-hidden="true" />
-                {variant === 'historical' ? 'Complete season' : 'Start next season'}
+                Start next season
                 <ArrowRight size={16} aria-hidden="true" />
               </Button>
             </Card>

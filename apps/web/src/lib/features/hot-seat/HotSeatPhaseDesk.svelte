@@ -25,9 +25,7 @@
   const team = $derived(userTeamOf(run));
   const variant = $derived(variantOfRun(run));
   const ownerPressure = $derived(showsOwnerPressure(variant));
-  const nextSeasonLabel = $derived(
-    variant === 'historical' ? 'Complete season' : 'Start next season',
-  );
+  const nextSeasonLabel = 'Start next season';
   const steps = $derived(seasonLoopSteps(run.phase));
   const currentStep = $derived(
     Math.max(1, steps.findIndex((step) => step.state === 'current') + 1),
@@ -118,9 +116,6 @@
             {#if ownerPressure}
               Roll the calendar forward to lock this season into the franchise archive and trigger
               the annual ownership review.
-            {:else if variant === 'historical'}
-              Close out the one-season challenge and compare this ending against what actually
-              happened.
             {:else}
               Roll the calendar forward to lock this season into franchise history and start the
               next year.
@@ -135,8 +130,7 @@
                 void controller.dispatch(
                   { type: 'advance-hot-seat-next-season' },
                   {
-                    busyLabel:
-                      variant === 'historical' ? 'Completing season…' : 'Rolling to next season…',
+                    busyLabel: 'Rolling to next season…',
                   },
                 )}
             >

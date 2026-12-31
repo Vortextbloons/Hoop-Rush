@@ -110,13 +110,12 @@ function advanceOneSlot(state: HotSeatState, commandNumber: number): HotSeatStat
 }
 
 describe('in-game living AI', () => {
-  test('is gated to living-managed MyNBA runs, excluding historical challenges', () => {
+  test('is available for every MyNBA run variant', () => {
     const franchise = buildLeague('franchise');
     expect(createHotSeatFranchiseAiDriver(franchise)).not.toBeNull();
     expect(createHotSeatFranchiseAiDriver(buildLeague('fantasy-draft'))).not.toBeNull();
     expect(createHotSeatFranchiseAiDriver(buildLeague('hot-seat'))).not.toBeNull();
     expect(createHotSeatFranchiseAiDriver(buildLeague(undefined))).not.toBeNull();
-    expect(createHotSeatFranchiseAiDriver(buildLeague('historical'))).toBeNull();
   });
 
   for (const variant of ['franchise', 'fantasy-draft', 'hot-seat', undefined] as const) {
@@ -226,12 +225,5 @@ describe('in-game living AI', () => {
     expect(reloadedState.leagueStories).toEqual(continuousState.leagueStories);
     expect(continuousState.tradeRumors.length).toBeGreaterThan(0);
     expect(reloadedState.tradeRumors).toEqual(continuousState.tradeRumors);
-  });
-
-  test('keeps historical challenges free of living-AI plans', () => {
-    const initial = buildLeague('historical');
-    expect(createHotSeatFranchiseAiDriver(initial)).toBeNull();
-    const next = advanceOneSlot(initial, 1);
-    expect(next.livingAi).toBeUndefined();
   });
 });

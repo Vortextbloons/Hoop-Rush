@@ -22,7 +22,7 @@
   import TogglePill from '#lib/components/ui/TogglePill.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import { useHotSeatController } from './hot-seat-context.js';
-  import { themeVarsForScenario, variantOfRun } from './hot-seat-presentation.js';
+  import { themeVarsForScenario } from './hot-seat-presentation.js';
 
   let {
     run,
@@ -35,9 +35,6 @@
   } = $props();
 
   const controller = useHotSeatController();
-  // Historical runs are one graded season; the engine never auto-rolls them
-  // past it, so the next-season duty is unavailable (schema unchanged).
-  const historicalRun = $derived(variantOfRun(run) === 'historical');
 
   type OffseasonKey =
     | 'offseasonOptions'
@@ -110,8 +107,7 @@
     {
       key: 'autoNextSeason',
       label: 'Roll next season',
-      description:
-        'Staff starts the next season after progression. Historical grades still wait for you.',
+      description: 'Staff starts the next season after progression.',
     },
   ];
 
@@ -170,7 +166,7 @@
     const revision = run.revision;
     if (syncedRevision !== revision) {
       const settings = hotSeatAutomationSettingsOf(run);
-      draft = historicalRun ? { ...settings, autoNextSeason: false } : settings;
+      draft = settings;
       syncedRevision = revision;
     }
   });
@@ -178,9 +174,7 @@
   async function apply(patch: Partial<HotSeatAutomationSettings>): Promise<void> {
     if (controller.busy) return;
     const previous = draft;
-    const next = historicalRun
-      ? { ...draft, ...patch, autoNextSeason: false }
-      : { ...draft, ...patch };
+    const next = { ...draft, ...patch };
     draft = next;
     const ok = await controller.dispatch(
       { type: 'set-hot-seat-automation-settings', settings: next },
@@ -190,7 +184,6 @@
   }
 
   function toggle(key: DutyKey): void {
-    if (key === 'autoNextSeason' && historicalRun) return;
     void apply({ [key]: !draft[key] } as Partial<HotSeatAutomationSettings>);
   }
 </script>
@@ -312,24 +305,21 @@
 
       <ul class="automation-list">
         {#each offseasonRows as row (row.key)}
-          {@const nextSeasonLocked = row.key === 'autoNextSeason' && historicalRun}
-          <li class="automation-row" data-disabled={nextSeasonLocked ? 'true' : undefined}>
+          <li class="automation-row">
             <span class="automation-row-copy">
               <strong>{row.label}</strong>
               <span>
-                {nextSeasonLocked
-                  ? 'Unavailable for Historical runs — the one graded season is never auto-rolled past.'
-                  : row.description}
+                {row.description}
               </span>
             </span>
             <TogglePill
               class="w-16 shrink-0 justify-center"
-              active={nextSeasonLocked ? false : draft[row.key]}
-              aria-label={`${row.label}: ${nextSeasonLocked ? 'unavailable for Historical runs' : draft[row.key] ? 'on' : 'off'}`}
-              disabled={controller.busy || nextSeasonLocked}
+              active={draft[row.key]}
+              aria-label={`${row.label}: ${draft[row.key] ? 'on' : 'off'}`}
+              disabled={controller.busy}
               onclick={() => toggle(row.key)}
             >
-              {!nextSeasonLocked && draft[row.key] ? 'On' : 'Off'}</TogglePill
+              {draft[row.key] ? 'On' : 'Off'}</TogglePill
             >
           </li>
         {/each}

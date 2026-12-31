@@ -66,7 +66,7 @@ describe('variantOfRun', () => {
     expect(variantOfRun(source({ variant: 'fantasy-draft', scenarioId: 'okc-2012' }))).toBe(
       'fantasy-draft',
     );
-    expect(variantOfRun(source({ variant: 'historical' }))).toBe('historical');
+    expect(variantOfRun(source({ variant: 'franchise' }))).toBe('franchise');
   });
 
   test('absent variant matches the engine schema default (hot-seat)', () => {
@@ -81,7 +81,6 @@ describe('variant chrome gates', () => {
     expect(showsOwnerPressure('hot-seat')).toBe(true);
     expect(showsOwnerPressure('franchise')).toBe(false);
     expect(showsOwnerPressure('fantasy-draft')).toBe(false);
-    expect(showsOwnerPressure('historical')).toBe(false);
   });
 
   test('clock is bounded only for Hot Seat', () => {
@@ -93,9 +92,6 @@ describe('variant chrome gates', () => {
 
   test('branding and economics reflect the actual run', () => {
     expect(variantBrand('hot-seat').label).toBe('Franchise Universe · Hot Seat');
-    expect(variantBrand('historical').label).toBe(
-      'Franchise Universe Historical · One-season challenge',
-    );
     expect(variantBrand('fantasy-draft').label).toBe('Franchise Universe · Fantasy Draft');
     expect(economicsYearLabelForRun(source())).toBe('2025$');
     expect(displayDollarYearLabelForRun(source())).toBe('2025$');

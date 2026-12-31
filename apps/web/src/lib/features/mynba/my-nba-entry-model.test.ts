@@ -32,11 +32,6 @@ const sas = franchiseIdSchema.parse('sas');
 
 const selectedThunder = { teamId: okc, name: 'Thunder' };
 const thunder: MyNbaSetupTeam = { ...selectedThunder, seasonKey: season2012 };
-const spursHistorical: MyNbaSetupTeam = {
-  teamId: sas,
-  name: 'Spurs',
-  seasonKey: season2023,
-};
 const spursFantasy: MyNbaSetupTeam = {
   teamId: sas,
   name: 'San Antonio Spurs',
@@ -54,16 +49,11 @@ const seasons: readonly MyNbaStartingSeason[] = [
   },
 ];
 
-const emptyVariantTeams: MyNbaVariantTeams = { historical: null, 'fantasy-draft': null };
+const emptyVariantTeams: MyNbaVariantTeams = { 'fantasy-draft': null };
 
 describe('variant card model', () => {
   test('keeps copy and stage labels for every kind', () => {
-    expect(Object.keys(VARIANT_CARDS).sort()).toEqual([
-      'fantasy-draft',
-      'franchise',
-      'historical',
-      'hot-seat',
-    ]);
+    expect(Object.keys(VARIANT_CARDS).sort()).toEqual(['fantasy-draft', 'franchise', 'hot-seat']);
     expect(VARIANT_CARDS['hot-seat'].stageTitle).toBe('Take the hot seat');
     expect(VARIANT_CARDS['fantasy-draft'].facts).toEqual(['12 picks', 'Ungraded season']);
     expect(STAGE_LABELS.franchise).toBe('Franchise setup');
@@ -114,13 +104,8 @@ describe('franchise setup derivations', () => {
 
   test('counts saved slots for every kind', () => {
     expect(
-      slotCountsByKind([
-        { kind: 'franchise' },
-        { kind: 'franchise' },
-        { kind: 'historical' },
-        { kind: 'fantasy-draft' },
-      ]),
-    ).toEqual({ franchise: 2, 'hot-seat': 0, historical: 1, 'fantasy-draft': 1 });
+      slotCountsByKind([{ kind: 'franchise' }, { kind: 'franchise' }, { kind: 'fantasy-draft' }]),
+    ).toEqual({ franchise: 2, 'hot-seat': 0, 'fantasy-draft': 1 });
   });
 
   test('derives preview save names from team, season, and entered name', () => {
@@ -154,14 +139,13 @@ describe('featured team and hero detail', () => {
     const sources = {
       franchise: thunder,
       hotSeat: hotSeatFeaturedTeamFor('okc-2012'),
-      variantTeams: { historical: spursHistorical, 'fantasy-draft': spursFantasy },
+      variantTeams: { 'fantasy-draft': spursFantasy },
     };
     expect(featuredTeamFor('franchise', sources)).toBe(thunder);
     expect(featuredTeamFor('hot-seat', sources)).toBe(sources.hotSeat);
-    expect(featuredTeamFor('historical', sources)).toBe(spursHistorical);
     expect(featuredTeamFor('fantasy-draft', sources)).toBe(spursFantasy);
     expect(
-      featuredTeamFor('historical', { ...sources, variantTeams: emptyVariantTeams }),
+      featuredTeamFor('fantasy-draft', { ...sources, variantTeams: emptyVariantTeams }),
     ).toBeNull();
   });
 
@@ -169,7 +153,6 @@ describe('featured team and hero detail', () => {
     expect(featuredDetailFor('franchise', 'okc-2012')).toBe('Ungraded · Your clock');
     expect(featuredDetailFor('hot-seat', 'okc-2012')).toBe('Pre-Harden Trade');
     expect(featuredDetailFor('hot-seat', 'unknown')).toBe('4-season clock');
-    expect(featuredDetailFor('historical', 'okc-2012')).toBe('One-season challenge');
     expect(featuredDetailFor('fantasy-draft', 'okc-2012')).toBe('Draft your twelve · Ungraded');
   });
 });
@@ -177,12 +160,8 @@ describe('featured team and hero detail', () => {
 describe('embedded setup handoff', () => {
   test('resolves team-name hints only for embedded variants', () => {
     const variantTeams: MyNbaVariantTeams = {
-      historical: spursHistorical,
       'fantasy-draft': spursFantasy,
     };
-    expect(teamNameHintForSetup({ kind: 'historical', scenarioId: 'x' }, variantTeams)).toBe(
-      'Spurs',
-    );
     expect(
       teamNameHintForSetup(
         {

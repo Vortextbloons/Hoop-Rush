@@ -4,6 +4,7 @@ import {
   HOT_SEAT_DEFAULT_AUTOMATION_SETTINGS,
   franchiseIdSchema,
   idSchema,
+  playerIdSchema,
   seasonKeySchema,
   type HotSeatState,
 } from '@hoop-rush/data-contracts';
@@ -105,7 +106,7 @@ function makeFakeSession(
   const slotStates = new Map<string, HotSeatState>([[initial.runId, initial]]);
   const slotNames = new Map<string, string>([[initial.runId, 'Opening Save']]);
   const slotKinds = new Map<string, MyNbaSaveSummary['kind']>([[initial.runId, 'hot-seat']]);
-  const catalogCalls = { startingSeasons: 0, draftPlayers: 0, historical: 0 };
+  const catalogCalls = { startingSeasons: 0, draftPlayers: 0 };
   const queryKeys: string[] = [];
 
   function summaries(): MyNbaSaveSummary[] {
@@ -134,7 +135,7 @@ function makeFakeSession(
         mynbaCounter += 1;
         const runId = `run-mynba-${String(mynbaCounter)}`;
         const header = { ...initial.header };
-        if (setup.kind === 'hot-seat' || setup.kind === 'historical') {
+        if (setup.kind === 'hot-seat') {
           header.scenarioId = setup.scenarioId;
         } else {
           delete header.scenarioId;
@@ -194,19 +195,6 @@ function makeFakeSession(
             position: 'PG',
             playable: ['PG'],
             overall: 90,
-          },
-        ]);
-      },
-      listHistoricalScenarios: () => {
-        catalogCalls.historical += 1;
-        return Promise.resolve([
-          {
-            scenarioId: '1995-96-bulls',
-            seasonKey: '1995-96',
-            teamId: 'bulls',
-            teamName: 'Chicago Bulls',
-            title: '72-One',
-            premise: 'Chase 72 wins.',
           },
         ]);
       },
@@ -729,7 +717,15 @@ describe('HotSeatController MyNBA slots and catalogs', () => {
       },
       'First',
     );
-    await controller.startMyNba({ kind: 'historical', scenarioId: '1995-96-bulls' }, 'Second');
+    await controller.startMyNba(
+      {
+        kind: 'fantasy-draft',
+        seasonKey: seasonKeySchema.parse('2012-13'),
+        userTeamId: franchiseIdSchema.parse('thunder'),
+        playerIds: [playerIdSchema.parse('pool-player-1')],
+      },
+      'Second',
+    );
     expect(controller.run?.runId).toBe(idSchema.parse('run-mynba-2'));
 
     expect(await controller.selectSlot('run-mynba-1')).toBe(true);
@@ -766,22 +762,17 @@ describe('HotSeatController MyNBA slots and catalogs', () => {
     expect(await controller.listDraftPlayers('2012-13')).toHaveLength(1);
     expect(await controller.listDraftPlayers('2012-13')).toHaveLength(1);
     expect(catalogCalls.draftPlayers).toBe(1);
-
-    const historical = await controller.listHistoricalScenarios();
-    expect(historical[0]?.scenarioId).toBe('1995-96-bulls');
-    expect(await controller.listHistoricalScenarios()).toEqual(historical);
-    expect(catalogCalls.historical).toBe(1);
   });
 
-  test('load adopts only hot-seat scenario ids, never historical ones', async () => {
-    const historicalRun = makeFakeSession(
-      makeRun({ variant: 'historical', scenarioId: '1995-96-bulls' }),
+  test('load adopts only hot-seat scenario ids, never other variants', async () => {
+    const franchiseRun = makeFakeSession(
+      makeRun({ variant: 'franchise', scenarioId: '1995-96-bulls' }),
     );
-    expect(historicalRun.controller.selectedScenarioId).toBe('okc-2012');
-    await historicalRun.controller.load();
-    expect(historicalRun.controller.selectedScenarioId).toBe('okc-2012');
-    expect(historicalRun.controller.viewMode).toBe('hub');
-    expect(historicalRun.controller.run?.variant).toBe('historical');
+    expect(franchiseRun.controller.selectedScenarioId).toBe('okc-2012');
+    await franchiseRun.controller.load();
+    expect(franchiseRun.controller.selectedScenarioId).toBe('okc-2012');
+    expect(franchiseRun.controller.viewMode).toBe('hub');
+    expect(franchiseRun.controller.run?.variant).toBe('franchise');
 
     const hotSeatRun = makeFakeSession(makeRun({ variant: 'hot-seat', scenarioId: 'sas-2023' }));
     await hotSeatRun.controller.load();
@@ -793,14 +784,22 @@ describe('HotSeatController MyNBA slots and catalogs', () => {
     expect(legacyRun.controller.selectedScenarioId).toBe('phi-2013');
   });
 
-  test('selectSlot to a historical run keeps the Hot Seat shelf selection', async () => {
+  test('selectSlot to a non-Hot-Seat run keeps the Hot Seat shelf selection', async () => {
     const { controller } = makeFakeSession(makeRun({}));
     await controller.startMyNba({ kind: 'hot-seat', scenarioId: 'sas-2023' }, 'Champs');
     expect(controller.selectedScenarioId).toBe('sas-2023');
 
-    await controller.startMyNba({ kind: 'historical', scenarioId: '1995-96-bulls' }, '72-One');
+    await controller.startMyNba(
+      {
+        kind: 'fantasy-draft',
+        seasonKey: seasonKeySchema.parse('2012-13'),
+        userTeamId: franchiseIdSchema.parse('thunder'),
+        playerIds: [playerIdSchema.parse('pool-player-1')],
+      },
+      'Dream Team',
+    );
     expect(await controller.selectSlot('run-mynba-2')).toBe(true);
-    expect(controller.run?.variant).toBe('historical');
+    expect(controller.run?.variant).toBe('fantasy-draft');
     expect(controller.selectedScenarioId).toBe('sas-2023');
 
     // Switching back to the Hot Seat slot re-adopts its scenario.

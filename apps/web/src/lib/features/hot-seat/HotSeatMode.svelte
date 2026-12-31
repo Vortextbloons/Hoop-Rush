@@ -24,11 +24,9 @@
     scenarioMetaOf,
     themeVarsForScenario,
   } from './hot-seat-presentation.js';
-  import { isHistoricalMyNbaRun } from '@hoop-rush/engine';
   import { FRANCHISE_UNIVERSE_NAME } from '#lib/branding.js';
-  import HistoricalResult from '../mynba/HistoricalResult.svelte';
   import MyNbaEntry from '../mynba/MyNbaEntry.svelte';
-  import { resolveSaveName, validateMyNbaSetup } from '../mynba/my-nba-setup.js';
+  import { validateMyNbaSetup } from '../mynba/my-nba-setup.js';
   import type { MyNbaKind } from '../mynba/my-nba-types.js';
   import './styles/hot-seat.css';
 
@@ -86,30 +84,6 @@
       validated.setup,
       `${scenarioMetaOf(scenarioId).teamName} — Hot Seat`,
     );
-  }
-
-  async function replayHistorical(scenarioId: string): Promise<void> {
-    if (controller === null) return;
-    // Replay starts a fresh independent historical slot for the same scenario.
-    const validated = validateMyNbaSetup({ kind: 'historical', scenarioId });
-    if (!validated.ok) {
-      controller.error = validated.message;
-      return;
-    }
-    const teamName = controller.run?.teams.find(
-      (team) => team.teamId === controller?.run?.userTeamId,
-    )?.displayName;
-    const name = resolveSaveName(undefined, validated.setup, teamName);
-    await controller.startMyNba(validated.setup, name);
-  }
-
-  async function continueHistorical(): Promise<void> {
-    if (controller === null) return;
-    const ok = await controller.dispatch(
-      { type: 'continue-hot-seat-run' },
-      { busyLabel: 'Continuing ungraded…' },
-    );
-    if (ok) controller.openActiveRun();
   }
 
   const activeRun = $derived(controller?.run ?? null);
@@ -228,30 +202,15 @@
         {:else if controller.viewMode === 'report' && activeRun !== null}
           <div class="grid min-w-0 gap-3">
             {@render shellFeedback()}
-            {#if isHistoricalMyNbaRun(activeRun)}
-              <HistoricalResult
-                state={activeRun}
-                continueBusy={controller.busy}
-                onContinue={activeRun.status === 'continued'
-                  ? undefined
-                  : () => void continueHistorical()}
-                onBack={() =>
-                  activeRun.status === 'continued'
-                    ? controller?.openActiveRun()
-                    : controller?.backToShelf()}
-                onReplayScenario={(scenarioId) => void replayHistorical(scenarioId)}
-              />
-            {:else}
-              <HotSeatReport
-                run={activeRun}
-                onBackToShelf={() => controller?.backToShelf()}
-                onReplay={() => {
-                  const meta = scenarioMetaForId(activeRun.header.scenarioId);
-                  if (meta !== null) void startHotSeatSlot(meta.id);
-                }}
-                onReturnToHub={() => controller?.openActiveRun()}
-              />
-            {/if}
+            <HotSeatReport
+              run={activeRun}
+              onBackToShelf={() => controller?.backToShelf()}
+              onReplay={() => {
+                const meta = scenarioMetaForId(activeRun.header.scenarioId);
+                if (meta !== null) void startHotSeatSlot(meta.id);
+              }}
+              onReturnToHub={() => controller?.openActiveRun()}
+            />
           </div>
         {:else if controller.viewMode === 'hub' && activeRun !== null}
           <HotSeatHub run={activeRun} />

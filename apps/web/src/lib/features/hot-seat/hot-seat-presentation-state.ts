@@ -125,7 +125,7 @@ export function scenarioCoreCards(state: HotSeatState): {
   const scenarioId = state.header.scenarioId;
   const meta = scenarioMetaForId(scenarioId);
   if (meta === null) {
-    // Ordinary franchise/Fantasy/Historical runs have no scripted core:
+    // Ordinary franchise/Fantasy runs have no scripted core:
     // spotlight the roster's top-rated players as-skated today.
     const top = [...roster]
       .sort((a, b) => b.summaryRatings.overallRating - a.summaryRatings.overallRating)

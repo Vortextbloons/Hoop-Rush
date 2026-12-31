@@ -503,13 +503,11 @@ describe('Legacy career totals composition', () => {
   test('variant helpers gate ungraded ownership surfaces in Legacy', () => {
     const franchise = { variant: 'franchise' } as never;
     const fantasy = { variant: 'fantasy-draft' } as never;
-    const historical = { variant: 'historical' } as never;
     const legacy = {} as never;
     expect(myNbaRunVariantOf(franchise)).toBe('franchise');
     expect(myNbaRunVariantOf(legacy)).toBe('hot-seat');
     expect(isUngradedMyNbaRun(franchise)).toBe(true);
     expect(isUngradedMyNbaRun(fantasy)).toBe(true);
-    expect(isUngradedMyNbaRun(historical)).toBe(false);
     expect(isUngradedMyNbaRun(legacy)).toBe(false);
   });
 

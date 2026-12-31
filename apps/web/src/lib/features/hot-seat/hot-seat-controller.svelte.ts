@@ -2,7 +2,6 @@ import type {
   HotSeatCommandDraft,
   HotSeatScenarioRecord,
   MyNbaDraftPlayer,
-  MyNbaHistoricalScenario,
   MyNbaSaveSummary,
   MyNbaStartingSeason,
 } from '@hoop-rush/application/hot-seat';
@@ -111,10 +110,8 @@ export class HotSeatController {
   slots = $state.raw<readonly MyNbaSaveSummary[]>([]);
   slotsLoading = $state(false);
   startingSeasons = $state.raw<readonly MyNbaStartingSeason[]>([]);
-  historicalScenarios = $state.raw<readonly MyNbaHistoricalScenario[]>([]);
 
   private startingSeasonsLoaded = false;
-  private historicalScenariosLoaded = false;
   private readonly draftPlayersCache = new Map<string, readonly MyNbaDraftPlayer[]>();
 
   queryCache = $state.raw<Partial<Record<HotSeatQueryKey, _RevisionCache<unknown>>>>({});
@@ -133,8 +130,8 @@ export class HotSeatController {
   /**
    * Adopts a run's scenario into the Hot Seat shelf selection only when the
    * run really is a Hot Seat challenge: the variant gate (absent variant on
-   * legacy saves reads as hot-seat) plus schema validation, so historical
-   * scenario ids (e.g. Rewrite ids) never contaminate the shelf selection.
+   * legacy saves reads as hot-seat) plus schema validation, so other
+   * variants' scenario ids never contaminate the shelf selection.
    */
   /** Adopts the persisted Wire seen-count for a newly active run (0 for none/new runs). */
   private syncWireSeenForRun(runId: string | null): void {
@@ -282,18 +279,6 @@ export class HotSeatController {
     return players;
   }
 
-  /** Historical (Rewrite) season choices for the setup shelf (cached). */
-  async listHistoricalScenarios(): Promise<MyNbaHistoricalScenario[]> {
-    if (this.historicalScenariosLoaded || this.isDisposed()) {
-      return [...this.historicalScenarios];
-    }
-    const scenarios = await this.browserSession.session.listHistoricalScenarios();
-    if (this.isDisposed()) return scenarios;
-    this.historicalScenarios = scenarios;
-    this.historicalScenariosLoaded = true;
-    return scenarios;
-  }
-
   selectScenario(scenarioId: HotSeatScenarioId): void {
     this.selectedScenarioId = scenarioId;
   }
@@ -310,11 +295,9 @@ export class HotSeatController {
     const kindLabel =
       setup.kind === 'franchise'
         ? 'Franchise'
-        : setup.kind === 'historical'
-          ? 'Historical season'
-          : setup.kind === 'fantasy-draft'
-            ? 'Fantasy Draft'
-            : 'Hot Seat scenario';
+        : setup.kind === 'fantasy-draft'
+          ? 'Fantasy Draft'
+          : 'Hot Seat scenario';
     this.busyLabel = `Starting ${kindLabel}…`;
     this.saveStatus = 'saving';
     this.error = null;

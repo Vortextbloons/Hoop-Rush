@@ -168,7 +168,7 @@ const LEGACY_SCENARIO_UI_META: Readonly<Record<string, HotSeatScenarioUiMeta>> =
   },
 };
 
-/** Known scripted-scenario meta (startable or retired-legacy), or null for ordinary franchise/Fantasy/Historical runs. */
+/** Known scripted-scenario meta (startable or retired-legacy), or null for ordinary franchise/Fantasy runs. */
 export function scenarioMetaForId(
   scenarioId: string | null | undefined,
 ): HotSeatScenarioUiMeta | null {
@@ -236,7 +236,7 @@ export function teamColorsOf(teamId: string): {
 export function themeVarsForScenario(scenarioId: string | null | undefined): string {
   const meta = scenarioMetaForId(scenarioId);
   if (meta === null) {
-    // Ordinary franchise/Fantasy/Historical runs take their rim from the
+    // Ordinary franchise/Fantasy runs take their rim from the
     // user's team colors (see themeVarsForRun); the bare shell stays neutral.
     return themeVarsForTeamColors({ primary: '#4c7ea8', secondary: '#737b8a' });
   }

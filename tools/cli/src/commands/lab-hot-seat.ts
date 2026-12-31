@@ -508,11 +508,8 @@ export function labHotSeat(args: LabHotSeatArgs = {}): CliReport {
     const parsedVariant = myNbaRunVariantSchema.safeParse(args.variant.trim().toLowerCase());
     if (!parsedVariant.success) {
       throw new UsageError(
-        `--variant must be hot-seat, franchise, or fantasy-draft (historical runs use --scenario) (got "${args.variant}")`,
+        `--variant must be hot-seat, franchise, or fantasy-draft (got "${args.variant}")`,
       );
-    }
-    if (parsedVariant.data === 'historical') {
-      throw new UsageError('--variant historical is driven by --scenario; pick a scenario id');
     }
     requestedVariant = parsedVariant.data === 'hot-seat' ? undefined : parsedVariant.data;
   }

@@ -970,47 +970,12 @@ describe('relative asset URLs (P0 regression)', () => {
     for (const playerId of picked) expect(rosterIds.has(playerId as never)).toBe(true);
   });
 
-  test('lists historical scenarios from the rewrite catalog and creates a historical run', async () => {
-    const core = new HotSeatWorkerCore({ fetchBytes: createFixtureFetch().fetchBytes });
-    const rewriteUrl = 'https://example.test/base/data/rewrite/catalog.json';
-    const listed = await core.handle({
-      ...base('req-historical-list'),
-      type: 'hot-seat-historical-scenarios-query',
-      rewriteCatalogUrl: rewriteUrl,
-    });
-    if (listed?.type !== 'hot-seat-historical-scenarios') {
-      throw new Error(`expected historical scenarios, got ${String(listed?.type)}`);
-    }
-    expect(listed.scenarios).toHaveLength(12);
-    expect(listed.scenarios.map((scenario) => scenario.scenarioId)).toContain('2023-24-spurs');
-    const spurs = listed.scenarios.find((scenario) => scenario.scenarioId === '2023-24-spurs');
-    expect(String(spurs?.seasonKey)).toBe('2023-24');
-    expect(spurs?.teamId).toBe(franchiseIdSchema.parse('spurs'));
-    expect(spurs?.title.length).toBeGreaterThan(0);
-
-    const created = await core.handle({
-      ...base('req-mynba-historical'),
-      type: 'hot-seat-create-my-nba-run',
-      rewriteCatalogUrl: rewriteUrl,
-      setup: { kind: 'historical', scenarioId: '2023-24-spurs' },
-      runId: idSchema.parse('run-historical-1'),
-      runSeed: seedSchema.parse('0123456789abcdef0123456789abcdef'),
-      nowIso: NOW,
-    });
-    if (created?.type !== 'hot-seat-created') {
-      throw new Error(`expected created, got ${String(created?.type)}: ${JSON.stringify(created)}`);
-    }
-    expect(created.state.variant).toBe('historical');
-    expect(created.state.revision).toBe(0);
-  });
-
   test('transport creates MyNBA runs and lists catalogs over the wire', async () => {
     const core = new HotSeatWorkerCore({ fetchBytes: createFixtureFetch().fetchBytes });
     const transport = new HotSeatWorkerTransport({
       createWorker: () => createInProcessWorker(core),
       catalogUrl: TEST_CATALOG_URL,
       manifestUrl: TEST_MANIFEST_URL,
-      rewriteCatalogUrl: 'https://example.test/base/data/rewrite/catalog.json',
     });
     try {
       const seasons = await transport.listStartingSeasons();

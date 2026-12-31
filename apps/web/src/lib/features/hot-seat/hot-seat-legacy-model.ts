@@ -294,8 +294,8 @@ export function buildHotSeatLegacyModel(run: HotSeatState) {
     includeCurrentSeason: !currentSeasonArchived,
   });
   // Owner pressure (seat assessments, firing, scenario records) is the Hot
-  // Seat challenge's chrome only; Franchise, Fantasy Draft,
-  // and Historical runs must not show ownership-review surfaces.
+  // Seat challenge's chrome only; Franchise and Fantasy Draft runs must
+  // not show ownership-review surfaces.
   const ownerPressure = showsOwnerPressure(variantOfRun(run));
   const evictedSeasons = run.careerTotals?.seasons ?? 0;
   const evictedTitles = run.careerTotals?.titles ?? 0;

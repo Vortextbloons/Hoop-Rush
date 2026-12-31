@@ -39,8 +39,6 @@ export interface HotSeatWorkerTransportOptions {
   catalogUrl?: string;
   /** Absolute (base-aware) manifest URL. Defaults to the packaged manifest. */
   manifestUrl?: string;
-  /** Absolute (base-aware) Rewrite catalog URL (historical MyNBA starts). */
-  rewriteCatalogUrl?: string;
   newRequestId?: () => string;
   /** Per-request timeout. Omit for no timeout (long simulations included). */
   timeoutMs?: number;
@@ -135,7 +133,6 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
   private readonly createWorker: () => HotSeatWorkerLike;
   private readonly catalogUrl: string;
   private readonly manifestUrl: string;
-  private readonly rewriteCatalogUrl: string;
   private readonly nextRequestId: () => string;
   private readonly timeoutMs: number | null;
   private readonly perfEnabled = isPerfEnabled();
@@ -158,9 +155,6 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
     );
     this.manifestUrl = absolutizeWithLocation(
       options.manifestUrl ?? resolveAssetUrl('manifest.json'),
-    );
-    this.rewriteCatalogUrl = absolutizeWithLocation(
-      options.rewriteCatalogUrl ?? resolveAssetUrl('/data/rewrite/catalog.json'),
     );
     this.nextRequestId = options.newRequestId ?? (() => newRequestId('hot-seat'));
     this.timeoutMs = options.timeoutMs ?? null;
@@ -228,15 +222,6 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
   ): Promise<HotSeatCatalogQueryResult<'draftPlayers'>> {
     const spec = HOT_SEAT_CATALOG_QUERY_SPECS.draftPlayers;
     const message = await this.call({ type: spec.requestType, seasonKey }, options);
-    return spec.pick(message);
-  }
-
-  /** Historical (Rewrite) season choices for the MyNBA setup shelf. */
-  async listHistoricalScenarios(
-    options: HotSeatQueryOptions = {},
-  ): Promise<HotSeatCatalogQueryResult<'historicalScenarios'>> {
-    const spec = HOT_SEAT_CATALOG_QUERY_SPECS.historicalScenarios;
-    const message = await this.call({ type: spec.requestType }, options);
     return spec.pick(message);
   }
 
@@ -412,7 +397,6 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
       requestId,
       catalogUrl: this.catalogUrl,
       manifestUrl: this.manifestUrl,
-      rewriteCatalogUrl: this.rewriteCatalogUrl,
       ...requestFields,
       ...stateFields,
     };

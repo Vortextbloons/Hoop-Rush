@@ -7,7 +7,6 @@ import {
   hoopRushManifestSchema,
   hotSeatStateSchema,
   hotSeatWorkerMessageSchema,
-  rewriteCatalogSchema,
   verifySha256,
   type EraSimulationProfile,
   type HoopRushManifest,
@@ -19,7 +18,6 @@ import {
   type HotSeatWorkerErrorCode,
   type HotSeatWorkerMessage,
   type HotSeatWorkerRequest,
-  type RewriteCatalog,
   type TradeProposal,
 } from '@hoop-rush/data-contracts';
 import {
@@ -267,7 +265,6 @@ export class HotSeatWorkerCore {
   private readonly baseOrigin: string | undefined;
   private readonly perfReporter: ((report: HotSeatWorkerPerfReport) => void) | null;
   private readonly catalogCache = new Map<string, Promise<HotSeatHistoricalCatalog>>();
-  private readonly rewriteCatalogCache = new Map<string, Promise<RewriteCatalog>>();
   private readonly manifestCache = new Map<string, Promise<HoopRushManifest>>();
   private readonly profileCache = new Map<string, Promise<EraSimulationProfile>>();
   private readonly rememberedDispatches = new Map<
@@ -419,18 +416,12 @@ export class HotSeatWorkerCore {
     if (request.type === 'hot-seat-create-my-nba-run') {
       const catalog = await this.catalogFor(request.catalogUrl);
       this.throwIfCancelled(request.requestId);
-      const rewriteCatalog =
-        request.setup.kind === 'historical'
-          ? await this.rewriteCatalogForRequest(request)
-          : undefined;
-      this.throwIfCancelled(request.requestId);
       const state = createMyNbaState({
         setup: request.setup,
         catalog,
         runId: request.runId,
         runSeed: request.runSeed,
         nowIso: request.nowIso,
-        ...(rewriteCatalog === undefined ? {} : { rewriteCatalog }),
       });
       const validated = hotSeatStateSchema.parse(state);
       if (variantOf(validated) !== request.setup.kind) {
@@ -454,13 +445,6 @@ export class HotSeatWorkerCore {
         players: await this.draftPlayers(request),
       };
     }
-    if (request.type === 'hot-seat-historical-scenarios-query') {
-      return {
-        type: 'hot-seat-historical-scenarios',
-        scenarios: await this.historicalScenarios(request),
-      };
-    }
-
     const state = this.stateFor(request);
     if (request.type === 'hot-seat-dispatch') return this.dispatch(request, state);
     const handlers: {
@@ -830,61 +814,6 @@ export class HotSeatWorkerCore {
       (left, right) => right.overall - left.overall || left.name.localeCompare(right.name),
     );
     return players;
-  }
-
-  /** Historical (Rewrite) season choices, from the shipped Rewrite catalog. */
-  private async historicalScenarios(
-    request: Extract<HotSeatWorkerRequest, { type: 'hot-seat-historical-scenarios-query' }>,
-  ): Promise<ResponseFields['scenarios']> {
-    const catalog = await this.rewriteCatalogForRequest(request);
-    this.throwIfCancelled(request.requestId);
-    return catalog.scenarios.map((scenario) => ({
-      scenarioId: scenario.id,
-      seasonKey: scenario.seasonKey,
-      teamId: scenario.teamId,
-      teamName: scenario.teamName,
-      title: scenario.directiveTitle,
-      premise: scenario.directiveDescription,
-    }));
-  }
-
-  private rewriteCatalogForRequest(request: {
-    readonly rewriteCatalogUrl?: string;
-  }): Promise<RewriteCatalog> {
-    if (request.rewriteCatalogUrl === undefined) {
-      return Promise.reject(
-        new HotSeatWorkerRequestError(
-          'assets-unavailable',
-          'hot seat historical catalog unavailable: no rewrite catalog url supplied',
-        ),
-      );
-    }
-    return this.rewriteCatalogFor(request.rewriteCatalogUrl);
-  }
-
-  private rewriteCatalogFor(rawUrl: string): Promise<RewriteCatalog> {
-    const url = this.absolute(rawUrl);
-    const cached = this.rewriteCatalogCache.get(url);
-    if (cached !== undefined) return cached;
-    const promise = this.loadRewriteCatalog(url);
-    this.rewriteCatalogCache.set(url, promise);
-    promise.catch(() => {
-      if (this.rewriteCatalogCache.get(url) === promise) this.rewriteCatalogCache.delete(url);
-    });
-    return promise;
-  }
-
-  private async loadRewriteCatalog(url: string): Promise<RewriteCatalog> {
-    try {
-      const bytes = await this.fetchBytesWithRetry(url);
-      const parsed = JSON.parse(new TextDecoder().decode(bytes)) as unknown;
-      return rewriteCatalogSchema.parse(parsed);
-    } catch (error) {
-      throw new HotSeatWorkerRequestError(
-        'assets-unavailable',
-        `hot seat historical catalog unavailable: ${errorMessage(error, 'unknown load failure')}`,
-      );
-    }
   }
 
   private catalogFor(rawUrl: string): Promise<HotSeatHistoricalCatalog> {

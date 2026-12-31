@@ -213,15 +213,6 @@
         {/if}
       </div>
       <p class="hs-stakes-desc m-0 text-[var(--hs-muted)] hs-type-ui">{briefing.copy}</p>
-      {#if variant === 'historical'}
-        <div class="hs-stakes-callout" role="note">
-          <AlertTriangle size={15} class="mt-0.5 shrink-0" aria-hidden="true" />
-          <div class="min-w-0">
-            <strong>Directive · {run.header.ownerMandate.label}</strong>
-            <span>{run.header.ownerMandate.description}</span>
-          </div>
-        </div>
-      {/if}
     </section>
   {/if}
 

@@ -1057,12 +1057,6 @@ test('listSlots derives kind from state.variant and omits scenarioId when absent
         delete state.header.scenarioId;
       },
     );
-    const historical = stateWith(
-      buildState({ runId: 'run-historical', scenarioId: 'sas-2023', seasonYear: 2023 }),
-      (state) => {
-        state.variant = 'historical';
-      },
-    );
     const fantasy = stateWith(
       buildState({ runId: 'run-fantasy', scenarioId: 'phi-2013', seasonYear: 2013 }),
       (state) => {
@@ -1079,7 +1073,6 @@ test('listSlots derives kind from state.variant and omits scenarioId when absent
 
     await repository.createSlot(legacy, 'Legacy');
     await repository.createSlot(franchise, 'Franchise');
-    await repository.createSlot(historical, 'Historical');
     await repository.createSlot(fantasy, 'Fantasy');
     await repository.createSlot(hotSeat, 'Hot Seat');
 
@@ -1089,8 +1082,6 @@ test('listSlots derives kind from state.variant and omits scenarioId when absent
     expect(slots.get('run-franchise')?.kind).toBe('franchise');
     const franchiseSlot = slots.get('run-franchise');
     expect(franchiseSlot !== undefined && 'scenarioId' in franchiseSlot).toBe(false);
-    expect(slots.get('run-historical')?.kind).toBe('historical');
-    expect(slots.get('run-historical')?.scenarioId).toBe('sas-2023');
     expect(slots.get('run-fantasy')?.kind).toBe('fantasy-draft');
     const fantasySlot = slots.get('run-fantasy');
     expect(fantasySlot !== undefined && 'scenarioId' in fantasySlot).toBe(false);

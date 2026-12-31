@@ -14,18 +14,15 @@
   import HotSeatShellHeader from './HotSeatShellHeader.svelte';
   import HotSeatTeam from './HotSeatTeam.svelte';
   import HotSeatWireDrawer from './HotSeatWireDrawer.svelte';
-  import HistoricalResult from '../mynba/HistoricalResult.svelte';
   import type { HistorySection, LeagueSection } from './hot-seat-league.js';
   import { useHotSeatController } from './hot-seat-context.js';
   import { revealTabPanel } from './hot-seat-motion.js';
   import {
     brandOfRun,
-    canOpenFrozenReport,
     historySectionDeepLink,
     leagueSectionDeepLink,
     shellTabForControllerTab,
     themeVarsForRun,
-    userTeamOf,
     variantOfRun,
   } from './hot-seat-presentation.js';
   import { primaryActionFor } from './hot-seat-primary-action.js';
@@ -41,12 +38,6 @@
   const variant = $derived(variantOfRun(run));
   const brand = $derived(brandOfRun(run));
   const shellTab = $derived(shellTabForControllerTab(controller.activeTab));
-  // Historical outcome freezes at the Finals (phase lottery-and-draft) and
-  // stays available during continued play; use the same frozen-report gate as
-  // the report shell so the History tab exposes the archive/result view.
-  const historicalResultOpen = $derived(variant === 'historical' && canOpenFrozenReport(run));
-  const userTeam = $derived(userTeamOf(run));
-
   let lastTab = shellTab;
   $effect(() => {
     const tab = shellTab;
@@ -154,32 +145,6 @@
             section={leagueSection}
             onSectionChange={(next) => (leagueSection = next)}
           />
-        {:else if historicalResultOpen}
-          <div class="grid min-w-0 gap-4">
-            <HistoricalResult
-              state={run}
-              continueBusy={controller.busy}
-              onContinue={run.status === 'continued'
-                ? undefined
-                : () =>
-                    void controller.dispatch(
-                      { type: 'continue-hot-seat-run' },
-                      { busyLabel: 'Continuing ungraded…' },
-                    )}
-              onBack={() =>
-                run.status === 'continued' ? controller.openActiveRun() : controller.backToShelf()}
-              onReplayScenario={(scenarioId) =>
-                void controller.startMyNba(
-                  { kind: 'historical', scenarioId },
-                  `${userTeam.displayName} ${run.seasonKey} — Historical`,
-                )}
-            />
-            <HotSeatHistory
-              {run}
-              section={historySection}
-              onSectionChange={(next) => (historySection = next)}
-            />
-          </div>
         {:else}
           <HotSeatHistory
             {run}

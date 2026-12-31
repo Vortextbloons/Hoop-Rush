@@ -356,7 +356,6 @@ class FakeWorker implements HotSeatWorkerPort {
     ];
   }
 
-
   async dispatchCommand(request: HotSeatDispatchRequest): Promise<HotSeatWorkerOutcome> {
     this.dispatchRequests.push(request);
     this.activeDispatches += 1;

@@ -11,7 +11,7 @@ import type { MyNbaSaveSummary } from './my-nba-types';
 
 describe('parseMyNbaVariant', () => {
   it('accepts the deep-link variants and defaults otherwise', () => {
-    expect(parseMyNbaVariant('historical')).toBe('historical');
+    expect(parseMyNbaVariant('historical')).toBeNull();
     expect(parseMyNbaVariant('fantasy-draft')).toBe('fantasy-draft');
     expect(parseMyNbaVariant('hot-seat')).toBe('hot-seat');
     expect(parseMyNbaVariant('franchise')).toBe('franchise');
@@ -49,7 +49,6 @@ describe('save naming', () => {
     expect(defaultSaveName({ kind: 'hot-seat', scenarioId: 'okc-2012' }, 'Thunder')).toBe(
       'Thunder — Hot Seat',
     );
-    expect(defaultSaveName({ kind: 'historical', scenarioId: 'x' })).toBe('Historical');
   });
 
   it('prefers a trimmed entered name and caps length', () => {

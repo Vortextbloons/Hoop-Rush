@@ -40,7 +40,7 @@ describe('mode catalog', () => {
       expect(navIds).not.toContain(retired);
       expect(modeCatalog.some((mode) => mode.id === retired)).toBe(true);
     }
-    // Rewrite is retired entirely (absorbed into Franchise Universe Historical).
+    // Rewrite is retired entirely (its Historical successor was too).
     expect(modeIdSchema.options).not.toContain('rewrite');
     // Sandbox is no longer a standalone catalog mode; it lives inside
     // Classic Quick Play as the ?variant=sandbox preset.
@@ -48,18 +48,13 @@ describe('mode catalog', () => {
     expect(homeIds).toContain('classic');
   });
 
-  it('registers Franchise Universe as a solo mode at /mynba with Franchise/Hot Seat/Historical/Fantasy highlights', () => {
+  it('registers Franchise Universe as a solo mode at /mynba with Franchise/Hot Seat/Fantasy highlights', () => {
     const mode = modeCatalog.find((entry) => entry.id === 'mynba');
     expect(mode?.label).toBe('Franchise Universe');
     expect(mode?.discovery.cta).toBe('Enter Franchise Universe');
     expect(mode?.solo?.href).toBe('/mynba');
     expect(mode?.solo?.loadResume).toBeTypeOf('function');
-    expect(mode?.discovery.highlights).toEqual([
-      'Franchise',
-      'Hot Seat',
-      'Historical',
-      'Fantasy Draft',
-    ]);
+    expect(mode?.discovery.highlights).toEqual(['Franchise', 'Hot Seat', 'Fantasy Draft']);
   });
 
   it('registers hot seat as a solo mode at /hot-seat with dedicated artwork', () => {
@@ -79,8 +74,8 @@ describe('mode catalog', () => {
     expect(byId.get('classic')?.solo?.history?.href).toBe('classic/history/');
     expect(byId.get('cap-rush')?.solo?.history?.href).toBe('cap-rush/history/');
     expect(byId.get('havoc')?.solo?.history?.href).toBe('havoc/history/');
-    // Rewrite and Full Court are retired entirely (absorbed into Franchise
-    // Universe Historical and Fantasy Draft variants).
+    // Rewrite and Full Court are retired entirely (Rewrite's Historical
+    // successor variant was retired too; Full Court lives on as Fantasy Draft).
     expect(modeIdSchema.options).not.toContain('rewrite');
     expect(modeIdSchema.options).not.toContain('full-court');
   });

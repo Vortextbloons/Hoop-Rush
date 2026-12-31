@@ -28,9 +28,7 @@
   const timelineDescription = $derived(
     variant === 'hot-seat'
       ? 'Trades, draft picks, free-agent moves, and injuries across your Hot Seat run.'
-      : variant === 'historical'
-        ? 'Trades, draft picks, free-agent moves, and injuries across your historical season.'
-        : 'Trades, draft picks, free-agent moves, and injuries across this franchise save.',
+      : 'Trades, draft picks, free-agent moves, and injuries across this franchise save.',
   );
   const teamById = $derived(new Map<string, HotSeatTeam>(run.teams.map((t) => [t.teamId, t])));
 

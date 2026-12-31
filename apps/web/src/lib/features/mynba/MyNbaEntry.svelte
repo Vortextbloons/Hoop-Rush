@@ -256,9 +256,9 @@
           <img src={APP_ICON_URL} alt="" width="28" height="28" />
           Hoop Rush
         </span>
-        <span class="fu-hero-mark inline-flex items-center hs-type-label font-bold uppercase"
-          >3 ways to play</span
-        >
+        <span class="fu-hero-mark inline-flex items-center hs-type-label font-bold uppercase">
+          3 ways to play
+        </span>
       </div>
       <h1
         id="fu-hero-heading"
@@ -267,8 +267,8 @@
         {FRANCHISE_UNIVERSE_NAME}
       </h1>
       <p class="fu-hero-lede">
-        Pick any era. Take any team. Build the front office, survive the hot seat, or draft a
-        dream roster — every run gets its own save slot.
+        Pick any era. Take any team. Build the front office, survive the hot seat, or draft a dream
+        roster — every run gets its own save slot.
       </p>
       <ul class="fu-hero-pills" aria-label="Franchise Universe at a glance">
         <li><Users size={14} aria-hidden="true" /> 30 franchises</li>
@@ -286,17 +286,18 @@
     >
       {#if featuredTeam !== null}
         {@const abbreviation = franchiseAbbreviation(featuredTeam.teamId)}
-        <span class="fu-spotlight-watermark font-display font-extrabold" aria-hidden="true"
-          >{abbreviation}</span
-        >
+        <span class="fu-spotlight-watermark font-display font-extrabold" aria-hidden="true">
+          {abbreviation}
+        </span>
         <div class="fu-spotlight-top flex flex-wrap items-center justify-between gap-2 w-full">
           <span
             class="fu-spotlight-kicker inline-flex items-center text-[var(--hs-muted)] hs-type-label font-bold uppercase"
           >
             <Trophy size={12} aria-hidden="true" /> In the spotlight
           </span>
-          <span class="fu-spotlight-kind hs-type-label font-bold">{MYNBA_KIND_LABELS[variant]}</span
-          >
+          <span class="fu-spotlight-kind hs-type-label font-bold">
+            {MYNBA_KIND_LABELS[variant]}
+          </span>
         </div>
         <div
           class="fu-spotlight-crest"
@@ -351,9 +352,9 @@
           Three ways to run a franchise
         </h2>
       </div>
-      <span class="fu-section-note text-[var(--hs-dim)] hs-type-ui"
-        >Switch anytime — saved runs stay untouched.</span
-      >
+      <span class="fu-section-note text-[var(--hs-dim)] hs-type-ui">
+        Switch anytime — saved runs stay untouched.
+      </span>
     </div>
     <CardGrid columns={3} mobile={1} gap="sm">
       {#each MYNBA_KINDS as kind (kind)}
@@ -504,9 +505,9 @@
                 </div>
 
                 <div class="fu-team-grid-head">
-                  <span class="fu-team-grid-label text-[var(--hs-ink)] hs-type-ui font-bold"
-                    >Choose a franchise</span
-                  >
+                  <span class="fu-team-grid-label text-[var(--hs-ink)] hs-type-ui font-bold">
+                    Choose a franchise
+                  </span>
                   <span class="text-[var(--hs-dim)] hs-type-label tabular-nums font-semibold">
                     {filteredTeams.length} of {teams.length} teams
                   </span>
@@ -573,17 +574,18 @@
               <aside class="fu-preview" style={teamVars(userTeamId)} aria-label="Your franchise">
                 {#if selectedTeam !== null}
                   {@const abbreviation = franchiseAbbreviation(selectedTeam.teamId)}
-                  <span class="fu-preview-watermark font-display font-extrabold" aria-hidden="true"
-                    >{abbreviation}</span
-                  >
+                  <span class="fu-preview-watermark font-display font-extrabold" aria-hidden="true">
+                    {abbreviation}
+                  </span>
                   <div class="fu-preview-top flex items-center justify-between gap-2">
                     <span
                       class="fu-preview-kicker text-[var(--hs-muted)] hs-type-label font-bold uppercase"
-                      >Your franchise</span
                     >
-                    <span class="fu-preview-season hs-type-label font-bold tabular-nums"
-                      >{seasonKey}</span
-                    >
+                      Your franchise
+                    </span>
+                    <span class="fu-preview-season hs-type-label font-bold tabular-nums">
+                      {seasonKey}
+                    </span>
                   </div>
                   <div
                     class="fu-preview-crest"

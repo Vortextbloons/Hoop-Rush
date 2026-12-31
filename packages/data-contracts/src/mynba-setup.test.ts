@@ -19,10 +19,6 @@ describe('myNbaSetupSchema', () => {
       kind: 'hot-seat',
       scenarioId: 'okc-2012',
     });
-    expect(myNbaSetupSchema.parse({ kind: 'historical', scenarioId: '1985-86-celtics' })).toEqual({
-      kind: 'historical',
-      scenarioId: '1985-86-celtics',
-    });
     expect(
       myNbaSetupSchema.parse({
         kind: 'fantasy-draft',
@@ -40,6 +36,10 @@ describe('myNbaSetupSchema', () => {
 
   test('rejects unknown kinds, bad ids and duplicate fantasy picks', () => {
     expect(myNbaSetupSchema.safeParse({ kind: 'sandbox' }).success).toBe(false);
+    // The retired historical kind no longer parses as a setup.
+    expect(
+      myNbaSetupSchema.safeParse({ kind: 'historical', scenarioId: '1985-86-celtics' }).success,
+    ).toBe(false);
     expect(
       myNbaSetupSchema.safeParse({
         kind: 'franchise',

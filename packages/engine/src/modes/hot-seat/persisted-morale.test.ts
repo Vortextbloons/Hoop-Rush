@@ -150,7 +150,7 @@ function starOf(state: HotSeatState): HotSeatPlayer {
 
 describe('persisted morale store', () => {
   test('every MyNBA variant starts with the store — universal franchise, not Hot-Seat-clock only', () => {
-    for (const variant of ['hot-seat', 'franchise', 'historical', 'fantasy-draft'] as const) {
+    for (const variant of ['hot-seat', 'franchise', 'fantasy-draft'] as const) {
       const state = buildLeague(true, variant);
       expect(state.variant).toBe(variant);
       expect(state.persistedMorale).toBeDefined();

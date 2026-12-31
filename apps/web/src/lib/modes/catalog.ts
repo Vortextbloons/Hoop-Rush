@@ -167,7 +167,8 @@ export const modeCatalog: readonly ModeDefinition[] = [
   // Hot Seat is no longer a standalone discovery — it lives inside Franchise
   // Universe as a variant. Its /hot-seat entry route stays as a deep link (no
   // home/navigation order). Rewrite and Full Court are removed entirely
-  // (absorbed into Franchise Universe Historical and Fantasy Draft variants).
+  // (Rewrite's Historical successor variant was retired too; Full Court
+  // lives on as the Franchise Universe Fantasy Draft variant).
   {
     id: 'hot-seat',
     label: 'Hot Seat',

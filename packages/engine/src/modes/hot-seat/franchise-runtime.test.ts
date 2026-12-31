@@ -166,13 +166,13 @@ describe('Hot Seat franchise runtime driver', () => {
     void env;
   });
 
-  test('historical challenges receive staff/crisis/era systems without living AI', () => {
-    const initial = buildLeague('historical');
+  test('franchise runs receive staff/crisis/era systems with living AI', () => {
+    const initial = buildLeague('franchise');
     const next = advanceOneSlot(initial, 1);
     expect(next.franchiseSystems?.era?.repriced).toBe(true);
     expect(next.franchiseSystems?.staff?.teams).toHaveLength(2);
     expect(next.franchiseSystems?.crisis?.teams).toHaveLength(2);
-    expect(next.livingAi).toBeUndefined();
+    expect(next.livingAi).toBeDefined();
   });
 
   test('rolls the staff market once when a season enters lottery-and-draft', () => {

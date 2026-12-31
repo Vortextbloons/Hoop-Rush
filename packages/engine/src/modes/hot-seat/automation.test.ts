@@ -465,15 +465,6 @@ describe('hot seat run-level staff automation settings', () => {
     expect(noPause.state.phase).toBe('progression-and-retirements');
   });
 
-  test('auto-roll never completes a historical grade sheet for the player', () => {
-    const state = buildLeague({ variant: 'historical' });
-    state.phase = 'next-season-setup';
-    const outcome = setSettings(state, { autoProgression: true, autoNextSeason: true });
-    expect(outcome.result.status).toBe('accepted');
-    expect(outcome.state.phase).toBe('next-season-setup');
-    expect(outcome.state.seasonYear).toBe(2026);
-  });
-
   test('auto-draft waits when off, then reveals, drafts, and chains deterministically when on', () => {
     const offState = buildLeague();
     offState.phase = 'lottery-and-draft';
