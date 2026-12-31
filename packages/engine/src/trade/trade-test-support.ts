@@ -1,5 +1,20 @@
-import type { Position, TradeLeagueSnapshot, TradeProposal } from '@hoop-rush/data-contracts';
-import { tradeLeagueSnapshotSchema, tradeProposalSchema } from '@hoop-rush/data-contracts';
+import type {
+  Position,
+  Seed,
+  TradeGmPersonality,
+  TradeLeagueSnapshot,
+  TradePlayer,
+  TradeProposal,
+} from '@hoop-rush/data-contracts';
+import {
+  seedFromString,
+  seedSchema,
+  tradeGmAssignmentSchema,
+  tradeLeagueSnapshotSchema,
+  tradeProposalSchema,
+} from '@hoop-rush/data-contracts';
+import { createTradeLeagueIndex, type TradeLeagueIndex } from './valuation.ts';
+
 export interface TestPlayerInput {
   readonly id: string;
   readonly teamId: string;
@@ -89,7 +104,51 @@ export function makePickAsset(input: {
     year: input.year,
     protection: input.protection ?? 'unprotected',
   };
-}export function makeProposal(input: {
+}
+
+export function makeSwapAsset(input: {
+  assetId: string;
+  counterpartyTeamId: string;
+  year: number;
+  round?: 1 | 2;
+  protection?: 'unprotected' | 'top-3' | 'lottery';
+}): {
+  assetId: string;
+  kind: 'swap';
+  counterpartyTeamId: string;
+  round: 1 | 2;
+  year: number;
+  protection: 'unprotected' | 'top-3' | 'lottery';
+} {
+  return {
+    assetId: input.assetId,
+    kind: 'swap',
+    counterpartyTeamId: input.counterpartyTeamId,
+    round: input.round ?? 1,
+    year: input.year,
+    protection: input.protection ?? 'unprotected',
+  };
+}
+
+export function makeTradeIndex(args: {
+  snapshot: TradeLeagueSnapshot;
+  personalities: Readonly<Record<string, TradeGmPersonality>>;
+  seed?: string;
+}): TradeLeagueIndex {
+  const seed: Seed = seedSchema.parse(seedFromString(args.seed ?? 'trade-test-seed'));
+  const assignments = Object.entries(args.personalities).map(([teamId, personality]) =>
+    tradeGmAssignmentSchema.parse({ teamId, personality }),
+  );
+  return createTradeLeagueIndex(args.snapshot, assignments, seed);
+}
+
+export function playerById(snapshot: TradeLeagueSnapshot, playerId: string): TradePlayer {
+  const found = snapshot.players.find((player) => player.playerId === playerId);
+  if (found === undefined) throw new Error(`missing test player ${playerId}`);
+  return found;
+}
+
+export function makeProposal(input: {
   firstTeamId: string;
   firstPlayerIds?: readonly string[];
   firstAssetIds?: readonly string[];
@@ -111,13 +170,12 @@ export function makePickAsset(input: {
       },
     ],
   });
-}Ids ?? [])],
-      },
-      {
-        teamId: input.secondTeamId,
-        playerIds: [...(input.secondPlayerIds ?? [])],
-        assetIds: [...(input.secondAssetIds ?? [])],
-      },
-    ],
-  });
 }
+
+export const ALL_PERSONALITIES: readonly TradeGmPersonality[] = [
+  'tank-commander',
+  'win-now-desperate',
+  'analytics-lab',
+  'chaos-gm',
+  'balanced',
+];

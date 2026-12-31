@@ -5,7 +5,7 @@ import type { EngineContext } from '../sim/kernel.ts';
 import { createGameState, createTripContext, resolveTrip } from '../sim/possession.ts';
 import { GameRecorder, type SideIndex } from '../sim/recorder.ts';
 import { createRng } from '../sim/rng.ts';
-import { FULL_COURT_FOUL_LIMIT, FULL_COURT_MIN_ROSTER, FullCourtSetupError, resolveRotationPlan } from './rotation.ts';
+import { FULL_COURT_FOUL_LIMIT, FULL_COURT_MIN_ROSTER, FullCourtSetupError, fullCourtEraMarginScale, resolveRotationPlan } from './rotation.ts';
 import { fullCourtPaceMultiplier, fullCourtProfiledPace, fullCourtTacticsEffects, resolveFullCourtTactics } from './tactics.ts';
 import { LineupFactTracker, TripDeltaTracker } from './game-trackers.ts';
 import { OVERTIME_PERIOD_SECONDS, REGULATION_PERIOD_SECONDS, RotationRuntime, applyBreakRecovery, awardEmergencyTechnicals, chargeTime, drawInGameInjuries, fullCourtStaggering, fullCourtStreamSeed, gameRotationInput, refreshFouls, refreshLineups, resolveSubstitutions, setRecorderActiveUnits, syncKernel, teamResult, type FullCourtCoachRosterEntry, type FullCourtGameInput, type FullCourtGameLineupFacts, type FullCourtGameOptions, type FullCourtGameResult, type FullCourtInGameInjury, type FullCourtRecordedGameOutput, type FullCourtTapeEvent } from './game-runtime.ts';
@@ -135,6 +135,7 @@ export function runFullCourtGame(
     input.profile,
     fullCourtPaceMultiplier([homeTactics, awayTactics]),
   );
+  const garbageMarginScale = fullCourtEraMarginScale(input.profile.parameters);
   const home = new RotationRuntime(
     homePlan,
     0,
@@ -343,6 +344,7 @@ export function runFullCourtGame(
           periodSecondsRemaining: period < 4 ? REGULATION_PERIOD_SECONDS : OVERTIME_PERIOD_SECONDS,
           scoreMargin: Math.abs(recorder.sides[0].points - recorder.sides[1].points),
           legalWindow: true,
+          garbageMarginScale,
         },
         tape,
       );
@@ -359,6 +361,7 @@ export function runFullCourtGame(
           periodSecondsRemaining: REGULATION_PERIOD_SECONDS,
           scoreMargin: 0,
           legalWindow: true,
+          garbageMarginScale,
         },
         tape,
       );
@@ -438,6 +441,7 @@ export function runFullCourtGame(
         periodSecondsRemaining: secondsRemaining,
         scoreMargin: Math.abs(recorder.sides[0].points - recorder.sides[1].points),
         legalWindow,
+        garbageMarginScale,
       };
       if (foulCharges.length > 0) {
         const foulUnits: readonly [readonly string[], readonly string[]] = [

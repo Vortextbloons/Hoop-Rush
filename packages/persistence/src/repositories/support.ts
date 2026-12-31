@@ -1,6 +1,11 @@
 import type { Table } from 'dexie';
 import { canonicalJson } from '@hoop-rush/data-contracts';
-import { evaluateSeriesAchievements, type IndividualAchievement, type ProfileGameFacts, type SeriesAchievementFacts } from '@hoop-rush/engine';
+import {
+  evaluateSeriesAchievements,
+  type IndividualAchievement,
+  type ProfileGameFacts,
+  type SeriesAchievementFacts,
+} from '@hoop-rush/engine';
 import type { DexieProfileRepository } from './profile.ts';
 
 export interface ParseableSchema<T> {
@@ -389,6 +394,16 @@ export async function readParsedHistory<Row, Parsed, TKey, TInsertType>(
   const rows = await listCompletedHistory(table, options.index, options.limit);
   return rows.filter((row) => options.include?.(row) ?? true).map((row) => parse(row));
 }
+
+export async function loadActiveRunId<T extends { readonly runId: string }, TKey>(
+  table: Pick<Table<T, TKey>, 'get'>,
+  recordId: TKey,
+  parse: (row: unknown) => T,
+): Promise<string | null> {
+  const record = await getParsedRecord(table, recordId, parse);
+  return record?.runId ?? null;
+}
+
 export async function putResultVerifiedFlagIfChanged<TRow extends { verified: boolean }, TKey>(
   table: Pick<Table<TRow, TKey>, 'get' | 'put'>,
   key: TKey,
@@ -401,6 +416,4 @@ export async function putResultVerifiedFlagIfChanged<TRow extends { verified: bo
   const verified = verifiedOf(parsed);
   if (parsed.verified === verified) return;
   await table.put({ ...parsed, verified });
-}
-ed });
 }

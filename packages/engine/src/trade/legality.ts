@@ -1,5 +1,9 @@
 import type { TradeLeagueSnapshot, TradePlayer, TradeProposal } from '@hoop-rush/data-contracts';
-import { CAP_RUSH_CAP_LINE_DOLLARS, CAP_RUSH_FIRST_APRON_DOLLARS, CAP_RUSH_HARD_LIMIT_DOLLARS } from '@hoop-rush/data-contracts';
+import {
+  CAP_RUSH_CAP_LINE_DOLLARS,
+  CAP_RUSH_FIRST_APRON_DOLLARS,
+  CAP_RUSH_HARD_LIMIT_DOLLARS,
+} from '@hoop-rush/data-contracts';
 
 export interface TradeApronThresholds {
   readonly salaryCapDollars: number;
@@ -88,6 +92,12 @@ export function tradeIncomingRefs(
     ? { playerIds: [], assetIds: [] }
     : { playerIds: predecessor.playerIds, assetIds: predecessor.assetIds };
 }
+
+export function tradeDestinationTeamId(proposal: TradeProposal, sideIndex: number): string | null {
+  const destination = proposal.sides[tradeDestinationIndex(proposal.sides.length, sideIndex)];
+  return destination?.teamId ?? null;
+}
+
 export function formatTradeDollars(dollars: number): string {
   const rounded = Math.round(dollars);
   const digits = String(Math.abs(rounded)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
@@ -476,7 +486,5 @@ export function validateTrade(
     legal: violations.length === 0,
     violations,
     teams: teamResults,
-  };
-}
   };
 }

@@ -32,6 +32,23 @@ export const FULL_COURT_GARBAGE_TIME_MARGIN = 20;
 export const FULL_COURT_GARBAGE_TIME_WINDOW_SECONDS = 540;
 export const FULL_COURT_GARBAGE_TIME_LATE_MARGIN = 15;
 export const FULL_COURT_GARBAGE_TIME_LATE_WINDOW_SECONDS = 360;
+// Modern (2020s) scoring-environment baseline the garbage-time thresholds
+// are calibrated against. Margin scale grows with points per possession
+// (proxied by TS%) and with sqrt(possessions) at fixed per-trip variance,
+// so lowerscoring eras get proportionally smaller point thresholds.
+export const FULL_COURT_MODERN_PACE = 94.581;
+export const FULL_COURT_MODERN_TS_PCT = 0.5609;
+
+export function fullCourtEraMarginScale(input: {
+  readonly pace: number;
+  readonly leagueTsPct: number;
+}): number {
+  return clamp(
+    (input.leagueTsPct / FULL_COURT_MODERN_TS_PCT) * Math.sqrt(input.pace / FULL_COURT_MODERN_PACE),
+    0.7,
+    1.15,
+  );
+}
 export const FULL_COURT_CLOSING_MIN_ENERGY = FULL_COURT_TIRED_ENERGY;
 
 export const FULL_COURT_PACE_DEVIATION_SECONDS = 150;

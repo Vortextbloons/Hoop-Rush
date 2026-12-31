@@ -1,8 +1,39 @@
-import { PROGRESSION_TENDENCY_KEYS, REQUIRED_RATING_KEYS, simulationRatingsSchema, simulationTendenciesSchema, type BloodlineParent, type Position, type ProspectBloodline, type ProspectBloodlineRelation, type ProspectClassTheme, type ProspectHiddenArc, type ProspectOriginPath, type ProspectProfile, type ProspectRegion, type SimulationRatings, type SimulationTendencies } from '@hoop-rush/data-contracts';
+import {
+  PROGRESSION_TENDENCY_KEYS,
+  REQUIRED_RATING_KEYS,
+  simulationRatingsSchema,
+  simulationTendenciesSchema,
+  type BloodlineParent,
+  type Position,
+  type ProspectBloodline,
+  type ProspectBloodlineRelation,
+  type ProspectClassTheme,
+  type ProspectHiddenArc,
+  type ProspectOriginPath,
+  type ProspectProfile,
+  type ProspectRegion,
+  type SimulationRatings,
+  type SimulationTendencies,
+} from '@hoop-rush/data-contracts';
 import { archetypeLabelFor, shadesOfCompsFor } from '../draft-lab/scouting.ts';
 import { progressionSummaryOf } from '../progression/index.ts';
 import { createRng } from '../sim/rng.ts';
-import { CLASS_THEME_DEFINITIONS, ORIGIN_PATH_DEFINITIONS, PRIMARY_SKILL_PHRASES, bloodlineTraitFor, chooseGreenFlag, chooseHiddenArc, chooseMotivation, chooseOriginDetail, chooseRedFlag, relationLabel, type RatingKey, type TendencyKey } from './backgrounds.ts';
+import {
+  BLOODLINE_TRAITS,
+  CLASS_THEME_DEFINITIONS,
+  ORIGIN_PATH_DEFINITIONS,
+  POSITIONS_ORDER,
+  PRIMARY_SKILL_PHRASES,
+  bloodlineTraitFor,
+  chooseGreenFlag,
+  chooseHiddenArc,
+  chooseMotivation,
+  chooseOriginDetail,
+  chooseRedFlag,
+  relationLabel,
+  type RatingKey,
+  type TendencyKey,
+} from './backgrounds.ts';
 import { generateProspectName, normalizeNameKey, regionNamePool } from './names.ts';
 import { clamp, formatHeight, positionLabel, round2, seededRngSeed } from './util.ts';
 
@@ -740,10 +771,7 @@ export function generateProspectCore(input: GenerateProspectCoreInput): Prospect
     compArchetype,
     shadesOf,
   };
-}eFloorOverall,
-    trueCeilingOverall,
-    draftSkills,
-    compArchetype,
-    shadesOf,
-  };
 }
+
+export const POSITION_ORDER = POSITIONS_ORDER;
+export const BLOODLINE_TRAIT_COUNT = BLOODLINE_TRAITS.length;

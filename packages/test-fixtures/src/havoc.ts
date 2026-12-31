@@ -1,5 +1,46 @@
-import { HAVOC_MUTATION_CATALOG_VERSION, HAVOC_RULES_VERSION, HAVOC_SCHEMA_VERSION, SIMULATION_RATINGS, SIMULATION_TENDENCIES, havocClaimKeySchema, havocDraftCardSchema, havocDraftPickSchema, havocDraftStateSchema, havocEffectiveProfileSchema, havocGameInputSchema, havocLockedInputsSchema, havocParticipantSchema, havocRunStateSchema, havocSourcePlayerSchema, havocTeamInputSchema, havocVersionSetSchema, playerIdSchema, seedFromString } from '@hoop-rush/data-contracts';
-import type { HavocDraftCard, HavocDraftPick, HavocDraftState, HavocEffectiveProfile, HavocGameInput, HavocLockedInputs, HavocParticipant, HavocRunState, HavocSourcePlayer, HavocTeamInput, HavocVersionSet, Position, SimulationAnchors } from '@hoop-rush/data-contracts';
+import {
+  HAVOC_MUTATION_CATALOG_VERSION,
+  HAVOC_RULES_VERSION,
+  HAVOC_SCHEMA_VERSION,
+  SIMULATION_RATINGS,
+  SIMULATION_TENDENCIES,
+  havocClaimKeySchema,
+  havocDraftCardSchema,
+  havocDraftPickSchema,
+  havocDraftStateSchema,
+  havocEffectiveProfileSchema,
+  havocGameInputSchema,
+  havocGameResultSchema,
+  havocGameSummarySchema,
+  havocLockedInputsSchema,
+  havocParticipantLineSchema,
+  havocParticipantSchema,
+  havocRunStateSchema,
+  havocSourcePlayerSchema,
+  havocTeamInputSchema,
+  havocVersionSetSchema,
+  playerIdSchema,
+  seedFromString,
+} from '@hoop-rush/data-contracts';
+import type {
+  HavocDraftCard,
+  HavocDraftPick,
+  HavocDraftState,
+  HavocEffectiveProfile,
+  HavocGameInput,
+  HavocGameResult,
+  HavocGameSummary,
+  HavocLockedInputs,
+  HavocParticipant,
+  HavocParticipantLine,
+  HavocRunState,
+  HavocSourcePlayer,
+  HavocStatLine,
+  HavocTeamInput,
+  HavocVersionSet,
+  Position,
+  SimulationAnchors,
+} from '@hoop-rush/data-contracts';
 
 export const HAVOC_FIXTURE_SEED = seedFromString('havoc-fixture-seed');
 
@@ -363,6 +404,17 @@ export function buildHavocRunState(overrides: Partial<HavocRunState> = {}): Havo
     ...overrides,
   });
 }
+
+export function buildHavocRunStateLocked(overrides: Partial<HavocRunState> = {}): HavocRunState {
+  return buildHavocRunState({
+    phase: 'run',
+    draft: null,
+    locked: buildHavocLockedInputs(),
+    completionState: 'season',
+    ...overrides,
+  });
+}
+
 export function buildHavocGameInput(overrides: Partial<HavocGameInput> = {}): HavocGameInput {
   return havocGameInputSchema.parse({
     schemaVersion: HAVOC_SCHEMA_VERSION,
@@ -378,12 +430,143 @@ export function buildHavocGameInput(overrides: Partial<HavocGameInput> = {}): Ha
     versionSet: buildHavocVersionSet(),
     ...overrides,
   });
-}g('havoc-game-1'),
-    profile: buildHavocEraProfile(),
+}
+
+const ZERO_STAT_LINE: HavocStatLine = {
+  secondsPlayed: 2400,
+  minutes: 40,
+  points: 18,
+  fieldGoals: { made: 7, attempted: 15 },
+  threes: { made: 2, attempted: 5 },
+  freeThrows: { made: 2, attempted: 2 },
+  rebounds: { total: 5, offensive: 1, defensive: 4 },
+  assists: 4,
+  steals: 1,
+  blocks: 0,
+  turnovers: 2,
+  fouls: 2,
+  chargedFouls: 2,
+  adjustments: 0,
+};
+
+export function buildHavocStatLine(overrides: Partial<HavocStatLine> = {}): HavocStatLine {
+  return { ...ZERO_STAT_LINE, ...overrides };
+}
+
+export function buildHavocParticipantLine(
+  overrides: Partial<HavocParticipantLine> = {},
+): HavocParticipantLine {
+  return havocParticipantLineSchema.parse({
+    instanceId: instanceId(1),
+    kind: 'starter',
+    slot: 'PG',
+    ownerInstanceId: null,
+    sourcePlayerId: 'p-havoc-1',
+    sourcePlayerVersionId: `pv-${hexDigest('1')}`,
+    displayName: 'Fixture Source',
+    ...buildHavocStatLine(),
+    ...overrides,
+  });
+}
+
+export function buildHavocGameResult(overrides: Partial<HavocGameResult> = {}): HavocGameResult {
+  const homeTeam = buildHavocTeamInput('human');
+  const awayTeam = buildHavocTeamInput('opponent');
+  const homeLines = homeTeam.starters.map((participant) =>
+    buildHavocParticipantLine({
+      instanceId: participant.instanceId,
+      sourcePlayerId: participant.source.playerId,
+      sourcePlayerVersionId: participant.source.playerVersionId,
+      displayName: participant.source.displayName,
+      slot: participant.slot,
+    }),
+  );
+  const awayLines = awayTeam.starters.map((participant) =>
+    buildHavocParticipantLine({
+      instanceId: participant.instanceId,
+      sourcePlayerId: participant.source.playerId,
+      sourcePlayerVersionId: participant.source.playerVersionId,
+      displayName: participant.source.displayName,
+      slot: participant.slot,
+    }),
+  );
+  const periods = [25, 24, 26, 25];
+  const awayPeriods = [22, 23, 22, 23];
+  return havocGameResultSchema.parse({
+    schemaVersion: HAVOC_SCHEMA_VERSION,
+    gameNumber: 1,
+    variant: 'havoc',
+    seed: seedFromString('havoc-game-1'),
+    engineVersion: 'm3-engine-v24',
+    rulesVersion: HAVOC_RULES_VERSION,
+    mutationCatalogVersion: HAVOC_MUTATION_CATALOG_VERSION,
+    profileVersion: 'm2-2010s-fixture-v1',
+    dataVersion: 'data-v1',
     humanSide: 'home',
-    home: buildHavocTeamInput('human'),
-    away: buildHavocTeamInput('opponent'),
-    versionSet: buildHavocVersionSet(),
+    home: {
+      side: 'home',
+      teamId: 'human-team',
+      displayName: 'human team',
+      points: 100,
+      fieldGoals: { made: 38, attempted: 82 },
+      threes: { made: 10, attempted: 28 },
+      freeThrows: { made: 14, attempted: 18 },
+      rebounds: { total: 42, offensive: 9, defensive: 33, team: 3 },
+      assists: 24,
+      steals: 8,
+      blocks: 4,
+      turnovers: 12,
+      fouls: 18,
+      adjustments: 0,
+      teamBonusPoints: 0,
+      periods,
+      courtSeconds: 5 * 48 * 60,
+      participants: homeLines,
+    },
+    away: {
+      side: 'away',
+      teamId: 'opponent-team',
+      displayName: 'opponent team',
+      points: 90,
+      fieldGoals: { made: 34, attempted: 80 },
+      threes: { made: 8, attempted: 24 },
+      freeThrows: { made: 14, attempted: 18 },
+      rebounds: { total: 40, offensive: 10, defensive: 30, team: 2 },
+      assists: 20,
+      steals: 6,
+      blocks: 3,
+      turnovers: 14,
+      fouls: 20,
+      adjustments: 0,
+      teamBonusPoints: 0,
+      periods: awayPeriods,
+      courtSeconds: 5 * 48 * 60,
+      participants: awayLines,
+    },
+    winner: 'home',
+    overtimePeriods: 0,
+    inputDigest: hexDigest('7'),
+    rollups: [],
+    highlights: [],
+    ...overrides,
+  });
+}
+
+export function buildHavocGameSummary(overrides: Partial<HavocGameSummary> = {}): HavocGameSummary {
+  return havocGameSummarySchema.parse({
+    schemaVersion: HAVOC_SCHEMA_VERSION,
+    gameNumber: 1,
+    variant: 'havoc',
+    seed: seedFromString('havoc-game-1'),
+    humanSide: 'home',
+    humanScore: 100,
+    opponentScore: 90,
+    outcome: 'win',
+    periods: { human: [25, 24, 26, 25], opponent: [22, 23, 22, 23] },
+    overtimePeriods: 0,
+    adjustments: 0,
+    resultDigest: hexDigest('8'),
+    inputDigest: hexDigest('7'),
     ...overrides,
   });
 }

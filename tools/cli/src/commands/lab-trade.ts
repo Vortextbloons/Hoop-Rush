@@ -1,5 +1,45 @@
-import { assignTradeGmPersonalities, buildTradeLeagueSnapshot, createTradeLeagueIndex, evaluateTeamTradeSide, fairSalaryDollarsFor, formatTradeDollars, playerBaseTradeValue, shopTradeDraftAsset, shopTradePlayer, tradeProspectsFromDraftCatalog, tradeSeasonKey, tradeTeamPayrollDollars, validateTrade, DEFAULT_TRADE_APRON_THRESHOLDS, TRADE_GM_PERSONALITIES, TRADE_GM_PERSONALITY_LABELS, TRADE_PICK_PROTECTION_LABELS, type TeamTradeEvaluation, type TradeLeagueIndex, type TradeLegalityResult, type TradeViolation } from '@hoop-rush/engine';
-import { franchiseAbbreviation, franchiseIdSchema, seedFromString, seedSchema, tradeGmAssignmentSchema, tradeGmPersonalitySchema, tradeOfferSchema, tradeProposalSchema, type SeasonDraftCatalog, type Seed, type TradeDraftAsset, type TradeGmPersonality, type TradeLeagueSnapshot, type TradeOffer, type TradePlayer, type TradeProposal, type TradeSide } from '@hoop-rush/data-contracts';
+import {
+  assignTradeGmPersonalities,
+  buildTradeLeagueSnapshot,
+  createTradeLeagueIndex,
+  evaluateTeamTradeSide,
+  fairSalaryDollarsFor,
+  formatTradeDollars,
+  playerBaseTradeValue,
+  shopTradeDraftAsset,
+  shopTradePlayer,
+  tradeProspectsFromDraftCatalog,
+  tradeSeasonKey,
+  tradeTeamPayrollDollars,
+  validateTrade,
+  DEFAULT_TRADE_APRON_THRESHOLDS,
+  TRADE_GM_PERSONALITIES,
+  TRADE_GM_PERSONALITY_LABELS,
+  TRADE_PICK_PROTECTION_LABELS,
+  type TeamTradeEvaluation,
+  type TradeLeagueIndex,
+  type TradeLegalityResult,
+  type TradeViolation,
+} from '@hoop-rush/engine';
+import {
+  franchiseAbbreviation,
+  franchiseIdSchema,
+  seedFromString,
+  seedSchema,
+  tradeGmAssignmentSchema,
+  tradeGmPersonalitySchema,
+  tradeOfferSchema,
+  tradeProposalSchema,
+  type SeasonDraftCatalog,
+  type Seed,
+  type TradeDraftAsset,
+  type TradeGmPersonality,
+  type TradeLeagueSnapshot,
+  type TradeOffer,
+  type TradePlayer,
+  type TradeProposal,
+  type TradeSide,
+} from '@hoop-rush/data-contracts';
 import { z } from 'zod';
 import { UsageError } from '../args.ts';
 import { makeReport, type CliReport } from '../report.ts';
@@ -767,6 +807,9 @@ export const labTradePayloadSchema = z.object({
   ),
   allCheeseBlocked: z.boolean(),
 });
+
+export type LabTradePayload = z.infer<typeof labTradePayloadSchema>;
+
 function formatOfferLines(index: TradeLeagueIndex, offer: TradeOffer, order: number): string[] {
   const lines: string[] = [];
   const partner = teamName(index, offer.partnerTeamId);
@@ -948,12 +991,6 @@ export function labTrade(args: { season?: string; seed?: string }): CliReport {
     {
       details,
       failures,
-      payload,
-      exitCode: failures.length === 0 ? 0 : 1,
-    },
-  );
-}
-,
       payload,
       exitCode: failures.length === 0 ? 0 : 1,
     },

@@ -1,8 +1,30 @@
-import { RATING_MODEL_VERSION, individualHonorSchema, overallForScore, type ArchetypeMemberships, type CalibratedImpact, type NonlinearComponents, type ProductionEvidence, type RatingArchetype, type RatingProfile, type RatingsModelArtifact, type SimulationRatings, type SimulationTendencies, type SummaryRatings, type IndividualHonor } from '@hoop-rush/data-contracts';
+import {
+  RATING_MODEL_VERSION,
+  individualHonorSchema,
+  overallForScore,
+  type ArchetypeMemberships,
+  type CalibratedImpact,
+  type NonlinearComponents,
+  type ProductionEvidence,
+  type RatingArchetype,
+  type RatingProfile,
+  type RatingsModelArtifact,
+  type SimulationRatings,
+  type SimulationTendencies,
+  type SummaryRatings,
+  type IndividualHonor,
+} from '@hoop-rush/data-contracts';
 import { clamp, clampRating, safeFloat } from '../json.ts';
 import type { StatsRow } from './stats.ts';
 import type { ProvenanceMap, PostseasonPlayerStats } from '@hoop-rush/data-contracts';
-import { effectiveTrueShooting, observed, possessionExposure, ratePer100, stabilizedRate, usageFor } from './season-evidence.ts';
+import {
+  effectiveTrueShooting,
+  observed,
+  possessionExposure,
+  ratePer100,
+  stabilizedRate,
+  usageFor,
+} from './season-evidence.ts';
 import { positionGroupForSource } from '../positions/normalize.ts';
 export const RATING_ARCHETYPES: readonly RatingArchetype[] = [
   'primaryCreator',
@@ -639,7 +661,51 @@ export function deriveRatingProfile(input: RatingProfileInput): DerivedRatingPro
       overallRating: canonicalOverall,
     },
   };
-}allRating: canonicalOverall,
-    },
+}
+export function tendenciesForProfile(
+  stats: StatsRow,
+  ratings: SimulationRatings,
+): SimulationTendencies {
+  const usageRate = usageFor(stats, possessionPaceFor(stats));
+  const fga = Math.max(1, safeFloat(stats.fga));
+  const tpa = Math.max(0, safeFloat(stats.tpa));
+  const fta = Math.max(0, safeFloat(stats.fta));
+  const turnovers = Math.max(0, safeFloat(stats.turnovers));
+  const games = Math.max(1, safeFloat(stats.gamesPlayed));
+  const possessions = Math.max(1, fga + 0.44 * fta + turnovers);
+  return {
+    usageRate,
+    passRate: clamp(
+      (safeFloat(stats.assists) /
+        games /
+        Math.max(
+          1,
+          safeFloat(stats.assists) / games + (safeFloat(stats.points) / games) * 0.5 + 1,
+        )) *
+        40,
+      0,
+      100,
+    ),
+    shotRate: clamp((fga / games / 48) * 100, 0, 100),
+    driveRate: 16,
+    postUpRate: 12,
+    rimFrequency: clamp(ratings.insideScoring * 0.4, 0, 100),
+    shortMidFrequency: 15,
+    longMidFrequency: 10,
+    cornerThreeFrequency: clamp(ratings.threePoint * 0.12, 0, 100),
+    aboveBreakThreeFrequency: clamp(ratings.threePoint * 0.2, 0, 100),
+    threePointRate: clamp((tpa / fga) * 100, 0, 100),
+    freeThrowRate: clamp((fta / fga) * 100, 0, 100),
+    turnoverRate: clamp((turnovers / possessions) * 100, 0, 100),
+    isolationRate: clamp(usageRate * 0.3, 0, 100),
+    pickAndRollBallHandlerRate: 28,
+    pickAndRollRollManRate: 18,
+    spotUpRate: 20,
+    transitionRate: 15,
+    cutRate: 10,
+    foulRate: clamp((safeFloat(stats.fouls) / Math.max(1, safeFloat(stats.minutes))) * 48, 0, 100),
+    stealAttemptRate: clamp(3 + ratings.steal * 0.16, 0, 100),
+    blockAttemptRate: clamp(3 + ratings.block * 0.16, 0, 100),
+    crashOffensiveGlassRate: clamp(2 + ratings.offensiveRebound * 0.2, 0, 100),
   };
 }

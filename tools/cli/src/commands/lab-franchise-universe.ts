@@ -1,11 +1,61 @@
 import { z } from 'zod';
-import { UNIVERSE_TRADE_DEADLINE_SLOT, franchiseIdSchema, universeGmLedgerEntrySchema, universeHeaderSchema, universeLivingAiSnapshotSchema, universeReportCardSchema, universeSeasonArchiveSchema, universeStateSchema, universeRunVariantSchema, playerVersionId as makePlayerVersionId, seedFromString, seedSchema, type UniverseCommand, type UniverseLivingAiSnapshot, type UniversePlayer, type UniverseState, type UniverseRunVariant, type Position, type Seed, type TradePlayer, type TradeProposal } from '@hoop-rush/data-contracts';
-import { applyUniverseCommand, assignProgressionTrajectory, buildUniverseReportCard, buildTradeLeagueSnapshot, championHistoryOf, createEngineContext, createUniverseRuntimeDriver, createUniverseBaseState, createSyntheticUniversePlayer, universeEraProfileForSeason, universeTradeOffersForPlayer, universeTradeOffersForUserBestPlayer, seasonKeyForYear, tradeProspectsFromDraftCatalog, type UniverseCommandEnvironment, type UniverseInitialTeam } from '@hoop-rush/engine';
+import {
+  UNIVERSE_TRADE_DEADLINE_SLOT,
+  franchiseIdSchema,
+  universeGmLedgerEntrySchema,
+  universeHeaderSchema,
+  universeLivingAiSnapshotSchema,
+  universeReportCardSchema,
+  universeSeasonArchiveSchema,
+  universeStateSchema,
+  universeRunVariantSchema,
+  playerVersionId as makePlayerVersionId,
+  seedFromString,
+  seedSchema,
+  type UniverseCommand,
+  type UniverseLivingAiSnapshot,
+  type UniversePlayer,
+  type UniverseState,
+  type UniverseRunVariant,
+  type Position,
+  type Seed,
+  type TradePlayer,
+  type TradeProposal,
+} from '@hoop-rush/data-contracts';
+import {
+  applyUniverseCommand,
+  assignProgressionTrajectory,
+  buildUniverseReportCard,
+  buildTradeLeagueSnapshot,
+  championHistoryOf,
+  createEngineContext,
+  createUniverseRuntimeDriver,
+  createUniverseBaseState,
+  createSyntheticUniversePlayer,
+  universeEraProfileForSeason,
+  universeTradeOffersForPlayer,
+  universeTradeOffersForUserBestPlayer,
+  seasonKeyForYear,
+  tradeProspectsFromDraftCatalog,
+  type UniverseCommandEnvironment,
+  type UniverseInitialTeam,
+} from '@hoop-rush/engine';
 import { parseCount, UsageError } from '../args.ts';
 import { makeReport, type CliReport } from '../report.ts';
 import { createPackagedData, eraIdForSeasonYear, resolveEraProfile } from './data-loader.ts';
-import { createUniverseDiagnosticsCollector, universeDiagnosticsSchema, type UniverseDiagnostics, type UniverseDiagnosticsCollector } from './lab-franchise-universe-diagnostics.ts';
-import { HOT_SEAT_SCENARIO_IDS, buildHotSeatScenarioRun, formatHotSeatScenarioDollars, parseUniverseLabScenarioId, type UniverseLabScenarioId } from './lab-franchise-universe-scenarios.ts';
+import {
+  createUniverseDiagnosticsCollector,
+  universeDiagnosticsSchema,
+  type UniverseDiagnostics,
+  type UniverseDiagnosticsCollector,
+} from './lab-franchise-universe-diagnostics.ts';
+import {
+  HOT_SEAT_SCENARIO_IDS,
+  buildHotSeatScenarioRun,
+  formatHotSeatScenarioDollars,
+  parseUniverseLabScenarioId,
+  type UniverseLabScenarioId,
+} from './lab-franchise-universe-scenarios.ts';
 
 const LAB_NOW_ISO = '2026-01-01T00:00:00.000Z';
 const UNIVERSE_DEFAULT_TEAMS = 30;
@@ -222,6 +272,8 @@ export const labUniversePayloadSchema = z.object({
     }),
   ),
 });
+export type LabUniversePayload = z.infer<typeof labUniversePayloadSchema>;
+
 export interface LabUniverseArgs {
   seed?: string;
   years?: string;
@@ -679,11 +731,6 @@ export function labUniverse(args: LabUniverseArgs = {}): CliReport {
       variant: effectiveVariant,
       persistedMorale: hasPersistedMorale,
       ...(scenarioId === null ? {} : { scenario: scenarioId }),
-    },
-    { details, payload, failures },
-  );
-}
-Id === null ? {} : { scenario: scenarioId }),
     },
     { details, payload, failures },
   );

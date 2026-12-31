@@ -1,4 +1,30 @@
-import { PORTRAIT_COLLAR_VIBES, PORTRAIT_CROP_VARIANTS, PORTRAIT_FALLBACK_REASONS, PORTRAIT_LIGHTING_MOODS, PORTRAIT_REGION_BUCKETS, PORTRAIT_STYLE_TAGS, fnv1a32, portraitDeckStateSchema, type PortraitAgeLook, type PortraitBuildVibe, type PortraitCollarVibe, type PortraitCropVariant, type PortraitDealRecord, type PortraitDeckManifest, type PortraitDeckSlot, type PortraitDeckState, type PortraitFallbackReason, type PortraitFaceGear, type PortraitLightingMood, type PortraitRegionBucket, type PortraitSourceKind, type PortraitStyleTag, type Position, type ProspectPortraitDescriptor, type SimulationTendencies } from '@hoop-rush/data-contracts';
+import {
+  PORTRAIT_COLLAR_VIBES,
+  PORTRAIT_CROP_VARIANTS,
+  PORTRAIT_FALLBACK_REASONS,
+  PORTRAIT_LIGHTING_MOODS,
+  PORTRAIT_REGION_BUCKETS,
+  PORTRAIT_STYLE_TAGS,
+  fnv1a32,
+  portraitDeckStateSchema,
+  type PortraitAgeLook,
+  type PortraitBuildVibe,
+  type PortraitCollarVibe,
+  type PortraitCropVariant,
+  type PortraitDealRecord,
+  type PortraitDeckManifest,
+  type PortraitDeckSlot,
+  type PortraitDeckState,
+  type PortraitFallbackReason,
+  type PortraitFaceGear,
+  type PortraitLightingMood,
+  type PortraitRegionBucket,
+  type PortraitSourceKind,
+  type PortraitStyleTag,
+  type Position,
+  type ProspectPortraitDescriptor,
+  type SimulationTendencies,
+} from '@hoop-rush/data-contracts';
 import type { Rng } from '../sim/rng.ts';
 import { createRng } from '../sim/rng.ts';
 import { ageLookForAge, buildTagFor, eraFilterForYear, seededRngSeed } from './util.ts';
@@ -72,6 +98,8 @@ export const REGION_BUCKET_FALLBACK_ORDER: Readonly<
     'mediterranean',
   ],
 };
+export const HERITAGE_FALLBACK_ORDER = REGION_BUCKET_FALLBACK_ORDER;
+
 const AGE_FALLBACK_ORDER: Readonly<Record<PortraitAgeLook, readonly PortraitAgeLook[]>> = {
   rookie: ['rookie', 'prime', 'vet'],
   prime: ['prime', 'rookie', 'vet'],
@@ -732,10 +760,6 @@ export function countPortraitDeckTags(manifest: PortraitDeckManifest): {
     symmetricalSlots,
     supportsFaceGearSlots,
     compatibleFaceGearSlots,
-    familyPoolTags: familyTags.size,
-  };
-}
-Slots,
     familyPoolTags: familyTags.size,
   };
 }

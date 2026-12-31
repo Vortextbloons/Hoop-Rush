@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import type { SimulationPlayer } from '@hoop-rush/data-contracts';
-import { FULL_COURT_FOUL_LIMIT, FULL_COURT_FATIGUE_STEPS, FULL_COURT_HARD_CAP_BUFFER_SECONDS, FULL_COURT_MAX_PLAYER_SECONDS, FULL_COURT_MAX_ROSTER, FULL_COURT_MIN_ROSTER, FULL_COURT_PACE_DEVIATION_SECONDS, FULL_COURT_REGULATION_SECONDS, FULL_COURT_REGULATION_TEAM_SECONDS, FULL_COURT_SEVERE_FATIGUE_ENERGY, FULL_COURT_TIRED_ENERGY, FullCourtSetupError, drainedEnergy, fatigueLevelOf, fatiguePenaltyOf, fatiguedPlayer, fullCourtHardCapReached, isClosingWindow, isGarbageTimeWindow, planSubstitution, projectFullCourtRotation, recoveredEnergy, resolveRotationPlan, staminaProfileOf, type FullCourtRotationContext, type FullCourtRotationPlan, type FullCourtRotationPlanInput, type FullCourtRotationSnapshot, type FullCourtSetupErrorCode } from './rotation.ts';
+import { FULL_COURT_FOUL_LIMIT, FULL_COURT_FATIGUE_STEPS, FULL_COURT_HARD_CAP_BUFFER_SECONDS, FULL_COURT_MAX_PLAYER_SECONDS, FULL_COURT_MAX_ROSTER, FULL_COURT_MIN_ROSTER, FULL_COURT_PACE_DEVIATION_SECONDS, FULL_COURT_REGULATION_SECONDS, FULL_COURT_REGULATION_TEAM_SECONDS, FULL_COURT_SEVERE_FATIGUE_ENERGY, FULL_COURT_TIRED_ENERGY, FullCourtSetupError, drainedEnergy, fatigueLevelOf, fatiguePenaltyOf, fatiguedPlayer, fullCourtEraMarginScale, fullCourtHardCapReached, isClosingWindow, isGarbageTimeWindow, planSubstitution, projectFullCourtRotation, recoveredEnergy, resolveRotationPlan, staminaProfileOf, type FullCourtRotationContext, type FullCourtRotationPlan, type FullCourtRotationPlanInput, type FullCourtRotationSnapshot, type FullCourtSetupErrorCode } from './rotation.ts';
 import { fullCourtTestPlayer, fullCourtTestRoster } from './game-test-support.ts';
 
 function expectSetupError(run: () => unknown, code: FullCourtSetupErrorCode): void {
@@ -666,6 +666,18 @@ describe('substitution decisions', () => {
     expect(isGarbageTimeWindow({ ...garbage, scoreMargin: 24, periodSecondsRemaining: 700 })).toBe(false);
     expect(isGarbageTimeWindow({ ...garbage, periodSecondsRemaining: 361 })).toBe(true);
     expect(isGarbageTimeWindow({ ...garbage, period: 2 })).toBe(false);
+    // Era scaling: lower-scoring eras bench-clear at proportionally smaller
+    // margins (1990s shipped profile vs the 2020s baseline).
+    expect(fullCourtEraMarginScale({ pace: 94.581, leagueTsPct: 0.5609 })).toBeCloseTo(1, 5);
+    expect(fullCourtEraMarginScale({ pace: 95.017, leagueTsPct: 0.5207 })).toBeCloseTo(0.93, 2);
+    const scaled: FullCourtRotationContext = {
+      ...garbage,
+      scoreMargin: 18,
+      periodSecondsRemaining: 500,
+    };
+    expect(isGarbageTimeWindow(scaled)).toBe(false);
+    expect(isGarbageTimeWindow({ ...scaled, garbageMarginScale: 0.85 })).toBe(true);
+    expect(isGarbageTimeWindow({ ...scaled, garbageMarginScale: 1.1 })).toBe(false);
 
     const plan = resolveRotationPlan(fullCourtTestRoster('garbage-time', 8));
     const decision = planSubstitution(snapshotOfPlan(plan), garbage);

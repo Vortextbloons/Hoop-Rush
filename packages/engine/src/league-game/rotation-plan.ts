@@ -544,6 +544,8 @@ export interface FullCourtRotationContext {
   readonly periodSecondsRemaining: number;
   readonly scoreMargin: number;
   readonly legalWindow?: boolean;
+  /** Era scoring-environment scale for margin thresholds; defaults to modern (1). */
+  readonly garbageMarginScale?: number;
 }
 
 export type FullCourtSubstitutionDecision =
@@ -560,12 +562,13 @@ export type FullCourtSubstitutionDecision =
 export function isGarbageTimeWindow(context: FullCourtRotationContext): boolean {
   if (context.period !== 3) return false;
   const { scoreMargin, periodSecondsRemaining } = context;
+  const scale = context.garbageMarginScale ?? 1;
   return (
-    (scoreMargin >= FULL_COURT_GARBAGE_TIME_EARLY_MARGIN &&
+    (scoreMargin >= FULL_COURT_GARBAGE_TIME_EARLY_MARGIN * scale &&
       periodSecondsRemaining <= FULL_COURT_GARBAGE_TIME_EARLY_WINDOW_SECONDS) ||
-    (scoreMargin >= FULL_COURT_GARBAGE_TIME_MARGIN &&
+    (scoreMargin >= FULL_COURT_GARBAGE_TIME_MARGIN * scale &&
       periodSecondsRemaining <= FULL_COURT_GARBAGE_TIME_WINDOW_SECONDS) ||
-    (scoreMargin >= FULL_COURT_GARBAGE_TIME_LATE_MARGIN &&
+    (scoreMargin >= FULL_COURT_GARBAGE_TIME_LATE_MARGIN * scale &&
       periodSecondsRemaining <= FULL_COURT_GARBAGE_TIME_LATE_WINDOW_SECONDS)
   );
 }
@@ -575,7 +578,7 @@ export function isClosingWindow(context: FullCourtRotationContext): boolean {
   return (
     context.period === 3 &&
     context.periodSecondsRemaining <= FULL_COURT_CLOSING_WINDOW_SECONDS &&
-    context.scoreMargin <= FULL_COURT_CLOSING_MARGIN
+    context.scoreMargin <= FULL_COURT_CLOSING_MARGIN * (context.garbageMarginScale ?? 1)
   );
 }
 

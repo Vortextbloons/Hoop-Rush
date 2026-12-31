@@ -630,6 +630,7 @@ interface BoundaryRequest {
   readonly periodSecondsRemaining: number;
   readonly scoreMargin: number;
   readonly legalWindow: boolean;
+  readonly garbageMarginScale?: number;
 }
 
 export function resolveSubstitutions(
@@ -644,6 +645,7 @@ export function resolveSubstitutions(
     periodSecondsRemaining: request.periodSecondsRemaining,
     scoreMargin: request.scoreMargin,
     legalWindow: request.legalWindow,
+    garbageMarginScale: request.garbageMarginScale,
   };
   for (const runtime of runtimes) {
     const disqualified = runtime.slots.find(

@@ -1,8 +1,39 @@
-import { UNIVERSE_STATE_SCHEMA_VERSION, hotSeatScenarioIdSchema, universeStateSchema, universeRunVariantSchema, type FranchiseId, type UniversePhase, type HotSeatScenarioId, type UniverseState, type UniverseStatus, type UniverseRunVariant, type SeasonKey } from '@hoop-rush/data-contracts';
-import { UNIVERSE_ACTIVE_RECORD_ID, universeActiveRecordSchema, universeRunRecordSchema, hotSeatScenarioRecordSchema, universeSlotNameSchema, universeSlotSummaryRecordSchema, type UniverseBestRecord, type HotSeatFinalRecord, type StoredUniverseActive, type StoredUniverseRun, type StoredHotSeatScenarioRecord, type StoredUniverseSlotSummary } from '../schemas/universe-record.ts';
+import {
+  UNIVERSE_STATE_SCHEMA_VERSION,
+  UNIVERSE_RUN_VARIANTS,
+  hotSeatScenarioIdSchema,
+  universeStateSchema,
+  universeRunVariantSchema,
+  type FranchiseId,
+  type UniversePhase,
+  type HotSeatScenarioId,
+  type UniverseState,
+  type UniverseStatus,
+  type UniverseRunVariant,
+  type SeasonKey,
+} from '@hoop-rush/data-contracts';
+import {
+  UNIVERSE_ACTIVE_RECORD_ID,
+  universeActiveRecordSchema,
+  universeRunRecordSchema,
+  hotSeatScenarioRecordSchema,
+  universeSlotNameSchema,
+  universeSlotSummaryRecordSchema,
+  type UniverseBestRecord,
+  type HotSeatFinalRecord,
+  type StoredUniverseActive,
+  type StoredUniverseRun,
+  type StoredHotSeatScenarioRecord,
+  type StoredUniverseSlotSummary,
+} from '../schemas/universe-record.ts';
 import type { HoopRushDatabase } from './dexie.ts';
 import { SaveConflictError, SaveLoadError, SaveStaleError } from './save-envelope.ts';
-import { assertSaveSchemaVersion, canonicalEquals, getParsedRecord, parseRecord } from './support.ts';
+import {
+  assertSaveSchemaVersion,
+  canonicalEquals,
+  getParsedRecord,
+  parseRecord,
+} from './support.ts';
 
 /** Domain view of a stored scenario record (the storage envelope is stripped). */
 export interface HotSeatScenarioRecordView {
@@ -10,7 +41,10 @@ export interface HotSeatScenarioRecordView {
   readonly best: UniverseBestRecord | null;
   readonly final: HotSeatFinalRecord | null;
   readonly updatedAtIso: string;
-}export type UniverseRunKind = UniverseRunVariant;
+}
+
+export const UNIVERSE_RUN_KINDS = UNIVERSE_RUN_VARIANTS;
+export type UniverseRunKind = UniverseRunVariant;
 
 /**
  * Save-manager view of one run slot. Structurally identical to the
@@ -632,7 +666,8 @@ export class DexieUniverseRepository {
     const rows = await this.db.hotSeatScenarioRecords.orderBy('scenarioId').toArray();
     return rows.map((row) => viewOf(this.parseScenarioRecord(row)));
   }
-}rray();
-    return rows.map((row) => viewOf(this.parseScenarioRecord(row)));
-  }
+}
+
+export function createUniverseRepository(db: HoopRushDatabase): DexieUniverseRepository {
+  return new DexieUniverseRepository(db);
 }
