@@ -21,12 +21,12 @@
     RefreshCw,
     Scale,
     Sparkles,
-    Ticket,
     Users,
     X,
     XCircle,
   } from '@lucide/svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
+  import PickIcon from '#lib/components/basketball/trade/PickIcon.svelte';
   import RatingRing from '#lib/components/basketball/RatingRing.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
@@ -46,11 +46,7 @@
   import HotSeatTradeReview, { type TradeTeamLedgerRow } from './HotSeatTradeReview.svelte';
   import HotSeatPlayerProfileDialog from './HotSeatPlayerProfileDialog.svelte';
   import { useHotSeatController } from './hot-seat-context.js';
-  import {
-    draftAssetTradeValue,
-    playerTradeValue,
-    toTradeLeagueIndex,
-  } from '@hoop-rush/engine';
+  import { draftAssetTradeValue, playerTradeValue, toTradeLeagueIndex } from '@hoop-rush/engine';
   import {
     assetShortLabel,
     capPresentationForState,
@@ -1116,13 +1112,19 @@
                       </button>
                     {/each}
                     {#each sendAssetIds as aid (aid)}
+                      {@const asset = assetById.get(aid)}
                       <button
                         type="button"
                         class="deal-chip deal-chip-pick"
                         onclick={() => toggleBuilderAsset('user', aid)}
                         aria-label={`Remove ${labelOfAsset(aid)} from deal`}
                       >
-                        <Ticket size={11} aria-hidden="true" />
+                        <PickIcon
+                          kind={asset?.kind === 'swap' ? 'swap' : 'pick'}
+                          round={asset?.round ?? 1}
+                          draftYear={asset?.draftYear ?? null}
+                          size="xs"
+                        />
                         <span>{labelOfAsset(aid)}</span>
                         <X size={12} aria-hidden="true" />
                       </button>
@@ -1172,13 +1174,19 @@
                       </button>
                     {/each}
                     {#each recvAssetIds as aid (aid)}
+                      {@const asset = assetById.get(aid)}
                       <button
                         type="button"
                         class="deal-chip deal-chip-pick"
                         onclick={() => toggleBuilderAsset('partner', aid)}
                         aria-label={`Remove ${labelOfAsset(aid)} from deal`}
                       >
-                        <Ticket size={11} aria-hidden="true" />
+                        <PickIcon
+                          kind={asset?.kind === 'swap' ? 'swap' : 'pick'}
+                          round={asset?.round ?? 1}
+                          draftYear={asset?.draftYear ?? null}
+                          size="xs"
+                        />
                         <span>{labelOfAsset(aid)}</span>
                         <X size={12} aria-hidden="true" />
                       </button>
@@ -1195,13 +1203,19 @@
                       </button>
                     {/each}
                     {#each thirdAssetIds as aid (aid)}
+                      {@const asset = assetById.get(aid)}
                       <button
                         type="button"
                         class="deal-chip deal-chip-pick"
                         onclick={() => toggleBuilderAsset('third', aid)}
                         aria-label={`Remove ${labelOfAsset(aid)} from deal`}
                       >
-                        <Ticket size={11} aria-hidden="true" />
+                        <PickIcon
+                          kind={asset?.kind === 'swap' ? 'swap' : 'pick'}
+                          round={asset?.round ?? 1}
+                          draftYear={asset?.draftYear ?? null}
+                          size="xs"
+                        />
                         <span>{abbrOf(effectiveThirdId)}: {labelOfAsset(aid)}</span>
                         <X size={12} aria-hidden="true" />
                       </button>
@@ -1284,23 +1298,30 @@
                           ({player.contract.yearsRemaining}y)
                         </span>
                       </div>
-                      <RatingRing overall={Math.round(player.summaryRatings.overallRating)} size="sm" />
+                      <RatingRing
+                        overall={Math.round(player.summaryRatings.overallRating)}
+                        size="sm"
+                      />
                     </div>
                     <div class="quick-asset-foot">
-                      {#if locked}
-                        <Badge tone="accent">No-trade</Badge>
-                      {:else if tags[0] !== undefined}
-                        <Badge tone="neutral">{tradeBlockTagLabel(tags[0])}</Badge>
-                      {:else if player.contract.yearsRemaining === 1}
-                        <Badge tone="accent">Expiring</Badge>
-                      {:else}
-                        <span class="quick-asset-spacer"></span>
-                      {/if}
+                      <span class="quick-asset-badge-slot">
+                        {#if locked}
+                          <Badge tone="accent" class="quick-asset-badge">No-trade</Badge>
+                        {:else if tags[0] !== undefined}
+                          {@const tagLabel = tradeBlockTagLabel(tags[0])}
+                          <Badge tone="neutral" class="quick-asset-badge" title={tagLabel}>
+                            {tagLabel}
+                          </Badge>
+                        {:else if player.contract.yearsRemaining === 1}
+                          <Badge tone="accent" class="quick-asset-badge">Expiring</Badge>
+                        {/if}
+                      </span>
                       <div class="quick-asset-btns">
                         <button
                           type="button"
                           class="quick-mini-btn"
                           disabled={locked}
+                          aria-label={`Add ${player.displayName} to deal`}
                           onclick={() => toggleBuilderPlayer('user', player.playerId)}
                         >
                           + Deal
@@ -1308,6 +1329,7 @@
                         <button
                           type="button"
                           class="quick-mini-btn"
+                          aria-label={`Shop ${player.displayName} in Trade Room`}
                           onclick={() => quickShopPlayer(player.playerId)}
                         >
                           Shop
@@ -1516,7 +1538,6 @@
                       </Button>
                     </div>
                     <strong class="trade-counter-summary">{c.summary}</strong>
-                    <p class="trade-counter-reason">“{c.reason}”</p>
                     <HotSeatTradePackage
                       sent={counterLines.sent}
                       received={counterLines.received}
@@ -1640,7 +1661,6 @@
                         seasonKey={run.seasonKey}
                         sent={lines.sent}
                         received={lines.received}
-                        reason={offer.reason}
                         partnerPersonality={offer.partnerPersonality}
                         valueDelta={offerValueDelta(offer)}
                         variant="shop"
@@ -1727,7 +1747,6 @@
                       seasonKey={run.seasonKey}
                       sent={lines.sent}
                       received={lines.received}
-                      reason={offer.reason}
                       partnerPersonality={partnerTeamRow?.gmPersonality ?? 'balanced'}
                       valueDelta={offer.userNetGain}
                       variant="incoming"
@@ -1744,12 +1763,6 @@
             {/if}
             {#if sortedIncomingOffers.length > 0}
               <div class="grid min-w-0 gap-3 border-t border-[var(--hs-line)] pt-4">
-                <div class="flex flex-wrap items-center gap-2">
-                  <p class="hs-kicker m-0">Fresh market pitches</p>
-                  <span class="trade-results-note">
-                    Derived from your trade block — no clock on these.
-                  </span>
-                </div>
                 {#key `${sortedIncomingOffers[0]?.offerId ?? 'incoming'}:${sortedIncomingOffers.length}`}
                   <div class="trade-offer-grid hs-enter-fast">
                     {#each sortedIncomingOffers as offer, index (offer.offerId)}
@@ -1766,7 +1779,6 @@
                         seasonKey={run.seasonKey}
                         sent={lines.sent}
                         received={lines.received}
-                        reason={offer.reason}
                         partnerPersonality={offer.partnerPersonality}
                         valueDelta={offerValueDelta(offer)}
                         variant="incoming"
@@ -2304,12 +2316,19 @@
   .quick-assets-row {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+    /* Every row takes the tallest card's height so all rows match, not just
+       the cards sharing a row. */
+    grid-auto-rows: 1fr;
     gap: 0.55rem;
   }
 
   .quick-asset-card {
-    display: grid;
+    display: flex;
+    flex-direction: column;
     gap: 0.45rem;
+    /* Grid items default to min-content sizing; without this a wide badge can
+       stretch its card past the track and break the even columns. */
+    min-width: 0;
     padding: 0.6rem 0.7rem;
     border: 1px solid var(--hs-line, rgb(243 241 235 / 0.1));
     border-radius: 0.42rem;
@@ -2318,6 +2337,7 @@
 
   .quick-asset-top {
     display: flex;
+    flex: none;
     align-items: center;
     gap: 0.55rem;
     min-width: 0;
@@ -2354,24 +2374,52 @@
     white-space: nowrap;
   }
 
+  /* Fixed-height footer pinned to the card bottom: the badge slot keeps its
+     height when empty, so cards with a tag and cards without line up. */
   .quick-asset-foot {
     display: flex;
     align-items: center;
-    justify-content: space-between;
     gap: 0.4rem;
+    flex: none;
+    height: 1.8rem;
+    margin-top: auto;
   }
 
-  .quick-asset-spacer {
-    flex: 1;
+  .quick-asset-badge-slot {
+    display: flex;
+    align-items: center;
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 100%;
+  }
+
+  /* Slightly smaller than the shared badge so the longest tags (e.g.
+     "Franchise core") fit beside the buttons instead of squeezing them. */
+  .quick-asset-badge-slot :global(.ui-badge.quick-asset-badge) {
+    max-width: 100%;
+    overflow: hidden;
+    padding: 0.2rem 0.5rem;
+    font-size: 0.58rem;
+    letter-spacing: 0.05em;
+    text-overflow: ellipsis;
   }
 
   .quick-asset-btns {
-    display: inline-flex;
+    display: flex;
+    flex: none;
     gap: 0.3rem;
+    height: 100%;
   }
 
+  /* Both buttons share one fixed width and never wrap: "+ Deal" previously
+     broke onto two lines whenever a badge took the left side of the footer. */
   .quick-mini-btn {
-    padding: 0.2rem 0.5rem;
+    display: inline-flex;
+    flex: 0 0 2.8rem;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    padding: 0.2rem 0.3rem;
     border: 1px solid var(--hs-line, rgb(243 241 235 / 0.16));
     border-radius: 0.28rem;
     background: rgb(243 241 235 / 0.06);
@@ -2379,12 +2427,19 @@
     font: inherit;
     font-size: 0.68rem;
     font-weight: 700;
+    white-space: nowrap;
     cursor: pointer;
   }
 
-  .quick-mini-btn:hover:not(:disabled) {
+  .quick-mini-btn:hover:not(:disabled),
+  .quick-mini-btn:focus-visible:not(:disabled) {
     border-color: var(--trade-gold, #ffda46);
     color: #ffec9e;
+  }
+
+  .quick-mini-btn:focus-visible {
+    outline: 2px solid var(--trade-gold, #ffda46);
+    outline-offset: 1px;
   }
 
   .quick-mini-btn:disabled {
@@ -2547,14 +2602,6 @@
     font-size: 0.92rem;
     font-weight: 700;
     line-height: 1.35;
-  }
-
-  .trade-counter-reason {
-    margin: 0;
-    color: var(--hs-muted, #a8b0be);
-    font-size: 0.8rem;
-    font-style: italic;
-    line-height: 1.4;
   }
 
   .trade-rumor-row {

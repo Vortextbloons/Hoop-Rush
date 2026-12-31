@@ -3,9 +3,8 @@
   import type { HotSeatPlayer, HotSeatState } from '@hoop-rush/data-contracts';
   import { HOT_SEAT_MAX_ROSTER_SIZE, HOT_SEAT_MIN_ROSTER_SIZE } from '@hoop-rush/data-contracts';
   import { hotSeatRotationProjection, rosterCountsForTeam } from '@hoop-rush/engine';
-  import { ArrowLeftRight, ClipboardList, Lock } from '@lucide/svelte';
+  import { ArrowLeftRight, ClipboardList } from '@lucide/svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
-  import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import Tabs from '#lib/components/ui/Tabs.svelte';
@@ -21,7 +20,6 @@
   import { revealTabPanel } from './hot-seat-motion.js';
   import { formatPositions } from '#lib/player-positions.js';
   import {
-    capPresentationForState,
     deadlineStatusOf,
     formatMoneyForScenario,
     userRosterOf,
@@ -63,11 +61,6 @@
   );
 
   const slotCounts = $derived(rosterCountsForTeam(run, run.userTeamId));
-  const capSummary = $derived(capPresentationForState(run, controller.capSummary).summary);
-  const expiringCount = $derived(
-    capSummary?.expiringPlayerIds.length ??
-      roster.filter((p) => p.contract.yearsRemaining === 1).length,
-  );
   const flavorByPlayerId = $derived(flavorMapOf(run, projectionByPlayerId));
 
   let rosterView = $state<'roster' | 'team-stats' | 'moves'>('roster');
@@ -171,43 +164,25 @@
           class="hs-tab-panel min-w-0"
         >
           <Panel as="section" padding="sm" class="hs-glass grid gap-3">
-            <div class="flex flex-wrap items-center justify-between gap-3 px-1 pt-1">
-              <div>
-                <p class="hs-kicker">Roster viewer &amp; contracts</p>
-                <h2 class="m-0 font-display text-2xl leading-none font-extrabold uppercase">
-                  {team.displayName} roster
-                </h2>
-              </div>
-              <div class="flex flex-wrap items-center gap-2">
-                <Badge tone={rosterOutOfBounds ? 'negative' : 'neutral'}>
-                  Roster {slotCounts.standardSlotsUsed}/{HOT_SEAT_MAX_ROSTER_SIZE}
-                </Badge>
-                <Badge tone="neutral">Expiring {expiringCount}</Badge>
-                <Badge tone="neutral">Core {capSummary?.youngCorePlayerIds.length ?? 0}</Badge>
-                <Button size="sm" tone="secondary" onclick={() => controller.openTeam('rotation')}>
-                  <ClipboardList size={14} aria-hidden="true" /> Set lineup &amp; minutes
-                </Button>
-              </div>
-            </div>
-
-            {#if tradeLockReason !== null}
-              <p
-                class="m-0 flex items-center gap-1.5 px-1 font-mono text-[0.6875rem] text-[var(--hs-muted)]"
+            <h2 class="sr-only">{team.displayName} roster</h2>
+            <div class="flex flex-wrap items-center justify-end gap-3 px-1 pt-1">
+              <Button
+                size="sm"
+                tone="secondary"
+                onclick={() => controller.openTeam('rotation')}
+                title="Set lineup and minutes"
+                aria-label="Set lineup and minutes"
               >
-                <Lock size={12} class="shrink-0" aria-hidden="true" />
-                <span>Shop disabled: {tradeLockReason}.</span>
-              </p>
-            {/if}
+                <ClipboardList size={14} aria-hidden="true" />
+              </Button>
+            </div>
 
             {#if selectedPlayer !== null}
               <div class="hs-roster-workspace">
                 <div class="grid min-w-0 content-start gap-2">
                   <div class="flex flex-wrap items-center justify-between gap-2 px-0.5">
-                    <p class="m-0 text-xs text-[var(--hs-muted)]">
-                      Pick a row to inspect. Use arrows or ← → to cycle players.
-                    </p>
                     <span
-                      class="inline-flex items-center gap-1 font-mono text-[0.625rem] font-bold tracking-[0.06em] text-[var(--hs-muted)] uppercase"
+                      class="ml-auto inline-flex items-center gap-1 font-mono text-[0.625rem] font-bold tracking-[0.06em] text-[var(--hs-muted)] uppercase"
                     >
                       <ArrowLeftRight size={11} aria-hidden="true" /> Shop from any row
                     </span>

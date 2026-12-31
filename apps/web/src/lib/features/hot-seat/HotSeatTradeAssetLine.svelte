@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { Ticket } from '@lucide/svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
+  import PickIcon from '#lib/components/basketball/trade/PickIcon.svelte';
   import type { TradeAssetLine } from './hot-seat-trade.js';
 
   let {
@@ -22,10 +22,16 @@
         variant="circle"
       />
     </span>
+  {:else if line.kind === 'pick'}
+    <PickIcon
+      kind={line.pickKind ?? 'pick'}
+      round={line.round ?? 1}
+      draftYear={line.draftYear ?? null}
+      accent={line.accentColor ?? null}
+      size={compact ? 'sm' : 'md'}
+    />
   {:else}
-    <span class="trade-asset-avatar trade-asset-avatar-pick" aria-hidden="true">
-      <Ticket size={compact ? 14 : 16} />
-    </span>
+    <PickIcon size={compact ? 'sm' : 'md'} />
   {/if}
   <span class="trade-asset-copy">
     <strong>{line.label}</strong>
@@ -48,21 +54,13 @@
     display: grid;
     flex: none;
     place-items: center;
-    width: 2.15rem;
-    height: 2.15rem;
+    width: 2.2rem;
+    height: 2.2rem;
     overflow: hidden;
     border: 1px solid rgb(243 241 235 / 0.16);
     border-radius: 999px;
     background: radial-gradient(circle at 38% 26%, #2a3344 0%, #12161e 86%);
     box-shadow: 0 6px 14px -10px rgb(0 0 0 / 0.9);
-  }
-
-  .trade-asset-avatar-pick {
-    border-radius: 0.32rem;
-    border-style: dashed;
-    border-color: rgb(255 218 70 / 0.42);
-    background: linear-gradient(180deg, rgb(255 218 70 / 0.12), rgb(18 16 10 / 0.86));
-    color: var(--trade-gold, #ffda46);
   }
 
   .trade-asset-copy {
@@ -113,8 +111,8 @@
   }
 
   .trade-asset-line[data-compact='true'] .trade-asset-avatar {
-    width: 1.85rem;
-    height: 1.85rem;
+    width: 1.9rem;
+    height: 1.9rem;
   }
 
   .trade-asset-line[data-compact='true'] .trade-asset-copy strong {
@@ -125,15 +123,13 @@
     font-size: 1rem;
   }
 
-  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
-     and bigger player wells. Mobile keeps the compact sizes above. */
   @media (min-width: 1024px) {
     .trade-asset-line {
       gap: 0.671rem;
     }
     .trade-asset-avatar {
-      width: 2.666rem;
-      height: 2.666rem;
+      width: 2.66rem;
+      height: 2.66rem;
     }
     .trade-asset-copy {
       gap: 0.0976rem;
@@ -154,8 +150,8 @@
       gap: 0.549rem;
     }
     .trade-asset-line[data-compact='true'] .trade-asset-avatar {
-      width: 2.294rem;
-      height: 2.294rem;
+      width: 2.28rem;
+      height: 2.28rem;
     }
     .trade-asset-line[data-compact='true'] .trade-asset-copy strong {
       font-size: 0.9272rem;

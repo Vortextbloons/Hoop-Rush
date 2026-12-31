@@ -9,6 +9,7 @@
   import CapBar from '#lib/components/CapBar.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
+  import PickIcon from '#lib/components/basketball/trade/PickIcon.svelte';
   import TradePieceOptionRow from '#lib/components/basketball/trade/TradePieceOptionRow.svelte';
   import TradeSalaryTotals from '#lib/components/basketball/trade/TradeSalaryTotals.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
@@ -388,12 +389,28 @@
       {:else}
         <div class="trade-slot-list">
           {#each visibleAssets as asset (asset.pickId)}
+            {@const selected = selectedAssetIds.includes(asset.pickId)}
+            {@const clubColors = teamColorsOf(
+              asset.kind === 'swap' ? asset.counterpartyTeamId : asset.originalTeamId,
+            )}
             <TradePieceOptionRow
               piece={assetPieceOf(asset)}
-              selected={selectedAssetIds.includes(asset.pickId)}
+              {selected}
               tagLabelOf={tradeBlockTagLabel}
               onToggle={() => onToggleAsset(asset.pickId)}
-            />
+            >
+              {#snippet avatar()}
+                <PickIcon
+                  kind={asset.kind === 'swap' ? 'swap' : 'pick'}
+                  round={asset.round}
+                  draftYear={asset.draftYear}
+                  accent={clubColors.primary}
+                  frozen={frozenAssetIds?.has(asset.pickId) ?? false}
+                  {selected}
+                  size="md"
+                />
+              {/snippet}
+            </TradePieceOptionRow>
           {/each}
         </div>
       {/if}
@@ -434,12 +451,27 @@
           </div>
         {/each}
         {#each selectedAssets as asset (asset.pickId)}
+          {@const clubColors = teamColorsOf(
+            asset.kind === 'swap' ? asset.counterpartyTeamId : asset.originalTeamId,
+          )}
           <TradePieceOptionRow
             piece={assetPieceOf(asset)}
             selected={true}
             tagLabelOf={tradeBlockTagLabel}
             onToggle={() => onToggleAsset(asset.pickId)}
-          />
+          >
+            {#snippet avatar()}
+              <PickIcon
+                kind={asset.kind === 'swap' ? 'swap' : 'pick'}
+                round={asset.round}
+                draftYear={asset.draftYear}
+                accent={clubColors.primary}
+                frozen={frozenAssetIds?.has(asset.pickId) ?? false}
+                selected={true}
+                size="md"
+              />
+            {/snippet}
+          </TradePieceOptionRow>
         {/each}
       </div>
     {/if}

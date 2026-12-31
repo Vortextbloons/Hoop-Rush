@@ -100,15 +100,13 @@
           {soonest.partnerTeamName} put a package on the table
         </h2>
         <p class="live-offer-package">{packageSummary}</p>
-        <p class="live-offer-note">
-          “{soonest.reason}”
-          {#if liveOffers.length > 1}
+        {#if liveOffers.length > 1}
+          <p class="live-offer-note">
             <span class="live-offer-more">
               +{String(liveOffers.length - 1)} more live in the Trade Room.
             </span>
-          {/if}
-          Live inbox offers only — fresh market pitches carry no clock.
-        </p>
+          </p>
+        {/if}
       </div>
     </div>
     <Button

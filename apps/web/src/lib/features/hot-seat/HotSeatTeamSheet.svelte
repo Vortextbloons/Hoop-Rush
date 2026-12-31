@@ -25,8 +25,8 @@
     rosterOfPlayers,
     rotationAverageOverall,
     seasonLineOf,
-    teamLeadersOf,
     teamSplitsOf,
+    trueShootingPctOf,
     type PlayerPerGame,
   } from './hot-seat-league.ts';
   import {
@@ -56,7 +56,7 @@
     onTradeWithTeam?: (teamId: string) => void;
   } = $props();
 
-  type RosterSort = 'rating' | 'scoring' | 'salary';
+  type RosterSort = 'minutes' | 'rating' | 'scoring' | 'salary';
 
   const scenarioId = $derived(run.header.scenarioId);
   const colors = $derived(teamColorsOf(team.teamId));
@@ -68,7 +68,6 @@
   const roster = $derived(rosterOfPlayers(run.players, team.teamId));
   const healthPlayers = $derived(run.season.health[team.teamId]?.players ?? {});
   const splits = $derived(teamSplitsOf(run.season.games, run.teams, team.teamId));
-  const leaders = $derived(teamLeadersOf(roster, run.season.playerStats));
   const capPresentation = $derived(teamCapPresentationOf(run, team.teamId));
   const payroll = $derived(capPresentation.payrollDollars);
   const payrollTier = $derived(capPresentation.tier);
@@ -121,8 +120,18 @@
     }
     return map;
   });
+  const tsPctById = $derived.by(() => {
+    const map = new Map<string, number | null>();
+    for (const player of roster) {
+      map.set(
+        player.playerId,
+        trueShootingPctOf(seasonLineOf(run.season.playerStats, player.playerId)),
+      );
+    }
+    return map;
+  });
 
-  let sortMode = $state<RosterSort>('rating');
+  let sortMode = $state<RosterSort>('minutes');
   let profilePlayerId = $state<string | null>(null);
   const profilePlayer = $derived(
     profilePlayerId === null
@@ -135,6 +144,16 @@
     const copy = [...roster];
     if (sortMode === 'salary') {
       copy.sort((left, right) => right.contract.salaryDollars - left.contract.salaryDollars);
+    } else if (sortMode === 'minutes') {
+      copy.sort((left, right) => {
+        const leftMin = perGameById.get(left.playerId)?.minutesPerGame ?? -1;
+        const rightMin = perGameById.get(right.playerId)?.minutesPerGame ?? -1;
+        return (
+          rightMin - leftMin ||
+          right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
+          left.displayName.localeCompare(right.displayName)
+        );
+      });
     } else {
       copy.sort((left, right) => {
         const leftPpg = perGameById.get(left.playerId)?.pointsPerGame ?? -1;
@@ -152,17 +171,8 @@
     return value.toFixed(1);
   }
 
-  function lastGameLabel(): string | null {
-    const last = splits.lastGame;
-    if (last === null) return null;
-    const venue = last.home ? 'vs' : '@';
-    const ot =
-      last.overtimePeriods <= 0
-        ? ''
-        : last.overtimePeriods === 1
-          ? ' · OT'
-          : ` · ${String(last.overtimePeriods)}OT`;
-    return `${last.won ? 'W' : 'L'} ${last.scoreFor}–${last.scoreAgainst} ${venue} ${last.opponentAbbreviation}${ot}`;
+  function tsPctLabel(pct: number | null): string {
+    return pct === null ? '—' : `${oneDecimal(pct * 100)}%`;
   }
 </script>
 
@@ -199,23 +209,14 @@
             {#if teamFlavor.constructionLine !== null}{teamFlavor.constructionLine}{/if}
           </p>
         {/if}
-        {#if standing !== null || (onTradeWithTeam !== undefined && isUserTeam === false)}
+        {#if standing !== null}
           <div class="hs-team-record">
-            {#if standing !== null}
-              <span class="hs-team-record-value">{standing.wins}–{standing.losses}</span>
-              <span class="hs-team-record-note">
-                {formatWinPct(standing.winPct)} win pct · {standing.gamesPlayed} played{#if standingsTell !== null}
-                  · {standingsTell}
-                {/if}
-              </span>
-            {/if}
-            {#if onTradeWithTeam !== undefined && isUserTeam === false}
-              <span class="hs-team-trade-action">
-                <Button size="sm" tone="primary" onclick={() => onTradeWithTeam(team.teamId)}>
-                  <ArrowLeftRight size={14} aria-hidden="true" /> Trade with {team.abbreviation}
-                </Button>
-              </span>
-            {/if}
+            <span class="hs-team-record-value">{standing.wins}–{standing.losses}</span>
+            <span class="hs-team-record-note">
+              {formatWinPct(standing.winPct)} win pct · {standing.gamesPlayed} played{#if standingsTell !== null}
+                · {standingsTell}
+              {/if}
+            </span>
           </div>
         {/if}
       </div>
@@ -233,6 +234,7 @@
         <span>Point diff</span>
         <strong
           data-negative={standing !== null && standing.pointDifferential < 0 ? 'true' : undefined}
+          data-positive={standing !== null && standing.pointDifferential > 0 ? 'true' : undefined}
         >
           {pointDiffValue}
         </strong>
@@ -242,7 +244,10 @@
       </div>
       <div class="hs-team-pulse-cell">
         <span>Streak</span>
-        <strong data-negative={standing !== null && standing.streak < 0 ? 'true' : undefined}>
+        <strong
+          data-negative={standing !== null && standing.streak < 0 ? 'true' : undefined}
+          data-positive={standing !== null && standing.streak > 0 ? 'true' : undefined}
+        >
           {streakValue}
         </strong>
         {#if streakNote !== null}
@@ -255,47 +260,15 @@
         <em>Overall rating</em>
       </div>
     </div>
-  </header>
 
-  <div class="hs-team-context">
-    <div class="hs-team-splits-line" aria-label="Home and away splits">
-      {#if splits.played > 0}
-        <span><b>Home</b> {splits.homeWins}–{splits.homeLosses}</span>
-        <span class="hs-team-context-sep" aria-hidden="true">·</span>
-        <span><b>Away</b> {splits.awayWins}–{splits.awayLosses}</span>
-        {#if lastGameLabel() !== null}
-          <span class="hs-team-context-sep" aria-hidden="true">·</span>
-          <span><b>Last game</b> {lastGameLabel()}</span>
-        {/if}
-      {:else}
-        <span>No games played yet — season stats appear after tip-off.</span>
-      {/if}
-    </div>
-
-    {#if leaders.scorer !== null}
-      <div class="hs-team-leaders" aria-label={`${team.abbreviation} team leaders`}>
-        <span class="hs-team-leader">
-          <em>Top scorer</em>
-          <strong>{leaders.scorer.player.displayName}</strong>
-          <b>{oneDecimal(leaders.scorer.perGame.pointsPerGame)} PPG</b>
-        </span>
-        {#if leaders.playmaker !== null}
-          <span class="hs-team-leader">
-            <em>Playmaker</em>
-            <strong>{leaders.playmaker.player.displayName}</strong>
-            <b>{oneDecimal(leaders.playmaker.perGame.assistsPerGame)} APG</b>
-          </span>
-        {/if}
-        {#if leaders.rebounder !== null}
-          <span class="hs-team-leader">
-            <em>Rebounder</em>
-            <strong>{leaders.rebounder.player.displayName}</strong>
-            <b>{oneDecimal(leaders.rebounder.perGame.reboundsPerGame)} RPG</b>
-          </span>
-        {/if}
+    {#if onTradeWithTeam !== undefined && isUserTeam === false}
+      <div class="hs-team-hero-actions">
+        <Button size="sm" tone="primary" onclick={() => onTradeWithTeam(team.teamId)}>
+          <ArrowLeftRight size={14} aria-hidden="true" /> Trade with {team.abbreviation}
+        </Button>
       </div>
     {/if}
-  </div>
+  </header>
 
   <section class="hs-team-roster" aria-label={`${team.displayName} roster`}>
     <div class="hs-team-roster-head">
@@ -313,6 +286,7 @@
           value={sortMode}
           onchange={(next) => (sortMode = next)}
           options={[
+            { value: 'minutes', label: 'Minutes' },
             { value: 'rating', label: 'Rating' },
             { value: 'scoring', label: 'Scoring' },
             { value: 'salary', label: 'Salary' },
@@ -337,6 +311,7 @@
           <span class="num">RPG</span>
           <span class="num">APG</span>
           <span class="hs-cell-salary num">Salary</span>
+          <span class="num">TS%</span>
           <span class="num">OVR</span>
           <span></span>
         </div>
@@ -346,6 +321,7 @@
             {@const health = healthPlayers[player.playerId]}
             {@const injured = health !== undefined && health.injuryGamesRemaining > 0}
             {@const line = perGameById.get(player.playerId) ?? null}
+            {@const tsPct = tsPctById.get(player.playerId) ?? null}
             {@const flavor = flavorByPlayerId.get(player.playerId) ?? null}
             <li class="hs-team-row-item">
               <button
@@ -403,6 +379,7 @@
                 <span class="hs-team-cell hs-cell-salary num">
                   {formatMoneyForScenario(player.contract.salaryDollars, scenarioId)}
                 </span>
+                <span class="hs-team-cell num hs-team-stat">{tsPctLabel(tsPct)}</span>
                 <span class="hs-team-cell hs-cell-ovr">
                   <RatingRing {overall} size="sm" />
                 </span>
@@ -428,24 +405,34 @@
 <style>
   .hs-team-sheet {
     display: grid;
-    gap: 0.85rem;
+    gap: 0.7rem;
     min-width: 0;
     color: var(--hs-ink);
     font-family: var(--hs-font-body);
   }
   .hs-team-hero {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(24rem, 30rem);
-    align-items: center;
-    gap: 1rem;
-    padding: 1rem 1.1rem;
-    border: 1px solid var(--hs-line);
+    grid-template-columns: minmax(0, 1fr) minmax(20.5rem, 25rem);
+    grid-template-areas:
+      'identity pulse'
+      'identity actions';
+    gap: 0.65rem 1rem;
+    padding: 0.95rem 1.05rem;
+    border: 1px solid color-mix(in oklab, var(--team-primary) 45%, var(--hs-line));
     border-radius: var(--hs-radius);
-    background: linear-gradient(135deg, rgb(23 28 38 / 0.95), rgb(10 13 18 / 0.95));
+    background:
+      linear-gradient(
+        120deg,
+        color-mix(in oklab, var(--team-primary) 30%, transparent),
+        transparent 58%
+      ),
+      linear-gradient(135deg, rgb(23 28 38 / 0.95), rgb(10 13 18 / 0.95));
   }
   .hs-team-hero-id {
     display: flex;
-    align-items: center;
+    grid-area: identity;
+    align-self: center;
+    align-items: flex-start;
     gap: 0.8rem;
     min-width: 0;
   }
@@ -453,147 +440,122 @@
     display: inline-grid;
     flex: none;
     place-items: center;
-    width: 4rem;
-    height: 4rem;
+    width: 4.25rem;
+    height: 4.25rem;
+    margin-top: 0.1rem;
     padding: 0.35rem;
-    border: 1px solid var(--hs-line);
+    border: 1px solid color-mix(in oklab, var(--team-primary) 50%, var(--hs-line));
     border-radius: 999px;
-    background: rgb(243 241 235 / 0.05);
+    background: rgb(243 241 235 / 0.06);
   }
   .hs-team-name {
     margin: 0;
-    overflow: hidden;
     font-family: var(--hs-font-display);
-    font-size: clamp(1.6rem, 2.4vw, 2.1rem);
+    font-size: clamp(1.5rem, 3vw, 1.9rem);
     font-weight: 800;
-    line-height: 1;
-    text-overflow: ellipsis;
+    line-height: 1.02;
     text-transform: uppercase;
-    white-space: nowrap;
+    text-wrap: balance;
   }
   .hs-team-meta {
-    margin: 0.3rem 0 0;
+    margin: 0.25rem 0 0;
     color: var(--hs-muted);
-    font-size: 0.8rem;
+    font-size: 0.78rem;
   }
   .hs-team-flavor {
-    margin: 0.2rem 0 0;
+    margin: 0.15rem 0 0;
     max-width: 42rem;
     color: color-mix(in oklab, var(--team-primary) 35%, var(--hs-muted));
-    font-size: 0.78rem;
+    font-size: 0.76rem;
     font-weight: 650;
-    line-height: 1.45;
+    line-height: 1.4;
+  }
+  .hs-team-context-sep {
+    color: var(--hs-dim);
   }
   /* Record reads inline with the meta line — left-aligned under the name,
      never floating to the right edge of the identity block. */
   .hs-team-record {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0.45rem;
-    margin: 0.3rem 0 0;
+    align-items: center;
+    gap: 0.4rem 0.7rem;
+    margin: 0.35rem 0 0;
     line-height: 1;
   }
   .hs-team-record-value {
     color: var(--hs-ink);
     font-family: var(--hs-font-display);
-    font-size: 1.35rem;
+    font-size: 1.55rem;
     font-weight: 800;
     font-variant-numeric: tabular-nums;
   }
   .hs-team-record-note {
+    flex: 1 1 11rem;
+    min-width: 0;
     color: var(--hs-muted);
-    font-size: 0.68rem;
-    font-weight: 600;
-    text-transform: uppercase;
+    font-size: 0.8rem;
+    font-weight: 550;
+    line-height: 1.45;
+    font-variant-numeric: tabular-nums;
   }
-  /* Trade CTA anchors to the record row's right end — its position no
-     longer depends on how many flavor lines the identity block has. */
-  .hs-team-trade-action {
-    align-self: center;
-    margin-left: auto;
+  /* Trade CTA stacks under the pulse tiles in the hero's bottom-right —
+     the primary action's corner — sharing the identity block's height
+     instead of adding a mostly-empty row below it. */
+  .hs-team-hero-actions {
+    display: flex;
+    grid-area: actions;
+    align-self: end;
+    justify-content: flex-end;
+  }
+  .hs-team-hero-actions :global(.ui-btn) {
+    min-height: 2.5rem;
+    padding-inline: 1rem;
+    font-size: 0.85rem;
   }
   .hs-team-pulse {
     display: grid;
+    grid-area: pulse;
+    align-self: center;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 0.45rem;
+    gap: 0.45rem 0.95rem;
   }
+  /* Borderless readouts — hairline dividers between stats instead of
+     dark wells, so the numbers sit in the hero rather than on boxes. */
   .hs-team-pulse-cell {
     display: grid;
-    gap: 0.1rem;
-    padding: 0.6rem 0.65rem;
-    border: 1px solid var(--hs-line-soft);
-    border-radius: var(--hs-radius-sm);
-    background: var(--hs-surface-well);
+    gap: 0.12rem;
+    padding: 0.1rem 0;
+  }
+  .hs-team-pulse-cell + .hs-team-pulse-cell {
+    padding-left: 0.95rem;
+    border-left: 1px solid color-mix(in oklab, var(--team-primary) 30%, var(--hs-line));
   }
   .hs-team-pulse-cell span {
     color: var(--hs-dim);
-    font-size: 0.64rem;
+    font-size: 0.68rem;
     font-weight: 700;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
   }
   .hs-team-pulse-cell strong {
     color: var(--hs-ink);
     font-family: var(--hs-font-display);
-    font-size: 1.15rem;
+    font-size: 1.22rem;
     line-height: 1.05;
     font-variant-numeric: tabular-nums;
   }
   .hs-team-pulse-cell strong[data-negative='true'] {
     color: #fca5a5;
   }
+  .hs-team-pulse-cell strong[data-positive='true'] {
+    color: #86efac;
+  }
   .hs-team-pulse-cell em {
     color: var(--hs-muted);
-    font-size: 0.64rem;
+    font-size: 0.72rem;
     font-style: normal;
-  }
-  .hs-team-context {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.35rem;
-    color: var(--hs-muted);
-    font-size: 0.68rem;
-  }
-  .hs-team-splits-line {
-    display: inline-flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.35rem;
-  }
-  .hs-team-splits-line b {
-    color: var(--hs-ink);
-    font-family: var(--hs-font-mono);
-    font-size: 0.64rem;
-  }
-  .hs-team-context-sep {
-    color: var(--hs-dim);
-  }
-  .hs-team-leaders {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.35rem;
-  }
-  .hs-team-leader {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 0.3rem;
-    padding: 0.25rem 0.45rem;
-    border: 1px solid var(--hs-line-soft);
-    border-radius: var(--hs-radius-sm);
-    background: rgb(243 241 235 / 0.03);
-    font-size: 0.64rem;
-  }
-  .hs-team-leader em {
-    color: var(--hs-dim);
-    font-style: normal;
-  }
-  .hs-team-leader strong {
-    color: var(--hs-ink);
-  }
-  .hs-team-leader b {
-    color: var(--hs-rim-text);
-    font-family: var(--hs-font-mono);
+    line-height: 1.35;
   }
   .hs-team-roster {
     display: grid;
@@ -607,7 +569,7 @@
   @media (min-width: 721px) {
     .hs-team-table-head,
     .hs-team-row {
-      min-width: 43rem;
+      min-width: 47.5rem;
     }
   }
   .hs-team-roster-head {
@@ -634,13 +596,15 @@
     max-width: 100%;
     overflow-x: auto;
   }
-  /* Nine cells per row (player, GP, MIN, PPG, RPG, APG, salary, OVR,
-     chevron) — the template must define all nine or the last cells wrap
+  /* Ten cells per row (player, GP, MIN, PPG, RPG, APG, salary, TS%, OVR,
+     chevron) — the template must define all ten or the last cells wrap
      onto a phantom row and every column lands off-center. */
   .hs-team-table-head,
   .hs-team-row {
     display: grid;
-    grid-template-columns: minmax(11rem, 1fr) 3rem 3.4rem 3.4rem 3.4rem 3.4rem 5.9rem 3.4rem 1.4rem;
+    grid-template-columns:
+      minmax(11rem, 1fr)
+      3rem 3.4rem 3.4rem 3.4rem 3.4rem 5.9rem 4.3rem 3.4rem 1.4rem;
     align-items: center;
     gap: 0.6rem;
   }
@@ -658,7 +622,6 @@
   }
   .hs-team-list {
     display: grid;
-    gap: 0.22rem;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -666,16 +629,16 @@
   .hs-team-row-item {
     min-width: 0;
   }
-  .hs-team-row-item:last-child {
-    padding-bottom: 0;
+  .hs-team-row-item:last-child .hs-team-row {
+    border-bottom: 0;
   }
   .hs-team-row {
     width: 100%;
     min-height: 4rem;
     padding: 0.55rem 0.8rem;
-    border: 1px solid var(--hs-line-soft);
-    border-radius: var(--hs-radius-sm);
-    background: var(--hs-surface-well);
+    border: 0;
+    border-bottom: 1px solid var(--hs-line-soft);
+    background: transparent;
     color: var(--hs-ink);
     font: inherit;
     text-align: left;
@@ -685,7 +648,6 @@
     text-align: right;
   }
   .hs-team-row:hover {
-    border-color: color-mix(in oklab, var(--hs-rim) 45%, var(--hs-line));
     background: color-mix(in oklab, var(--hs-rim) 8%, transparent);
   }
   .hs-team-row:focus-visible {
@@ -784,8 +746,9 @@
     color: var(--hs-muted);
   }
   :global(.ui-dialog-sheet.hs-team-sheet-dialog) {
-    width: min(58rem, calc(100vw - 1.5rem)) !important;
-    max-width: min(58rem, calc(100vw - 1.5rem)) !important;
+    width: min(64rem, calc(100vw - 2rem)) !important;
+    max-width: min(64rem, calc(100vw - 2rem)) !important;
+    max-height: 92dvh;
   }
   :global(.ui-dialog-sheet.hs-team-sheet-dialog .hs-team-sheet-wrap) {
     min-width: 0;
@@ -793,6 +756,14 @@
   @media (max-width: 900px) {
     .hs-team-hero {
       grid-template-columns: minmax(0, 1fr);
+      grid-template-areas:
+        'identity'
+        'pulse'
+        'actions';
+      row-gap: 0.8rem;
+    }
+    .hs-team-hero-actions {
+      align-self: stretch;
     }
   }
   @media (max-width: 720px) {
@@ -822,10 +793,34 @@
     }
     .hs-team-pulse {
       grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.55rem 0.9rem;
+    }
+    .hs-team-pulse-cell + .hs-team-pulse-cell {
+      padding-left: 0;
+      border-left: 0;
+    }
+    .hs-team-pulse-cell:nth-child(even) {
+      padding-left: 0.9rem;
+      border-left: 1px solid color-mix(in oklab, var(--team-primary) 30%, var(--hs-line));
+    }
+    .hs-team-pulse-cell:nth-child(n + 3) {
+      padding-top: 0.55rem;
+      border-top: 1px solid color-mix(in oklab, var(--team-primary) 30%, var(--hs-line));
     }
     .hs-team-logo {
       width: 3.4rem;
       height: 3.4rem;
+    }
+    .hs-team-hero {
+      padding: 0.85rem 0.9rem;
+    }
+    .hs-team-hero-id {
+      gap: 0.7rem;
+    }
+    /* Trade CTA becomes a full-width thumb target on its own row. */
+    .hs-team-hero-actions :global(.ui-btn) {
+      width: 100%;
+      min-height: 2.75rem;
     }
   }
 </style>

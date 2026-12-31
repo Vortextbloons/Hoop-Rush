@@ -254,9 +254,6 @@
       <div class="min-w-0">
         <p class="hs-kicker">League leaders · {run.seasonKey}</p>
         <h3 class="hs-heading m-0 mt-0.5">{scopeHeading}</h3>
-        <p class="m-0 mt-1 max-w-prose text-xs text-[var(--hs-muted)]">
-          {activeMeta.blurb}
-        </p>
       </div>
       <SegmentedControl
         label="Leaderboard scope"
@@ -266,29 +263,30 @@
       />
     </div>
 
-    <div class="ui-chip-strip hs-leader-cats" role="group" aria-label="Stat category">
-      {#each categoryKeys as key (key)}
-        <button
-          type="button"
-          class="ui-chip"
-          aria-pressed={activeCategory === key}
-          onclick={() => selectCategory(key)}
-        >
-          {LEADER_CATEGORY_META[key].chipLabel}
-        </button>
-      {/each}
-    </div>
-
-    <div class="hs-leader-controls-bottom">
-      {#if showValueToggle}
-        <SegmentedControl
-          label="Stat values"
-          value={valueMode}
-          onchange={(next) => (valueMode = next)}
-          options={valueOptions}
-        />
-      {/if}
-      <span class="hs-leader-note">{board.note}</span>
+    <div class="hs-leader-controls-row2">
+      <div class="ui-chip-strip hs-leader-cats" role="group" aria-label="Stat category">
+        {#each categoryKeys as key (key)}
+          <button
+            type="button"
+            class="ui-chip"
+            aria-pressed={activeCategory === key}
+            onclick={() => selectCategory(key)}
+          >
+            {LEADER_CATEGORY_META[key].chipLabel}
+          </button>
+        {/each}
+      </div>
+      <div class="hs-leader-controls-side">
+        {#if showValueToggle}
+          <SegmentedControl
+            label="Stat values"
+            value={valueMode}
+            onchange={(next) => (valueMode = next)}
+            options={valueOptions}
+          />
+        {/if}
+        <span class="hs-leader-note">{board.note}</span>
+      </div>
     </div>
   </Panel>
 
@@ -481,12 +479,12 @@
   }
   .hs-leader-controls {
     display: grid;
-    gap: 0.85rem;
+    gap: 0.7rem;
   }
   .hs-leader-controls-top {
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
     gap: 0.75rem;
   }
@@ -494,32 +492,60 @@
     max-width: 100%;
     overflow-x: auto;
   }
-  .hs-leader-cats {
-    padding-bottom: 0.12rem;
-  }
-  .hs-leader-controls-bottom {
+  /* One aligned controls row: category chips take the left, the
+     value toggle + qualifier note stack right-aligned beside them. */
+  .hs-leader-controls-row2 {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem 0.75rem;
+    align-items: flex-start;
+    gap: 0.6rem 1rem;
+  }
+  .hs-leader-cats {
+    flex: 1 1 16rem;
+    min-width: 0;
+    padding-bottom: 0.12rem;
+  }
+  .hs-leader-controls-side {
+    display: grid;
+    flex: none;
+    justify-items: end;
+    gap: 0.35rem;
+    margin-left: auto;
   }
   .hs-leader-note {
     color: var(--hs-dim);
     font-size: var(--hs-text-label);
     font-variant-numeric: tabular-nums;
+    text-align: right;
   }
   .hs-leaders-grid {
     display: grid;
     min-width: 0;
-    align-items: start;
     gap: 1rem;
   }
+  /* Left column stretches to the board's height; the pursuit card flexes
+     to fill it and its rows distribute — no dead void under the chase. */
   .hs-leader-left {
-    display: grid;
-    align-content: start;
+    display: flex;
+    flex-direction: column;
     gap: 1rem;
     min-width: 0;
+    height: 100%;
+  }
+  .hs-pursuit-card {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+  }
+  .hs-pursuit-list {
+    flex: 1;
+  }
+  .hs-pursuit-list li {
+    display: flex;
+    flex: 1;
+  }
+  .hs-pursuit-list .hs-pursuit-row {
+    flex: 1;
   }
   @media (min-width: 920px) {
     .hs-leaders-grid {

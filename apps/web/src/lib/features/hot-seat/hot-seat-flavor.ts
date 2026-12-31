@@ -1,5 +1,5 @@
 import type { FranchiseId, HotSeatPlayer, HotSeatState } from '@hoop-rush/data-contracts';
-import { buildHotSeatSeasonRecordBook, hotSeatRegularStatsRows } from '@hoop-rush/engine';
+import { hotSeatRegularStatsRows } from '@hoop-rush/engine';
 import { formatHeightLabel } from '#lib/components/basketball/player-hero.ts';
 import {
   buildPlayerProfileReferences,
@@ -663,56 +663,4 @@ export function standingsTellOf(
     return `${String(Math.round((mine.wins / mine.gamesPlayed) * 82))}-win pace`;
   }
   return null;
-}
-
-/* ------------------------------------------------------------------ */
-/* Season record-book one-liners (franchise perspective)               */
-/* ------------------------------------------------------------------ */
-
-export interface RecordBookLine {
-  readonly label: string;
-  readonly text: string;
-}
-
-export function recordBookLinesOf(state: HotSeatState): RecordBookLine[] {
-  if (state.season.games.length === 0) return [];
-  const book = buildHotSeatSeasonRecordBook(state);
-  const lines: RecordBookLine[] = [];
-  const overtimeSuffix = (periods: number): string =>
-    periods <= 0 ? '' : periods === 1 ? ' · OT' : ` · ${String(periods)}OT`;
-  if (book.biggestComeback !== null) {
-    const game = book.biggestComeback;
-    lines.push({
-      label: 'Biggest comeback',
-      text: `Down ${String(game.value)} vs ${game.opponentAbbreviation} — won ${String(game.userPoints)}–${String(game.opponentPoints)}${overtimeSuffix(game.overtimePeriods)}`,
-    });
-  }
-  if (book.largestBlowout !== null) {
-    const game = book.largestBlowout;
-    lines.push({
-      label: 'Largest blowout',
-      text: `Won by ${String(game.value)} vs ${game.opponentAbbreviation} (${String(game.userPoints)}–${String(game.opponentPoints)})`,
-    });
-  }
-  if (book.longestWinStreak !== null && book.longestWinStreak.value >= 3) {
-    lines.push({
-      label: 'Longest win streak',
-      text: `${String(book.longestWinStreak.value)} straight wins`,
-    });
-  }
-  if (book.mostPoints !== null) {
-    const game = book.mostPoints;
-    lines.push({
-      label: 'Most points',
-      text: `${String(game.value)} vs ${game.opponentAbbreviation} (${String(game.userPoints)}–${String(game.opponentPoints)}${overtimeSuffix(game.overtimePeriods)})`,
-    });
-  }
-  if (book.fewestPointsAllowed !== null && lines.length < 4) {
-    const game = book.fewestPointsAllowed;
-    lines.push({
-      label: 'Fewest allowed',
-      text: `${String(game.value)} pts vs ${game.opponentAbbreviation}`,
-    });
-  }
-  return lines.slice(0, 4);
 }

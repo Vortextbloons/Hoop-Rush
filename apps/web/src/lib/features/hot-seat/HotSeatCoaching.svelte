@@ -440,14 +440,7 @@
 <div class="hs-grid-safe grid w-full min-w-0 gap-4">
   <p class="sr-only" role="status" aria-live="polite">{announcement}</p>
 
-  <header class="min-w-0">
-    <p class="hs-kicker">Team &amp; game plan</p>
-    <h2 class="hs-title m-0 mt-0.5">Coaching</h2>
-    <p class="m-0 mt-1 max-w-prose text-sm text-[var(--hs-muted)]">
-      Set your rotation, install a system and pre-game counter in the War room, and shape practice
-      load and player development.
-    </p>
-  </header>
+  <h2 class="sr-only">Coaching</h2>
 
   <div class="hs-coaching-tabs min-w-0">
     <Tabs
@@ -470,23 +463,28 @@
       tabindex="0"
     >
       <Panel as="section" padding="md" class="hs-glass hs-glass-rim grid content-start gap-4">
-        <div class="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <p class="hs-kicker">Game plan</p>
-            <h3 class="m-0 font-display text-2xl leading-none font-extrabold uppercase">
-              Rotation &amp; minutes
-            </h3>
-            <p class="mt-1 mb-0 max-w-[58ch] text-xs leading-snug text-[var(--hs-muted)]">
-              Choose your starting five first, then spread the 240-minute budget across starters and
-              reserves. A reserve can play more minutes than a starter.
-            </p>
-          </div>
+        <div class="flex flex-wrap items-center justify-end gap-3">
+          <h3 class="sr-only">Rotation and minutes</h3>
           <div class="flex flex-wrap items-center gap-2">
-            <Button size="sm" tone="secondary" disabled={controller.busy} onclick={autoBalance}>
-              <RefreshCw size={14} aria-hidden="true" /> Auto-balance
+            <Button
+              size="sm"
+              tone="secondary"
+              disabled={controller.busy}
+              onclick={autoBalance}
+              title="Auto-balance minutes"
+              aria-label="Auto-balance minutes"
+            >
+              <RefreshCw size={14} aria-hidden="true" />
             </Button>
-            <Button size="sm" tone="ghost" disabled={controller.busy} onclick={resetAuto}>
-              <RotateCcw size={14} aria-hidden="true" /> Reset to auto
+            <Button
+              size="sm"
+              tone="ghost"
+              disabled={controller.busy}
+              onclick={resetAuto}
+              title="Reset rotation to auto"
+              aria-label="Reset rotation to auto"
+            >
+              <RotateCcw size={14} aria-hidden="true" />
             </Button>
             {#if rotationDirty}
               <Button
@@ -508,27 +506,6 @@
               <Save size={14} aria-hidden="true" /> Save rotation
             </Button>
           </div>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-2 text-xs text-[var(--hs-muted)]">
-          <span
-            class={[
-              'inline-flex items-center gap-1.5 rounded-[0.2rem] border px-2 py-1 font-mono text-[0.625rem] font-bold tracking-[0.04em] uppercase transition-colors duration-200',
-              rotationDirty
-                ? 'border-[rgb(255_218_70/0.45)] bg-[rgb(255_218_70/0.1)] text-[#ffda46]'
-                : 'border-[var(--hs-line)] bg-[rgb(18_22_29/0.7)] text-[var(--hs-muted)]',
-            ]}
-            role="status"
-          >
-            {rotationDirty ? 'Unsaved changes' : 'Saved rotation'}
-          </span>
-          {#if rotationNotice !== null}
-            <span class="text-[var(--hs-good)]">{rotationNotice}</span>
-          {:else if !rotationDirty}
-            <span>Changes apply from your next game.</span>
-          {:else}
-            <span>Auto-balance respects locked players and keeps the 240-minute total.</span>
-          {/if}
         </div>
 
         {#if rotationError !== null}
@@ -594,17 +571,8 @@
       tabindex="0"
     >
       <Panel as="section" padding="md" class="hs-glass hs-glass-rim grid content-start gap-4">
-        <div class="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <p class="hs-kicker">Practice &amp; development</p>
-            <h3 class="m-0 font-display text-2xl leading-none font-extrabold uppercase">
-              Practice &amp; development
-            </h3>
-            <p class="mt-1 mb-0 max-w-[58ch] text-xs leading-snug text-[var(--hs-muted)]">
-              Set the team's weekly practice load and the player who receives extra development
-              reps. Save the plan to apply it from your next game.
-            </p>
-          </div>
+        <div class="flex flex-wrap items-center justify-end gap-3">
+          <h3 class="sr-only">Practice and development</h3>
           <div class="flex flex-wrap items-center gap-2">
             {#if coachingDirty}
               <Button
@@ -626,27 +594,6 @@
               <Save size={14} aria-hidden="true" /> Save plan
             </Button>
           </div>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-2 text-xs text-[var(--hs-muted)]">
-          <span
-            class={[
-              'inline-flex items-center gap-1.5 rounded-[0.2rem] border px-2 py-1 font-mono text-[0.625rem] font-bold tracking-[0.04em] uppercase transition-colors duration-200',
-              coachingDirty
-                ? 'border-[rgb(255_218_70/0.45)] bg-[rgb(255_218_70/0.1)] text-[#ffda46]'
-                : 'border-[var(--hs-line)] bg-[rgb(18_22_29/0.7)] text-[var(--hs-muted)]',
-            ]}
-            role="status"
-          >
-            {coachingDirty ? 'Unsaved changes' : 'Saved plan'}
-          </span>
-          {#if coachingNotice !== null}
-            <span class="text-[var(--hs-good)]">{coachingNotice}</span>
-          {:else if !coachingDirty}
-            <span>Changes apply from your next game.</span>
-          {:else}
-            <span>Save to apply training intensity and development focus.</span>
-          {/if}
         </div>
 
         <dl class="hs-plan-strip" aria-label="Current coaching plan">

@@ -25,6 +25,7 @@ import {
   seasonLineOf,
   teamLeadersOf,
   teamSplitsOf,
+  trueShootingPctOf,
 } from './hot-seat-league.ts';
 
 type PlayerId = HotSeatPlayer['playerId'];
@@ -172,6 +173,20 @@ describe('perGameOf', () => {
     const line = perGameOf(seasonLine({ playerId: 'p1', tpm: 0, tpa: 0 }));
     expect(line?.tpPct).toBeNull();
     expect(formatPct(line?.tpPct ?? null)).toBe('—');
+  });
+});
+
+describe('trueShootingPctOf', () => {
+  test('scores points against shooting possessions (FGA + 0.44·FTA)', () => {
+    // Fixture totals: 200 PTS on 140 FGA + 50 FTA → 200 / (2 · 162) ≈ .617
+    expect(trueShootingPctOf(seasonLine({ playerId: 'p1' }))).toBeCloseTo(200 / 324, 5);
+  });
+
+  test('returns null for missing lines, zero-game players, and no attempts', () => {
+    expect(trueShootingPctOf(null)).toBeNull();
+    expect(trueShootingPctOf(undefined)).toBeNull();
+    expect(trueShootingPctOf(seasonLine({ playerId: 'p1', gamesPlayed: 0 }))).toBeNull();
+    expect(trueShootingPctOf(seasonLine({ playerId: 'p1', fga: 0, fta: 0 }))).toBeNull();
   });
 });
 

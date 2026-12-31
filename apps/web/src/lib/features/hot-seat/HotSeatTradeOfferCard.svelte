@@ -16,7 +16,6 @@
     seasonKey,
     sent,
     received,
-    reason,
     partnerPersonality,
     valueDelta,
     variant,
@@ -32,7 +31,6 @@
     seasonKey: string;
     sent: readonly TradeAssetLine[];
     received: readonly TradeAssetLine[];
-    reason: string;
     partnerPersonality: TradeGmPersonality;
     valueDelta: number;
     variant: 'shop' | 'incoming';
@@ -89,11 +87,11 @@
   <HotSeatTradePackage {sent} {received} />
 
   <footer class="trade-offer-foot">
-    <blockquote class="trade-offer-quote">“{reason}”</blockquote>
     <div class="trade-offer-actions">
       {#if onDecline !== undefined}
-        <Button size="sm" tone="ghost" disabled={acceptDisabled} onclick={onDecline}>Decline</Button
-        >
+        <Button size="sm" tone="ghost" disabled={acceptDisabled} onclick={onDecline}>
+          Decline
+        </Button>
       {/if}
       <Button size="sm" tone="secondary" onclick={onEdit}>Edit in builder</Button>
       <Button
@@ -222,16 +220,6 @@
     flex: 1 1 8rem;
   }
 
-  .trade-offer-quote {
-    margin: 0;
-    padding-left: 0.65rem;
-    border-left: 2px solid color-mix(in oklab, var(--trade-gold, #ffda46) 55%, transparent);
-    color: var(--hs-muted, #a8b0be);
-    font-size: 0.82rem;
-    font-style: italic;
-    line-height: 1.5;
-  }
-
   /* Mobile: Accept is the decision — full-width primary pinned first, the
      secondary actions share the row under it (shop offers stack solo). */
   @media (max-width: 599px) {
@@ -269,10 +257,8 @@
       padding: 1rem;
     }
 
-    .trade-offer-foot {
-      grid-template-columns: minmax(0, 1fr) auto;
-      align-items: center;
-      gap: 0.75rem;
+    .trade-offer-actions {
+      justify-content: flex-end;
     }
 
     .trade-offer-actions :global(.ui-btn) {
@@ -320,11 +306,6 @@
       min-height: 2.9rem;
       padding-inline: 1.15rem;
       font-size: 0.98rem;
-    }
-    .trade-offer-quote {
-      padding-left: 0.85rem;
-      font-size: 1rem;
-      line-height: 1.55;
     }
   }
 </style>

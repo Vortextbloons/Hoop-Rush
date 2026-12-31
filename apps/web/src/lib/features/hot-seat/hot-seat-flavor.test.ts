@@ -6,12 +6,7 @@ import {
   type HotSeatState,
   type Position,
 } from '@hoop-rush/data-contracts';
-import {
-  flavorMapOf,
-  recordBookLinesOf,
-  standingsTellOf,
-  teamFlavorOf,
-} from './hot-seat-flavor.ts';
+import { flavorMapOf, standingsTellOf, teamFlavorOf } from './hot-seat-flavor.ts';
 
 const USER = 'celtics';
 const RIVAL = 'lakers';
@@ -372,43 +367,5 @@ describe('team flavor', () => {
     expect(flavor.identityLine).toBeNull();
     expect(flavor.constructionLine).toContain("Frozen '28 first (2nd-apron penalty)");
     expect(flavor.constructionLine).toContain('3 true centers');
-  });
-});
-
-describe('record-book lines', () => {
-  test('biggest comeback and streak read from franchise games', () => {
-    const game = (
-      id: string,
-      dayOffset: number,
-      homePoints: number,
-      awayPoints: number,
-      deficitHome = 0,
-    ) => ({
-      gameId: id,
-      phase: 'regular',
-      slot: dayOffset,
-      round: null,
-      seriesId: null,
-      gameOrdinal: null,
-      dayOffset,
-      homeTeamId: USER,
-      awayTeamId: RIVAL,
-      homePoints,
-      awayPoints,
-      overtimePeriods: 0,
-      largestDeficit: { home: deficitHome, away: 0 },
-    });
-    const state = makeState([], {
-      season: {
-        games: [game('g1', 0, 110, 100, 18), game('g2', 1, 105, 99), game('g3', 2, 101, 90)],
-        playerStats: [],
-        completedRegularSlots: 3,
-      },
-    });
-    const lines = recordBookLinesOf(state);
-    expect(lines[0]?.label).toBe('Biggest comeback');
-    expect(lines[0]?.text).toContain('Down 18 vs LAL');
-    expect(lines.some((line) => line.text === '3 straight wins')).toBe(true);
-    expect(recordBookLinesOf(makeState([]))).toEqual([]);
   });
 });

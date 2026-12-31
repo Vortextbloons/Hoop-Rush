@@ -164,9 +164,13 @@ describe('hot-seat trade helpers', () => {
     expect(lines[2]).toMatchObject({
       kind: 'pick',
       label: '2026 1st (CELTICS)',
+      round: 1,
+      draftYear: 2026,
+      pickKind: 'pick',
     });
     expect(lines[2]?.meta).toBe('Draft pick · top-3');
     expect(lines[3]?.label).toBe('2027 1st swap vs CELTICS');
+    expect(lines[3]).toMatchObject({ pickKind: 'swap', round: 1, draftYear: 2027 });
     expect(lines[3]?.meta).toBe('Pick swap · lottery');
     expect(lines[4]?.meta).toBe('Draft asset details unavailable');
   });

@@ -329,10 +329,6 @@
   <header class="min-w-0">
     <p class="hs-kicker">Franchise legacy · {run.seasonKey}</p>
     <h2 class="hs-title m-0 mt-0.5">Legacy</h2>
-    <p class="m-0 mt-1 max-w-prose text-sm text-[var(--hs-muted)]">
-      The record book of the {userTeam.displayName} era — archived seasons, honors, front-office moves,
-      and franchise records in one place.
-    </p>
   </header>
 
   <div class="hs-legacy-tabs">

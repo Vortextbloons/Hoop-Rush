@@ -55,6 +55,7 @@ export interface PlayerPerGame {
   readonly fgPct: number | null;
   readonly tpPct: number | null;
   readonly ftPct: number | null;
+  readonly trueShootingPct: number | null;
 }
 
 function pctOf(made: number, attempts: number): number | null {
@@ -78,7 +79,17 @@ export function perGameOf(line: HotSeatPlayerSeasonStats | null | undefined): Pl
     fgPct: pctOf(line.fgm, line.fga),
     tpPct: pctOf(line.tpm, line.tpa),
     ftPct: pctOf(line.ftm, line.fta),
+    trueShootingPct: trueShootingPctOf(line),
   };
+}
+
+/** True shooting percentage from season totals, or null with no scoring attempts. */
+export function trueShootingPctOf(
+  line: HotSeatPlayerSeasonStats | null | undefined,
+): number | null {
+  if (line === undefined || line === null || line.gamesPlayed <= 0) return null;
+  const denominator = 2 * (line.fga + 0.44 * line.fta);
+  return denominator > 0 ? line.points / denominator : null;
 }
 
 export function seasonLineOf(

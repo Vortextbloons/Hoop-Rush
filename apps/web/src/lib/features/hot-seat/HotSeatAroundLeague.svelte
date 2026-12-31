@@ -30,7 +30,6 @@
   import { useHotSeatController } from './hot-seat-context.js';
   import { teamIdentityOf, wirePersonaMeta } from './hot-seat-presentation.js';
   import { wireLeagueRumors } from './hot-seat-wire-rumors.js';
-  import { recordBookLinesOf } from './hot-seat-flavor.js';
   import { findWireTeam, personasInFeed, wireTrendingTopics } from './hot-seat-wire-social.js';
 
   let {
@@ -108,7 +107,6 @@
   });
   const trending = $derived(wireTrendingTopics(allPosts, 5));
   const rumors = $derived(wireLeagueRumors(run, 7));
-  const recordLines = $derived(recordBookLinesOf(run));
   const visibleRumors = $derived(rumorsExpanded ? rumors : rumors.slice(0, 4));
   const recentGames = $derived.by(() =>
     [...run.season.games]
@@ -212,9 +210,6 @@
           {/if}
         </p>
         <h2 class="hs-wire-title">Around the League</h2>
-        <p class="hs-wire-subtitle">
-          Scores, moves, and the loudest timeline in the league — all in one place.
-        </p>
       </div>
       <div class="hs-around-head-actions">
         {#if feedPersonas.length > 0}
@@ -234,22 +229,6 @@
         </Button>
       </div>
     </header>
-  {/if}
-
-  {#if recordLines.length > 0}
-    <section aria-label="Season record-book lines" class="grid gap-1.5">
-      <p class="hs-kicker m-0 flex items-center gap-1.5">
-        <BookOpen size={12} aria-hidden="true" /> Season record book
-      </p>
-      <div class="flex flex-wrap gap-x-5 gap-y-1">
-        {#each recordLines as line (line.label)}
-          <p class="m-0 text-xs text-[var(--hs-muted)]">
-            <strong class="text-[var(--hs-ink)]">{line.label}:</strong>
-            {line.text}
-          </p>
-        {/each}
-      </div>
-    </section>
   {/if}
 
   <div class="hs-around-grid">
@@ -976,9 +955,7 @@
     display: grid;
     gap: 0.25rem;
     padding: 0.45rem 0.5rem;
-    border: 1px solid var(--hs-line-soft);
-    border-radius: var(--hs-radius-sm);
-    background: var(--hs-surface-well);
+    border-bottom: 1px solid var(--hs-line-soft);
   }
   .hs-around-score[data-user='true'] {
     border-color: color-mix(in oklab, var(--hs-select) 44%, var(--hs-line));

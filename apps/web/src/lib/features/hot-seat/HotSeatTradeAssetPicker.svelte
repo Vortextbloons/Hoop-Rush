@@ -5,15 +5,20 @@
     HotSeatTeam,
     Position,
   } from '@hoop-rush/data-contracts';
-  import { Lock, Search, Ticket } from '@lucide/svelte';
+  import { Lock, Search } from '@lucide/svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import FilterBar from '#lib/components/ui/FilterBar.svelte';
   import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
+  import PickIcon from '#lib/components/basketball/trade/PickIcon.svelte';
   import TradePieceOptionRow from '#lib/components/basketball/trade/TradePieceOptionRow.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import HotSeatTradeValueRing from './HotSeatTradeValueRing.svelte';
-  import { assetShortLabel, formatMoneyForScenario } from './hot-seat-presentation.js';
+  import {
+    assetShortLabel,
+    formatMoneyForScenario,
+    teamColorsOf,
+  } from './hot-seat-presentation.js';
   import { draftAssetTradePieceOf, playerTradePieceOf } from './hot-seat-trade.js';
   import type { HotSeatPlayerFlavor } from './hot-seat-flavor.js';
 
@@ -235,12 +240,26 @@
           <div class="shop-pick-grid">
             {#each filteredAssets as asset (asset.pickId)}
               {@const active = asset.pickId === selectedAssetId}
+              {@const clubColors = teamColorsOf(
+                asset.kind === 'swap' ? asset.counterpartyTeamId : asset.originalTeamId,
+              )}
               <TradePieceOptionRow
                 piece={shopPickPiece(asset)}
                 selected={active}
                 ariaLabel={`Select ${assetShortLabel(asset, abbrOf)}, ${asset.kind === 'swap' ? 'pick swap' : 'draft pick'}, ${asset.protection}`}
                 onToggle={() => onSelectAsset(asset.pickId)}
-              />
+              >
+                {#snippet avatar()}
+                  <PickIcon
+                    kind={asset.kind === 'swap' ? 'swap' : 'pick'}
+                    round={asset.round}
+                    draftYear={asset.draftYear}
+                    accent={clubColors.primary}
+                    selected={active}
+                    size="md"
+                  />
+                {/snippet}
+              </TradePieceOptionRow>
             {/each}
           </div>
         </div>
@@ -348,7 +367,15 @@
                 {asset.kind === 'swap' ? 'Pick swap' : 'Draft pick'} · {team.abbreviation} owns
               </p>
             </div>
-            <span class="shop-target-ticket" aria-hidden="true"><Ticket size={28} /></span>
+            <PickIcon
+              kind={asset.kind === 'swap' ? 'swap' : 'pick'}
+              round={asset.round}
+              draftYear={asset.draftYear}
+              accent={teamColorsOf(
+                asset.kind === 'swap' ? asset.counterpartyTeamId : asset.originalTeamId,
+              ).primary}
+              size="lg"
+            />
           </header>
 
           <div class="shop-target-pick-hero" aria-hidden="true">
@@ -541,19 +568,6 @@
     color: var(--hs-muted);
     font-size: 0.78rem;
   }
-  .shop-target-ticket {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-    justify-self: start;
-    padding: 0.15rem 0.4rem;
-    border: 1px solid var(--hs-line);
-    border-radius: 999px;
-    color: var(--hs-muted);
-    font-family: var(--hs-font-mono);
-    font-size: 0.56rem;
-    font-weight: 700;
-  }
   .shop-target-portrait {
     position: relative;
     display: grid;
@@ -724,9 +738,6 @@
     }
     .shop-target-card :global(.shop-target-ring .trade-ring-copy strong) {
       font-size: 1.05rem;
-    }
-    .shop-target-ticket {
-      display: none;
     }
     .shop-target-portrait {
       grid-column: 1;

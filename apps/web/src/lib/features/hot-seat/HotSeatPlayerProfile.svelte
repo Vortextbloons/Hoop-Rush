@@ -7,6 +7,7 @@
   } from '@hoop-rush/data-contracts';
   import {
     PROMISE_OPPORTUNITY_GAMES,
+    buildHotSeatLeagueImpact,
     evaluateHotSeatMorale,
     hotSeatRotationProjection,
   } from '@hoop-rush/engine';
@@ -22,7 +23,9 @@
   import {
     playerProfileContractOf,
     playerProfileDeltaLabel,
+    playerProfileDevelopmentChartOf,
     playerProfileDevelopmentOf,
+    playerProfileImpactOf,
     playerProfileOutlookOf,
     playerProfileProductionOf,
     playerProfileRatingGroupsOf,
@@ -124,7 +127,13 @@
   const development = $derived(playerProfileDevelopmentOf(player, run.seasonKey));
   const developmentRows = $derived(development.rows);
   const lastDevelopmentDelta = $derived(developmentRows.at(-1)?.overallDelta ?? null);
+  const devChart = $derived(playerProfileDevelopmentChartOf(development));
   const production = $derived(playerProfileProductionOf(perGame));
+  const impactRow = $derived(
+    buildHotSeatLeagueImpact(run).rows.find((row) => row.player.playerId === player.playerId) ??
+      null,
+  );
+  const impact = $derived(impactRow === null ? null : playerProfileImpactOf(impactRow));
   const contract = $derived(playerProfileContractOf(player, scenarioId));
   const outlook = $derived(playerProfileOutlookOf(player));
   const resolvedTierLabel = $derived(
@@ -402,6 +411,31 @@
             {/each}
           </div>
 
+          {#if impact !== null}
+            <div
+              class="hs-profile-impact"
+              aria-label={`Impact ${impact.value} points per 100 possessions, offense ${impact.offense}, defense ${impact.defense}`}
+            >
+              <div class="hs-profile-impact-head">
+                <span>Impact <em>all-in-one · per 100 poss</em></span>
+                <strong data-tone={impact.tone}>{impact.value}</strong>
+              </div>
+              <span class="hs-profile-impact-track" aria-hidden="true">
+                <b></b>
+                <i
+                  data-tone={impact.tone}
+                  style:left={`${impact.barLeft}%`}
+                  style:width={`${impact.barWidth}%`}
+                ></i>
+              </span>
+              <div class="hs-profile-impact-meta">
+                <span>OFF <strong data-tone={impact.tone}>{impact.offense}</strong></span>
+                <span>DEF <strong>{impact.defense}</strong></span>
+                <span>{impact.detail}</span>
+              </div>
+            </div>
+          {/if}
+
           {#if recentGames.length > 0}
             <Disclosure
               summary="Recent games"
@@ -471,16 +505,15 @@
             role="img"
             aria-label={`Overall ${outlook.overall}, potential ${outlook.potential}`}
           >
-            <i style:width={`${outlook.overall}%`}></i>
+            <i
+              style:width={`${outlook.overall}%`}
+              style:background-size={`${outlook.overall > 0 ? (10000 / outlook.overall).toFixed(1) : 100}% 100%`}
+            ></i>
             <b style:left={`${Math.min(100, Math.max(0, outlook.potential))}%`}></b>
           </span>
         </div>
 
         <dl class="hs-profile-facts">
-          <div>
-            <dt>Age</dt>
-            <dd>{player.age}</dd>
-          </div>
           <div>
             <dt>Peak</dt>
             <dd>{outlook.peak}</dd>
@@ -497,12 +530,6 @@
             <dt>Stamina</dt>
             <dd>{outlook.stamina}</dd>
           </div>
-          {#if outlook.draftYear !== null}
-            <div>
-              <dt>Draft</dt>
-              <dd>{outlook.draftYear}</dd>
-            </div>
-          {/if}
           {#if healthEntry !== null}
             <div>
               <dt>Status</dt>
@@ -521,7 +548,7 @@
               <dt>Fatigue</dt>
               <dd>{Math.round(healthEntry.fatigue)}/100</dd>
             </div>
-            <div>
+            <div class="hs-profile-fact-wide">
               <dt>Season load</dt>
               <dd>{Math.round(healthEntry.totalMinutes)} min · {healthEntry.gamesPlayed} GP</dd>
             </div>
@@ -531,62 +558,6 @@
                 <dd>{healthEntry.minutesLimit} min</dd>
               </div>
             {/if}
-          {/if}
-          {#if flavor.physicalTell !== null}
-            <div>
-              <dt>Frame</dt>
-              <dd>{flavor.physicalTell}</dd>
-            </div>
-          {/if}
-          {#if flavor.historicalMpgTell !== null}
-            <div>
-              <dt>Source season</dt>
-              <dd>{flavor.historicalMpgTell}</dd>
-            </div>
-          {/if}
-          {#if isUserPlayer && flavor.identity !== null}
-            <div>
-              <dt>Origin</dt>
-              <dd>{flavor.identity.originLabel}</dd>
-            </div>
-            <div>
-              <dt>Build</dt>
-              <dd>{flavor.identity.bodyTypeLabel}</dd>
-            </div>
-            {#if flavor.identity.traits.length > 0}
-              <div>
-                <dt>Persona</dt>
-                <dd>{flavor.identity.traits.join(' · ')}</dd>
-              </div>
-            {/if}
-            <div>
-              <dt>Swing skill</dt>
-              <dd>{flavor.identity.swingSkill}</dd>
-            </div>
-            <div>
-              <dt>Work ethic</dt>
-              <dd>{flavor.identity.workEthicTier}</dd>
-            </div>
-            <div>
-              <dt>Character</dt>
-              <dd>{flavor.identity.characterTier}</dd>
-            </div>
-            <div>
-              <dt>Medicals</dt>
-              <dd>{flavor.identity.injuryHistoryNote}</dd>
-            </div>
-          {/if}
-          {#if flavor.motivationTell !== null}
-            <div>
-              <dt>Motivation</dt>
-              <dd>{flavor.motivationTell}</dd>
-            </div>
-          {/if}
-          {#if flavor.latestInjuryTell !== null}
-            <div>
-              <dt>Last injury</dt>
-              <dd>{flavor.latestInjuryTell}</dd>
-            </div>
           {/if}
         </dl>
 
@@ -697,6 +668,68 @@
               <dd>{player.identity.weaknesses.join(' · ')}</dd>
             </div>
           {/if}
+          {#if outlook.draftYear !== null}
+            <div>
+              <dt>Draft</dt>
+              <dd>{outlook.draftYear}</dd>
+            </div>
+          {/if}
+          {#if flavor.physicalTell !== null}
+            <div>
+              <dt>Frame</dt>
+              <dd>{flavor.physicalTell}</dd>
+            </div>
+          {/if}
+          {#if flavor.historicalMpgTell !== null}
+            <div>
+              <dt>Source season</dt>
+              <dd>{flavor.historicalMpgTell}</dd>
+            </div>
+          {/if}
+          {#if flavor.motivationTell !== null}
+            <div>
+              <dt>Motivation</dt>
+              <dd>{flavor.motivationTell}</dd>
+            </div>
+          {/if}
+          {#if flavor.latestInjuryTell !== null}
+            <div>
+              <dt>Last injury</dt>
+              <dd>{flavor.latestInjuryTell}</dd>
+            </div>
+          {/if}
+          {#if isUserPlayer && flavor.identity !== null}
+            <div>
+              <dt>Origin</dt>
+              <dd>{flavor.identity.originLabel}</dd>
+            </div>
+            <div>
+              <dt>Build</dt>
+              <dd>{flavor.identity.bodyTypeLabel}</dd>
+            </div>
+            {#if flavor.identity.traits.length > 0}
+              <div>
+                <dt>Persona</dt>
+                <dd>{flavor.identity.traits.join(' · ')}</dd>
+              </div>
+            {/if}
+            <div>
+              <dt>Swing skill</dt>
+              <dd>{flavor.identity.swingSkill}</dd>
+            </div>
+            <div>
+              <dt>Work ethic</dt>
+              <dd>{flavor.identity.workEthicTier}</dd>
+            </div>
+            <div>
+              <dt>Character</dt>
+              <dd>{flavor.identity.characterTier}</dd>
+            </div>
+            <div>
+              <dt>Medicals</dt>
+              <dd>{flavor.identity.injuryHistoryNote}</dd>
+            </div>
+          {/if}
         </dl>
       </section>
 
@@ -722,6 +755,43 @@
             {/if}
           </span>
         </header>
+
+        {#if devChart !== null}
+          <div class="hs-profile-dev-chart">
+            <div class="hs-profile-dev-chart-head">
+              <span>Overall trajectory</span>
+              <span>
+                <i class="hs-dev-sw hs-dev-sw-bar" aria-hidden="true"></i>Overall
+                <i class="hs-dev-sw hs-dev-sw-tick" aria-hidden="true"></i>Potential
+              </span>
+            </div>
+            <div
+              class="hs-profile-dev-bars"
+              role="img"
+              aria-label={`Overall rating by season, scale ${String(devChart.min)} to ${String(devChart.max)}`}
+            >
+              {#each devChart.bars as bar (bar.key)}
+                <div class="hs-profile-dev-col">
+                  <div class="hs-profile-dev-barwrap">
+                    <i
+                      data-current={bar.isCurrent ? 'true' : undefined}
+                      style:height={`${bar.heightPct}%`}
+                      style:background={ratingBarColor(bar.overall)}
+                      title={`${bar.seasonKey}: ${String(bar.overall)} overall, ${String(bar.potential)} potential`}
+                    ></i>
+                    <b style:bottom={`${bar.potentialPct}%`} aria-hidden="true"></b>
+                  </div>
+                  <span>{bar.label}</span>
+                </div>
+              {/each}
+            </div>
+            <div class="hs-profile-dev-axis" aria-hidden="true">
+              <span>{devChart.min}</span>
+              <span>OVR scale</span>
+              <span>{devChart.max}</span>
+            </div>
+          </div>
+        {/if}
 
         <ul class="hs-profile-dev-list">
           {#each developmentRows as row (row.key)}
@@ -886,6 +956,7 @@
       }}
       layout="center"
       size="xl"
+      zLayer="top"
       contentClass="hs-dialog hs-theme"
       overlayClass="hs-dialog-overlay"
       closeLabel="Close box score"
@@ -1298,12 +1369,104 @@
   .hs-profile-panel-meta[data-tone='negative'] {
     color: #fca5a5;
   }
+  .hs-profile-fact-wide {
+    grid-column: 1 / -1;
+  }
+  .hs-profile-dev-chart {
+    display: grid;
+    gap: 0.4rem;
+    padding: 0.65rem 0.7rem 0.5rem;
+    border: 1px solid var(--hs-line-soft);
+    border-radius: var(--hs-radius-sm);
+    background: rgb(8 10 14 / 0.35);
+  }
+  .hs-profile-dev-chart-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.3rem 0.8rem;
+    color: var(--hs-muted);
+    font-family: var(--hs-font-mono);
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  .hs-dev-sw {
+    display: inline-block;
+    width: 0.7rem;
+    height: 0.45rem;
+    margin: 0 0.3rem 0 0.7rem;
+    border-radius: 2px;
+    vertical-align: -1px;
+  }
+  .hs-dev-sw-bar {
+    background: linear-gradient(90deg, var(--hs-rim), var(--hs-gold));
+  }
+  .hs-dev-sw-tick {
+    height: 2px;
+    background: var(--hs-ink);
+  }
+  .hs-profile-dev-bars {
+    display: flex;
+    gap: 0.35rem;
+    height: 7rem;
+  }
+  .hs-profile-dev-col {
+    display: grid;
+    flex: 1 1 0;
+    grid-template-rows: 1fr auto;
+    gap: 0.3rem;
+    min-width: 0;
+  }
+  .hs-profile-dev-barwrap {
+    position: relative;
+    border-bottom: 1px solid var(--hs-line);
+  }
+  .hs-profile-dev-barwrap i {
+    position: absolute;
+    right: 18%;
+    bottom: 0;
+    left: 18%;
+    border-radius: 3px 3px 0 0;
+    opacity: 0.72;
+  }
+  .hs-profile-dev-barwrap i[data-current='true'] {
+    opacity: 1;
+    box-shadow: 0 0 0 1px rgb(243 241 235 / 0.35);
+  }
+  .hs-profile-dev-barwrap b {
+    position: absolute;
+    right: 8%;
+    left: 8%;
+    height: 2px;
+    background: var(--hs-ink);
+    transform: translateY(50%);
+  }
+  .hs-profile-dev-col > span {
+    color: var(--hs-dim);
+    font-family: var(--hs-font-mono);
+    font-size: 0.58rem;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .hs-profile-dev-axis {
+    display: flex;
+    justify-content: space-between;
+    color: var(--hs-dim);
+    font-family: var(--hs-font-mono);
+    font-size: 0.58rem;
+    font-variant-numeric: tabular-nums;
+  }
   .hs-profile-dev-list {
     display: grid;
-    gap: 0.35rem;
     margin: 0;
     padding: 0;
     list-style: none;
+  }
+  .hs-profile-dev-row:last-child {
+    border-bottom: 0;
   }
   .hs-profile-dev-row {
     display: grid;
@@ -1312,12 +1475,11 @@
     gap: 0.65rem;
     min-height: 3.1rem;
     padding: 0.45rem 0.65rem;
-    border: 1px solid var(--hs-line-soft);
-    border-radius: var(--hs-radius-sm);
-    background: var(--hs-surface-well);
+    border: 0;
+    border-bottom: 1px solid var(--hs-line-soft);
   }
   .hs-profile-dev-row[data-current='true'] {
-    border-color: color-mix(in oklab, var(--team-primary, var(--hs-rim)) 65%, transparent);
+    border-bottom-color: color-mix(in oklab, var(--team-primary, var(--hs-rim)) 65%, transparent);
     background: color-mix(in oklab, var(--team-primary, var(--hs-rim)) 10%, transparent);
   }
   .hs-profile-dev-season {
@@ -1530,13 +1692,16 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 0.45rem;
   }
+  /* Borderless headline readouts — hairline dividers between stats
+     instead of dark wells, so the whole block reads as one smooth band. */
   .hs-profile-prod-feature {
     display: grid;
-    gap: 0.1rem;
-    padding: 0.55rem 0.6rem;
-    border: 1px solid var(--hs-line-soft);
-    border-radius: var(--hs-radius-sm);
-    background: var(--hs-surface-well);
+    gap: 0.12rem;
+    padding: 0.15rem 0;
+  }
+  .hs-profile-prod-feature + .hs-profile-prod-feature {
+    padding-left: 0.8rem;
+    border-left: 1px solid var(--hs-line-soft);
   }
   .hs-profile-prod-feature strong {
     color: var(--hs-ink);
@@ -1557,10 +1722,8 @@
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 0.35rem;
-    padding: 0.45rem 0.55rem;
-    border: 1px solid var(--hs-line-soft);
-    border-radius: var(--hs-radius-sm);
-    background: rgb(8 10 14 / 0.35);
+    padding: 0.55rem 0.05rem 0;
+    border-top: 1px solid var(--hs-line-soft);
   }
   .hs-profile-prod-secondary > div {
     display: flex;
@@ -1602,6 +1765,97 @@
     font-size: 0.68rem;
     text-align: right;
     font-variant-numeric: tabular-nums;
+  }
+  .hs-profile-impact {
+    display: grid;
+    gap: 0.32rem;
+    padding: 0.6rem 0.05rem 0;
+    border-top: 1px solid var(--hs-line-soft);
+  }
+  .hs-profile-impact-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+  .hs-profile-impact-head span {
+    color: var(--hs-muted);
+    font-family: var(--hs-font-mono);
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  .hs-profile-impact-head em {
+    font-size: 0.6rem;
+    font-style: normal;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-transform: none;
+    color: var(--hs-dim);
+  }
+  .hs-profile-impact-head strong {
+    font-family: var(--hs-font-display);
+    font-size: 1.3rem;
+    font-weight: 800;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .hs-profile-impact-head strong[data-tone='positive'] {
+    color: #86efac;
+  }
+  .hs-profile-impact-head strong[data-tone='negative'] {
+    color: #fca5a5;
+  }
+  .hs-profile-impact-head strong[data-tone='neutral'] {
+    color: var(--hs-muted);
+  }
+  .hs-profile-impact-track {
+    position: relative;
+    display: block;
+    height: 0.4rem;
+    overflow: hidden;
+    border-radius: 999px;
+    background: rgb(243 241 235 / 0.09);
+  }
+  .hs-profile-impact-track b {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 1px;
+    height: 100%;
+    background: var(--hs-dim);
+  }
+  .hs-profile-impact-track i {
+    position: absolute;
+    top: 0;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--hs-muted);
+  }
+  .hs-profile-impact-track i[data-tone='positive'] {
+    background: #86efac;
+  }
+  .hs-profile-impact-track i[data-tone='negative'] {
+    background: #fca5a5;
+  }
+  .hs-profile-impact-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    color: var(--hs-muted);
+    font-family: var(--hs-font-mono);
+    font-size: 0.66rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .hs-profile-impact-meta strong {
+    color: var(--hs-ink);
+  }
+  .hs-profile-impact-meta strong[data-tone='positive'] {
+    color: #86efac;
+  }
+  .hs-profile-impact-meta strong[data-tone='negative'] {
+    color: #fca5a5;
   }
   .hs-profile-prod-empty {
     display: grid;
@@ -1686,6 +1940,45 @@
   .hs-profile-facts-compact {
     margin-top: 0.2rem;
   }
+  /* Outlook panel fills its column: flex column with the facts grid
+     flexing and distributing its rows across the available height,
+     at larger type — no dead space under the morale block. */
+  .hs-profile-outlook {
+    display: flex;
+    flex-direction: column;
+  }
+  .hs-profile-outlook .hs-profile-potential-head {
+    font-size: 0.82rem;
+  }
+  .hs-profile-outlook .hs-profile-potential-head strong {
+    font-size: 1.05rem;
+  }
+  .hs-profile-outlook .hs-profile-potential-track {
+    height: 0.65rem;
+  }
+  .hs-profile-outlook .hs-profile-facts {
+    flex: 1 1 auto;
+    align-content: space-between;
+    row-gap: 0;
+  }
+  .hs-profile-outlook .hs-profile-facts > div {
+    padding: 0.6rem 0;
+  }
+  .hs-profile-outlook .hs-profile-facts dt {
+    font-size: 0.78rem;
+  }
+  .hs-profile-outlook .hs-profile-facts dd {
+    font-size: 0.92rem;
+  }
+  .hs-profile-outlook .hs-profile-patience-head {
+    font-size: 0.8rem;
+  }
+  .hs-profile-outlook .hs-profile-patience-head strong {
+    font-size: 0.95rem;
+  }
+  .hs-profile-outlook .hs-profile-morale-line {
+    font-size: 0.78rem;
+  }
   .hs-profile-patience {
     display: grid;
     gap: 0.3rem;
@@ -1735,11 +2028,12 @@
   }
   .hs-profile-contract-hero > div {
     display: grid;
-    gap: 0.1rem;
-    padding: 0.55rem 0.65rem;
-    border: 1px solid var(--hs-line-soft);
-    border-radius: var(--hs-radius-sm);
-    background: var(--hs-surface-well);
+    gap: 0.15rem;
+    padding: 0.2rem 0;
+  }
+  .hs-profile-contract-hero > div + div {
+    padding-left: 1rem;
+    border-left: 1px solid var(--hs-line-soft);
   }
   .hs-profile-contract-hero span {
     color: var(--hs-muted);
@@ -1770,10 +2064,12 @@
   }
   .hs-profile-recent {
     display: grid;
-    gap: 0.35rem;
     margin: 0;
     padding: 0;
     list-style: none;
+  }
+  .hs-profile-recent li:last-child .hs-profile-recent-row {
+    border-bottom: 0;
   }
   .hs-profile-recent-row {
     display: flex;
@@ -1782,15 +2078,15 @@
     width: 100%;
     min-width: 0;
     padding: 0.45rem 0.6rem;
-    border: 1px solid var(--hs-line-soft);
-    border-radius: var(--hs-radius-sm);
-    background: var(--hs-surface-well);
+    border: 0;
+    border-bottom: 1px solid var(--hs-line-soft);
+    background: transparent;
     color: var(--hs-ink);
     text-align: left;
     cursor: pointer;
   }
   .hs-profile-recent-row:hover {
-    border-color: var(--hs-line-strong);
+    background: rgb(243 241 235 / 0.04);
   }
   .hs-profile-recent-row:focus-visible {
     outline: 2px solid var(--hs-select);
@@ -1953,6 +2249,10 @@
     .hs-profile-prod-headline,
     .hs-profile-prod-secondary {
       grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .hs-profile-prod-feature:nth-child(odd) {
+      padding-left: 0.05rem;
+      border-left: 0;
     }
     .hs-profile-rating-row {
       grid-template-columns: 4.6rem minmax(0, 1fr) 1.6rem;

@@ -186,9 +186,6 @@
       {/if}
     </div>
 
-    <p class="hs-standings-foot">
-      Diff is total point differential — tap a team for its roster and per-game margin.
-    </p>
   </HotSeatSectionPanel>
 {/snippet}
 
@@ -263,10 +260,6 @@
       )}
     </div>
   {/key}
-
-  <p class="m-0 text-center text-xs text-[var(--hs-muted)] sm:text-left">
-    Tap any team to see its roster, player ratings, contracts, and season stats.
-  </p>
 
   <HotSeatPowerBoard {run} {onTeamSelect} />
 </div>
@@ -487,15 +480,6 @@
     white-space: nowrap;
   }
 
-  .hs-standings-foot {
-    margin: 0.7rem 0 0;
-    border-top: 1px solid var(--hs-line-soft);
-    padding-top: 0.6rem;
-    color: var(--hs-dim);
-    font-size: 0.75rem;
-    line-height: 1.4;
-  }
-
   @media (max-width: 480px) {
     .hs-picture-strip {
       gap: 0.6rem;
@@ -565,10 +549,6 @@
     .hs-cutoff {
       gap: 0.732rem;
       padding: 0.61rem 0.488rem 0.427rem;
-    }
-    .hs-standings-foot {
-      padding-top: 0.732rem;
-      font-size: 0.915rem;
     }
   }
 </style>

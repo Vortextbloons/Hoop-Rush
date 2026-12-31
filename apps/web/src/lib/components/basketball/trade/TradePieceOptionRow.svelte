@@ -1,8 +1,9 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { Check, Lock, Plus, Ticket } from '@lucide/svelte';
+  import { Check, Lock, Plus } from '@lucide/svelte';
   import RatingRing from '#lib/components/basketball/RatingRing.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
+  import PickIcon from './PickIcon.svelte';
   import type { TradePieceOptionView } from './trade-view.ts';
 
   let {
@@ -49,7 +50,16 @@
     {:else if piece.playerId !== null}
       <PlayerPortrait playerId={piece.playerId} displayName={piece.label} variant="circle" />
     {:else}
-      <Ticket size={19} strokeWidth={2.2} />
+      <PickIcon
+        kind={piece.kind === 'swap' ? 'swap' : piece.kind === 'live-pick' ? 'live-pick' : 'pick'}
+        round={piece.round ?? 1}
+        draftYear={piece.draftYear ?? null}
+        topText={piece.kind === 'live-pick' ? piece.label.split(' ')[0] ?? 'LIVE' : null}
+        bottomText={piece.kind === 'live-pick' ? piece.trailingLabel : null}
+        {selected}
+        frozen={piece.frozen}
+        size="md"
+      />
     {/if}
   </span>
 
@@ -190,11 +200,15 @@
   .trade-piece-row[data-kind='pick'] .trade-piece-avatar,
   .trade-piece-row[data-kind='swap'] .trade-piece-avatar,
   .trade-piece-row[data-kind='live-pick'] .trade-piece-avatar {
-    border-radius: 0.35rem;
-    border-style: dashed;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
   }
 
-  .trade-piece-row[data-selected='true'] .trade-piece-avatar {
+  .trade-piece-row[data-selected='true'][data-kind='player'] .trade-piece-avatar {
     border-color: rgb(21 18 4 / 0.55);
     background: #171204;
     color: var(--trade-gold, #ffda46);

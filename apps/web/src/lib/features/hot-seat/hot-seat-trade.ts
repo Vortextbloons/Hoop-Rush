@@ -17,6 +17,7 @@ import {
   assetShortLabel,
   formatMoneyForScenario,
   formatSignedMoneyForScenario,
+  teamColorsOf,
 } from './hot-seat-presentation.js';
 import type { HotSeatPlayerFlavor } from './hot-seat-flavor.js';
 
@@ -74,6 +75,10 @@ export type TradeAssetLine =
       readonly id: string;
       readonly label: string;
       readonly meta: string;
+      readonly round?: 1 | 2 | null;
+      readonly draftYear?: number | null;
+      readonly pickKind?: 'pick' | 'swap' | 'live-pick';
+      readonly accentColor?: string | null;
     };
 
 export interface TradeProposalLines {
@@ -492,6 +497,8 @@ export function draftAssetTradePieceOf(
     frozen: opts.frozen ?? false,
     trailingLabel: isSwap ? `vs ${abbrOf(asset.counterpartyTeamId)}` : String(asset.draftYear),
     salaryDollars: 0,
+    round: asset.round,
+    draftYear: asset.draftYear,
   };
 }
 
@@ -534,6 +541,8 @@ export function draftNightPiecesForTeam(input: {
       frozen: false,
       trailingLabel: `R${String(slot.round)}`,
       salaryDollars: 0,
+      round: slot.round === 2 ? 2 : 1,
+      draftYear: input.draftYear,
     }));
   const future = input.draftAssets
     .filter(
@@ -737,11 +746,16 @@ export function buildTradeSideLines(
       continue;
     }
     const kindLabel = asset.kind === 'swap' ? 'Pick swap' : 'Draft pick';
+    const clubId = asset.kind === 'swap' ? asset.counterpartyTeamId : asset.originalTeamId;
     lines.push({
       kind: 'pick',
       id: asset.pickId,
       label: assetShortLabel(asset, abbrOf),
       meta: `${kindLabel} · ${asset.protection}`,
+      round: asset.round,
+      draftYear: asset.draftYear,
+      pickKind: asset.kind === 'swap' ? 'swap' : 'pick',
+      accentColor: teamColorsOf(clubId).primary,
     });
   }
   return lines;

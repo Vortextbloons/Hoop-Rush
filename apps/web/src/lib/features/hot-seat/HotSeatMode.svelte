@@ -328,16 +328,18 @@
     outline-offset: 2px;
   }
 
-  /* The replay docks to the right edge (hub stays visible on the left)
-     instead of centering. It still needs room for two box-score panels,
-     so it runs wider than the xl dialog cap while keeping gutters. */
+  /* Centered replay dialog. Wider than the xl cap so the two box-score
+     panels sit side by side, but always inside viewport gutters and capped
+     at 92dvh with the panel scrolling internally, so the title/close row
+     and the final actions stay reachable at any window size. */
   :global(.ui-dialog-center.hs-gamecast-dialog) {
-    left: auto;
-    right: 1rem;
-    transform: translateY(-50%);
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
     width: min(68rem, calc(100vw - 2rem)) !important;
     max-width: min(68rem, calc(100vw - 2rem)) !important;
     max-height: 92dvh;
+    overflow-y: auto;
   }
 
   :global(.ui-dialog-center.hs-gamecast-dialog[data-state='open']) {
@@ -365,38 +367,27 @@
   @keyframes hs-gamecast-in {
     from {
       opacity: 0;
-      transform: translateY(-50%) translateX(28px);
+      transform: translate(-50%, -50%) translateX(24px);
     }
     to {
       opacity: 1;
-      transform: translateY(-50%) translateX(0);
+      transform: translate(-50%, -50%) translateX(0);
     }
   }
 
   @keyframes hs-gamecast-out {
     from {
       opacity: 1;
-      transform: translateY(-50%) translateX(0);
+      transform: translate(-50%, -50%) translateX(0);
     }
     to {
       opacity: 0;
-      transform: translateY(-50%) translateX(28px);
-    }
-  }
-
-  /* On wider screens the docked replay leaves the hub visible on the left,
-     so keep the scrim light instead of the usual blur-dim modal overlay. */
-  @media (min-width: 768px) {
-    :global(.ui-dialog-overlay.hs-gamecast-overlay) {
-      background: rgb(0 0 0 / 0.28);
-      backdrop-filter: none;
-      -webkit-backdrop-filter: none;
+      transform: translate(-50%, -50%) translateX(24px);
     }
   }
 
   @media (max-width: 639px) {
     :global(.ui-dialog-center.hs-gamecast-dialog) {
-      right: 0.5rem;
       width: calc(100vw - 1rem) !important;
       max-width: calc(100vw - 1rem) !important;
     }

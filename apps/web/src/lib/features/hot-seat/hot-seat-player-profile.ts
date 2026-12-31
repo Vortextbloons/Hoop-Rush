@@ -11,6 +11,7 @@ import {
   optionTypeLabel,
   contractTypeLabel,
 } from './hot-seat-presentation.js';
+import { formatImpact } from '#lib/player-impact.js';
 import type { PlayerPerGame } from './hot-seat-league.ts';
 
 /**
@@ -178,6 +179,15 @@ export function playerProfileProductionOf(
         name: 'Assists per game',
         value: perGameValue(perGame.assistsPerGame),
       },
+      {
+        key: 'trueShooting',
+        label: 'TS%',
+        name: 'True shooting percentage',
+        value:
+          perGame.trueShootingPct === null
+            ? '—'
+            : `${perGameValue(perGame.trueShootingPct * 100)}%`,
+      },
     ],
     secondary: [
       {
@@ -210,6 +220,46 @@ export function playerProfileProductionOf(
       shootingSplit('three', '3P%', 'Three-point percentage', perGame.tpPct),
       shootingSplit('ft', 'FT%', 'Free throw percentage', perGame.ftPct),
     ],
+  };
+}
+
+export interface PlayerProfileImpactInput {
+  readonly index: number;
+  readonly offense: number;
+  readonly defense: number;
+  readonly games: number;
+  readonly possessions: number;
+  readonly sampleMet: boolean;
+}
+
+export interface PlayerProfileImpact {
+  readonly value: string;
+  readonly offense: string;
+  readonly defense: string;
+  readonly detail: string;
+  readonly tone: 'positive' | 'negative' | 'neutral';
+  /** Diverging-bar geometry on a ±10 track (center = 50%). */
+  readonly barLeft: number;
+  readonly barWidth: number;
+}
+
+/**
+ * The all-in-one impact readout (EPM/LEBRON/DARKO family): points added
+ * per 100 possessions versus an average rotation player, split into its
+ * offensive and defensive parts.
+ */
+export function playerProfileImpactOf(row: PlayerProfileImpactInput): PlayerProfileImpact {
+  const scaled = Math.max(-10, Math.min(10, row.index)) * 5;
+  return {
+    value: formatImpact(row.index),
+    offense: formatImpact(row.offense),
+    defense: formatImpact(row.defense),
+    detail: `${String(row.games)} GP · ${row.possessions.toLocaleString()} poss${
+      row.sampleMet ? '' : ' · small sample'
+    }`,
+    tone: row.index > 0.05 ? 'positive' : row.index < -0.05 ? 'negative' : 'neutral',
+    barLeft: scaled >= 0 ? 50 : 50 + scaled,
+    barWidth: Math.abs(scaled),
   };
 }
 
@@ -484,6 +534,60 @@ export function playerProfileDevelopmentOf(
         ? last.overall - first.overall
         : null,
     firstSeasonKey: first?.seasonKey ?? null,
+  };
+}
+
+export interface PlayerProfileDevBar {
+  readonly key: string;
+  readonly label: string;
+  readonly seasonKey: string;
+  readonly overall: number;
+  readonly potential: number;
+  /** Bar height as a percentage of the padded chart scale. */
+  readonly heightPct: number;
+  /** Potential-tick position as a percentage of the chart height. */
+  readonly potentialPct: number;
+  readonly isCurrent: boolean;
+}
+
+export interface PlayerProfileDevChart {
+  readonly bars: readonly PlayerProfileDevBar[];
+  readonly min: number;
+  readonly max: number;
+}
+
+/**
+ * Season-by-season trajectory chart data: overall as bars against a
+ * padded min–max scale (so a few points of growth stay visible), with
+ * each season's potential as a tick. Null with fewer than two seasons.
+ */
+export function playerProfileDevelopmentChartOf(
+  development: PlayerProfileDevelopment,
+): PlayerProfileDevChart | null {
+  const rows = development.rows;
+  if (rows.length < 2) return null;
+  const values = rows.flatMap((row) => [row.overall, row.potentialOverall]);
+  const rawMin = Math.min(...values);
+  const rawMax = Math.max(...values);
+  const pad = Math.max(2, Math.round((rawMax - rawMin) * 0.25));
+  const min = Math.max(0, rawMin - pad);
+  const max = Math.min(100, rawMax + pad);
+  const span = Math.max(1, max - min);
+  const pctOf = (value: number): number =>
+    Math.round(Math.min(100, Math.max(0, ((value - min) / span) * 100)));
+  return {
+    min,
+    max,
+    bars: rows.map((row) => ({
+      key: row.key,
+      label: row.seasonKey.length > 5 ? row.seasonKey.slice(2) : row.seasonKey,
+      seasonKey: row.seasonKey,
+      overall: row.overall,
+      potential: row.potentialOverall,
+      heightPct: Math.max(6, pctOf(row.overall)),
+      potentialPct: pctOf(row.potentialOverall),
+      isCurrent: row.isCurrent,
+    })),
   };
 }
 

@@ -636,15 +636,16 @@
   .hs-headline-strip {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.4rem;
   }
+  /* Borderless headline readouts with hairline dividers (no wells). */
   .hs-headline-cell {
     display: grid;
     gap: 0.12rem;
-    padding: 0.7rem 0.75rem;
-    border: 1px solid var(--hs-line-soft);
-    border-radius: var(--hs-radius);
-    background: var(--hs-surface-well);
+    padding: 0.25rem 0.1rem;
+  }
+  .hs-headline-cell + .hs-headline-cell {
+    padding-left: 0.9rem;
+    border-left: 1px solid var(--hs-line-soft);
   }
   .hs-headline-cell span {
     color: var(--hs-dim);
@@ -725,7 +726,6 @@
   }
   .hs-impact-list {
     display: grid;
-    gap: 0.25rem;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -736,12 +736,10 @@
     align-items: center;
     gap: 0.6rem;
     padding: 0.65rem 0.75rem;
-    border: 1px solid var(--hs-line-soft);
-    border-radius: var(--hs-radius);
-    background: var(--hs-surface-well);
+    border-bottom: 1px solid var(--hs-line-soft);
   }
   .hs-impact-row:last-child {
-    border-bottom: 1px solid var(--hs-line-soft);
+    border-bottom: 0;
   }
   .hs-impact-profile,
   .hs-impact-main {

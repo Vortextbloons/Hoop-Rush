@@ -3,7 +3,9 @@ import type { HotSeatPlayer, SimulationRatings } from '@hoop-rush/data-contracts
 import {
   playerProfileContractOf,
   playerProfileDeltaLabel,
+  playerProfileDevelopmentChartOf,
   playerProfileDevelopmentOf,
+  playerProfileImpactOf,
   playerProfileOutlookOf,
   playerProfileProductionOf,
   playerProfileRatingGroupsOf,
@@ -77,6 +79,7 @@ const PER_GAME: PlayerPerGame = {
   fgPct: 0.48,
   tpPct: 0.37,
   ftPct: 0.81,
+  trueShootingPct: 0.6,
 };
 
 describe('playerProfileTagsOf', () => {
@@ -166,6 +169,7 @@ describe('playerProfileProductionOf', () => {
       'PTS 21.4',
       'REB 6.2',
       'AST 5.8',
+      'TS% 60.0%',
     ]);
     expect(production?.secondary.map((stat) => `${stat.label} ${stat.value}`)).toEqual([
       'STL 1.4',
@@ -185,6 +189,42 @@ describe('playerProfileProductionOf', () => {
     const production = playerProfileProductionOf({ ...PER_GAME, tpPct: null });
     expect(production?.shooting[1]).toMatchObject({ value: '—', barWidth: 0 });
     expect(playerProfileProductionOf(null)).toBeNull();
+  });
+});
+
+describe('playerProfileImpactOf', () => {
+  test('formats the all-in-one index with offense/defense splits and a diverging bar', () => {
+    const impact = playerProfileImpactOf({
+      index: 4.2,
+      offense: 5.1,
+      defense: -0.9,
+      games: 52,
+      possessions: 2340,
+      sampleMet: true,
+    });
+    expect(impact.value).toBe('+4.2');
+    expect(impact.offense).toBe('+5.1');
+    expect(impact.defense).toBe('−0.9');
+    expect(impact.tone).toBe('positive');
+    expect(impact.detail).toBe('52 GP · 2,340 poss');
+    // +4.2 on a ±10 track: bar starts at center and extends 21% right.
+    expect(impact.barLeft).toBe(50);
+    expect(impact.barWidth).toBeCloseTo(21);
+  });
+
+  test('negative impact bars extend left from center; small samples are flagged', () => {
+    const impact = playerProfileImpactOf({
+      index: -3,
+      offense: -1,
+      defense: -2,
+      games: 4,
+      possessions: 120,
+      sampleMet: false,
+    });
+    expect(impact.tone).toBe('negative');
+    expect(impact.barLeft).toBeCloseTo(35);
+    expect(impact.barWidth).toBeCloseTo(15);
+    expect(impact.detail).toContain('small sample');
   });
 });
 
@@ -372,6 +412,54 @@ describe('playerProfileDevelopmentOf', () => {
     expect(playerProfileDeltaLabel(-2)).toBe('▼ -2');
     expect(playerProfileDeltaLabel(0)).toBe('±0');
     expect(playerProfileDeltaLabel(null)).toBe('—');
+  });
+});
+
+describe('playerProfileDevelopmentChartOf', () => {
+  test('scales overall bars and potential ticks on a padded min–max scale', () => {
+    const development = playerProfileDevelopmentOf(
+      player({
+        age: 26,
+        summaryRatings: { overallRating: 90, offenseRating: 91, defenseRating: 75 },
+        potentialOverall: 94,
+        developmentHistory: [
+          {
+            seasonYear: 2012,
+            seasonKey: '2012-13',
+            age: 24,
+            overall: 85,
+            offense: 87,
+            defense: 70,
+            potentialOverall: 93,
+          },
+          {
+            seasonYear: 2013,
+            seasonKey: '2013-14',
+            age: 25,
+            overall: 86,
+            offense: 88,
+            defense: 71,
+            potentialOverall: 93,
+          },
+        ],
+      }),
+      '2014-15',
+    );
+    const chart = playerProfileDevelopmentChartOf(development);
+    expect(chart).not.toBeNull();
+    // Values span 85–94; pad 2 → scale 83–96.
+    expect(chart?.min).toBe(83);
+    expect(chart?.max).toBe(96);
+    expect(chart?.bars.map((bar) => bar.label)).toEqual(['12-13', '13-14', '14-15']);
+    expect(chart?.bars.map((bar) => bar.heightPct)).toEqual([15, 23, 54]);
+    expect(chart?.bars.map((bar) => bar.potentialPct)).toEqual([77, 77, 85]);
+    expect(chart?.bars.at(-1)?.isCurrent).toBe(true);
+  });
+
+  test('returns null with a single season', () => {
+    expect(
+      playerProfileDevelopmentChartOf(playerProfileDevelopmentOf(player(), '2014-15')),
+    ).toBeNull();
   });
 });
 
