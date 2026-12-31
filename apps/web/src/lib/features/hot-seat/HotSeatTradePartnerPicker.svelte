@@ -1,12 +1,15 @@
 <script lang="ts">
+  import { Dialog } from 'bits-ui';
   import type { HotSeatTeam } from '@hoop-rush/data-contracts';
-  import { Check, ChevronDown, ChevronUp, Search, X } from '@lucide/svelte';
+  import { Check, ChevronDown, Search, X } from '@lucide/svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
+  import DialogShell from '#lib/components/DialogShell.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import {
     capTierLabel,
     capTierTone,
+    formatMoneyForScenario,
     gmPersonalityLabel,
     gmPersonalityTone,
     teamColorsOf,
@@ -23,7 +26,12 @@
     note = '',
     teamRecords = undefined,
     capTierByTeamId = undefined,
+    payrollByTeamId = undefined,
+    scenarioId = undefined,
     hotTeamIds = undefined,
+    trigger = 'button',
+    open: openProp = undefined,
+    onOpenChange = undefined,
   }: {
     teams: readonly HotSeatTeam[];
     selectedTeamId: string;
@@ -33,10 +41,19 @@
     note?: string;
     teamRecords?: ReadonlyMap<string, TeamRecord> | undefined;
     capTierByTeamId?: ReadonlyMap<string, string> | undefined;
+    /** Current payroll per team, shown on each tile when provided. */
+    payrollByTeamId?: ReadonlyMap<string, number> | undefined;
+    scenarioId?: string | undefined;
     hotTeamIds?: ReadonlySet<string> | undefined;
+    /** 'none' renders no inline trigger — the caller opens the dialog itself. */
+    trigger?: 'button' | 'none';
+    /** Controlled open state; falls back to internal state when omitted. */
+    open?: boolean | undefined;
+    onOpenChange?: ((open: boolean) => void) | undefined;
   } = $props();
 
-  let expanded = $state(false);
+  let internalOpen = $state(false);
+  const pickerOpen = $derived(openProp ?? internalOpen);
   let search = $state('');
   let conference = $state<'all' | 'east' | 'west'>('all');
 
@@ -44,6 +61,11 @@
   const selectedColors = $derived(selectedTeam === null ? null : teamColorsOf(selectedTeam.teamId));
   const selectedCapTier = $derived(
     selectedTeam === null ? null : (capTierByTeamId?.get(selectedTeam.teamId) ?? null),
+  );
+  const description = $derived(
+    note !== ''
+      ? note
+      : `Every front office, with its current payroll and cap position. Pick a new ${title.toLowerCase()} to rebuild the deal against them.`,
   );
 
   const filteredTeams = $derived.by(() => {
@@ -59,169 +81,194 @@
     });
   });
 
-  function pickTeam(teamId: string): void {
-    onSelect(teamId);
-    expanded = false;
-    search = '';
+  function handleOpenChange(open: boolean): void {
+    if (onOpenChange !== undefined) {
+      onOpenChange(open);
+    } else {
+      internalOpen = open;
+    }
+    if (!open) {
+      search = '';
+      conference = 'all';
+    }
   }
 
-  function handleKeydown(event: KeyboardEvent): void {
-    if (event.key === 'Escape' && expanded) {
-      expanded = false;
-    }
+  function pickTeam(teamId: string): void {
+    onSelect(teamId);
+    handleOpenChange(false);
   }
 </script>
 
-<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<section class="partner-picker" aria-label={title} onkeydown={handleKeydown}>
-  <div class="partner-picker-top">
-    {#if selectedTeam !== null && selectedColors !== null}
-      <button
-        type="button"
-        class="partner-current"
-        aria-expanded={expanded}
-        style={`--team-primary:${selectedColors.primary};--team-secondary:${selectedColors.secondary};`}
-        onclick={() => (expanded = !expanded)}
-      >
-        <span class="partner-current-logo" aria-hidden="true">
-          <TeamLogo team={teamIdentityOf(selectedTeam)} {seasonKey} size="sm" />
-        </span>
-        <span class="partner-current-copy">
-          <span class="hs-kicker">{title}</span>
-          <strong>
-            {selectedTeam.displayName}
-            <span class="partner-current-abbr">{selectedTeam.abbreviation}</span>
-          </strong>
-          <span class="partner-current-meta">
-            {#if teamRecords !== undefined}
-              <span>{teamRecordLabelOf(teamRecords.get(selectedTeam.teamId))}</span>
-              <span aria-hidden="true">·</span>
-            {/if}
-            <span class="partner-current-gm">
-              {gmPersonalityLabel(selectedTeam.gmPersonality)} GM
-            </span>
-            {#if selectedCapTier !== null}
-              <Badge tone={capTierTone(selectedCapTier)}>{capTierLabel(selectedCapTier)}</Badge>
-            {/if}
-            {#if hotTeamIds?.has(selectedTeam.teamId)}
-              <Badge tone="accent">Active buzz</Badge>
-            {/if}
+{#if trigger === 'button'}
+  <section class="partner-picker" aria-label={title}>
+    <div class="partner-picker-top">
+      {#if selectedTeam !== null && selectedColors !== null}
+        <button
+          type="button"
+          class="partner-current"
+          aria-haspopup="dialog"
+          style={`--team-primary:${selectedColors.primary};--team-secondary:${selectedColors.secondary};`}
+          onclick={() => handleOpenChange(true)}
+        >
+          <span class="partner-current-logo" aria-hidden="true">
+            <TeamLogo team={teamIdentityOf(selectedTeam)} {seasonKey} size="sm" />
           </span>
-        </span>
-        <span class="partner-current-toggle">
-          <span>{expanded ? 'Close' : 'Switch'}</span>
-          {#if expanded}
-            <ChevronUp size={15} aria-hidden="true" />
-          {:else}
-            <ChevronDown size={15} aria-hidden="true" />
-          {/if}
-        </span>
-      </button>
-    {:else if teams.length === 0}
-      <p class="partner-picker-empty">No rival front offices are available in this franchise.</p>
-    {:else}
-      <Button size="sm" tone="secondary" onclick={() => (expanded = !expanded)}>
-        Choose {title.toLowerCase()}
-      </Button>
-    {/if}
-
-    {#if note}
-      <p class="partner-picker-note">{note}</p>
-    {/if}
-  </div>
-
-  {#if expanded && teams.length > 0}
-    <div class="partner-drawer" role="region" aria-label={`Select ${title.toLowerCase()}`}>
-      <div class="partner-drawer-bar">
-        <label class="partner-search">
-          <Search size={14} aria-hidden="true" />
-          <input
-            type="search"
-            bind:value={search}
-            placeholder="Search team, city, or GM style…"
-            aria-label="Search trade partners"
-          />
-          {#if search !== ''}
-            <button
-              type="button"
-              class="partner-search-clear"
-              aria-label="Clear team search"
-              onclick={() => (search = '')}
-            >
-              <X size={13} aria-hidden="true" />
-            </button>
-          {/if}
-        </label>
-
-        <div class="partner-conf-pills" role="group" aria-label="Filter by conference">
-          {#each ['all', 'east', 'west'] as const as conf (conf)}
-            <button
-              type="button"
-              class="partner-conf-pill"
-              aria-pressed={conference === conf}
-              onclick={() => (conference = conf)}
-            >
-              {conf === 'all' ? 'All (29)' : conf === 'east' ? 'East' : 'West'}
-            </button>
-          {/each}
-        </div>
-      </div>
-
-      {#if filteredTeams.length === 0}
-        <p class="partner-picker-empty">No teams match “{search}”.</p>
-      {:else}
-        <div class="partner-grid" role="group" aria-label="Available teams">
-          {#each filteredTeams as team (team.teamId)}
-            {@const active = team.teamId === selectedTeamId}
-            {@const colors = teamColorsOf(team.teamId)}
-            {@const capTier = capTierByTeamId?.get(team.teamId) ?? null}
-            {@const isHot = hotTeamIds?.has(team.teamId) ?? false}
-            <button
-              type="button"
-              class="partner-tile"
-              aria-pressed={active}
-              style={`--team-primary:${colors.primary};--team-secondary:${colors.secondary};`}
-              onclick={() => pickTeam(team.teamId)}
-            >
-              <span class="partner-tile-logo" aria-hidden="true">
-                <TeamLogo team={teamIdentityOf(team)} {seasonKey} size="sm" />
-              </span>
-              <span class="partner-tile-copy">
-                <span class="partner-tile-name-row">
-                  <strong>{team.displayName}</strong>
-                  {#if isHot}
-                    <span class="partner-hot-dot" title="Active offer or rumor"></span>
-                  {/if}
-                </span>
-                <span class="partner-tile-sub">
-                  <span>{team.abbreviation}</span>
-                  {#if teamRecords !== undefined}
-                    <span aria-hidden="true">·</span>
-                    <span>{teamRecordLabelOf(teamRecords.get(team.teamId))}</span>
-                  {/if}
-                  {#if capTier !== null}
-                    <span aria-hidden="true">·</span>
-                    <span>{capTierLabel(capTier)}</span>
-                  {/if}
-                </span>
-                <span class="partner-tile-gm">
-                  <Badge tone={gmPersonalityTone(team.gmPersonality)}>
-                    {gmPersonalityLabel(team.gmPersonality)}
-                  </Badge>
-                </span>
-              </span>
-              {#if active}
-                <span class="partner-tile-check" aria-hidden="true">
-                  <Check size={11} strokeWidth={3.2} />
-                </span>
+          <span class="partner-current-copy">
+            <span class="hs-kicker">{title}</span>
+            <strong>
+              {selectedTeam.displayName}
+              <span class="partner-current-abbr">{selectedTeam.abbreviation}</span>
+            </strong>
+            <span class="partner-current-meta">
+              {#if teamRecords !== undefined}
+                <span>{teamRecordLabelOf(teamRecords.get(selectedTeam.teamId))}</span>
+                <span aria-hidden="true">·</span>
               {/if}
-            </button>
-          {/each}
-        </div>
+              <span class="partner-current-gm">
+                {gmPersonalityLabel(selectedTeam.gmPersonality)} GM
+              </span>
+              {#if selectedCapTier !== null}
+                <Badge tone={capTierTone(selectedCapTier)}>{capTierLabel(selectedCapTier)}</Badge>
+              {/if}
+              {#if hotTeamIds?.has(selectedTeam.teamId)}
+                <Badge tone="accent">Active buzz</Badge>
+              {/if}
+            </span>
+          </span>
+          <span class="partner-current-toggle">
+            <span>Switch</span>
+            <ChevronDown size={15} aria-hidden="true" />
+          </span>
+        </button>
+      {:else if teams.length === 0}
+        <p class="partner-picker-empty">No rival front offices are available in this franchise.</p>
+      {:else}
+        <Button size="sm" tone="secondary" onclick={() => handleOpenChange(true)}>
+          Choose {title.toLowerCase()}
+        </Button>
+      {/if}
+
+      {#if note && teams.length > 0}
+        <p class="partner-picker-note">{note}</p>
       {/if}
     </div>
+  </section>
+{/if}
+
+<DialogShell
+  open={pickerOpen}
+  onOpenChange={handleOpenChange}
+  size="xl"
+  layout="center"
+  maxWidth="min(58rem, calc(100vw - 1rem))"
+  width="min(58rem, calc(100vw - 1rem))"
+  closeLabel={`Close ${title.toLowerCase()} picker`}
+  contentClass="hs-theme hs-dialog partner-picker-dialog"
+  overlayClass="hs-dialog-overlay"
+>
+  {#snippet header()}
+    <div class="partner-dialog-head">
+      <p class="hs-kicker">{title}</p>
+      <Dialog.Title class="partner-dialog-title">Switch {title.toLowerCase()}</Dialog.Title>
+      <Dialog.Description class="partner-dialog-description">
+        {description}
+      </Dialog.Description>
+    </div>
+  {/snippet}
+
+  <div class="partner-drawer-bar">
+    <label class="partner-search">
+      <Search size={14} aria-hidden="true" />
+      <input
+        type="search"
+        bind:value={search}
+        placeholder="Search team, city, or GM style…"
+        aria-label="Search trade partners"
+      />
+      {#if search !== ''}
+        <button
+          type="button"
+          class="partner-search-clear"
+          aria-label="Clear team search"
+          onclick={() => (search = '')}
+        >
+          <X size={13} aria-hidden="true" />
+        </button>
+      {/if}
+    </label>
+
+    <div class="partner-conf-pills" role="group" aria-label="Filter by conference">
+      {#each ['all', 'east', 'west'] as const as conf (conf)}
+        <button
+          type="button"
+          class="partner-conf-pill"
+          aria-pressed={conference === conf}
+          onclick={() => (conference = conf)}
+        >
+          {conf === 'all' ? `All (${teams.length})` : conf === 'east' ? 'East' : 'West'}
+        </button>
+      {/each}
+    </div>
+  </div>
+
+  {#if filteredTeams.length === 0}
+    <p class="partner-picker-empty">No teams match “{search}”.</p>
+  {:else}
+    <div class="partner-grid" role="group" aria-label="Available teams">
+      {#each filteredTeams as team (team.teamId)}
+        {@const active = team.teamId === selectedTeamId}
+        {@const colors = teamColorsOf(team.teamId)}
+        {@const capTier = capTierByTeamId?.get(team.teamId) ?? null}
+        {@const payroll = payrollByTeamId?.get(team.teamId)}
+        {@const isHot = hotTeamIds?.has(team.teamId) ?? false}
+        <button
+          type="button"
+          class="partner-tile"
+          aria-pressed={active}
+          style={`--team-primary:${colors.primary};--team-secondary:${colors.secondary};`}
+          onclick={() => pickTeam(team.teamId)}
+        >
+          <span class="partner-tile-logo" aria-hidden="true">
+            <TeamLogo team={teamIdentityOf(team)} {seasonKey} size="sm" />
+          </span>
+          <span class="partner-tile-copy">
+            <span class="partner-tile-name-row">
+              <strong>{team.displayName}</strong>
+              {#if isHot}
+                <span class="partner-hot-dot" title="Active offer or rumor"></span>
+              {/if}
+            </span>
+            <span class="partner-tile-sub">
+              <span>{team.abbreviation}</span>
+              {#if teamRecords !== undefined}
+                <span aria-hidden="true">·</span>
+                <span>{teamRecordLabelOf(teamRecords.get(team.teamId))}</span>
+              {/if}
+              {#if capTier !== null}
+                <span aria-hidden="true">·</span>
+                <span>{capTierLabel(capTier)}</span>
+              {/if}
+              {#if payroll !== undefined}
+                <span aria-hidden="true">·</span>
+                <span>{formatMoneyForScenario(payroll, scenarioId)} payroll</span>
+              {/if}
+            </span>
+            <span class="partner-tile-gm">
+              <Badge tone={gmPersonalityTone(team.gmPersonality)}>
+                {gmPersonalityLabel(team.gmPersonality)} GM
+              </Badge>
+            </span>
+          </span>
+          {#if active}
+            <span class="partner-tile-check" aria-hidden="true">
+              <Check size={11} strokeWidth={3.2} />
+            </span>
+          {/if}
+        </button>
+      {/each}
+    </div>
   {/if}
-</section>
+</DialogShell>
 
 <style>
   .partner-picker {
@@ -345,15 +392,40 @@
     line-height: 1.35;
   }
 
-  .partner-drawer {
+  :global(.partner-picker-dialog) {
+    border-radius: 0.6rem;
+    background: radial-gradient(60% 40% at 0% 0%, rgb(255 218 70 / 0.06), transparent 54%), #0b0f16;
+    border-color: color-mix(in oklab, var(--hs-rim, #007ac1) 38%, rgb(243 241 235 / 0.18));
+    max-height: 92dvh;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+  }
+
+  .partner-dialog-head {
     display: grid;
-    gap: 0.65rem;
+    gap: 0.15rem;
     min-width: 0;
-    padding: 0.75rem;
-    border: 1px solid color-mix(in oklab, var(--trade-gold, #ffda46) 32%, var(--hs-line));
-    border-radius: 0.5rem;
-    background: rgb(10 13 18 / 0.94);
-    box-shadow: 0 22px 48px -24px rgb(0 0 0 / 0.92);
+    padding-right: 2.25rem;
+  }
+
+  :global(.partner-dialog-title) {
+    margin: 0;
+    overflow: hidden;
+    font-family: var(--hs-font-display, 'Barlow Condensed', system-ui, sans-serif);
+    font-size: clamp(1.45rem, 3vw, 1.9rem);
+    font-weight: 800;
+    letter-spacing: 0.01em;
+    line-height: 0.95;
+    text-overflow: ellipsis;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  :global(.partner-dialog-description) {
+    margin: 0.3rem 0 0;
+    color: var(--hs-muted, #a8b0be);
+    font-size: 0.84rem;
+    line-height: 1.45;
   }
 
   .partner-drawer-bar {
@@ -362,6 +434,7 @@
     align-items: center;
     gap: 0.5rem;
     min-width: 0;
+    margin-top: 0.85rem;
   }
 
   .partner-search {
@@ -432,10 +505,11 @@
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(14.5rem, 1fr));
     gap: 0.45rem;
-    max-height: 22rem;
+    max-height: 52dvh;
     overflow-y: auto;
     overscroll-behavior: contain;
     padding-right: 0.2rem;
+    margin-top: 0.7rem;
   }
 
   .partner-tile {
@@ -557,12 +631,22 @@
   }
 
   .partner-picker-empty {
-    margin: 0;
+    margin: 0.7rem 0 0;
     padding: 0.75rem;
     border: 1px dashed var(--hs-line, rgb(243 241 235 / 0.11));
     border-radius: 0.35rem;
     color: var(--hs-muted, #a8b0be);
     font-size: 0.8rem;
     line-height: 1.4;
+  }
+
+  @media (max-width: 639px) {
+    :global(.partner-dialog-title) {
+      white-space: normal;
+    }
+
+    .partner-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 </style>

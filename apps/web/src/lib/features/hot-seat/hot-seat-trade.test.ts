@@ -4,6 +4,7 @@ import type {
   HotSeatDraftAsset,
   HotSeatDraftBoardEntry,
   HotSeatPlayer,
+  HotSeatTeamTradeEvaluationView,
   HotSeatTradeEvaluationView,
   PlayerId,
   TradeProposal,
@@ -32,7 +33,10 @@ import {
   teamRecordLabelOf,
   teamRecordsMapOf,
   toggleTradePieceId,
+  tradeCapLinesOf,
+  tradeEvaluationBlockersOf,
   tradeMarketPulseOf,
+  tradePartnerClosenessOf,
   tradeProposalLines,
   tradeSalaryImpact,
   tradeSelectionLines,
@@ -85,6 +89,25 @@ function evaluation(
     others: [],
     partnerAccepted: true,
     acceptedByAll: true,
+    ...overrides,
+  };
+}
+
+function teamEval(
+  overrides: Partial<HotSeatTeamTradeEvaluationView> = {},
+): HotSeatTeamTradeEvaluationView {
+  return {
+    teamId: 'celtics' as FranchiseId,
+    personality: 'balanced',
+    incoming: { playerIds: [], assetIds: [] },
+    outgoing: { playerIds: [], assetIds: [] },
+    incomingValue: 0,
+    outgoingValue: 0,
+    netGain: 0,
+    requiredNetGain: 0,
+    threshold: 1,
+    accepted: false,
+    vetoes: [],
     ...overrides,
   };
 }
@@ -685,5 +708,125 @@ describe('hot-seat trade helpers', () => {
     });
     expect(livePulse?.kind).toBe('live-offer');
     expect(livePulse?.cta).toBe('Review offer');
+  });
+
+  test('partner closeness measures the return against the value the GM demands', () => {
+    expect(tradePartnerClosenessOf(null)).toBeNull();
+
+    // Balanced GM (threshold 1.0): wants 40 back for 40 outgoing, gets 30 → 75%.
+    expect(
+      tradePartnerClosenessOf(
+        teamEval({ incomingValue: 30, outgoingValue: 40, requiredNetGain: 0 }),
+      ),
+    ).toMatchObject({
+      pct: 75,
+      requiredIncomingValue: 40,
+      shortfallValue: 10,
+      accepted: false,
+      hasVetoes: false,
+    });
+
+    // Overpaying the ask saturates the bar.
+    expect(
+      tradePartnerClosenessOf(
+        teamEval({ incomingValue: 52, outgoingValue: 40, requiredNetGain: 0, accepted: true }),
+      ),
+    ).toMatchObject({ pct: 100, shortfallValue: 0, accepted: true });
+
+    // Win-now GM (threshold 0.84) needs only 42 back for 50 outgoing.
+    expect(
+      tradePartnerClosenessOf(
+        teamEval({
+          incomingValue: 42,
+          outgoingValue: 50,
+          requiredNetGain: -8,
+          threshold: 0.84,
+          accepted: true,
+        }),
+      ),
+    ).toMatchObject({ pct: 100, requiredIncomingValue: 42, shortfallValue: 0 });
+
+    // A veto blocks the deal even when the value bar is full.
+    expect(
+      tradePartnerClosenessOf(
+        teamEval({ incomingValue: 50, outgoingValue: 40, requiredNetGain: 0, vetoes: ['Nope'] }),
+      ),
+    ).toMatchObject({ pct: 100, hasVetoes: true, accepted: false });
+
+    // Nothing outgoing: any return closes it, no return does not.
+    expect(tradePartnerClosenessOf(teamEval({ incomingValue: 0 }))?.pct).toBe(0);
+    expect(tradePartnerClosenessOf(teamEval({ incomingValue: 5 }))?.pct).toBe(100);
+  });
+
+  test('cap lines project payroll before and after for every side of the cycle', () => {
+    const salaries = new Map([
+      ['p1', 31],
+      ['p2', 23],
+    ]);
+    const payrolls = new Map([
+      ['thunder', 100],
+      ['celtics', 140],
+    ]);
+    const proposal: TradeProposal = {
+      sides: [
+        { teamId: 'thunder' as FranchiseId, playerIds: ['p1' as PlayerId], assetIds: [] },
+        { teamId: 'celtics' as FranchiseId, playerIds: ['p2' as PlayerId], assetIds: [] },
+      ],
+    };
+    expect(
+      tradeCapLinesOf(
+        proposal,
+        (teamId) => payrolls.get(teamId) ?? 0,
+        (id) => salaries.get(id),
+      ),
+    ).toEqual([
+      { teamId: 'thunder', beforeDollars: 100, afterDollars: 92, deltaDollars: -8 },
+      { teamId: 'celtics', beforeDollars: 140, afterDollars: 148, deltaDollars: 8 },
+    ]);
+
+    // Three-team cycle: each side receives its predecessor's salary.
+    const threeTeam: TradeProposal = {
+      sides: [
+        { teamId: 'thunder' as FranchiseId, playerIds: ['pa' as PlayerId], assetIds: [] },
+        { teamId: 'celtics' as FranchiseId, playerIds: ['pb' as PlayerId], assetIds: [] },
+        { teamId: 'lakers' as FranchiseId, playerIds: ['pc' as PlayerId], assetIds: [] },
+      ],
+    };
+    const cycleSalaries = new Map([
+      ['pa', 10],
+      ['pb', 20],
+      ['pc', 30],
+    ]);
+    expect(
+      tradeCapLinesOf(
+        threeTeam,
+        () => 100,
+        (id) => cycleSalaries.get(id),
+      ).map((line) => line.afterDollars),
+    ).toEqual([120, 90, 90]);
+  });
+
+  test('evaluation blockers list violations then vetoes, deduplicated', () => {
+    expect(tradeEvaluationBlockersOf(null)).toEqual([]);
+    expect(
+      tradeEvaluationBlockersOf(
+        evaluation({
+          legal: false,
+          violations: [
+            {
+              code: 'first-apron-matching',
+              teamId: 'celtics' as FranchiseId,
+              message: 'Over by 8',
+            },
+          ],
+          partner: teamEval({ vetoes: ['Over by 8', 'Needs a blue-chip'] }),
+          others: [teamEval({ teamId: 'lakers' as FranchiseId, vetoes: ['Third says no'] })],
+        }),
+      ),
+    ).toEqual([
+      { teamId: 'celtics', message: 'Over by 8' },
+      { teamId: 'celtics', message: 'Needs a blue-chip' },
+      { teamId: 'lakers', message: 'Third says no' },
+    ]);
   });
 });

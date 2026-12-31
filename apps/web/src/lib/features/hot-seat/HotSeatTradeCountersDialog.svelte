@@ -148,10 +148,7 @@
           <span class="trade-counter-net" data-tone={counter.userNetGain >= 0 ? 'good' : 'bad'}>
             You {formatSignedValue(counter.userNetGain)}
           </span>
-          <span
-            class="trade-counter-net"
-            data-tone={counter.partnerNetGain >= 0 ? 'good' : 'bad'}
-          >
+          <span class="trade-counter-net" data-tone={counter.partnerNetGain >= 0 ? 'good' : 'bad'}>
             Them {formatSignedValue(counter.partnerNetGain)}
           </span>
         </div>
@@ -160,9 +157,7 @@
       <HotSeatTradePackage sent={lines.sent} received={lines.received} compact />
       <HotSeatTradeCapLines lines={capLinesOf(counter.proposal)} {scenarioId} />
       <div class="trade-counter-actions">
-        <Button size="sm" tone="primary" onclick={() => onLoad(counter)}>
-          Load into builder
-        </Button>
+        <Button size="sm" tone="primary" onclick={() => onLoad(counter)}>Load into builder</Button>
       </div>
     </article>
   {/snippet}

@@ -166,6 +166,10 @@ export function buildHotSeatTradeRoomModel(input: HotSeatTradeRoomModelInput) {
     if (team.teamId === run.userTeamId) continue;
     capTierByTeamId.set(team.teamId, teamCapPresentationOf(run, team.teamId).tier);
   }
+  const payrollByTeamId = new Map<string, number>();
+  for (const team of run.teams) {
+    payrollByTeamId.set(team.teamId, teamPayrollDollarsOf(run, team.teamId));
+  }
   const hotTeamIds = new Set<string>();
   for (const offer of pendingOffers) hotTeamIds.add(offer.partnerTeamId);
   for (const rumor of openRumors) {
@@ -231,9 +235,6 @@ export function buildHotSeatTradeRoomModel(input: HotSeatTradeRoomModelInput) {
     openRumors,
     records: teamRecords,
   });
-  const topAssets = [...userRoster]
-    .sort((a, b) => b.summaryRatings.overallRating - a.summaryRatings.overallRating)
-    .slice(0, 5);
   const lockReason = deadline.open
     ? null
     : run.phase === 'regular-season'
@@ -508,6 +509,7 @@ export function buildHotSeatTradeRoomModel(input: HotSeatTradeRoomModelInput) {
     openRumors,
     teamRecords,
     capTierByTeamId,
+    payrollByTeamId,
     hotTeamIds,
     statLineByPlayerId,
     tradeValues,
@@ -516,7 +518,6 @@ export function buildHotSeatTradeRoomModel(input: HotSeatTradeRoomModelInput) {
     userPlayerTagsById,
     userAssetTagsById,
     marketPulse,
-    topAssets,
     lockReason,
     tabOptions,
     effectivePartnerId,

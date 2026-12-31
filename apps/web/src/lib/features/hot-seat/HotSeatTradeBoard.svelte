@@ -1,6 +1,5 @@
 <script lang="ts">
   import type { HotSeatDraftAsset, HotSeatPlayer, HotSeatTeam } from '@hoop-rush/data-contracts';
-  import { ArrowLeftRight } from '@lucide/svelte';
   import HotSeatTradeTeamColumn from './HotSeatTradeTeamColumn.svelte';
   import type { HotSeatPlayerFlavor } from './hot-seat-flavor.js';
   import type { TeamRecord } from './hot-seat-trade.js';
@@ -46,6 +45,8 @@
     onTogglePlayer,
     onToggleAsset,
     onViewPlayer = null,
+    onSwitchPartner = null,
+    onSwitchThird = null,
   }: {
     userTeam: HotSeatTeam;
     partnerTeam: HotSeatTeam | null;
@@ -94,6 +95,9 @@
     onToggleAsset: (side: 'user' | 'partner' | 'third', assetId: string) => void;
     /** Opens the player profile pop-up from a column's headline portrait. */
     onViewPlayer?: ((player: HotSeatPlayer) => void) | null;
+    /** Opens the team-switch pop-up from the partner/third column header. */
+    onSwitchPartner?: (() => void) | null;
+    onSwitchThird?: (() => void) | null;
   } = $props();
 </script>
 
@@ -131,12 +135,6 @@
     {onViewPlayer}
   />
 
-  <div class="trade-spine" aria-hidden="true">
-    <span class="trade-spine-line"></span>
-    <span class="trade-spine-mark"><ArrowLeftRight size={17} strokeWidth={2.4} /></span>
-    <span class="trade-spine-line"></span>
-  </div>
-
   {#if partnerTeam !== null}
     <HotSeatTradeTeamColumn
       side="partner"
@@ -162,6 +160,7 @@
       onTogglePlayer={(playerId) => onTogglePlayer('partner', playerId)}
       onToggleAsset={(assetId) => onToggleAsset('partner', assetId)}
       {onViewPlayer}
+      onSwitchTeam={onSwitchPartner}
     />
   {:else}
     <div class="trade-board-empty">
@@ -171,11 +170,6 @@
   {/if}
 
   {#if thirdTeam !== null}
-    <div class="trade-spine" aria-hidden="true">
-      <span class="trade-spine-line"></span>
-      <span class="trade-spine-mark"><ArrowLeftRight size={17} strokeWidth={2.4} /></span>
-      <span class="trade-spine-line"></span>
-    </div>
     <HotSeatTradeTeamColumn
       side="third"
       team={thirdTeam}
@@ -200,6 +194,7 @@
       onTogglePlayer={(playerId) => onTogglePlayer('third', playerId)}
       onToggleAsset={(assetId) => onToggleAsset('third', assetId)}
       {onViewPlayer}
+      onSwitchTeam={onSwitchThird}
     />
   {/if}
 </div>
@@ -211,42 +206,6 @@
     gap: 0.75rem;
     min-width: 0;
     align-items: stretch;
-  }
-
-  .trade-spine {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.5rem;
-    min-height: 1.5rem;
-  }
-
-  .trade-spine-line {
-    display: block;
-    flex: 1 1 auto;
-    height: 1px;
-    background: linear-gradient(
-      90deg,
-      transparent,
-      color-mix(in oklab, var(--trade-gold, #ffda46) 38%, transparent),
-      transparent
-    );
-  }
-
-  .trade-spine-mark {
-    display: grid;
-    flex: none;
-    place-items: center;
-    width: 2.3rem;
-    height: 2.3rem;
-    border: 1px solid color-mix(in oklab, var(--trade-gold, #ffda46) 48%, transparent);
-    border-radius: 999px;
-    background:
-      radial-gradient(circle at 35% 28%, rgb(255 218 70 / 0.18), transparent 58%), #11151c;
-    color: var(--trade-gold, #ffda46);
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.12),
-      0 0 24px -6px rgb(255 218 70 / 0.34);
   }
 
   .trade-board-empty {
@@ -272,30 +231,14 @@
 
   @media (min-width: 960px) {
     .trade-board {
-      grid-template-columns: minmax(0, 1fr) 2.35rem minmax(0, 1fr);
-      gap: 0.5rem;
-    }
-
-    .trade-spine {
-      flex-direction: column;
-      min-height: 0;
-    }
-
-    .trade-spine-line {
-      width: 1px;
-      height: auto;
-      background: linear-gradient(
-        180deg,
-        transparent,
-        color-mix(in oklab, var(--trade-gold, #ffda46) 42%, transparent),
-        transparent
-      );
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.75rem;
     }
   }
 
   @media (min-width: 1500px) {
     .trade-board-three {
-      grid-template-columns: minmax(0, 1fr) 2.35rem minmax(0, 1fr) 2.35rem minmax(0, 1fr);
+      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
   }
 
@@ -304,13 +247,6 @@
   @media (min-width: 1024px) {
     .trade-board {
       gap: 0.915rem;
-    }
-    .trade-spine {
-      gap: 0.61rem;
-    }
-    .trade-spine-mark {
-      width: 2.852rem;
-      height: 2.852rem;
     }
     .trade-board-empty {
       gap: 0.427rem;

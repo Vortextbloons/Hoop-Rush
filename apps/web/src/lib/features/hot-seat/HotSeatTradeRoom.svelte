@@ -14,7 +14,7 @@
     TradeProposal,
   } from '@hoop-rush/data-contracts';
   import {
-    ArrowLeftRight,
+    ArrowRight,
     CheckCircle2,
     CircleAlert,
     Flame,
@@ -24,18 +24,13 @@
     SlidersHorizontal,
     Sparkles,
     Users,
-    X,
     XCircle,
   } from '@lucide/svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
-  import PickIcon from '#lib/components/basketball/trade/PickIcon.svelte';
-  import RatingRing from '#lib/components/basketball/RatingRing.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
-  import Card from '#lib/components/ui/Card.svelte';
-  import CardGrid from '#lib/components/ui/CardGrid.svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import Meter from '#lib/components/ui/Meter.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
@@ -47,7 +42,6 @@
   import HotSeatTradePartnerPicker from './HotSeatTradePartnerPicker.svelte';
   import HotSeatShopOffersDialog from './HotSeatShopOffersDialog.svelte';
   import HotSeatIncomingOffersDialog from './HotSeatIncomingOffersDialog.svelte';
-  import HotSeatTradeClosenessBar from './HotSeatTradeClosenessBar.svelte';
   import HotSeatTradeConfirmDialog from './HotSeatTradeConfirmDialog.svelte';
   import HotSeatTradeCountersDialog from './HotSeatTradeCountersDialog.svelte';
   import HotSeatPlayerProfileDialog from './HotSeatPlayerProfileDialog.svelte';
@@ -63,11 +57,11 @@
   } from './hot-seat-presentation.js';
   import { ownerAbbrOf } from './hot-seat-presentation-teams.ts';
   import {
-    formatSignedTradeMoney,
     toggleTradePieceId,
     tradeBlockTagLabel,
     tradeProposalLines,
     type HotSeatTradeRoomView,
+    type TradeBlockerView,
   } from './hot-seat-trade.js';
 
   let {
@@ -152,6 +146,8 @@
   let counters = $state.raw<readonly HotSeatTradeCounter[] | null>(null);
   let countersKey = $state('');
   let countersDialogOpen = $state(false);
+  let partnerPickerOpen = $state(false);
+  let thirdPickerOpen = $state(false);
   let countersBusy = $state(false);
   let countersError = $state<string | null>(null);
   let profilePlayer = $state<HotSeatPlayer | null>(null);
@@ -164,6 +160,9 @@
     readonly offerId?: string;
     readonly action?: 'accept' | 'decline' | 'edit';
     readonly partnerEvaluation?: HotSeatTeamTradeEvaluationView | null;
+    readonly blockers?: readonly TradeBlockerView[];
+    readonly canExecute?: boolean;
+    readonly canAskCounters?: boolean;
   } | null>(null);
 
   const {
@@ -195,6 +194,7 @@
     openRumors,
     teamRecords,
     capTierByTeamId,
+    payrollByTeamId,
     hotTeamIds,
     statLineByPlayerId,
     tradeValues,
@@ -203,7 +203,6 @@
     userPlayerTagsById,
     userAssetTagsById,
     marketPulse,
-    topAssets,
     lockReason,
     tabOptions,
     effectivePartnerId,
@@ -244,8 +243,6 @@
     shopDisabledReason,
     verdict,
     deadlinePct,
-    partnerCloseness,
-    otherPartnerCloseness,
     evalBlockers,
   } = $derived(
     buildHotSeatTradeRoomModel({
@@ -612,6 +609,11 @@
     if (countersKey !== proposalFingerprint) void runCounters();
   }
 
+  function openCountersFromConfirm(): void {
+    pendingProposal = null;
+    openCountersDialog();
+  }
+
   function requestExecuteOffer(offer: TradeOffer): void {
     const partner = teamById.get(offer.partnerTeamId);
     const userSide = offer.proposal.sides.find((s) => s.teamId === run.userTeamId);
@@ -631,8 +633,8 @@
     };
   }
 
-  function requestExecuteBuilder(): void {
-    if (activeProposal === null || partnerTeam === null || !verdict.canExecute) return;
+  function openBuilderDeal(): void {
+    if (activeProposal === null || partnerTeam === null || !hasAnySelection) return;
     const legSummaries = activeProposal.sides.map((side) => {
       const items = [...side.playerIds.map(nameOfPlayer), ...side.assetIds.map(labelOfAsset)];
       return `${abbrOf(side.teamId)} sends: ${items.join(', ') || 'nothing'}`;
@@ -646,6 +648,10 @@
       proposal: activeProposal,
       partnerName,
       partnerEvaluation: currentEval?.partner ?? null,
+      blockers: evalBlockers,
+      canExecute: verdict.canExecute,
+      canAskCounters: deadline.open && hasCompleteSides,
+      confirmLabel: 'Execute trade',
       summary: legSummaries.join(' · '),
       ...(editing
         ? {
@@ -712,8 +718,8 @@
 
   async function confirmExecute(): Promise<void> {
     const pending = pendingProposal;
+    if (pending === null || pending.canExecute === false) return;
     pendingProposal = null;
-    if (pending === null) return;
     let ok: boolean;
     if (pending.action === 'decline' && pending.offerId !== undefined) {
       ok = await controller.dispatch(
@@ -940,309 +946,10 @@
     <div class="hs-enter min-w-0">
       {#if view === 'builder'}
         <div class="hs-grid-safe grid min-w-0 gap-4">
-          <!-- Always-visible Deal Tray -->
-          <section
-            class="deal-tray hs-glass"
-            data-tone={verdict.tone}
-            aria-label="Current trade package"
-          >
-            <div class="deal-tray-legs">
-              <div class="deal-leg">
-                <div class="deal-leg-head">
-                  <span class="hs-kicker">{userTeam.abbreviation} sends</span>
-                  <span class="deal-leg-money">
-                    {formatMoneyForScenario(outgoingSalarySim, scenarioId)}
-                  </span>
-                </div>
-                {#if sendPlayerIds.length === 0 && sendAssetIds.length === 0}
-                  <span class="deal-leg-empty">Select your pieces below</span>
-                {:else}
-                  <div class="deal-chip-list">
-                    {#each sendPlayerIds as pid (pid)}
-                      <button
-                        type="button"
-                        class="deal-chip"
-                        onclick={() => toggleBuilderPlayer('user', pid)}
-                        aria-label={`Remove ${nameOfPlayer(pid)} from deal`}
-                      >
-                        <span>{nameOfPlayer(pid)}</span>
-                        <X size={12} aria-hidden="true" />
-                      </button>
-                    {/each}
-                    {#each sendAssetIds as aid (aid)}
-                      {@const asset = assetById.get(aid)}
-                      <button
-                        type="button"
-                        class="deal-chip deal-chip-pick"
-                        onclick={() => toggleBuilderAsset('user', aid)}
-                        aria-label={`Remove ${labelOfAsset(aid)} from deal`}
-                      >
-                        <PickIcon
-                          kind={asset?.kind === 'swap' ? 'swap' : 'pick'}
-                          round={asset?.round ?? 1}
-                          draftYear={asset?.draftYear ?? null}
-                          size="xs"
-                        />
-                        <span>{labelOfAsset(aid)}</span>
-                        <X size={12} aria-hidden="true" />
-                      </button>
-                    {/each}
-                  </div>
-                {/if}
-              </div>
-
-              <div class="deal-tray-center" aria-hidden="true">
-                <ArrowLeftRight size={16} />
-                <span
-                  class="deal-tray-delta"
-                  data-tone={userSalaryImpact.deltaSim > 0
-                    ? 'in'
-                    : userSalaryImpact.deltaSim < 0
-                      ? 'out'
-                      : 'flat'}
-                >
-                  {formatSignedTradeMoney(userSalaryImpact.deltaSim, scenarioId)}
-                </span>
-              </div>
-
-              <div class="deal-leg deal-leg-receive">
-                <div class="deal-leg-head">
-                  <span class="hs-kicker">
-                    {thirdTeam !== null
-                      ? `${thirdTeam.abbreviation} → ${userTeam.abbreviation}`
-                      : `${partnerTeam?.abbreviation ?? 'Partner'} sends`}
-                  </span>
-                  <span class="deal-leg-money">
-                    {formatMoneyForScenario(userIncomingSalarySim, scenarioId)}
-                  </span>
-                </div>
-                {#if recvPlayerIds.length === 0 && recvAssetIds.length === 0 && thirdPlayerIds.length === 0 && thirdAssetIds.length === 0}
-                  <span class="deal-leg-empty">Select return pieces below</span>
-                {:else}
-                  <div class="deal-chip-list">
-                    {#each recvPlayerIds as pid (pid)}
-                      <button
-                        type="button"
-                        class="deal-chip deal-chip-receive"
-                        onclick={() => toggleBuilderPlayer('partner', pid)}
-                        aria-label={`Remove ${nameOfPlayer(pid)} from deal`}
-                      >
-                        <span>{nameOfPlayer(pid)}</span>
-                        <X size={12} aria-hidden="true" />
-                      </button>
-                    {/each}
-                    {#each recvAssetIds as aid (aid)}
-                      {@const asset = assetById.get(aid)}
-                      <button
-                        type="button"
-                        class="deal-chip deal-chip-pick"
-                        onclick={() => toggleBuilderAsset('partner', aid)}
-                        aria-label={`Remove ${labelOfAsset(aid)} from deal`}
-                      >
-                        <PickIcon
-                          kind={asset?.kind === 'swap' ? 'swap' : 'pick'}
-                          round={asset?.round ?? 1}
-                          draftYear={asset?.draftYear ?? null}
-                          size="xs"
-                        />
-                        <span>{labelOfAsset(aid)}</span>
-                        <X size={12} aria-hidden="true" />
-                      </button>
-                    {/each}
-                    {#each thirdPlayerIds as pid (pid)}
-                      <button
-                        type="button"
-                        class="deal-chip deal-chip-third"
-                        onclick={() => toggleBuilderPlayer('third', pid)}
-                        aria-label={`Remove ${nameOfPlayer(pid)} from deal`}
-                      >
-                        <span>{abbrOf(effectiveThirdId)}: {nameOfPlayer(pid)}</span>
-                        <X size={12} aria-hidden="true" />
-                      </button>
-                    {/each}
-                    {#each thirdAssetIds as aid (aid)}
-                      {@const asset = assetById.get(aid)}
-                      <button
-                        type="button"
-                        class="deal-chip deal-chip-pick"
-                        onclick={() => toggleBuilderAsset('third', aid)}
-                        aria-label={`Remove ${labelOfAsset(aid)} from deal`}
-                      >
-                        <PickIcon
-                          kind={asset?.kind === 'swap' ? 'swap' : 'pick'}
-                          round={asset?.round ?? 1}
-                          draftYear={asset?.draftYear ?? null}
-                          size="xs"
-                        />
-                        <span>{abbrOf(effectiveThirdId)}: {labelOfAsset(aid)}</span>
-                        <X size={12} aria-hidden="true" />
-                      </button>
-                    {/each}
-                  </div>
-                {/if}
-              </div>
-            </div>
-
-            <div class="deal-tray-footer">
-              <div class="deal-tray-verdict" role="status" aria-live="polite">
-                {#if verdict.tone === 'approved'}
-                  <CheckCircle2 size={16} aria-hidden="true" />
-                {:else if verdict.tone === 'declined'}
-                  <XCircle size={16} aria-hidden="true" />
-                {:else if verdict.tone === 'illegal' || verdict.tone === 'error'}
-                  <CircleAlert size={16} aria-hidden="true" />
-                {:else if verdict.tone === 'locked'}
-                  <Lock size={15} aria-hidden="true" />
-                {:else if verdict.tone === 'pending'}
-                  <RefreshCw size={15} class="animate-spin" aria-hidden="true" />
-                {:else}
-                  <Scale size={15} aria-hidden="true" />
-                {/if}
-                <div class="min-w-0">
-                  <strong>{verdict.label}</strong>
-                  <span>{verdict.detail}</span>
-                </div>
-              </div>
-
-              <div class="deal-tray-actions">
-                {#if hasAnySelection}
-                  <Button size="sm" tone="ghost" onclick={clearBuilder}>Clear</Button>
-                {/if}
-                <Button
-                  size="sm"
-                  tone="secondary"
-                  loading={countersBusy}
-                  disabled={!hasCompleteSides || !deadline.open || controller.busy}
-                  onclick={openCountersDialog}
-                >
-                  <Sparkles size={14} aria-hidden="true" /> Ask counters
-                  {#if counters !== null && countersKey === proposalFingerprint}
-                    <span class="counters-count">{counters.length}</span>
-                  {/if}
-                </Button>
-                <Button
-                  size="sm"
-                  tone="primary"
-                  disabled={!verdict.canExecute || controller.busy}
-                  loading={controller.busy}
-                  onclick={requestExecuteBuilder}
-                >
-                  {editingOfferId !== null ? 'Send counter' : 'Execute trade'}
-                </Button>
-              </div>
-            </div>
-
-            {#if partnerCloseness !== null && partnerTeam !== null}
-              <HotSeatTradeClosenessBar
-                closeness={partnerCloseness}
-                teamLabel={partnerTeam.abbreviation}
-              />
-            {/if}
-            {#each otherPartnerCloseness as closeness (closeness.teamId)}
-              <HotSeatTradeClosenessBar {closeness} teamLabel={abbrOf(closeness.teamId)} />
-            {/each}
-
-            {#if evalBlockers.length > 0}
-              <ul class="deal-tray-blockers" aria-label="Rule violations and rival vetoes">
-                {#each evalBlockers as blocker (blocker.message)}
-                  <li>
-                    <CircleAlert size={13} aria-hidden="true" />
-                    <span>
-                      {#if blocker.teamId !== null}<strong>{abbrOf(blocker.teamId)}</strong>
-                        ·{/if}
-                      {blocker.message}
-                    </span>
-                  </li>
-                {/each}
-              </ul>
-            {/if}
-          </section>
-
-          <!-- Quick top-assets strip when starting fresh -->
-          {#if !hasAnySelection && topAssets.length > 0}
-            <section class="quick-assets" aria-label="Your top trade pieces">
-              <span class="hs-kicker">Quick start · Click to add to deal or shop</span>
-              <CardGrid columns={4} mobile={1} gap="sm" class="quick-assets-row">
-                {#each topAssets as player (player.playerId)}
-                  {@const tags = userPlayerTagsById.get(player.playerId) ?? []}
-                  {@const locked = player.contract.noTradeClause === true}
-                  <Card padding="none" class="quick-asset-card">
-                    <div class="quick-asset-top">
-                      <span class="quick-asset-face">
-                        <PlayerPortrait
-                          playerId={player.playerId}
-                          displayName={player.displayName}
-                          descriptor={player.portrait}
-                          variant="circle"
-                        />
-                      </span>
-                      <div class="min-w-0 flex-1">
-                        <strong>{player.displayName}</strong>
-                        <span class="quick-asset-meta">
-                          {player.positions.primary} · Age {player.age} ·
-                          {formatMoneyForScenario(player.contract.salaryDollars, scenarioId)}
-                          ({player.contract.yearsRemaining}y)
-                        </span>
-                      </div>
-                      <RatingRing
-                        overall={Math.round(player.summaryRatings.overallRating)}
-                        size="sm"
-                      />
-                    </div>
-                    {#snippet footer()}
-                      <div class="quick-asset-foot">
-                        <span class="quick-asset-badge-slot">
-                          {#if locked}
-                            <Badge tone="accent" class="quick-asset-badge">No-trade</Badge>
-                          {:else if tags[0] !== undefined}
-                            {@const tagLabel = tradeBlockTagLabel(tags[0])}
-                            <Badge tone="neutral" class="quick-asset-badge" title={tagLabel}>
-                              {tagLabel}
-                            </Badge>
-                          {:else if player.contract.yearsRemaining === 1}
-                            <Badge tone="accent" class="quick-asset-badge">Expiring</Badge>
-                          {/if}
-                        </span>
-                        <div class="quick-asset-btns">
-                          <button
-                            type="button"
-                            class="quick-mini-btn"
-                            disabled={locked}
-                            aria-label={`Add ${player.displayName} to deal`}
-                            onclick={() => toggleBuilderPlayer('user', player.playerId)}
-                          >
-                            + Deal
-                          </button>
-                          <button
-                            type="button"
-                            class="quick-mini-btn"
-                            aria-label={`Shop ${player.displayName} in Trade Room`}
-                            onclick={() => quickShopPlayer(player.playerId)}
-                          >
-                            Shop
-                          </button>
-                        </div>
-                      </div>
-                    {/snippet}
-                  </Card>
-                {/each}
-              </CardGrid>
-            </section>
-          {/if}
-
-          <!-- Partner selector + 3-team toggle -->
+          <!-- 3-team toggle + re-check (team switching lives on each column header) -->
           <div class="partner-bar grid min-w-0 gap-3">
             <div class="partner-bar-grid">
-              <HotSeatTradePartnerPicker
-                teams={partnerTeams}
-                selectedTeamId={effectivePartnerId}
-                seasonKey={run.seasonKey}
-                {teamRecords}
-                {capTierByTeamId}
-                {hotTeamIds}
-                onSelect={changePartner}
-              />
-              <div class="partner-bar-side">
+              <div class="partner-bar-side partner-bar-side-end">
                 <Button
                   size="sm"
                   tone={thirdEnabled ? 'primary' : 'secondary'}
@@ -1262,20 +969,6 @@
                 </Button>
               </div>
             </div>
-
-            {#if thirdEnabled}
-              <HotSeatTradePartnerPicker
-                teams={thirdTeamOptions}
-                selectedTeamId={effectiveThirdId}
-                seasonKey={run.seasonKey}
-                {teamRecords}
-                {capTierByTeamId}
-                {hotTeamIds}
-                onSelect={changeThirdPartner}
-                title="Third team"
-                note="Cycle routing: you → partner → third team → you. Every front office must approve."
-              />
-            {/if}
 
             {#if editingOfferId !== null}
               <Alert tone="warning" title="Counter in progress">
@@ -1331,8 +1024,69 @@
             onTogglePlayer={toggleBuilderPlayer}
             onToggleAsset={toggleBuilderAsset}
             onViewPlayer={(player) => (profilePlayer = player)}
+            onSwitchPartner={() => (partnerPickerOpen = true)}
+            onSwitchThird={() => (thirdPickerOpen = true)}
           />
 
+          <!-- Always-visible Deal Tray -->
+          <section
+            class="deal-tray hs-glass"
+            data-tone={verdict.tone}
+            aria-label="Current trade package"
+          >
+            <div class="deal-tray-footer">
+              <div class="deal-tray-verdict" role="status" aria-live="polite">
+                {#if verdict.tone === 'approved'}
+                  <CheckCircle2 size={16} aria-hidden="true" />
+                {:else if verdict.tone === 'declined'}
+                  <XCircle size={16} aria-hidden="true" />
+                {:else if verdict.tone === 'illegal' || verdict.tone === 'error'}
+                  <CircleAlert size={16} aria-hidden="true" />
+                {:else if verdict.tone === 'locked'}
+                  <Lock size={15} aria-hidden="true" />
+                {:else if verdict.tone === 'pending'}
+                  <RefreshCw size={15} class="animate-spin" aria-hidden="true" />
+                {:else}
+                  <Scale size={15} aria-hidden="true" />
+                {/if}
+                <div class="min-w-0">
+                  <strong>{verdict.label}</strong>
+                  <span>{verdict.detail}</span>
+                </div>
+              </div>
+
+              <div class="deal-tray-actions">
+                {#if hasAnySelection}
+                  <Button size="sm" tone="ghost" onclick={clearBuilder}>Clear</Button>
+                {/if}
+                <Button
+                  size="sm"
+                  tone="secondary"
+                  loading={countersBusy}
+                  disabled={!hasCompleteSides || !deadline.open || controller.busy}
+                  onclick={openCountersDialog}
+                >
+                  <Sparkles size={14} aria-hidden="true" /> Ask counters
+                  {#if counters !== null && countersKey === proposalFingerprint}
+                    <span class="counters-count">{counters.length}</span>
+                  {/if}
+                </Button>
+                <Button
+                  size="sm"
+                  tone="primary"
+                  disabled={!hasAnySelection || partnerTeam === null || controller.busy}
+                  loading={controller.busy}
+                  onclick={openBuilderDeal}
+                >
+                  {#if verdict.canExecute}
+                    {editingOfferId !== null ? 'Send counter' : 'Execute trade'}
+                  {:else}
+                    Review deal
+                  {/if}
+                </Button>
+              </div>
+            </div>
+          </section>
         </div>
       {:else if view === 'shop'}
         <div class="hs-grid-safe grid min-w-0 gap-4">
@@ -1440,6 +1194,38 @@
   onRefresh={() => void controller.ensureTradeBlock(true)}
 />
 
+<HotSeatTradePartnerPicker
+  teams={partnerTeams}
+  selectedTeamId={effectivePartnerId}
+  seasonKey={run.seasonKey}
+  {teamRecords}
+  {capTierByTeamId}
+  {payrollByTeamId}
+  {scenarioId}
+  {hotTeamIds}
+  trigger="none"
+  open={partnerPickerOpen}
+  onOpenChange={(open) => (partnerPickerOpen = open)}
+  onSelect={changePartner}
+/>
+
+<HotSeatTradePartnerPicker
+  teams={thirdTeamOptions}
+  selectedTeamId={effectiveThirdId}
+  seasonKey={run.seasonKey}
+  {teamRecords}
+  {capTierByTeamId}
+  {payrollByTeamId}
+  {scenarioId}
+  {hotTeamIds}
+  trigger="none"
+  open={thirdPickerOpen}
+  onOpenChange={(open) => (thirdPickerOpen = open)}
+  onSelect={changeThirdPartner}
+  title="Third team"
+  note="Cycle routing: you → partner → third team → you. Every front office must approve."
+/>
+
 <HotSeatTradeCountersDialog
   {run}
   open={countersDialogOpen}
@@ -1457,13 +1243,18 @@
   onOpenChange={(open) => {
     if (!open) pendingProposal = null;
   }}
-  title={pendingProposal ? `Confirm trade with ${pendingProposal.partnerName}` : 'Confirm trade'}
+  title={pendingProposal
+    ? `${pendingProposal.canExecute === false ? 'Review deal' : 'Confirm trade'} with ${pendingProposal.partnerName}`
+    : 'Confirm trade'}
   description={pendingProposal?.summary ?? ''}
   confirmLabel={pendingProposal?.confirmLabel ?? 'Execute trade'}
   cancelLabel="Cancel"
   busy={controller.busy}
   proposal={pendingProposal?.proposal ?? null}
   partnerEvaluation={pendingProposal?.partnerEvaluation ?? null}
+  blockers={pendingProposal?.blockers ?? []}
+  canExecute={pendingProposal?.canExecute ?? true}
+  onAskCounters={pendingProposal?.canAskCounters === true ? openCountersFromConfirm : undefined}
   onConfirm={() => void confirmExecute()}
 />
 
@@ -1715,21 +1506,26 @@
     height: 3px;
   }
 
-  /* Sticky Deal Tray — Hot Seat hides the global app header, so pin flush at top: 0
-     with an opaque surface so scrolled rows never bleed through above it. */
+  /* Deal Tray docked at the bottom of the builder — it now sits after the
+     board in flow and sticks to the viewport bottom while scrolling, so
+     the columns start at the top of the screen with an opaque surface
+     over scrolled rows. */
   .deal-tray {
     position: sticky;
-    top: 0;
+    bottom: 0;
     z-index: 25;
     display: grid;
     gap: 0.7rem;
     min-width: 0;
+    max-height: min(72dvh, 44rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
     padding: 0.8rem 0.95rem;
     border: 1px solid var(--hs-line, rgb(243 241 235 / 0.14));
     border-top-color: color-mix(in oklab, var(--trade-gold, #ffda46) 35%, var(--hs-line));
     border-radius: 0.5rem;
     background: #0b0f16;
-    box-shadow: 0 18px 36px -18px rgb(0 0 0 / 0.96);
+    box-shadow: 0 -18px 36px -18px rgb(0 0 0 / 0.96);
   }
 
   .deal-tray[data-tone='approved'] {
@@ -1740,135 +1536,6 @@
   .deal-tray[data-tone='declined'],
   .deal-tray[data-tone='error'] {
     border-color: rgb(239 77 77 / 0.48);
-  }
-
-  .deal-tray-legs {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.5rem;
-    align-items: center;
-  }
-
-  @media (min-width: 820px) {
-    .deal-tray-legs {
-      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-      gap: 0.75rem;
-    }
-  }
-
-  .deal-leg {
-    display: grid;
-    gap: 0.35rem;
-    min-width: 0;
-    padding: 0.5rem 0.65rem;
-    border: 1px solid var(--hs-line-soft, rgb(243 241 235 / 0.08));
-    border-radius: 0.38rem;
-    background: rgb(6 8 12 / 0.65);
-  }
-
-  .deal-leg-receive {
-    border-color: rgb(255 218 70 / 0.24);
-  }
-
-  .deal-leg-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.5rem;
-  }
-
-  .deal-leg-money {
-    color: var(--hs-ink, #f3f1eb);
-    font-family: var(--hs-font-mono, ui-monospace, monospace);
-    font-size: 0.72rem;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .deal-leg-empty {
-    color: var(--hs-dim, #8b95a7);
-    font-size: 0.74rem;
-    font-style: italic;
-  }
-
-  .deal-chip-list {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.3rem;
-  }
-
-  .deal-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.3rem;
-    padding: 0.2rem 0.5rem;
-    border: 1px solid rgb(243 241 235 / 0.18);
-    border-radius: 999px;
-    background: rgb(243 241 235 / 0.08);
-    color: var(--hs-ink, #f3f1eb);
-    font: inherit;
-    font-size: 0.72rem;
-    font-weight: 600;
-    cursor: pointer;
-  }
-
-  .deal-chip:hover {
-    border-color: rgb(239 77 77 / 0.65);
-    background: rgb(239 77 77 / 0.16);
-  }
-
-  .deal-chip-receive {
-    border-color: rgb(255 218 70 / 0.42);
-    background: rgb(255 218 70 / 0.14);
-    color: #ffec9e;
-  }
-
-  .deal-chip-pick {
-    border-style: dashed;
-    border-color: rgb(255 218 70 / 0.45);
-    color: #ffec9e;
-  }
-
-  .deal-chip-third {
-    border-color: rgb(120 192 240 / 0.45);
-    background: rgb(120 192 240 / 0.14);
-    color: #bfe3fb;
-  }
-
-  .deal-tray-center {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.35rem;
-    color: var(--trade-gold, #ffda46);
-  }
-
-  @media (min-width: 820px) {
-    .deal-tray-center {
-      flex-direction: column;
-    }
-  }
-
-  .deal-tray-delta {
-    padding: 0.1rem 0.45rem;
-    border-radius: 999px;
-    font-family: var(--hs-font-mono, ui-monospace, monospace);
-    font-size: 0.68rem;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    background: rgb(243 241 235 / 0.08);
-    color: var(--hs-muted, #a8b0be);
-    white-space: nowrap;
-  }
-
-  .deal-tray-delta[data-tone='in'] {
-    background: rgb(239 77 77 / 0.16);
-    color: #fca5a5;
-  }
-
-  .deal-tray-delta[data-tone='out'] {
-    background: rgb(46 201 113 / 0.16);
-    color: #86efac;
   }
 
   .deal-tray-footer {
@@ -1921,137 +1588,6 @@
     gap: 0.4rem;
   }
 
-  /* Quick assets row */
-  .quick-assets {
-    display: grid;
-    gap: 0.5rem;
-    min-width: 0;
-  }
-
-  :global(.quick-asset-card) {
-    --ui-card-line: var(--hs-line, rgb(243 241 235 / 0.1));
-    --ui-card-radius: 0.42rem;
-    --ui-card-bg: linear-gradient(180deg, rgb(18 22 30 / 0.88), rgb(10 13 18 / 0.84));
-    --ui-card-shadow: none;
-    --ui-card-body-gap: 0.45rem;
-    --ui-card-footer-line: transparent;
-    --ui-card-footer-pad-top: 0;
-    --ui-card-footer-gap: 0;
-    min-width: 0;
-    padding: 0.6rem 0.7rem;
-  }
-
-  .quick-asset-top {
-    display: flex;
-    flex: none;
-    align-items: center;
-    gap: 0.55rem;
-    min-width: 0;
-  }
-
-  .quick-asset-face {
-    display: grid;
-    flex: none;
-    place-items: center;
-    width: 2.35rem;
-    height: 2.35rem;
-    overflow: hidden;
-    border: 1px solid rgb(243 241 235 / 0.16);
-    border-radius: 999px;
-    background: #141922;
-  }
-
-  .quick-asset-top strong {
-    display: block;
-    overflow: hidden;
-    font-size: 0.82rem;
-    font-weight: 700;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .quick-asset-meta {
-    display: block;
-    overflow: hidden;
-    color: var(--hs-muted, #a8b0be);
-    font-size: 0.68rem;
-    font-variant-numeric: tabular-nums;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  /* Fixed-height footer content: the badge slot keeps its height when empty,
-     so cards with a tag and cards without line up. Card pins the footer. */
-  .quick-asset-foot {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    width: 100%;
-    height: 1.8rem;
-  }
-
-  .quick-asset-badge-slot {
-    display: flex;
-    align-items: center;
-    flex: 1 1 auto;
-    min-width: 0;
-    height: 100%;
-  }
-
-  /* Slightly smaller than the shared badge so the longest tags (e.g.
-     "Franchise core") fit beside the buttons instead of squeezing them. */
-  .quick-asset-badge-slot :global(.ui-badge.quick-asset-badge) {
-    max-width: 100%;
-    overflow: hidden;
-    padding: 0.2rem 0.5rem;
-    font-size: 0.58rem;
-    letter-spacing: 0.05em;
-    text-overflow: ellipsis;
-  }
-
-  .quick-asset-btns {
-    display: flex;
-    flex: none;
-    gap: 0.3rem;
-    height: 100%;
-  }
-
-  /* Both buttons share one fixed width and never wrap: "+ Deal" previously
-     broke onto two lines whenever a badge took the left side of the footer. */
-  .quick-mini-btn {
-    display: inline-flex;
-    flex: 0 0 2.8rem;
-    align-items: center;
-    justify-content: center;
-    height: 100%;
-    padding: 0.2rem 0.3rem;
-    border: 1px solid var(--hs-line, rgb(243 241 235 / 0.16));
-    border-radius: 0.28rem;
-    background: rgb(243 241 235 / 0.06);
-    color: var(--hs-ink, #f3f1eb);
-    font: inherit;
-    font-size: 0.68rem;
-    font-weight: 700;
-    white-space: nowrap;
-    cursor: pointer;
-  }
-
-  .quick-mini-btn:hover:not(:disabled),
-  .quick-mini-btn:focus-visible:not(:disabled) {
-    border-color: var(--trade-gold, #ffda46);
-    color: #ffec9e;
-  }
-
-  .quick-mini-btn:focus-visible {
-    outline: 2px solid var(--trade-gold, #ffda46);
-    outline-offset: 1px;
-  }
-
-  .quick-mini-btn:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
-  }
-
   /* Partner bar */
   .partner-bar-grid {
     display: grid;
@@ -2073,6 +1609,10 @@
     gap: 0.4rem;
   }
 
+  .partner-bar-side-end {
+    justify-content: flex-end;
+  }
+
   .trade-section-title {
     margin: 0.1rem 0 0;
     font-family: var(--hs-font-display, 'Barlow Condensed', system-ui, sans-serif);
@@ -2081,10 +1621,6 @@
     letter-spacing: 0.01em;
     line-height: 0.95;
     text-transform: uppercase;
-  }
-
-  .trade-section-title-sm {
-    font-size: clamp(1.25rem, 2vw, 1.55rem);
   }
 
   .trade-section-copy {
@@ -2188,58 +1724,17 @@
     }
   }
 
-  .trade-counter {
-    display: grid;
-    gap: 0.55rem;
-    min-width: 0;
-    padding: 0.85rem 0.95rem;
-    border: 1px solid var(--hs-line-soft, rgb(243 241 235 / 0.08));
-    border-left: 3px solid var(--trade-gold);
-    border-radius: 0.4rem;
-    background: linear-gradient(180deg, rgb(14 17 23 / 0.78), rgb(9 11 15 / 0.65));
-  }
-
-  .trade-counter-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem 0.75rem;
-    min-width: 0;
-  }
-
-  .trade-counter-title {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.35rem;
-    min-width: 0;
-  }
-
-  .trade-counter-net {
-    padding: 0.16rem 0.45rem;
-    border: 1px solid var(--hs-line-soft, rgb(243 241 235 / 0.08));
-    border-radius: 0.22rem;
-    background: rgb(8 11 15 / 0.5);
-    font-size: 0.72rem;
+  .counters-count {
+    display: inline-grid;
+    place-items: center;
+    min-width: 1.15rem;
+    height: 1.15rem;
+    padding: 0 0.3rem;
+    border-radius: 999px;
+    background: var(--trade-gold, #ffda46);
+    color: var(--trade-gold-ink, #090b0f);
+    font-size: 0.66rem;
+    font-weight: 800;
     font-variant-numeric: tabular-nums;
-    font-weight: 700;
-  }
-
-  .trade-counter-net[data-tone='good'] {
-    border-color: color-mix(in oklab, var(--hs-good) 36%, transparent);
-    color: #8ee6b2;
-  }
-
-  .trade-counter-net[data-tone='bad'] {
-    border-color: color-mix(in oklab, var(--hs-bad) 36%, transparent);
-    color: #fca5a5;
-  }
-
-  .trade-counter-summary {
-    display: block;
-    font-size: 0.92rem;
-    font-weight: 700;
-    line-height: 1.35;
   }
 </style>

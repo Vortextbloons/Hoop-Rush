@@ -33,10 +33,7 @@
         <span class="trade-cap-line-money trade-cap-line-after">
           {formatMoneyForScenario(line.afterDollars, scenarioId)}
         </span>
-        <span
-          class="trade-cap-line-delta"
-          data-tone={salaryDeltaToneOf(line.deltaDollars)}
-        >
+        <span class="trade-cap-line-delta" data-tone={salaryDeltaToneOf(line.deltaDollars)}>
           {formatSignedTradeMoney(line.deltaDollars, scenarioId)}
         </span>
       </div>

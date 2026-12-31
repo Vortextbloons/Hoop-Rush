@@ -5,7 +5,7 @@
     HotSeatTeam,
     Position,
   } from '@hoop-rush/data-contracts';
-  import { Info, Search, X } from '@lucide/svelte';
+  import { ChevronDown, Info, Search, X } from '@lucide/svelte';
   import CapBar from '#lib/components/CapBar.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
@@ -74,6 +74,7 @@
     onTogglePlayer,
     onToggleAsset,
     onViewPlayer = null,
+    onSwitchTeam = null,
   }: {
     side: 'user' | 'partner' | 'third';
     team: HotSeatTeam;
@@ -106,6 +107,8 @@
     onTogglePlayer: (playerId: string) => void;
     onToggleAsset: (assetId: string) => void;
     onViewPlayer?: ((player: HotSeatPlayer) => void) | null;
+    /** Opens the team-switch pop-up from the column header (partner/third only). */
+    onSwitchTeam?: (() => void) | null;
   } = $props();
 
   let tab = $state<'players' | 'picks' | 'selected'>('players');
@@ -227,6 +230,17 @@
         {/if}
       </div>
     </div>
+    {#if onSwitchTeam !== null}
+      <button
+        type="button"
+        class="trade-team-switch"
+        aria-haspopup="dialog"
+        aria-label={`Switch ${roleLabel.toLowerCase()} team`}
+        onclick={() => onSwitchTeam?.()}
+      >
+        Switch <ChevronDown size={12} aria-hidden="true" />
+      </button>
+    {/if}
   </header>
 
   <div class="trade-team-cap">
@@ -489,6 +503,7 @@
 
 <style>
   .trade-team {
+    container-type: inline-size;
     display: grid;
     grid-template-rows: auto auto auto auto auto minmax(0, 1fr);
     gap: 0.65rem;
@@ -514,6 +529,31 @@
     align-items: center;
     gap: 0.75rem;
     min-width: 0;
+  }
+
+  .trade-team-switch {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 0.25rem;
+    align-self: flex-start;
+    padding: 0.34rem 0.6rem;
+    border: 1px solid var(--hs-line, rgb(243 241 235 / 0.16));
+    border-radius: 0.35rem;
+    background: rgb(243 241 235 / 0.06);
+    color: var(--hs-ink, #f3f1eb);
+    font: inherit;
+    font-size: 0.72rem;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .trade-team-switch:hover,
+  .trade-team-switch:focus-visible {
+    border-color: var(--trade-gold, #ffda46);
+    color: #ffec9e;
+    outline: none;
   }
 
   .trade-team-logo {
@@ -800,6 +840,56 @@
     font-size: 0.72rem;
     font-weight: 700;
     cursor: pointer;
+  }
+
+  /* Two players per row once the column is wide enough to hold them.
+     Rows compact instead of truncating into mush: the value pill folds
+     away, the meta line wraps so the salary stays visible, and at most
+     two tags show. */
+  @container (min-width: 32rem) {
+    .trade-slot-list {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .trade-slot-list :global(.trade-piece-row) {
+      gap: 0.45rem;
+      padding: 0.38rem 0.45rem;
+    }
+
+    .trade-slot-list :global(.trade-piece-row[data-kind='player'] .trade-piece-avatar) {
+      width: 1.9rem;
+      height: 1.9rem;
+    }
+
+    .trade-slot-list :global(.trade-piece-name) {
+      font-size: 0.78rem;
+    }
+
+    .trade-slot-list :global(.trade-piece-meta) {
+      white-space: normal;
+      font-size: 0.62rem;
+    }
+
+    .trade-slot-list :global(.trade-piece-value) {
+      display: none;
+    }
+
+    .trade-slot-list :global(.trade-piece-tag:nth-child(n + 3)) {
+      display: none;
+    }
+
+    .trade-slot-list :global(.trade-piece-trailing) {
+      gap: 0.35rem;
+    }
+
+    .trade-slot-list :global(.trade-piece-action) {
+      width: 1.4rem;
+      height: 1.4rem;
+    }
+
+    .trade-row-wrap :global(.ui-icon-btn) {
+      width: 1.75rem;
+    }
   }
 
   @media (max-width: 959px) {
