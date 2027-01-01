@@ -15,7 +15,7 @@ import {
   universeRunVariantSchema,
 } from './universe-core.ts';
 import type { HotSeatScenarioId } from './universe-core.ts';
-import { universePlayerSchema } from './universe-player.ts';
+import { migrateUniversePlayerRatingModel, universePlayerSchema } from './universe-player.ts';
 import { universeLivingAiSnapshotSchema } from './universe-living-ai.ts';
 import { universeFranchiseSystemsSchema } from './universe-systems.ts';
 import { universeBuyoutSchema, universeDraftAssetSchema, universeTeamSchema } from './universe-roster.ts';
@@ -230,25 +230,39 @@ export const universeStateSchema = z
     }
   })
   .transform((state) => {
+    // Rating-model migration: players generated before the calibrated
+    // attribute scale carry attributes centered on their displayed overall,
+    // which the calibrated mapping would read as ~100 ability. Recalibrate
+    // those attributes onto the current model in place (see
+    // migrateUniversePlayerRatingModel); already-calibrated players are
+    // returned untouched. Runs on every load/save parse because every save
+    // boundary passes through this schema, and is a no-op once stamped.
+    const players = state.players.map(migrateUniversePlayerRatingModel);
+    const freeAgentPlayers = state.freeAgentPlayers.map(migrateUniversePlayerRatingModel);
+    const migrated =
+      players.some((player, index) => player !== state.players[index]) ||
+      freeAgentPlayers.some((player, index) => player !== state.freeAgentPlayers[index])
+        ? { ...state, players, freeAgentPlayers }
+        : state;
     // Hot Seat scenario mandate alignment is challenge-only; other MyNBA
     // variants keep the mandate their builder derived.
-    if (state.variant !== undefined && state.variant !== 'hot-seat') return state;
-    const scenarioId = state.header.scenarioId;
-    if (scenarioId === undefined) return state;
-    if (!Object.hasOwn(SCENARIO_MANDATE_ALIGNMENT, scenarioId)) return state;
-    const aligned = alignScenarioMandateWith(scenarioId as HotSeatScenarioId, state.header.ownerMandate);
+    if (migrated.variant !== undefined && migrated.variant !== 'hot-seat') return migrated;
+    const scenarioId = migrated.header.scenarioId;
+    if (scenarioId === undefined) return migrated;
+    if (!Object.hasOwn(SCENARIO_MANDATE_ALIGNMENT, scenarioId)) return migrated;
+    const aligned = alignScenarioMandateWith(scenarioId as HotSeatScenarioId, migrated.header.ownerMandate);
     if (
-      aligned.kind === state.header.ownerMandate.kind &&
-      aligned.label === state.header.ownerMandate.label &&
-      aligned.description === state.header.ownerMandate.description &&
-      aligned.targetTitles === state.header.ownerMandate.targetTitles &&
-      aligned.targetSeriesWins === state.header.ownerMandate.targetSeriesWins &&
-      aligned.targetWins === state.header.ownerMandate.targetWins &&
-      aligned.targetPlayoffs === state.header.ownerMandate.targetPlayoffs
+      aligned.kind === migrated.header.ownerMandate.kind &&
+      aligned.label === migrated.header.ownerMandate.label &&
+      aligned.description === migrated.header.ownerMandate.description &&
+      aligned.targetTitles === migrated.header.ownerMandate.targetTitles &&
+      aligned.targetSeriesWins === migrated.header.ownerMandate.targetSeriesWins &&
+      aligned.targetWins === migrated.header.ownerMandate.targetWins &&
+      aligned.targetPlayoffs === migrated.header.ownerMandate.targetPlayoffs
     ) {
-      return state;
+      return migrated;
     }
-    return { ...state, header: { ...state.header, ownerMandate: aligned } };
+    return { ...migrated, header: { ...migrated.header, ownerMandate: aligned } };
   });
 export type UniverseState = z.infer<typeof universeStateSchema>;
 
@@ -327,6 +341,7 @@ export {
   UNIVERSE_STATUSES,
   universeStatusSchema,
   UNIVERSE_DRAFT_CLASS_VERSION,
+  UNIVERSE_DRAFT_CLASS_VERSION_PREVIOUS,
   UNIVERSE_DRAFT_WORKOUT_LIMIT,
   UNIVERSE_MAX_HISTORY_SEASONS,
   UNIVERSE_MAX_ROSTER_SIZE,
@@ -366,6 +381,9 @@ export {
   UNIVERSE_DEMAND_STAGES,
   universeDemandStageSchema,
   universePlayerSchema,
+  UNIVERSE_PLAYER_RATING_MODEL_VERSION,
+  migrateUniversePlayerRatingModel,
+  ratingModelTargetOverallFor,
 } from './universe-player.ts';
 export type {
   UniverseContract,

@@ -1,6 +1,7 @@
 import {
   UNIVERSE_MAX_ROSTER_SIZE,
   UNIVERSE_MIN_ROSTER_SIZE,
+  UNIVERSE_PLAYER_RATING_MODEL_VERSION,
   playerVersionId,
   type FranchiseId,
   type UniverseContract,
@@ -157,6 +158,8 @@ export function toUniverseHistoricalPlayer(
     weightLbs: player.weightLbs,
     summaryRatings: player.summaryRatings,
     detailedRatings: player.detailedRatings,
+    // Catalog attributes already live on the calibrated scale.
+    ratingModelVersion: UNIVERSE_PLAYER_RATING_MODEL_VERSION,
     tendencies: player.tendencies,
     stamina: player.stamina,
     durability: player.durability,

@@ -584,7 +584,10 @@ describe('historical prospect estimation', () => {
     expect(topFive).toBeGreaterThan(middle + 8);
     expect(middle).toBeGreaterThan(tail + 4);
     for (const prospect of prospects.slice(0, 5)) {
-      expect(prospect.trueOverall).toBeGreaterThanOrEqual(70);
+      // Top-five picks can now enter as raw projects in the high 60s
+      // (with the wide ceilings asserted below) rather than every one
+      // arriving polished at 70+.
+      expect(prospect.trueOverall).toBeGreaterThanOrEqual(67);
     }
     for (const prospect of prospects) {
       expect(prospect.trueCeilingOverall).toBeGreaterThanOrEqual(Math.min(99, prospect.trueOverall + 6));

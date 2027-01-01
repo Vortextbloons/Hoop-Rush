@@ -1,5 +1,6 @@
 import {
   CORE_RATING_KEYS,
+  UNIVERSE_PLAYER_RATING_MODEL_VERSION,
   PROGRESSION_TENDENCY_KEYS,
   PROSPECT_REGIONS,
   SEASON_DURABILITY_VERSION,
@@ -393,6 +394,7 @@ export function createSyntheticUniversePlayer(input: SyntheticPlayerInput): Univ
     ...(input.nickname === undefined ? {} : { nickname: input.nickname }),
     summaryRatings: { overallRating: summary.overall, offenseRating: summary.offense, defenseRating: summary.defense },
     detailedRatings,
+    ratingModelVersion: UNIVERSE_PLAYER_RATING_MODEL_VERSION,
     tendencies,
     stamina,
     durability,
@@ -497,6 +499,14 @@ export function createUniverseProspect(input: {
   readonly profileSeed: Seed;
   /** Ordinary-slot target shift (see draftClassQualityOffsetFor); unicorns ignore it. */
   readonly qualityOffset?: number;
+  /**
+   * Starting-quality curve revision. Revision 2 (current drafts) lowers
+   * ordinary rookie floors by slot and lets some top prospects enter as
+   * raw projects; revision 1 is the curve drafts already started under a
+   * saved classVersion were scouted against, so in-progress boards never
+   * silently reroll.
+   */
+  readonly startingQualityRevision?: 1 | 2;
   /** Threaded class-level name/nickname uniqueness state (see createUniverseProspectClass). */
   readonly buildState?: ProspectClassBuildState;
   /** Name-only retry counter: same player, next name candidate. */
@@ -550,7 +560,7 @@ export function createUniverseProspect(input: {
             : 60.5 - (input.index - 30) * 0.22;
   const rng = createRng(`${input.classSeed}:prospect:${String(input.index)}`);
   const surpriseRoll = rng.next();
-  const surprise =
+  let surprise =
     input.index < 3 && surpriseRoll < 0.25
       ? rng.nextInt(3, 7)
       : input.index >= 18 && input.index < 50 && surpriseRoll < 0.09
@@ -558,9 +568,25 @@ export function createUniverseProspect(input: {
         : input.index >= 5 && input.index < 18 && surpriseRoll > 0.88
           ? -rng.nextInt(4, 7)
           : 0;
+  const qualityRevision = input.startingQualityRevision ?? 2;
+  // Revision 2: some top-three prospects enter as projects (67-72 OVR with
+  // a genuinely wide ceiling) instead of every top pick arriving polished.
+  let isProject = false;
+  if (qualityRevision >= 2 && input.index < 3 && surpriseRoll >= 0.25 && rng.next() < 0.2) {
+    surprise -= rng.nextInt(5, 8);
+    isProject = true;
+  }
+  // Revision 2 modestly lowers ordinary starting quality (unicorns keep
+  // their exceptional target below); late picks and UDFA tails are unchanged.
+  const slotQualityAdjustment = qualityRevision >= 2 ? (input.index < 3 ? -2 : input.index < 14 ? -1.5 : input.index < 30 ? -1 : 0) : 0;
   const slotTarget = Math.round(
     clamp(
-      baseBySlot + classStrengthOffsetFor(input.classSeed, input.draftYear) + (rng.next() * 4 - 2) + surprise + (input.qualityOffset ?? 0),
+      baseBySlot +
+        slotQualityAdjustment +
+        classStrengthOffsetFor(input.classSeed, input.draftYear) +
+        (rng.next() * 4 - 2) +
+        surprise +
+        (input.qualityOffset ?? 0),
       52,
       86,
     ),
@@ -640,6 +666,9 @@ export function createUniverseProspect(input: {
   // graduation/potential logic relies on); origin paths differentiate
   // above that floor (prep/one-and-done ceilings run far wider).
   ceilingSpread = clamp(ceilingSpread, 6, 20);
+  // A raw top-three project keeps legitimate superstar upside visible in
+  // his ceiling even though his day-one overall is rotation-level.
+  if (isProject) ceilingSpread = Math.max(ceilingSpread, 21);
   const trueFloorOverall = clamp(trueOverall - floorSpread, 40, trueOverall);
   const trueCeilingOverall = clamp(trueOverall + ceilingSpread, trueOverall, 99);
   const originDetailRaw = chooseOriginDetail({
@@ -778,6 +807,7 @@ export function createUniverseProspectClass(input: {
   readonly startIndex?: number;
   readonly buildState?: ProspectClassBuildState;
   readonly qualityOffset?: number;
+  readonly startingQualityRevision?: 1 | 2;
 }): UniverseProspect[] {
   const count = input.count ?? universeProspectCount();
   const startIndex = input.startIndex ?? 0;
@@ -791,6 +821,7 @@ export function createUniverseProspectClass(input: {
       profileSeed: input.profileSeedFor(index),
       buildState,
       ...(input.qualityOffset === undefined ? {} : { qualityOffset: input.qualityOffset }),
+      ...(input.startingQualityRevision === undefined ? {} : { startingQualityRevision: input.startingQualityRevision }),
     });
   });
 }
@@ -811,6 +842,7 @@ export function createUniverseUdfaProspects(input: {
   readonly profileSeedFor: (index: number) => Seed;
   readonly takenNames?: ReadonlySet<string>;
   readonly qualityOffset?: number;
+  readonly startingQualityRevision?: 1 | 2;
 }): UniverseProspect[] {
   const count = input.count ?? 15;
   return createUniverseProspectClass({
@@ -821,5 +853,6 @@ export function createUniverseUdfaProspects(input: {
     startIndex: universeProspectCount(),
     buildState: newProspectClassBuildState(input.takenNames),
     ...(input.qualityOffset === undefined ? {} : { qualityOffset: input.qualityOffset }),
+    ...(input.startingQualityRevision === undefined ? {} : { startingQualityRevision: input.startingQualityRevision }),
   });
 }

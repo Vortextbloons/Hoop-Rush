@@ -26,25 +26,30 @@ const FOG_BY_LEVEL: Record<ScoutingLevel, FogProfile> = {
     missMin: 4,
     missMax: 8,
   },
+  // Tuned so measured error lands near RMSE 4-4.5 (basic) / 1.8-2.2
+  // (full-workout) with major misses (|error| >= 8) in the low teens /
+  // ~3-4%: uncertainty should mostly live in *projection* (a correctly
+  // scouted talent who fails to develop), not in reports that are simply
+  // wrong about what a prospect is today.
   basic: {
-    centreNoise: 5,
-    extraHalfWidth: 6,
-    trueSpreadFactor: 0.25,
-    minHalfWidth: 5,
-    skillNoise: 7,
-    missChance: 0.12,
-    missMin: 3,
-    missMax: 6,
-  },
-  'full-workout': {
-    centreNoise: 2.5,
-    extraHalfWidth: 4.5,
-    trueSpreadFactor: 0.15,
+    centreNoise: 4.5,
+    extraHalfWidth: 5,
+    trueSpreadFactor: 0.22,
     minHalfWidth: 4,
-    skillNoise: 4,
-    missChance: 0.08,
+    skillNoise: 6,
+    missChance: 0.13,
     missMin: 2,
     missMax: 5,
+  },
+  'full-workout': {
+    centreNoise: 2,
+    extraHalfWidth: 4,
+    trueSpreadFactor: 0.15,
+    minHalfWidth: 3,
+    skillNoise: 3.5,
+    missChance: 0.04,
+    missMin: 2,
+    missMax: 4,
   },
 };
 

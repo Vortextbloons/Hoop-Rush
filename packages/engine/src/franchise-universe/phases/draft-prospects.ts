@@ -1,4 +1,4 @@
-import { PORTRAIT_REGION_BUCKETS, portraitDeckStateSchema } from '@hoop-rush/data-contracts';
+import { PORTRAIT_REGION_BUCKETS, UNIVERSE_DRAFT_CLASS_VERSION, portraitDeckStateSchema } from '@hoop-rush/data-contracts';
 import type {
   DraftProspect,
   UniverseProspect,
@@ -212,6 +212,11 @@ export function generateUniverseProspects(
   const takenLeagueNames = [...state.players, ...state.freeAgentPlayers]
     .filter((player) => player.draftYear !== draftYear)
     .map((player) => player.displayName);
+  // A started draft keeps the curve it was stamped with; a class that has
+  // not started yet uses the current curve. (Pre-versioning saves resolve
+  // to the previous revision inside the draft schema transform.)
+  const startingQualityRevision: 1 | 2 =
+    state.draft?.draftYear === draftYear && state.draft.classVersion !== UNIVERSE_DRAFT_CLASS_VERSION ? 1 : 2;
   return _withDealtPortraits(
     state,
     draftYear,
@@ -221,6 +226,7 @@ export function generateUniverseProspects(
       profileSeedFor: (index) => universeProspectProfileSeed(state.runSeed, draftYear, String(index)),
       count: universeProspectCount(),
       buildState: newProspectClassBuildState(takenLeagueNames),
+      startingQualityRevision,
       ...(qualityOffset === 0 ? {} : { qualityOffset }),
     }),
   );

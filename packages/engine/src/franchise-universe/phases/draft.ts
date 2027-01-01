@@ -1,6 +1,8 @@
 import {
   slotGroupOf,
+  UNIVERSE_DRAFT_CLASS_VERSION,
   UNIVERSE_DRAFT_WORKOUT_LIMIT,
+  UNIVERSE_PLAYER_RATING_MODEL_VERSION,
   UNIVERSE_MAX_ROSTER_SIZE,
   UNIVERSE_SUMMER_LEAGUE_INVITE_LIMIT,
   UNIVERSE_TWO_WAY_MAX,
@@ -114,6 +116,7 @@ export function startUniverseDraft(state: UniverseState): UniverseDraftState {
   const draft = universeDraftStateSchema.parse({
     draftYear,
     classSeed: universeDraftClassSeed(state.runSeed, draftYear),
+    classVersion: UNIVERSE_DRAFT_CLASS_VERSION,
     scoutingLevel: 'basic',
     lottery,
     order,
@@ -347,6 +350,50 @@ function cpuRosterCoreOverall(state: UniverseState, teamId: string): number {
 }
 
 /**
+ * CPU workout budget: rival front offices work out a handful of prospects
+ * at full sharpness, the same way the user spends a bounded workout budget
+ * — they do not get a full-workout read on the entire remaining board.
+ * Analytics-driven offices run a slightly larger operation; everyone else
+ * matches the user's budget. The budget is spent where a team's board and
+ * roster needs point: the highest basic-scouted prospects, nudged toward
+ * the thinnest position groups on the roster.
+ */
+export function _cpuWorkoutBudgetFor(personality: string | undefined): number {
+  return personality === 'analytics-lab' ? 5 : UNIVERSE_DRAFT_WORKOUT_LIMIT;
+}
+
+export function _cpuWorkoutProspectIdsFor(input: {
+  readonly state: UniverseState;
+  readonly teamId: string;
+  readonly remaining: readonly UniverseProspect[];
+  readonly basicScoutedOverallById: ReadonlyMap<string, number>;
+}): ReadonlySet<string> {
+  const team = input.state.teams.find((entry) => entry.teamId === input.teamId);
+  const budget = _cpuWorkoutBudgetFor(team?.gmPersonality);
+  const groupCounts: Record<string, number> = { G: 0, F: 0, C: 0 };
+  for (const player of input.state.players) {
+    if (player.teamId !== input.teamId || player.summaryRatings.overallRating < DRAFT_NEED_MIN_OVERALL) continue;
+    const group = slotGroupOf(player.positions.primary) as string;
+    groupCounts[group] = (groupCounts[group] ?? 0) + 1;
+  }
+  const needBonusFor = (prospect: UniverseProspect): number => {
+    const group = slotGroupOf(prospect.primaryPosition) as string;
+    const count = groupCounts[group] ?? 0;
+    return count <= 1 ? 3 : count === 2 ? 1.5 : 0;
+  };
+  const ranked = [...input.remaining].sort((left, right) => {
+    const leftScore = (input.basicScoutedOverallById.get(left.prospectId) ?? 0) + needBonusFor(left);
+    const rightScore = (input.basicScoutedOverallById.get(right.prospectId) ?? 0) + needBonusFor(right);
+    return (
+      rightScore - leftScore ||
+      (input.basicScoutedOverallById.get(right.prospectId) ?? 0) - (input.basicScoutedOverallById.get(left.prospectId) ?? 0) ||
+      compareIds(left.prospectId, right.prospectId)
+    );
+  });
+  return new Set(ranked.slice(0, budget).map((prospect) => prospect.prospectId));
+}
+
+/**
  * Seeded CPU draft-night trade-up: when a contender picking within the next
  * few slots evaluates the best remaining prospect on its own scouting board
  * at 77+ (never peeking at trueOverall), it can move up to grab him, paying
@@ -389,15 +436,31 @@ function maybeCpuTradeUpForSlot(
   })[0];
   if (buyerSlot === undefined) return;
   const buyerTeam = state.teams.find((team) => team.teamId === buyerSlot.teamId);
-  const buyerLevel: 'basic' | 'full-workout' =
-    buyerTeam?.gmPersonality === 'analytics-lab' || slot.pickNumber <= 14 ? 'full-workout' : 'basic';
-  const buyerBestScoutedOverall = remainingProspects.reduce((best, prospect) => {
-    const scouted = scoutProspect(
+  // The buyer reads the board at basic sharpness and spends its bounded
+  // workout budget on its top targets — not a full-workout read on everyone.
+  const buyerBasics = remainingProspects.map((prospect) =>
+    scoutProspect(
       _prospectToDraftProspect(prospect),
-      buyerLevel,
+      'basic',
       createRng(`${scoutingSeed}:ai-board:${buyerSlot.teamId}:${prospect.prospectId}`),
-    );
-    return Math.max(best, scouted.scoutedOverall);
+    ),
+  );
+  const buyerWorkoutIds = _cpuWorkoutProspectIdsFor({
+    state,
+    teamId: buyerSlot.teamId,
+    remaining: remainingProspects,
+    basicScoutedOverallById: new Map(buyerBasics.map((scouted) => [scouted.prospectId, scouted.scoutedOverall] as const)),
+  });
+  const buyerBasicById = new Map(buyerBasics.map((scouted) => [scouted.prospectId, scouted.scoutedOverall] as const));
+  const buyerBestScoutedOverall = remainingProspects.reduce((best, prospect) => {
+    const scoutedOverall = buyerWorkoutIds.has(prospect.prospectId)
+      ? scoutProspect(
+          _prospectToDraftProspect(prospect),
+          'full-workout',
+          createRng(`${scoutingSeed}:ai-board:${buyerSlot.teamId}:${prospect.prospectId}`),
+        ).scoutedOverall
+      : (buyerBasicById.get(prospect.prospectId) ?? 0);
+    return Math.max(best, scoutedOverall);
   }, 0);
   if (buyerBestScoutedOverall < 77) return;
   const chance =
@@ -487,36 +550,50 @@ function advanceDraftWithAutoPicks(
   let picksMade = 0;
   // One pick at a time so every AI team drafts off its own scouting board:
   // each team re-reads the remaining class through its own seeded fog at
-  // 'basic' (analytics-lab front offices get the sharper full-workout
-  // read). The user's workouts sharpen only the user's board — AI teams
-  // never see them, and the user's own auto picks keep the shared board
-  // (including workout upgrades) exactly as manual picks read it.
-  // Per-pick seeds keep the result identical regardless of how the caller
-  // batches slots around the user's picks.
+  // 'basic', spending a bounded workout budget (see
+  // _cpuWorkoutProspectIdsFor) on its top targets — no CPU team gets a
+  // full-workout read on the whole board. The user's workouts sharpen
+  // only the user's board — AI teams never see them, and the user's own
+  // auto picks keep the shared board (including workout upgrades) exactly
+  // as manual picks read it. Per-pick seeds keep the result identical
+  // regardless of how the caller batches slots around the user's picks.
   const workoutIds = new Set(draft.workoutProspectIds);
   for (const slot of slotsToRun) {
     // A contender picking just behind this CPU slot may trade up for the
     // falling talent before the pick is made (rewrites slot.teamId).
     maybeCpuTradeUpForSlot(state, draft, slot, prospects, scoutingSeed, autoDraftSeed);
-    const team = state.teams.find((entry) => entry.teamId === slot.teamId);
     const isUserSlot = slot.teamId === state.userTeamId;
     const pickedIds = new Set(draft.picks.map((pick) => pick.prospectId));
-    const board = prospects
-      .filter((prospect) => !pickedIds.has(prospect.prospectId))
-      .map((prospect) => {
-        if (isUserSlot) {
-          const level = workoutIds.has(prospect.prospectId) ? 'full-workout' : draft.scoutingLevel;
-          return scoutProspect(_prospectToDraftProspect(prospect), level, createRng(`${scoutingSeed}:scouting:${prospect.prospectId}`));
-        }
-        // Lottery teams put real scouting work into their board (the user's
-        // workout budget makes their own board sharper for targeted names).
-        const level: 'basic' | 'full-workout' = team?.gmPersonality === 'analytics-lab' || slot.pickNumber <= 14 ? 'full-workout' : 'basic';
+    const remaining = prospects.filter((prospect) => !pickedIds.has(prospect.prospectId));
+    let board: ReturnType<typeof scoutProspect>[];
+    if (isUserSlot) {
+      board = remaining.map((prospect) => {
+        const level = workoutIds.has(prospect.prospectId) ? 'full-workout' : draft.scoutingLevel;
+        return scoutProspect(_prospectToDraftProspect(prospect), level, createRng(`${scoutingSeed}:scouting:${prospect.prospectId}`));
+      });
+    } else {
+      const basics = remaining.map((prospect) =>
+        scoutProspect(
+          _prospectToDraftProspect(prospect),
+          'basic',
+          createRng(`${scoutingSeed}:ai-board:${slot.teamId}:${prospect.prospectId}`),
+        ),
+      );
+      const cpuWorkoutIds = _cpuWorkoutProspectIdsFor({
+        state,
+        teamId: slot.teamId,
+        remaining,
+        basicScoutedOverallById: new Map(basics.map((scouted) => [scouted.prospectId, scouted.scoutedOverall] as const)),
+      });
+      board = remaining.map((prospect, index) => {
+        if (!cpuWorkoutIds.has(prospect.prospectId)) return basics[index]!;
         return scoutProspect(
           _prospectToDraftProspect(prospect),
-          level,
+          'full-workout',
           createRng(`${scoutingSeed}:ai-board:${slot.teamId}:${prospect.prospectId}`),
         );
       });
+    }
     const [autoPick] = runAutoDraft({
       order: [{ pickNumber: slot.pickNumber, round: slot.round, teamId: slot.teamId }],
       board,
@@ -820,6 +897,7 @@ function signUndraftedProspect(
       defenseRating: prospect.summaryRatings.defenseRating,
     },
     detailedRatings: prospect.detailedRatings,
+    ratingModelVersion: UNIVERSE_PLAYER_RATING_MODEL_VERSION,
     tendencies: prospect.tendencies,
     stamina: prospect.stamina,
     durability: prospect.durability,

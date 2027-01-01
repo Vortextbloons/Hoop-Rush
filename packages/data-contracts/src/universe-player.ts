@@ -16,6 +16,17 @@ import { offseasonContractTypeSchema } from './offseason.ts';
 import { boomOrBustOutcomeSchema, progressionTrajectorySchema } from './player-progression.ts';
 import { prospectPortraitDescriptorSchema } from './prospect-portrait.ts';
 import { _assetIdSchema, _nonnegativeInt, _shortName } from './universe-core.ts';
+import { ratingPositionGroupOf, shiftRatingsToDisplayedOverall, summaryRatingsOfRatings } from './summary-ratings.ts';
+
+/**
+ * Current universe-player rating model. Version 2 is the calibrated scale:
+ * generated attributes are centered on the *raw* skill score that maps to
+ * the displayed overall (see summary-ratings.ts). Players created before
+ * this field existed were generated on the legacy scale (attributes near
+ * their overall); `migrateUniversePlayerRatingModel` recalibrates those
+ * onto version 2 while preserving the displayed overall they already had.
+ */
+export const UNIVERSE_PLAYER_RATING_MODEL_VERSION = 2 as const;
 
 export const universeContractOptionTypeSchema = z.enum(['none', 'team', 'player', 'early-termination']);
 export const universeContractSchema = z.object({
@@ -244,6 +255,12 @@ export const universePlayerSchema = z.object({
   weightLbs: z.number().int().min(120).max(400).nullable(),
   summaryRatings: summaryRatingsSchema,
   detailedRatings: simulationRatingsSchema,
+  /**
+   * Rating-model version the detailed attributes were built on. Absent on
+   * saves from before the calibrated scale; those players are recalibrated
+   * to their stored overall on load (see migrateUniversePlayerRatingModel).
+   */
+  ratingModelVersion: z.number().int().min(1).max(UNIVERSE_PLAYER_RATING_MODEL_VERSION).optional(),
   tendencies: simulationTendenciesSchema,
   stamina: seasonDraftCandidateStaminaSchema,
   durability: seasonDraftCandidateDurabilitySchema,
@@ -296,3 +313,42 @@ export const universePlayerSchema = z.object({
 });
 export type UniversePlayer = z.infer<typeof universePlayerSchema>;
 export type UniverseRosterSlot = NonNullable<UniversePlayer['rosterSlot']>;
+
+/** Ability a legacy player already displayed, in whatever model produced it. */
+export function ratingModelTargetOverallFor(player: Pick<UniversePlayer, 'summaryRatings' | 'overallReview'>): number {
+  return player.overallReview?.abilityOverall ?? player.summaryRatings.overallRating;
+}
+
+/**
+ * Recalibrate a pre-calibration (unversioned) player's attributes onto the
+ * current rating model, preserving the overall he already displayed (his
+ * evaluated ability when a review exists), his potential, peak and history.
+ * Imported historical players were always on the calibrated scale, so for
+ * them the mapped ability already agrees with the stored overall and this
+ * is a no-op; generated players from older saves are shifted uniformly,
+ * which keeps their relative strengths, weaknesses and split deltas. A
+ * shifted player is stamped with the current version so the migration runs
+ * exactly once; unshifted players are returned untouched (and unversioned)
+ * so schema round-trips stay byte-identical for data already on scale.
+ */
+export function migrateUniversePlayerRatingModel(player: UniversePlayer): UniversePlayer {
+  if (player.ratingModelVersion === UNIVERSE_PLAYER_RATING_MODEL_VERSION) return player;
+  const targetOverall = ratingModelTargetOverallFor(player);
+  const mapped = summaryRatingsOfRatings(
+    player.detailedRatings,
+    player.tendencies,
+    undefined,
+    ratingPositionGroupOf(player.positions.playable),
+  ).overallRating;
+  if (Math.abs(mapped - targetOverall) <= 2) return player;
+  return {
+    ...player,
+    detailedRatings: shiftRatingsToDisplayedOverall({
+      ratings: player.detailedRatings,
+      tendencies: player.tendencies,
+      positions: player.positions.playable,
+      targetOverall,
+    }),
+    ratingModelVersion: UNIVERSE_PLAYER_RATING_MODEL_VERSION,
+  };
+}

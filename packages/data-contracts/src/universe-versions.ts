@@ -1,5 +1,13 @@
 export const UNIVERSE_STATE_SCHEMA_VERSION = 1 as const;
-export const UNIVERSE_DRAFT_CLASS_VERSION = 'hot-seat-draft-class-v2' as const;
+/**
+ * Current synthetic draft-class generator version (starting-quality curve).
+ * Drafts started under an older version keep generating under that curve:
+ * the draft state stamps its version at creation, and saves predating the
+ * stamp resolve to the previous version, so a scouted board never silently
+ * rerolls when the generator is retuned.
+ */
+export const UNIVERSE_DRAFT_CLASS_VERSION = 'hot-seat-draft-class-v3' as const;
+export const UNIVERSE_DRAFT_CLASS_VERSION_PREVIOUS = 'hot-seat-draft-class-v2' as const;
 export const UNIVERSE_TRADE_DEADLINE_SLOT = 52 as const;
 /** Standard (NBA) roster slots: every team carries 12-15 standard players. */
 export const UNIVERSE_MIN_ROSTER_SIZE = 12 as const;

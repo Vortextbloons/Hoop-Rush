@@ -452,6 +452,7 @@ export {
   performanceReliabilityOf,
   priorQualifyingSeasonsOf,
   reviewUniverseSeasonOveralls,
+  UNIVERSE_MIDSEASON_IMPACT_SLOT,
   type OverallEvaluationInput,
   type OverallEvaluationResult,
 } from './overall.ts';

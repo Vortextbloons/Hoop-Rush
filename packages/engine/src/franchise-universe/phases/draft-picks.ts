@@ -1,4 +1,8 @@
-import { UNIVERSE_MAX_ROSTER_SIZE, playerVersionId as makePlayerVersionId } from '@hoop-rush/data-contracts';
+import {
+  UNIVERSE_MAX_ROSTER_SIZE,
+  UNIVERSE_PLAYER_RATING_MODEL_VERSION,
+  playerVersionId as makePlayerVersionId,
+} from '@hoop-rush/data-contracts';
 import type {
   UniverseDraftOrderSlot,
   UniverseDraftPickResult,
@@ -107,6 +111,7 @@ function graduateProspect(
     weightLbs: prospect.weightLbs,
     summaryRatings: prospect.summaryRatings,
     detailedRatings: prospect.detailedRatings,
+    ratingModelVersion: UNIVERSE_PLAYER_RATING_MODEL_VERSION,
     tendencies: prospect.tendencies,
     stamina: prospect.stamina,
     durability: prospect.durability,

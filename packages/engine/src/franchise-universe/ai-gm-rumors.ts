@@ -16,6 +16,7 @@ import {
 } from './trade-tools.ts';
 import { universeLedgerEntryId } from './seeds.ts';
 import { _universeCandidateFilter } from './trade-shop.ts';
+import { neutralPackageTradeValue } from '../trade/valuation.ts';
 import { compareIds, round1 } from './util.ts';
 import { _proposalKey, _teamNameOf } from './ai-gm-support.ts';
 import type { UniverseTradeWindow } from './ai-gm-support.ts';
@@ -121,40 +122,71 @@ export function _maybeCreateIncomingOffer(
     .sort((left, right) => right.draw - left.draw || compareIds(left.player.playerId, right.player.playerId))
     .slice(0, 5)
     .map((entry) => entry.player);
-  const filterCandidate = _universeCandidateFilter(state, index);
-  for (const player of userPlayers) {
+  const baseFilter = _universeCandidateFilter(state, index);
+  // The same neutral-value fairness band the trade-shopping preview applies
+  // (incoming-to-user worth 0.90-1.15x what the user sends out, in
+  // personality-free market value), so a real inbox offer cannot be a deal
+  // that only looks fair through the rival GM's pricing distortions. The
+  // band keeps negotiating texture — offers may still shade toward either
+  // GM — and the wider-tier fallbacks below (plus a base-filter retry when
+  // a thin league yields nothing) keep it from starving the inbox.
+  const neutralBandFilter: typeof baseFilter = (input) => {
+    if (!baseFilter(input)) return false;
+    const partnerSide = input.proposal.sides.find((side) => side.teamId === input.partnerTeamId);
+    const userSide = input.proposal.sides.find((side) => side.teamId === state.userTeamId);
+    if (partnerSide === undefined || userSide === undefined) return false;
     try {
-      collected.push(...universeShopTradePlayer(state, player.playerId, { maxOffers: 2, index, filterCandidate }));
+      const neutralIncomingToUser = neutralPackageTradeValue(index, partnerSide);
+      const neutralOutgoingFromUser = neutralPackageTradeValue(index, userSide);
+      if (neutralOutgoingFromUser > 0) {
+        const neutralRatio = neutralIncomingToUser / neutralOutgoingFromUser;
+        if (neutralRatio < 0.9 || neutralRatio > 1.15) return false;
+      }
     } catch {
-      // Player may have moved since the snapshot; skip quietly.
+      return true;
     }
-  }
+    return true;
+  };
   const firstRoundPool = state.draftAssets
     .filter(
       (asset) => asset.ownerTeamId === state.userTeamId && asset.kind === 'pick' && asset.round === 1 && asset.draftYear > state.seasonYear,
     )
     .sort((left, right) => compareIds(left.pickId, right.pickId));
-  const secondRoundPool =
-    firstRoundPool.length > 0
-      ? []
-      : state.draftAssets
-          .filter(
-            (asset) =>
-              asset.ownerTeamId === state.userTeamId && asset.kind === 'pick' && asset.round === 2 && asset.draftYear > state.seasonYear,
-          )
-          .sort((left, right) => compareIds(left.pickId, right.pickId));
-  const userPicks = [...firstRoundPool, ...secondRoundPool]
-    .map((asset) => ({ asset, draw: rng.next() * 3 - (targetCounts.get(asset.pickId) ?? 0) * 2 }))
-    .sort((left, right) => right.draw - left.draw || compareIds(left.asset.pickId, right.asset.pickId))
-    .slice(0, 2)
-    .map((entry) => entry.asset);
-  for (const asset of userPicks) {
-    try {
-      collected.push(...universeShopTradeAsset(state, asset.pickId, { maxOffers: 2, index, filterCandidate }));
-    } catch {
-      continue;
+  // Second-rounders are live targets in their own right (rebuilders and
+  // playoff chasers both shop them), not only a fallback when no future
+  // first is eligible.
+  const secondRoundPool = state.draftAssets
+    .filter(
+      (asset) => asset.ownerTeamId === state.userTeamId && asset.kind === 'pick' && asset.round === 2 && asset.draftYear > state.seasonYear,
+    )
+    .sort((left, right) => compareIds(left.pickId, right.pickId));
+  const drawPicks = (pool: typeof firstRoundPool, take: number): typeof firstRoundPool =>
+    pool
+      .map((asset) => ({ asset, draw: rng.next() * 3 - (targetCounts.get(asset.pickId) ?? 0) * 2 }))
+      .sort((left, right) => right.draw - left.draw || compareIds(left.asset.pickId, right.asset.pickId))
+      .slice(0, take)
+      .map((entry) => entry.asset);
+  const userPicks = [...drawPicks(firstRoundPool, 2), ...drawPicks(secondRoundPool, 1)];
+  const collectWith = (filterCandidate: typeof baseFilter): ReturnType<typeof universeShopTradePlayer> => {
+    const offers: ReturnType<typeof universeShopTradePlayer> = [];
+    for (const player of userPlayers) {
+      try {
+        offers.push(...universeShopTradePlayer(state, player.playerId, { maxOffers: 2, index, filterCandidate }));
+      } catch {
+        // Player may have moved since the snapshot; skip quietly.
+      }
     }
-  }
+    for (const asset of userPicks) {
+      try {
+        offers.push(...universeShopTradeAsset(state, asset.pickId, { maxOffers: 2, index, filterCandidate }));
+      } catch {
+        continue;
+      }
+    }
+    return offers;
+  };
+  collected.push(...collectWith(neutralBandFilter));
+  if (collected.length === 0) collected.push(...collectWith(baseFilter));
   if (collected.length === 0) return false;
   // Rival offers should be deals the rival can plausibly believe in: on a
   // personality-free valuation the partner must not be fleeced, and the
@@ -173,7 +205,7 @@ export function _maybeCreateIncomingOffer(
     };
   });
   const tier1 = withNeutral.filter(
-    (entry) => (entry.partnerRatio === null || entry.partnerRatio >= 0.85) && (entry.userRatio === null || entry.userRatio <= 1.2),
+    (entry) => (entry.partnerRatio === null || entry.partnerRatio >= 0.88) && (entry.userRatio === null || entry.userRatio <= 1.18),
   );
   const tier2 = withNeutral.filter(
     (entry) => (entry.partnerRatio === null || entry.partnerRatio >= 0.78) && (entry.userRatio === null || entry.userRatio <= 1.28),

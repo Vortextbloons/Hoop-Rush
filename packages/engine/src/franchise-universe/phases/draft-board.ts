@@ -1,4 +1,4 @@
-import { UNIVERSE_UDFA_POOL_SIZE, OFFSEASON_CAP_BASE_SEASON_YEAR } from '@hoop-rush/data-contracts';
+import { UNIVERSE_UDFA_POOL_SIZE, UNIVERSE_DRAFT_CLASS_VERSION, OFFSEASON_CAP_BASE_SEASON_YEAR } from '@hoop-rush/data-contracts';
 import type {
   UniverseDraftState,
   UniverseProspect,
@@ -113,6 +113,7 @@ function buildUniverseUdfaPool(state: UniverseState, historicalCatalog?: Univers
     ...generateUniverseProspects(state, draft.draftYear, draft.classSeed, historicalCatalog).map((prospect) => prospect.displayName),
   ]);
   const qualityOffset = draftClassQualityOffsetFor(resolveUniverseSettings(state).values.draftClassQuality);
+  const startingQualityRevision: 1 | 2 = draft.classVersion !== UNIVERSE_DRAFT_CLASS_VERSION ? 1 : 2;
   const pool = createUniverseUdfaProspects({
     draftYear: draft.draftYear,
     classSeed: draft.classSeed,
@@ -120,6 +121,7 @@ function buildUniverseUdfaPool(state: UniverseState, historicalCatalog?: Univers
     count: UNIVERSE_UDFA_POOL_SIZE,
     profileSeedFor: (index) => universeProspectProfileSeed(state.runSeed, draft.draftYear, String(index)),
     takenNames,
+    startingQualityRevision,
     ...(qualityOffset === 0 ? {} : { qualityOffset }),
   });
   // Belt-and-braces: the factory already avoids taken names, but a
@@ -141,6 +143,7 @@ function buildUniverseUdfaPool(state: UniverseState, historicalCatalog?: Univers
         profileSeed: universeProspectProfileSeed(state.runSeed, draft.draftYear, String(index)),
         buildState: guardState,
         nameAttempt: guard,
+        startingQualityRevision,
         ...(qualityOffset === 0 ? {} : { qualityOffset }),
       });
     }

@@ -161,6 +161,14 @@ export interface OverallEvaluationInput {
   readonly seasonKey: string;
   readonly stats?: UniversePlayerSeasonStats | undefined;
   readonly impactIndex?: number | null | undefined;
+  /**
+   * Most recent reliable impact evaluation carried over between reviews
+   * (already on the overall scale). In-season checks run every ten games
+   * played while lineup impact is rebuilt only at scheduled marks, so a
+   * player whose cadence misses the midseason mark keeps his last real
+   * impact read instead of silently losing the signal at the next check.
+   */
+  readonly impactOverallOverride?: number | null | undefined;
   readonly priorSeasons?: number;
   readonly mode: 'in-season' | 'offseason' | 'free-agent';
   readonly slot?: number | null;
@@ -185,21 +193,29 @@ export interface OverallEvaluationResult {
 }
 
 /**
- * Three-signal overall evaluation. Base weights at full evidence are 65%
- * role-adjusted ability / 25% sustained performance / 10% lineup impact,
- * shifted toward ability for small samples and young players and toward
- * performance for veteran players with multiple seasons of evidence.
- * Movement is capped per review and dampened across repeated reviews so
- * good counting stats cannot compound into runaway ratings.
+ * Three-signal overall evaluation. At full evidence with established
+ * prior seasons, sustained performance can carry close to half the blend
+ * and — at offseason reviews — also teach the ability anchor itself, so a
+ * player who proves for multiple seasons that the ratings underrate him
+ * is eventually *rated* on that evidence rather than re-corrected from
+ * the same anchor every review. Small samples and young players still
+ * lean on ability, and movement stays capped per review so one hot
+ * stretch cannot compound into runaway ratings.
  */
 export function evaluateUniverseOverall(input: OverallEvaluationInput): OverallEvaluationResult {
   const group = positionGroupForPlayable(input.positions);
   const abilitySummary = summaryRatingsOfRatings(input.ratings, input.tendencies, undefined, group);
   const performance = performanceOverallOf(input.stats);
-  const impact = impactOverallOf(input.impactIndex);
+  const freshImpact = impactOverallOf(input.impactIndex);
+  const impact =
+    freshImpact ??
+    (input.impactOverallOverride === null || input.impactOverallOverride === undefined
+      ? null
+      : clamp(Math.round(input.impactOverallOverride), 40, 99));
   const reliability = input.mode === 'free-agent' ? 0 : performanceReliabilityOf(input.stats);
   const mappedAbility = clamp(Math.round(abilitySummary.overallRating), 0, 100);
   let ability = clamp(Math.round(input.abilityOverride ?? mappedAbility), 0, 100);
+  const startAbility = ability;
   // Reconcile an inaccurate starting evaluation gradually with real evidence:
   // in-season ability is stable; offseason reviews move it toward the skill
   // mapping only as far as the player's demonstrated sample supports.
@@ -209,6 +225,22 @@ export function evaluateUniverseOverall(input: OverallEvaluationInput): OverallE
     const rawMove = Math.round(gap * reliability * 0.5);
     const move = clamp(rawMove, -maxMove, maxMove);
     ability = clamp(ability + move, 0, 100);
+  }
+  // Sustained production teaches the ability anchor: with a reliable sample
+  // and at least one prior qualifying season, the anchor itself moves
+  // toward demonstrated performance (never more than the total-move cap
+  // below), so established over/under-rated players converge instead of
+  // being re-derived from the same wrong anchor every year.
+  const priorForLearning = clamp(input.priorSeasons ?? 0, 0, 3);
+  if (input.mode === 'offseason' && reliability >= 0.5 && performance !== null && input.abilityOverride !== undefined) {
+    const rate = 0.22 + 0.08 * priorForLearning;
+    const maxLearn = priorForLearning >= 2 ? 3 : priorForLearning === 1 ? 2 : 1;
+    const learn = clamp(Math.round((performance - ability) * rate), -maxLearn, maxLearn);
+    ability = clamp(ability + learn, 0, 100);
+  }
+  if (input.mode === 'offseason' && input.abilityOverride !== undefined) {
+    const maxTotalMove = priorForLearning >= 2 ? 4 : 3;
+    ability = clamp(ability, startAbility - maxTotalMove, startAbility + maxTotalMove);
   }
   const offenseAbility = clamp(Math.round(input.offenseAbilityOverride ?? abilitySummary.offenseRating), 0, 100);
   const defenseAbility = clamp(Math.round(input.defenseAbilityOverride ?? abilitySummary.defenseRating), 0, 100);
@@ -246,9 +278,9 @@ export function evaluateUniverseOverall(input: OverallEvaluationInput): OverallE
   const prior = clamp(input.priorSeasons ?? 0, 0, 3);
   const ageFactor = input.age <= 21 ? 0.65 : input.age <= 23 ? 0.82 : input.age <= 32 ? 1 : 0.9;
   const roleFactor = mpg >= 26 ? 1.05 : mpg >= 18 ? 1 : mpg < 12 ? 0.78 : 0.9;
-  const evidenceFactor = 1 + 0.12 * Math.min(prior, 2);
-  const rawPerformanceWeight = clamp(0.25 * reliability * ageFactor * roleFactor * evidenceFactor, 0, 0.38);
-  const rawImpactWeight = impact === null ? 0 : clamp(0.1 * reliability * (input.mode === 'offseason' ? 1 : 0.85), 0, 0.12);
+  const evidenceFactor = 1 + 0.18 * Math.min(prior, 3);
+  const rawPerformanceWeight = clamp(0.32 * reliability * ageFactor * roleFactor * evidenceFactor, 0, 0.46);
+  const rawImpactWeight = impact === null ? 0 : clamp(0.12 * reliability * (input.mode === 'offseason' ? 1 : 0.85), 0, 0.15);
   const adjustment = rawPerformanceWeight * ((performance ?? ability) - ability) + rawImpactWeight * ((impact ?? ability) - ability);
   const previousCorrection = input.previousReview === undefined ? 0 : input.previousReview.overall - input.previousReview.abilityOverall;
   // Performance corrects evaluation discrepancies from ability, with
@@ -279,7 +311,11 @@ export function evaluateUniverseOverall(input: OverallEvaluationInput): OverallE
   }
   if (impact !== null && impact !== ability) {
     reasons.push(
-      `Lineup impact ${input.impactIndex !== undefined && input.impactIndex !== null ? `${input.impactIndex >= 0 ? '+' : ''}${input.impactIndex.toFixed(1)}` : '—'} (${impact}).`,
+      `Lineup impact ${
+        input.impactIndex !== undefined && input.impactIndex !== null
+          ? `${input.impactIndex >= 0 ? '+' : ''}${input.impactIndex.toFixed(1)}`
+          : 'carried from last impact check'
+      } (${impact}).`,
     );
   }
   if (games < 20) reasons.push(`Small sample (${String(games)} G) — ability carries more weight.`);
@@ -335,11 +371,15 @@ export function applyOverallEvaluation(
 }
 
 /**
- * Periodic in-season check: every time a player's games-played crosses a
- * 10-game boundary, re-evaluate production against ability and nudge overall
- * (capped per check so rating changes stay credible). Midseason (or whenever
- * `includeImpact` is true) the lineup impact signal joins the blend.
+ * Schedule slot for the midseason full-impact check. Players are reviewed
+ * every ten games *played*, so a healthy ever-present player is reviewed
+ * at games 10/20/30/40/50… and would never be due at slot 41 — the check
+ * that carries the lineup-impact signal. Forcing every rotation player
+ * due at this mark (once per season) is what makes the midseason read
+ * actually reach them; outside the mark their cadence is untouched.
  */
+export const UNIVERSE_MIDSEASON_IMPACT_SLOT = 41;
+
 export function reviewUniverseSeasonOveralls(
   state: UniverseState,
   options?: { readonly slot?: number | null; readonly includeImpact?: boolean; readonly minGamesStep?: number },
@@ -347,12 +387,21 @@ export function reviewUniverseSeasonOveralls(
   const statsByPlayer = new Map(universeRegularStatsRows(state).map((row) => [row.playerId, row] as const));
   if (statsByPlayer.size === 0) return 0;
   const step = options?.minGamesStep ?? 10;
+  const slot = options?.slot ?? state.season.completedRegularSlots;
+  const midseasonMark = options?.includeImpact === true && slot === UNIVERSE_MIDSEASON_IMPACT_SLOT;
   const due = state.players.filter((player) => {
     const stats = statsByPlayer.get(player.playerId);
     if (stats === undefined || stats.gamesPlayed <= 0) return false;
     const review = player.overallReview;
     const reviewedGames = review?.seasonKey === state.seasonKey ? review.sampleGames : 0;
-    return stats.gamesPlayed - reviewedGames >= step;
+    if (stats.gamesPlayed - reviewedGames >= step) return true;
+    // Midseason: a rotation player with a real sample who has not yet had
+    // this season's impact check is due now regardless of his ten-game
+    // cadence, so impact does not depend on whose next threshold lands
+    // exactly on slot 41.
+    if (!midseasonMark || stats.gamesPlayed < 20) return false;
+    if (review?.seasonKey !== state.seasonKey) return true;
+    return (review.updatedAtSlot ?? 0) < UNIVERSE_MIDSEASON_IMPACT_SLOT;
   });
   if (due.length === 0) return 0;
   const impactByPlayer = new Map<string, number>();
@@ -362,13 +411,22 @@ export function reviewUniverseSeasonOveralls(
     }
   }
   let updated = 0;
-  const slot = options?.slot ?? state.season.completedRegularSlots;
   for (const player of due) {
     const stats = statsByPlayer.get(player.playerId);
     if (stats === undefined) continue;
     const review = player.overallReview;
     const sameSeasonReview = review?.seasonKey === state.seasonKey ? review : undefined;
     const impactIndex = impactByPlayer.get(player.playerId);
+    // Between impact marks, retain the player's most recent reliable
+    // same-season impact read instead of dropping the signal at the next
+    // ten-game check (which then overwrote it with null).
+    const retainedImpactOverall =
+      impactIndex === undefined &&
+      sameSeasonReview !== undefined &&
+      sameSeasonReview.impactOverall !== null &&
+      sameSeasonReview.sampleGames >= 20
+        ? sameSeasonReview.impactOverall
+        : undefined;
     const result = evaluateUniverseOverall({
       ratings: player.detailedRatings,
       tendencies: player.tendencies,
@@ -378,6 +436,7 @@ export function reviewUniverseSeasonOveralls(
       seasonKey: state.seasonKey,
       stats,
       ...(impactIndex === undefined ? {} : { impactIndex }),
+      ...(retainedImpactOverall === undefined ? {} : { impactOverallOverride: retainedImpactOverall }),
       priorSeasons: priorQualifyingSeasonsOf(player),
       mode: 'in-season',
       slot,

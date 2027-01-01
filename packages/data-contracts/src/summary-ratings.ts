@@ -1,4 +1,4 @@
-import type { SimulationRatings, SimulationTendencies } from './simulation.ts';
+import { REQUIRED_RATING_KEYS, type SimulationRatings, type SimulationTendencies } from './simulation.ts';
 
 export type OffenseDefenseTendencies = Pick<SimulationTendencies, 'turnoverRate' | 'foulRate'>;
 
@@ -176,4 +176,72 @@ export function summaryRatingsOfRatings(
     defenseRating: calibrateSkillScoreToOverall(raw.defenseRating, positionGroup, 'defense'),
     overallRating: calibrateSkillScoreToOverall(raw.overallRating, positionGroup, 'overall'),
   };
+}
+
+/** Position-group bucket used by the overall calibration curve. */
+export function ratingPositionGroupOf(positions: readonly string[]): 'G' | 'F' | 'C' {
+  if (positions.includes('C')) return 'C';
+  if (positions.includes('PG') || positions.includes('SG')) return 'G';
+  return 'F';
+}
+
+function clampedRatingsRecord(fractional: Readonly<Record<string, number>>): Record<string, number> {
+  const rounded: Record<string, number> = {};
+  for (const key of REQUIRED_RATING_KEYS) {
+    rounded[key] = Math.max(0, Math.min(100, Math.round(fractional[key] ?? 0)));
+  }
+  return rounded;
+}
+
+/**
+ * Uniformly shift a rating profile so its calibrated ability overall lands
+ * on `targetOverall`, preserving every relative strength, weakness and
+ * split delta. Used to migrate players generated on the pre-calibration
+ * attribute scale (ratings centered on their overall) onto the calibrated
+ * scale without changing the overall anyone sees. The shift is computed
+ * from the *raw* skill score (not the clamped displayed overall), so very
+ * inflated legacy profiles converge in a few passes instead of stalling
+ * against the 100 cap.
+ */
+export function shiftRatingsToDisplayedOverall(input: {
+  readonly ratings: SimulationRatings;
+  readonly tendencies: OffenseDefenseTendencies;
+  readonly positions: readonly string[];
+  readonly targetOverall: number;
+}): SimulationRatings {
+  const group = ratingPositionGroupOf(input.positions);
+  const targetRaw = rawSkillScoreForOverall(input.targetOverall, group);
+  const fractional: Record<string, number> = {};
+  for (const key of REQUIRED_RATING_KEYS) fractional[key] = input.ratings[key] ?? 0;
+  const rawOf = (record: Readonly<Record<string, number>>): number =>
+    rawSummaryRatingsOfRatings(clampedRatingsRecord(record) as SimulationRatings, input.tendencies, undefined, group).overallRating;
+  for (let pass = 0; pass < 8; pass += 1) {
+    const delta = targetRaw - rawOf(fractional);
+    if (Math.abs(delta) <= 0.05) break;
+    for (const key of REQUIRED_RATING_KEYS) {
+      fractional[key] = Math.max(0, Math.min(100, (fractional[key] ?? 0) + delta));
+    }
+  }
+  let best = clampedRatingsRecord(fractional) as SimulationRatings;
+  let bestDistance = Math.abs(targetRaw - rawOf(best));
+  // Integer-rounding fine tune: single-point moves on the key with the
+  // largest pull toward the target raw score, bounded so migration can
+  // never wander away from the uniform shift.
+  for (let step = 0; step < 6 && bestDistance > 0.1; step += 1) {
+    const direction = targetRaw > rawOf(best) ? 1 : -1;
+    let improved = false;
+    for (const key of REQUIRED_RATING_KEYS) {
+      const candidate = { ...(best as unknown as Record<string, number>) };
+      candidate[key] = Math.max(0, Math.min(100, (candidate[key] ?? 0) + direction));
+      const distance = Math.abs(targetRaw - rawOf(candidate));
+      if (distance + 1e-6 < bestDistance) {
+        bestDistance = distance;
+        best = candidate as SimulationRatings;
+        improved = true;
+        break;
+      }
+    }
+    if (!improved) break;
+  }
+  return best;
 }

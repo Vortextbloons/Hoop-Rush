@@ -6,6 +6,7 @@ import { lotteryRevealEntrySchema, pickConveyanceSchema, resolvedLotteryPickSche
 import { leaguePlayoffFinishSchema, leaguePlayoffSeriesSchema } from './league-playoffs.ts';
 import { UNIVERSE_MAX_INJURY_GAMES, universeInjurySeveritySchema, universeRecentLoadSchema } from './universe-health.ts';
 import { _assetIdSchema, _idString, _nonnegativeInt, _shortName } from './universe-core.ts';
+import { UNIVERSE_DRAFT_CLASS_VERSION, UNIVERSE_DRAFT_CLASS_VERSION_PREVIOUS } from './universe-versions.ts';
 import { universeProspectSchema } from './universe-roster.ts';
 import {
   universeAwardWinnerSchema,
@@ -111,6 +112,12 @@ export const universeDraftStateSchema = z
   .object({
     draftYear: z.number().int().min(1900).max(2100),
     classSeed: seedSchema,
+    /**
+     * Generator version this class was started under. Absent on saves from
+     * before class versioning; those resolve to the previous curve so the
+     * board the user scouted is the board that stays.
+     */
+    classVersion: z.enum([UNIVERSE_DRAFT_CLASS_VERSION_PREVIOUS, UNIVERSE_DRAFT_CLASS_VERSION]).optional(),
     scoutingLevel: scoutingLevelSchema,
     lottery: universeLotteryResultSchema,
     order: z.array(universeDraftOrderSlotSchema).min(2).max(60),
@@ -145,6 +152,7 @@ export const universeDraftStateSchema = z
   })
   .transform((draft) => ({
     ...draft,
+    classVersion: draft.classVersion ?? UNIVERSE_DRAFT_CLASS_VERSION_PREVIOUS,
     lotteryRevealCount: draft.lotteryRevealCount ?? draft.lottery.reveal.length,
     workoutProspectIds: draft.workoutProspectIds ?? [],
     summerLeagueInviteIds: draft.summerLeagueInviteIds ?? [],
