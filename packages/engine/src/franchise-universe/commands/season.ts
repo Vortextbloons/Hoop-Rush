@@ -20,10 +20,17 @@ export function handleAdvanceRegular(
     record: command.record === true,
     pauseForNewOffers: command.pauseForNewOffers === true,
     ...(env.experiment === undefined ? {} : { experiment: env.experiment }),
+    ...(command.pausePolicy === undefined
+      ? {}
+      : { pausePolicy: { conditions: command.pausePolicy.conditions as never, watchedPlayerIds: command.pausePolicy.watchedPlayerIds } }),
   });
   return ok(
     `Your team played ${counted(simulated.userGamesSimulated, 'game')}.`,
-    [`Phase is now ${next.phase}.`, ...simulated.staffNotes],
+    [
+      `Phase is now ${next.phase}.`,
+      ...simulated.staffNotes,
+      ...(simulated.pauseHit === null ? [] : [`Paused: ${simulated.pauseHit.label} — ${simulated.pauseHit.detail}`]),
+    ],
     simulated.playback,
   );
 }

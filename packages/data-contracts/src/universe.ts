@@ -15,7 +15,7 @@ import {
   universeRunVariantSchema,
 } from './universe-core.ts';
 import type { HotSeatScenarioId } from './universe-core.ts';
-import { migrateUniversePlayerRatingModel, universePlayerSchema } from './universe-player.ts';
+import { migrateUniversePlayerRatingModel, universePlayerSchema, universeRetiredPlayerRecordSchema } from './universe-player.ts';
 import { universeLivingAiSnapshotSchema } from './universe-living-ai.ts';
 import { universeFranchiseSystemsSchema } from './universe-systems.ts';
 import { universeBuyoutSchema, universeDraftAssetSchema, universeTeamSchema } from './universe-roster.ts';
@@ -36,7 +36,7 @@ import {
   universeOffseasonStateSchema,
   universeProgressionStateSchema,
 } from './universe-offseason-schemas.ts';
-import { universeSeasonArchiveSchema } from './universe-records.ts';
+import { universeSeasonArchiveSchema, universeSeasonPlayerGameRecordSchema } from './universe-records.ts';
 import { universeCareerTotalsSchema, hotSeatFrozenOutcomeSchema, hotSeatSeatAssessmentSchema } from './hot-seat-outcome.ts';
 import { rebuildRushChallengeStateSchema } from './rebuild-rush.ts';
 
@@ -121,6 +121,19 @@ export const universeStateSchema = z
     hardCapLocks: z.array(universeHardCapLockSchema).max(60).default([]),
     /** Second-apron frozen first-round picks (old saves default to none). */
     frozenFirstRoundPicks: z.array(hotSeatFrozenFirstPickSchema).max(60).default([]),
+    /**
+     * Compact league-wide single-game highs for the current season (top
+     * entries per category/phase), captured as every game result is
+     * processed — CPU-vs-CPU games included — before box-score detail is
+     * discarded. Absent on saves from before league-wide capture; the
+     * record builder falls back to user-game derivation for those.
+     */
+    leagueGameHighs: z.array(universeSeasonPlayerGameRecordSchema).max(120).optional(),
+    /**
+     * Compact records of retired players (see universe-player.ts). Absent on
+     * older saves; filled as players retire from here on.
+     */
+    retiredPlayers: z.array(universeRetiredPlayerRecordSchema).max(1000).optional(),
   })
   .superRefine((state, ctx) => {
     const expectedSeasonKey = `${String(state.seasonYear)}-${String((state.seasonYear + 1) % 100).padStart(2, '0')}`;
@@ -421,6 +434,11 @@ export {
   UNIVERSE_CAREER_EVENT_KINDS,
   universeCareerEventKindSchema,
   universeCareerEventSchema,
+  universeCareerStatLineSchema,
+  universeCareerSeasonLineSchema,
+  universeCareerHonorSchema,
+  universePlayerCareerTotalsSchema,
+  universeRetiredPlayerRecordSchema,
   UNIVERSE_DEMAND_STAGES,
   universeDemandStageSchema,
   universePlayerSchema,
@@ -445,6 +463,11 @@ export type {
   UniverseOverallReview,
   UniverseCareerEventKind,
   UniverseCareerEvent,
+  UniverseCareerStatLine,
+  UniverseCareerSeasonLine,
+  UniverseCareerHonor,
+  UniversePlayerCareerTotals,
+  UniverseRetiredPlayerRecord,
   UniverseDemandStage,
   UniversePlayer,
   UniverseRosterSlot,

@@ -37,21 +37,26 @@ export function stretchStakesFor(
   const bySeed = [...rows].sort((a, b) => a.seed - b.seed);
   const lines: string[] = [];
 
+  // Standard games-behind: half the sum of the win and loss diffs.
+  const gamesBehind = (ahead: UniverseStandingRowView, behind: UniverseStandingRowView): number =>
+    (ahead.wins - behind.wins + (behind.losses - ahead.losses)) / 2;
+  const formatGb = (value: number): string => (Number.isInteger(value) ? String(value) : value.toFixed(1));
+
   const above = bySeed.find((row) => row.seed === mine.seed - 1) ?? null;
   const below = bySeed.find((row) => row.seed === mine.seed + 1) ?? null;
   if (above !== null) {
-    const gap = above.wins - mine.wins + (mine.losses - above.losses);
+    const gap = gamesBehind(above, mine);
     lines.push(
       gap > 0
-        ? `Chasing #${String(above.seed)} (${above.displayName}): ${String(gap)} back in the loss column.`
+        ? `Chasing #${String(above.seed)} (${above.displayName}): ${formatGb(gap)} games behind.`
         : `Level with #${String(above.seed)} ${above.displayName} — tiebreakers decide it.`,
     );
   }
   if (below !== null) {
-    const gap = mine.wins - below.wins + (below.losses - mine.losses);
+    const gap = gamesBehind(mine, below);
     lines.push(
       gap > 0
-        ? `Guarding #${String(below.seed)} (${below.displayName}): ${String(gap)} clear in the loss column.`
+        ? `Guarding #${String(below.seed)} (${below.displayName}): ${formatGb(gap)} games ahead.`
         : `Dead level with #${String(below.seed)} ${below.displayName} — every night moves.`,
     );
   }
@@ -61,17 +66,17 @@ export function stretchStakesFor(
   const firstBelowCut = bySeed.find((row) => !row.qualified && row.seed > mine.seed) ?? null;
   const lastAboveCut = [...bySeed].reverse().find((row) => row.qualified && row.seed < mine.seed) ?? null;
   if (mine.qualified && firstBelowCut !== null) {
-    const magic = Math.max(0, firstBelowCut.wins + gamesRemaining - mine.wins + 1);
+    // The chaser's ceiling uses THEIR remaining games, not ours.
+    const chaserRemaining = Math.max(0, total - firstBelowCut.gamesPlayed);
+    const magic = firstBelowCut.wins + chaserRemaining - mine.wins + 1;
     lines.push(
       magic <= 0
         ? `Clinch number against #${String(firstBelowCut.seed)} ${firstBelowCut.displayName}: already home.`
         : `Magic number over #${String(firstBelowCut.seed)} ${firstBelowCut.displayName}: ${String(magic)}.`,
     );
   } else if (!mine.qualified && lastAboveCut !== null) {
-    const gap = lastAboveCut.wins - mine.wins + (mine.losses - lastAboveCut.losses);
-    lines.push(
-      `Cut line is #${String(lastAboveCut.seed)} ${lastAboveCut.displayName}: ${String(Math.max(0, gap))} to make up in the loss column.`,
-    );
+    const gap = gamesBehind(lastAboveCut, mine);
+    lines.push(`Cut line is #${String(lastAboveCut.seed)} ${lastAboveCut.displayName}: ${formatGb(Math.max(0, gap))} games to make up.`);
   }
 
   // Lottery positioning when the dream is out of reach but ping-pong balls are not.

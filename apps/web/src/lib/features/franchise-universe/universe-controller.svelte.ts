@@ -36,7 +36,7 @@ import {
   pauseSettingsForPreset,
   saveUniversePauseSettings,
   universePauseHitFor,
-  universePauseNeedsFineSteps,
+  universePausePolicyOf,
   withPauseCondition,
   type UniversePauseConditionId,
   type UniversePausePresetId,
@@ -54,12 +54,14 @@ import {
   _loadSimPreference,
   _loadWatchlist,
   _loadWireSeenCount,
+  _loadWireSeenPostIds,
   _newOfferPauseText,
   _newPendingOffers,
   _pendingOfferIdsOf,
   _saveSimPreference,
   _saveWatchlist,
   _saveWireSeenCount,
+  _saveWireSeenPostIds,
 } from './universe-controller-storage.ts';
 import type { UniverseNotice, UniversePlaybackRequest, SaveIndicator, _RevisionCache } from './universe-controller-storage.ts';
 
@@ -105,6 +107,20 @@ export class UniverseController {
   watchlistIds = $state.raw<readonly string[]>([]);
   selectedScenarioId = $state<UniverseScenarioId>('start-with-nothing');
   wireOpen = $state(false);
+  /** Global player search palette visibility (Ctrl/Cmd+K, header, mobile nav). */
+  searchOpen = $state(false);
+  /** Player whose profile dialog is open hub-wide (search, directory, wire). */
+  inspectedPlayerId = $state<string | null>(null);
+  /** Monotonic request for the League screen to open a team's sheet. */
+  teamSheetRequest = $state(0);
+  /** Monotonic request to open a specific League section (e.g. directory). */
+  leagueSectionRequest = $state(0);
+  private pendingLeagueSection: string | null = null;
+  private consumedLeagueSectionRequest = 0;
+  private pendingTeamSheetId: string | null = null;
+  private consumedTeamSheetRequest = 0;
+  /** Wire spark ids already displayed to the player, per run (see storage). */
+  wireSeenSparkIds = $state.raw<ReadonlySet<string>>(new Set());
   /** Staff & trade policy dialog visibility (per session, not persisted). */
   settingsOpen = $state(false);
   /** Universe Settings rules dialog visibility (per session, not persisted). */
@@ -167,13 +183,88 @@ export class UniverseController {
   /** Adopts the persisted Wire seen-count for a newly active run (0 for none/new runs). */
   private syncWireSeenForRun(runId: string | null): void {
     this.wireSeenCount = runId === null ? 0 : _loadWireSeenCount(runId);
+    this.wireSeenSparkIds = runId === null ? new Set() : _loadWireSeenPostIds(runId);
     this.watchlistIds = runId === null ? [] : _loadWatchlist(runId);
     this.simRecap = null;
+    this.inspectedPlayerId = null;
+    this.searchOpen = false;
+  }
+
+  setSearchOpen(open: boolean): void {
+    this.searchOpen = open;
+    if (open) {
+      void this.ensureStandings();
+      void this.ensureWire();
+    }
+  }
+
+  openPlayerProfile(playerId: string): void {
+    this.inspectedPlayerId = playerId;
+  }
+
+  closePlayerProfile(): void {
+    this.inspectedPlayerId = null;
+  }
+
+  /** Opens the League team sheet for a team from anywhere (search, wire). */
+  requestTeamSheet(teamId: string): void {
+    this.pendingTeamSheetId = teamId;
+    this.teamSheetRequest += 1;
+    this.activeTab = 'league';
+    this.error = null;
+    void this.loadVisibleQueries();
+  }
+
+  requestLeagueSection(section: string): void {
+    this.pendingLeagueSection = section;
+    this.leagueSectionRequest += 1;
+    this.activeTab = 'league';
+    this.error = null;
+    void this.loadVisibleQueries();
+  }
+
+  consumeLeagueSectionRequest(): string | null {
+    if (this.leagueSectionRequest > this.consumedLeagueSectionRequest) {
+      this.consumedLeagueSectionRequest = this.leagueSectionRequest;
+      const section = this.pendingLeagueSection;
+      this.pendingLeagueSection = null;
+      return section;
+    }
+    return null;
+  }
+
+  /** True exactly once per `requestTeamSheet()` call; returns the team id. */
+  consumeTeamSheetRequest(): string | null {
+    if (this.teamSheetRequest > this.consumedTeamSheetRequest) {
+      this.consumedTeamSheetRequest = this.teamSheetRequest;
+      const teamId = this.pendingTeamSheetId;
+      this.pendingTeamSheetId = null;
+      return teamId;
+    }
+    return null;
   }
 
   setPausePreset(preset: Exclude<UniversePausePresetId, 'custom'>): void {
     this.pauseSettings = pauseSettingsForPreset(preset);
     saveUniversePauseSettings(this.pauseSettings);
+  }
+
+  /**
+   * Presets also write the automation `pauseOnLiveOffer` setting — the
+   * single saved owner for offer pauses — so Fly-through truly never
+   * pauses and Balanced/Hero hands-on pause in both engine and client.
+   */
+  async applyPausePreset(preset: Exclude<UniversePausePresetId, 'custom'>): Promise<void> {
+    this.setPausePreset(preset);
+    const run = this.run;
+    if (run === null || this.busy || this.batchActive) return;
+    const desired = preset !== 'fly-through';
+    const current = universeAutomationSettingsOf(run);
+    if (current.pauseOnLiveOffer === desired) return;
+    await this.dispatch(
+      { type: 'set-hot-seat-automation-settings', settings: { ...current, pauseOnLiveOffer: desired } },
+      { busyLabel: 'Updating pause settings…' },
+    );
   }
 
   setPauseCondition(id: UniversePauseConditionId, enabled: boolean): void {
@@ -188,9 +279,13 @@ export class UniverseController {
   toggleWatchedPlayer(playerId: string): void {
     const runId = this.run?.runId;
     if (runId === null || runId === undefined) return;
+    if (!this.watchlistIds.includes(playerId) && this.watchlistIds.length >= 24) {
+      this.showNotice({ tone: 'negative', text: 'Watchlist is full (24 players) — unwatch someone before adding another.' }, 7000);
+      return;
+    }
     const next = this.watchlistIds.includes(playerId)
       ? this.watchlistIds.filter((entry) => entry !== playerId)
-      : [...this.watchlistIds, playerId].slice(0, 24);
+      : [...this.watchlistIds, playerId];
     this.watchlistIds = next;
     _saveWatchlist(runId, next);
   }
@@ -262,6 +357,18 @@ export class UniverseController {
     const total = state.gmLedger.length + state.patienceEvents.length;
     this.wireSeenCount = total;
     _saveWireSeenCount(state.runId, total);
+    // Unified seen-post tracking: every post currently in the feed counts
+    // as seen once a Wire surface has displayed it, so the header badge and
+    // the feed itself always agree about what is new.
+    const feed = this.wireFeed;
+    if (feed !== null) {
+      const next = new Set(this.wireSeenSparkIds);
+      for (const post of feed.posts) {
+        if (post.sparkId !== null) next.add(post.sparkId);
+      }
+      this.wireSeenSparkIds = next;
+      _saveWireSeenPostIds(state.runId, next);
+    }
   }
 
   private adoptScenarioSelection(state: UniverseState): void {
@@ -287,10 +394,18 @@ export class UniverseController {
   readonly offseasonBoard = $derived(this.currentQuery('offseasonBoard'));
   readonly tradeBlock = $derived(this.currentQuery('tradeBlock'));
   readonly wireFeed = $derived(this.currentQuery('wireFeed'));
-  /** Unread Wire items: lifetime ledger/patience total minus what the drawer has shown. */
+  /**
+   * Unread Wire posts: feed posts whose spark id has not been displayed yet
+   * (one shared seen-post mechanism). Before the feed first loads, falls
+   * back to the ledger/patience total so the badge never understates.
+   */
   readonly wireUnreadCount = $derived.by(() => {
     const state = this.run;
     if (state === null) return 0;
+    const feed = this.wireFeed;
+    if (feed !== null) {
+      return feed.posts.filter((post) => post.sparkId !== null && !this.wireSeenSparkIds.has(post.sparkId)).length;
+    }
     return Math.max(0, state.gmLedger.length + state.patienceEvents.length - this.wireSeenCount);
   });
 
@@ -578,10 +693,11 @@ export class UniverseController {
   }
 
   openTeam(section?: UniverseTeamSection): void {
-    this.activeTab = 'team';
     if (section !== undefined) {
       this.teamSection = section;
     }
+    // Roster sections live under Roster; coaching/staff under Coaching.
+    this.activeTab = this.teamSection === 'rotation' || this.teamSection === 'staff' ? 'coaching' : 'roster';
     this.error = null;
     void this.loadVisibleQueries();
   }
@@ -598,12 +714,14 @@ export class UniverseController {
   }
 
   openFrontOffice(section?: UniverseFrontOfficeSection): void {
-    this.activeTab = 'office';
     if (section !== undefined) {
       this.frontOfficeSection = section;
     } else if (this.run !== null) {
       this.frontOfficeSection = defaultFrontOfficeSectionFor(this.run);
     }
+    // Trades are their own top-level destination; the rest of the office
+    // (cap, assets, roster moves, contextual offseason desk) is Front Office.
+    this.activeTab = this.frontOfficeSection === 'trade' ? 'trades' : 'front-office';
     this.error = null;
     void this.loadVisibleQueries();
   }
@@ -689,7 +807,7 @@ export class UniverseController {
     this.tradeProposalRequest += 1;
     this.incomingOffersOpen = false;
     this.shopDialogOpen = false;
-    this.activeTab = 'office';
+    this.activeTab = 'trades';
     this.frontOfficeSection = 'trade';
     this.error = null;
     void this.loadVisibleQueries();
@@ -733,7 +851,7 @@ export class UniverseController {
   openTradeWithTeam(teamId: string): void {
     this.pendingTradePartnerId = teamId;
     this.tradePartnerRequest += 1;
-    this.activeTab = 'office';
+    this.activeTab = 'trades';
     this.frontOfficeSection = 'trade';
     this.error = null;
     void this.loadVisibleQueries();
@@ -845,17 +963,25 @@ export class UniverseController {
         const pauseForOffers =
           mode.quick && mode.pauseForNewOffers === true && pacing.beforeDeadline && universeAutomationSettingsOf(current).pauseOnLiveOffer;
         const offersBefore = _pendingOfferIdsOf(current);
-        // Pause conditions beyond live offers need slot-by-slot dispatches
-        // so mid-batch triggers are caught the game they happen.
-        const fineSteps = universePauseNeedsFineSteps(this.pauseSettings);
+        // Pause conditions evaluate inside the engine loop per slot, so
+        // quick sim keeps ten-game chunks (one dispatch, one save).
+        const pausePolicy = universePausePolicyOf(this.pauseSettings, this.watchlistIds);
+        const commandPausePolicy =
+          pausePolicy === null
+            ? null
+            : {
+                conditions: pausePolicy.conditions as Record<string, boolean>,
+                watchedPlayerIds: (pausePolicy.watchedPlayerIds ?? []) as never,
+              };
         const ok = await this.dispatch(
           mode.quick
             ? {
                 type: 'advance-hot-seat-regular',
-                slots: fineSteps ? 1 : Math.min(10, remaining),
+                slots: Math.min(10, remaining),
                 ...(pauseForOffers ? { pauseForNewOffers: true } : {}),
+                ...(commandPausePolicy === null ? {} : { pausePolicy: commandPausePolicy }),
               }
-            : { type: 'advance-hot-seat-regular', slots: 1 },
+            : { type: 'advance-hot-seat-regular', slots: 1, ...(commandPausePolicy === null ? {} : { pausePolicy: commandPausePolicy }) },
           {
             busyLabel: mode.quick
               ? (mode.labelFor?.(remaining, effectiveTarget) ?? 'Quick simming…')
@@ -891,7 +1017,10 @@ export class UniverseController {
       this.batchSimulating = false;
       this.simStopRequested = false;
       if (advancedAny && batchStartState !== null && !this.isDisposed()) {
-        const endState = this.currentRegularState();
+        // The run itself: the final stretch may have crossed into the
+        // playoffs phase, where currentRegularState() returns null and
+        // the recap would vanish exactly when seeding matters most.
+        const endState = this.run;
         const slotsAdvanced = endState === null ? 0 : endState.season.completedRegularSlots - batchStartState.season.completedRegularSlots;
         if (endState !== null && (slotsAdvanced >= 2 || pausedByCondition)) {
           this.simRecap = buildUniverseSimRecap(batchStartState, endState, { watchedPlayerIds: new Set(this.watchlistIds) });
@@ -1032,7 +1161,9 @@ export class UniverseController {
     this.wireOpen = open;
     if (open) {
       this.markWireSeen();
-      void this.ensureWire();
+      void this.ensureWire().then(() => {
+        if (this.wireOpen) this.markWireSeen();
+      });
     }
   }
 
@@ -1124,7 +1255,10 @@ export class UniverseController {
         const playback = outcome.result.playback;
         this.playback = { game: playback, label: `${playback.result.away.displayName} @ ${playback.result.home.displayName}` };
       }
-      if (outcome.state.phase !== prevPhase && this.activeTab === 'office') {
+      if (
+        outcome.state.phase !== prevPhase &&
+        (this.activeTab === 'office' || this.activeTab === 'front-office' || this.activeTab === 'trades')
+      ) {
         this.frontOfficeSection = defaultFrontOfficeSectionFor(outcome.state);
       }
       if ((outcome.state.status === 'completed' || outcome.state.status === 'fired') && this.viewMode !== 'report') {
@@ -1219,9 +1353,9 @@ export class UniverseController {
     if (this.viewMode !== 'hub') return;
 
     const tabLabel =
-      this.activeTab === 'team'
+      this.activeTab === 'team' || this.activeTab === 'roster' || this.activeTab === 'coaching'
         ? `team/${this.teamSection}`
-        : this.activeTab === 'office'
+        : this.activeTab === 'office' || this.activeTab === 'front-office' || this.activeTab === 'trades'
           ? `office/${this.frontOfficeSection}`
           : this.activeTab;
     const finishTabLoad = startPerfTimer(`fu:tab-load ${tabLabel}`);
@@ -1237,15 +1371,16 @@ export class UniverseController {
     if (this.activeTab === 'home') {
       tasks.push(this.ensurePatience(force));
       tasks.push(this.ensureStandings(force));
+      tasks.push(this.ensureWire(force));
     } else if (this.activeTab === 'around') {
       tasks.push(this.ensureWire(force));
-    } else if (this.activeTab === 'team') {
+    } else if (this.activeTab === 'team' || this.activeTab === 'roster' || this.activeTab === 'coaching') {
       tasks.push(this.ensurePatience(force));
       if (this.teamSection === 'rotation') {
         tasks.push(this.ensureRotation(force));
       }
-    } else if (this.activeTab === 'office') {
-      if (this.frontOfficeSection === 'trade') {
+    } else if (this.activeTab === 'office' || this.activeTab === 'front-office' || this.activeTab === 'trades') {
+      if (this.activeTab === 'trades' || this.frontOfficeSection === 'trade') {
         tasks.push(this.ensureTradeBlock(force));
       } else if (this.frontOfficeSection === 'transition' && state.phase === 'lottery-and-draft') {
         tasks.push(this.ensureLottery(force));
@@ -1253,7 +1388,7 @@ export class UniverseController {
       } else if (this.frontOfficeSection === 'transition' && state.phase === 'options-extensions-fa') {
         tasks.push(this.ensureOffseasonBoard(force));
       }
-    } else if (this.activeTab === 'league') {
+    } else if (this.activeTab === 'league' || this.activeTab === 'stats') {
       tasks.push(this.ensureStandings(force));
     }
     await Promise.allSettled(tasks);

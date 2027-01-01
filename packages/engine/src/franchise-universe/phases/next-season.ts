@@ -20,7 +20,7 @@ import { mergeUniverseStatsRows } from '../stats-rows.ts';
 import { buildLeagueTradeAvailability, buildOrCarryOverOrganizationalPlans, buildPreseasonExpectations } from '../organizational-plans.ts';
 import { UNIVERSE_FREE_AGENT_HEALTH_KEY, addPlayerToFreeAgentPool, rosterSlotOf, waivePlayerFromTeam } from '../roster.ts';
 import { expireUniverseIncomingOffers } from '../trade-tools.ts';
-import { emptySeasonState, ensureFutureDraftAssets, syncUniverseCoaching } from '../state.ts';
+import { concludeLapsedRolePromises, emptySeasonState, ensureFutureDraftAssets, syncUniverseCoaching } from '../state.ts';
 import { compareIds, seasonKeyForYear } from '../util.ts';
 import { rebuildRushProtectedPlayers, rebuildRushProtectedRenewalContract } from '../variants/rebuild-rush/protection.ts';
 
@@ -250,6 +250,10 @@ function rollUniverseToNextSeason(state: UniverseState): UniverseRollSummary {
   // now in the past and drops) and assess the new season's payroll
   // picture against the regenerated pick horizon.
   syncSecondApronPickFreezes(state);
+  // Judge expiring role promises on the completed season's facts before
+  // the reset below clears them (syncUniverseCoaching would otherwise
+  // conclude them against an empty scoring line).
+  concludeLapsedRolePromises(state);
   const previousHealth = state.season.health;
   state.season = emptySeasonState(state.teams, state.players);
   for (const team of state.teams) {
@@ -336,6 +340,9 @@ export function advanceUniverseNextSeason(state: UniverseState): {
 } {
   const existingArchive = state.history.find((entry) => entry.seasonKey === state.seasonKey);
   const archive = existingArchive ?? archiveUniverseSeason(state);
+  // The archive captured this season's league-wide highs; the next season
+  // starts its own book.
+  state.leagueGameHighs = [];
   if (archive.championTeamId === state.userTeamId) {
     awardUniverseBadge(state, {
       id: 'champion',

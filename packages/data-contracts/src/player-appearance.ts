@@ -8,7 +8,7 @@ import type { PortraitRegionBucket, ProspectPortraitDescriptor } from './prospec
  * reduced to the male-compatible basketball pool. This record is the
  * player's permanent visual identity — it is generated once (engine
  * `generatePlayerAppearance`), saved on the player, and rendered
- * verbatim everywhere (web `GeneratedPortrait` via `faceToSvgString`).
+ * verbatim everywhere (web `GeneratedPortrait` via Faces.js `display()`).
  * Trades, reloads, and season progression never mutate the face fields;
  * only `teamColors` may be re-stamped by renderers to the current club.
  *

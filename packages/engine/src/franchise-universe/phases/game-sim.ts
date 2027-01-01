@@ -951,6 +951,83 @@ function compactBoxScoreForUserGame(
 }
 
 /**
+ * League-wide single-game highs, captured at the one point every game
+ * result (user and CPU-vs-CPU alike) is fully processed, before detailed
+ * box scores are discarded for non-user games. Keeps the top entries per
+ * category and phase so a CPU-only eruption can break a league record and
+ * the second-best game of a season is not erased by the best one. Pure
+ * projection: no RNG draws, seeded results unchanged.
+ */
+function updateLeagueGameHighs(state: UniverseState, result: LeagueGameResult, sides: ReadonlyArray<SelectedSide>): void {
+  const displayNameByPlayerId = new Map<string, string>();
+  for (const side of sides) {
+    for (const player of side.selected) {
+      displayNameByPlayerId.set(player.playerId, player.displayName);
+    }
+  }
+  const teamById = new Map(state.teams.map((team) => [team.teamId, team]));
+  const phase: 'regular' | 'playoff' = result.phase === 'playoff' ? 'playoff' : 'regular';
+  const highs = state.leagueGameHighs ?? [];
+  const categoryValues = (line: LeagueGameResult['home']['players'][number]) =>
+    [
+      ['points', line.points],
+      ['rebounds', line.rebounds],
+      ['assists', line.assists],
+      ['steals', line.steals],
+      ['blocks', line.blocks],
+      ['threes', line.tpm],
+    ] as const;
+  let next = highs;
+  for (const box of [result.home, result.away]) {
+    const teamId = box.teamId as FranchiseId;
+    const opponentTeamId = (teamId === result.homeTeamId ? result.awayTeamId : result.homeTeamId) as FranchiseId;
+    const opponentAbbreviation = teamById.get(opponentTeamId)?.abbreviation ?? opponentTeamId.slice(0, 3).toUpperCase();
+    for (const line of box.players) {
+      if (line.seconds <= 0) continue;
+      for (const [category, value] of categoryValues(line)) {
+        const peerEntries = next.filter((entry) => entry.category === category && entry.phase === phase);
+        const lowest = peerEntries.length >= 10 ? Math.min(...peerEntries.map((entry) => entry.value)) : -1;
+        if (value <= lowest) continue;
+        next = [
+          ...next.filter(
+            (entry) =>
+              !(
+                entry.category === category &&
+                entry.phase === phase &&
+                entry.playerId === (line.playerId as PlayerId) &&
+                entry.gameId === result.gameId
+              ),
+          ),
+          {
+            category,
+            value,
+            gameId: fitLeagueGameId(result.gameId),
+            playerId: line.playerId as PlayerId,
+            displayName: (displayNameByPlayerId.get(line.playerId) ?? line.playerId).slice(0, 96),
+            teamId,
+            opponentTeamId,
+            opponentAbbreviation: opponentAbbreviation.slice(0, 8),
+            phase,
+            dayOffset: result.dayOffset,
+            slot: Math.max(0, Math.min(82, result.slot)),
+          },
+        ];
+        const bucket = next
+          .filter((entry) => entry.category === category && entry.phase === phase)
+          .sort((a, b) => b.value - a.value || a.gameId.localeCompare(b.gameId))
+          .slice(0, 10);
+        next = [...next.filter((entry) => !(entry.category === category && entry.phase === phase)), ...bucket];
+      }
+    }
+  }
+  state.leagueGameHighs = next.slice(0, 120);
+}
+
+function fitLeagueGameId(gameId: string): string {
+  return gameId.slice(0, 80);
+}
+
+/**
  * Compact lineup observations for Impact analysis. Only the pair summary is
  * kept (no per-lineup rows or play-by-play), capped by the full-court pair
  * cap with the remainder folded into `omittedPairs` so pair points still
@@ -1141,6 +1218,7 @@ export function simulateUniverseGame(
     state.season.regularPlayerStats = state.season.playerStats.map((row) => ({ ...row }));
   }
   accumulateBoxStats(state.season.playerStats, result);
+  updateLeagueGameHighs(state, result, [homeSide, awaySide]);
   applyFinalsStats(state, descriptor, result);
   const boxScore = compactBoxScoreForUserGame(state, result, [homeSide, awaySide]);
   const coachingNotes = isUserGame ? coachingNotesFor(labGame, descriptor.homeTeamId, descriptor.awayTeamId) : [];

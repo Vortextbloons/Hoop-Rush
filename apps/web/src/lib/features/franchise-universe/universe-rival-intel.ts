@@ -194,16 +194,43 @@ export function rivalIntelForTeam(run: UniverseState, teamId: string): RivalInte
   const personality = run.teams.find((team) => team.teamId === teamId)?.gmPersonality;
   if (personality === 'tank-commander' && urgency === 'neutral') urgency = 'seller';
   else if (personality === 'win-now-desperate' && urgency === 'neutral') urgency = 'buyer';
-  const personalityLine =
-    personality === 'tank-commander'
-      ? 'Tank-commander in charge — losses are currency.'
-      : personality === 'win-now-desperate'
-        ? 'Win-now desperation in the front office — prices will be aggressive.'
-        : personality === 'chaos-gm'
-          ? 'Chaos GM — expect the unexpected call.'
-          : personality === 'analytics-lab'
-            ? 'Analytics-driven front office — every deal is priced to the model.'
-            : null;
+  const personalityVariants: Readonly<Record<string, readonly string[]>> = {
+    'tank-commander': [
+      'Tank-commander in charge — losses are currency.',
+      'Draft capital collector — every loss is an asset.',
+      'Patient rebuilder — youth over wins, on purpose.',
+      'Youth movement run by a GM in no hurry at all.',
+    ],
+    'win-now-desperate': [
+      'Win-now desperation in the front office — prices will be aggressive.',
+      'Window closing — the next deal happens this week, not next summer.',
+      'Veteran buyer calling every contender on the board.',
+      'Championship-or-bust posture in the war room.',
+    ],
+    'chaos-gm': [
+      'Chaos GM — expect the unexpected call.',
+      'Compulsive dealmaker — the phone never cools down.',
+      'Wild card front office — two calls, two directions.',
+      'Roster tinkerer — no lineup is safe for long.',
+    ],
+    'analytics-lab': [
+      'Analytics-driven front office — every deal is priced to the model.',
+      'Efficiency obsessive — surplus value or no deal.',
+      'Spreadsheet GM — bring him a model, not a story.',
+      'Value hunter — only trades where the math wins twice.',
+    ],
+  };
+  const personalityPool = personality === undefined || personality === null ? [] : (personalityVariants[personality] ?? []);
+  const personalityHash = (() => {
+    const seed = `${teamId}:${personality ?? ''}:${run.seasonKey}`;
+    let hash = 0x811c9dc5;
+    for (let index = 0; index < seed.length; index += 1) {
+      hash ^= seed.charCodeAt(index);
+      hash = Math.imul(hash, 0x01000193);
+    }
+    return hash >>> 0;
+  })();
+  const personalityLine = personalityPool.length > 0 ? (personalityPool[personalityHash % personalityPool.length] ?? null) : null;
   if (personalityLine !== null && lines.length > 0) lines.push(personalityLine);
 
   // Specific shopping list from the roster itself (engine derivation):

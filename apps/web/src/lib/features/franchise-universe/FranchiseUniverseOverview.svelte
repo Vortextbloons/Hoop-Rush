@@ -7,7 +7,9 @@
   import FranchiseUniverseOverviewMarquee from './FranchiseUniverseOverviewMarquee.svelte';
   import FranchiseUniverseOverviewSchedule from './FranchiseUniverseOverviewSchedule.svelte';
   import FranchiseUniverseOverviewStakes from './FranchiseUniverseOverviewStakes.svelte';
+  import FranchiseUniverseRecordWatch from './FranchiseUniverseRecordWatch.svelte';
   import FranchiseUniverseSimRecap from './FranchiseUniverseSimRecap.svelte';
+  import FranchiseUniverseWireHighlights from './FranchiseUniverseWireHighlights.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import { developmentSpotlightForRun } from './universe-development-spotlight.ts';
   import FranchiseUniversePhaseDesk from './FranchiseUniversePhaseDesk.svelte';
@@ -88,8 +90,10 @@
       {/key}
     </div>
 
-    <div class="hs-ov-slot hs-ov-slot-stakes">
+    <div class="hs-ov-slot hs-ov-slot-stakes grid content-start gap-3">
       <FranchiseUniverseOverviewStakes {run} />
+      <FranchiseUniverseRecordWatch {run} />
+      <FranchiseUniverseWireHighlights {run} />
     </div>
   </div>
 

@@ -29,13 +29,19 @@
   import { teamMapOf, teamOf } from './universe-presentation-teams.js';
   import { leaguePulseForRun } from './universe-league-pulse.js';
   import { wireLeagueRumors } from './universe-wire-rumors.js';
+  import { loadLocalWirePosts, saveLocalWirePosts } from './universe-wire-interactions.ts';
   import { findWireTeam, personasInFeed, wirePostAgeLabelFor, wireTrendingTopics } from './universe-wire-social.js';
 
   let { run }: { run: UniverseState } = $props();
 
   const controller = useUniverseController();
 
-  type WireFilter = 'all' | WirePersona;
+  type WireFilter = 'all' | 'following' | WirePersona;
+
+  function openPlayerByName(playerName: string): void {
+    const player = [...run.players, ...run.freeAgentPlayers].find((entry) => entry.displayName === playerName);
+    if (player !== undefined) controller.openPlayerProfile(player.playerId);
+  }
 
   const FOLLOW_KEY = 'hoop-rush.franchise-universe.wire-follows';
 
@@ -74,7 +80,7 @@
   let rumorsExpanded = $state(false);
   let following = $state<ReadonlySet<WirePersona>>(loadFollowing());
   let draft = $state('');
-  let localPosts = $state<WireFeedPost[]>([]);
+  let localPosts = $state<WireFeedPost[]>([...loadLocalWirePosts(run.runId)]);
   let localCounter = $state(0);
 
   const teamById = $derived(teamMapOf(run.teams));
@@ -103,7 +109,8 @@
 
   const filteredFeedPosts = $derived.by(() => {
     let posts = allPosts;
-    if (filter !== 'all') posts = posts.filter((post) => post.persona === filter);
+    if (filter === 'following') posts = posts.filter((post) => following.has(post.persona));
+    else if (filter !== 'all') posts = posts.filter((post) => post.persona === filter);
     const activeTopic = topic;
     if (activeTopic !== null) {
       posts = posts.filter((post) => matchesTopic(post, activeTopic));
@@ -112,7 +119,7 @@
   });
   const visibleFeedPosts = $derived(expanded ? filteredFeedPosts : filteredFeedPosts.slice(0, 5));
   const visibleLocalPosts = $derived.by(() => {
-    if (filter !== 'all' && filter !== 'petty-fan') return [];
+    if (filter !== 'all' && filter !== 'petty-fan' && filter !== 'following') return [];
     const activeTopic = topic;
     if (activeTopic !== null) {
       return localPosts.filter((post) => matchesTopic(post, activeTopic));
@@ -153,7 +160,7 @@
       {
         persona: 'petty-fan',
         era: feed?.era ?? 'modern',
-        sparkId: `local-${localCounter}`,
+        sparkId: `local-${run.runId}-${localCounter}`,
         playerName: null,
         teamName: userTeam.displayName,
         headline: '',
@@ -161,6 +168,7 @@
       },
       ...localPosts,
     ];
+    saveLocalWirePosts(run.runId, localPosts);
     draft = '';
     filter = 'all';
     topic = null;
@@ -213,7 +221,7 @@
             placeholder="Hot take, trade rumour, or victory lap — the Wire is listening."
             bind:value={draft}></textarea>
           <div class="flex flex-wrap items-center gap-2">
-            <span class="text-[var(--hs-dim)] hs-type-micro">Session only — your take stays in this tab.</span>
+            <span class="text-[var(--hs-dim)] hs-type-micro">Saved with this franchise.</span>
             <span class="ml-auto flex items-center gap-2">
               <span
                 class="hs-wire-composer-count text-[var(--hs-muted)] font-mono hs-type-micro tabular-nums"
@@ -240,6 +248,16 @@
           >
             For you <span>{allPosts.length}</span>
           </Button>
+          {#if following.size > 0}
+            <Button
+              variant="chip"
+              data-active={filter === 'following' ? 'true' : undefined}
+              aria-pressed={filter === 'following'}
+              onclick={() => (filter = 'following')}
+            >
+              Following <span>{allPosts.filter((post) => following.has(post.persona)).length}</span>
+            </Button>
+          {/if}
           {#each feedPersonas as persona (persona)}
             {@const meta = wirePersonaMeta(persona)}
             <Button
@@ -278,12 +296,16 @@
             ? `No posts about ${topic} yet.`
             : filter === 'all'
               ? 'Quiet timeline.'
-              : `Nothing from ${wirePersonaMeta(filter).label} yet.`}
+              : filter === 'following'
+                ? 'Nothing from your follows yet.'
+                : `Nothing from ${wirePersonaMeta(filter).label} yet.`}
           message={topic !== null
             ? 'Try another trending topic, or clear the filter to see the full timeline.'
             : filter === 'all'
               ? 'Sim a game or make a move to light up the Wire.'
-              : 'Try another voice, or sim the next slate to get them talking.'}
+              : filter === 'following'
+                ? 'Follow more voices below, or sim the next slate to get them talking.'
+                : 'Try another voice, or sim the next slate to get them talking.'}
           actions={topic !== null || filter !== 'all' ? clearWireFilters : null}
         />
       {:else}
@@ -304,6 +326,8 @@
                 team: userTeam,
               }}
               threaded={index < visibleLocalPosts.length - 1 || visibleFeedPosts.length > 0}
+              interactionRunId={run.runId}
+              onPlayerSelect={openPlayerByName}
             />
           {/each}
           {#each visibleFeedPosts as post, index (`${post.sparkId ?? 'post'}-${index}`)}
@@ -313,6 +337,8 @@
               seasonKey={run.seasonKey}
               timestamp={wirePostAgeLabelFor(post, run)}
               threaded={index < visibleFeedPosts.length - 1}
+              interactionRunId={run.runId}
+              onPlayerSelect={openPlayerByName}
             />
           {/each}
         </div>

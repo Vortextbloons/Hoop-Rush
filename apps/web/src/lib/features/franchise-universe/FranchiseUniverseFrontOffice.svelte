@@ -8,11 +8,12 @@
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
   import FranchiseUniverseDraftRoom from './FranchiseUniverseDraftRoom.svelte';
   import FranchiseUniverseFrontOfficeAssets from './FranchiseUniverseFrontOfficeAssets.svelte';
+  import FranchiseUniverseRosterMoves from './FranchiseUniverseRosterMoves.svelte';
   import OffseasonDesk from './offseason/OffseasonDesk.svelte';
   import FranchiseUniverseProgressionPanel from './FranchiseUniverseProgressionPanel.svelte';
-  import FranchiseUniverseTradeRoom from './FranchiseUniverseTradeRoom.svelte';
   import { useUniverseController } from './universe-context.js';
   import {
+    offseasonSectionLabelForPhase,
     phaseLabel,
     seasonTransitionSteps,
     showsOwnerPressure,
@@ -29,18 +30,21 @@
   const section = $derived(controller.frontOfficeSection);
   const transitionSteps = $derived(seasonTransitionSteps(run.phase));
 
+  // Trades live in their own top-level destination. Here the third tab
+  // names the current offseason activity instead of a generic Transition.
   const sectionOptions: readonly { readonly value: UniverseFrontOfficeSection; readonly label: string }[] = [
-    { value: 'trade', label: 'Trade' },
-    { value: 'transition', label: 'Transition' },
     { value: 'assets', label: 'Cap & Assets' },
+    { value: 'moves', label: 'Moves & slots' },
+    { value: 'transition', label: offseasonSectionLabelForPhase(run.phase) },
   ];
+  const effectiveSection = $derived(section === 'trade' ? 'assets' : section);
 </script>
 
 <div class="hs-grid-safe grid w-full min-w-0 max-w-full gap-4">
   <div class="hs-fo-sections flex min-w-0 flex-wrap items-center justify-between gap-2">
     <Tabs
-      label="Office section"
-      value={section}
+      label="Front office section"
+      value={effectiveSection}
       onchange={(next) => {
         controller.setFrontOfficeSection(next);
       }}
@@ -50,16 +54,16 @@
     />
   </div>
 
-  {#key section}
+  {#key effectiveSection}
     <div
       class="hs-enter min-w-0"
       role="tabpanel"
-      id={`hs-office-section-panel-${section}`}
-      aria-labelledby={`hs-office-section-tab-${section}`}
+      id={`hs-office-section-panel-${effectiveSection}`}
+      aria-labelledby={`hs-office-section-tab-${effectiveSection}`}
     >
-      {#if section === 'trade'}
-        <FranchiseUniverseTradeRoom {run} />
-      {:else if section === 'transition'}
+      {#if effectiveSection === 'moves'}
+        <FranchiseUniverseRosterMoves {run} />
+      {:else if effectiveSection === 'transition'}
         <div class="grid min-w-0 gap-4">
           {#if run.phase !== 'options-extensions-fa'}
             <Panel as="section" padding="roomy" class="hs-glass hs-glass-rim grid gap-3">

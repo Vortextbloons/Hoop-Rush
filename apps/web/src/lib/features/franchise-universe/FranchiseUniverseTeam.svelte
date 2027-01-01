@@ -8,16 +8,25 @@
   import FranchiseUniverseStaff from './FranchiseUniverseStaff.svelte';
   import type { UniverseTeamSection } from './universe-presentation.js';
 
-  let { run }: { run: UniverseState } = $props();
+  let { run, destination = 'roster' }: { run: UniverseState; destination?: 'roster' | 'coaching' } = $props();
 
   const controller = useUniverseController();
-  const section = $derived(controller.teamSection);
-  const sectionTabs: readonly { readonly value: UniverseTeamSection; readonly label: string }[] = [
-    { value: 'roster', label: 'Roster' },
-    { value: 'rotation', label: 'Coaching & War Room' },
-    { value: 'locker-room', label: 'Locker Room' },
-    { value: 'staff', label: 'Staff & Ops' },
-  ];
+  // Roster destination owns the players and locker room; Coaching owns the
+  // rotation/game plan/development workspace and staff. One contextual
+  // level under the primary navigation, never both at once.
+  const sectionTabs: readonly { readonly value: UniverseTeamSection; readonly label: string }[] =
+    destination === 'coaching'
+      ? [
+          { value: 'rotation', label: 'Coaching' },
+          { value: 'staff', label: 'Staff' },
+        ]
+      : [
+          { value: 'roster', label: 'Roster' },
+          { value: 'locker-room', label: 'Locker Room' },
+        ];
+  const section = $derived(
+    sectionTabs.some((tab) => tab.value === controller.teamSection) ? controller.teamSection : (sectionTabs[0]?.value ?? 'roster'),
+  );
 </script>
 
 <div class="hs-grid-safe grid w-full min-w-0 gap-4">

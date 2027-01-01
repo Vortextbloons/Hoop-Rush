@@ -56,6 +56,36 @@ export function _saveWireSeenCount(runId: string, count: number): void {
   }
 }
 
+const WIRE_SEEN_POSTS_KEY_PREFIX = 'hoop-rush.franchise-universe.wire-seen-posts:';
+
+/**
+ * Spark ids the player has already seen in a Wire surface, per run. This is
+ * the single seen-post mechanism behind the header badge: a post counts as
+ * unread until it has actually been displayed, whatever generated it.
+ */
+export function _loadWireSeenPostIds(runId: string): ReadonlySet<string> {
+  try {
+    if (typeof localStorage === 'undefined') return new Set();
+    const raw = localStorage.getItem(`${WIRE_SEEN_POSTS_KEY_PREFIX}${runId}`);
+    if (raw === null) return new Set();
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return new Set();
+    return new Set(parsed.filter((entry): entry is string => typeof entry === 'string' && entry.trim() !== '').slice(0, 300));
+  } catch {
+    return new Set();
+  }
+}
+
+export function _saveWireSeenPostIds(runId: string, sparkIds: ReadonlySet<string>): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(`${WIRE_SEEN_POSTS_KEY_PREFIX}${runId}`, JSON.stringify([...sparkIds].slice(-300)));
+    }
+  } catch {
+    // Seen-tracking is best-effort.
+  }
+}
+
 const WATCHLIST_KEY_PREFIX = 'hoop-rush.franchise-universe.watchlist:';
 
 /** League-wide player watchlist for a run, stored as view preference only. */

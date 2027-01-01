@@ -6,9 +6,10 @@ import type { UniverseKind } from './universe-types.js';
 
 /**
  * Shared shell contract for the franchise-universe mode: how a run's variant
- * drives branding, which pressure chrome it shows, and how the five shell tabs
- * map onto the Hot Seat controller's existing tab values. The controller stays
- * the owner of tab state and query loading; the shell only presents it.
+ * drives branding, which pressure chrome it shows, and how the eight shell
+ * destinations map onto the controller's tab values (legacy aliases included).
+ * The controller stays the owner of tab state and query loading; the shell
+ * only presents it.
  *
  * Canonical variant location (engine agreement): top-level `state.variant`,
  * read through the engine's `universeRunVariantOf` (absent defaults to
@@ -17,10 +18,27 @@ import type { UniverseKind } from './universe-types.js';
  */
 export type UniverseVariant = UniverseKind;
 
-export type UniverseShellTab = 'home' | 'team' | 'office' | 'league' | 'history';
+/**
+ * Eight primary destinations (one navigation level; each destination owns
+ * at most one contextual sub-navigation level inside its screen).
+ */
+export type UniverseShellTab = 'home' | 'roster' | 'coaching' | 'trades' | 'front-office' | 'league' | 'stats' | 'history';
 
-/** Controller tab values today; the shell maps onto these, never vice versa. */
-export type UniverseControllerTab = 'home' | 'team' | 'office' | 'around' | 'league' | 'awards' | 'legacy';
+/** Controller tab values, including the legacy five-tab aliases the shell maps from. */
+export type UniverseControllerTab =
+  | 'home'
+  | 'roster'
+  | 'coaching'
+  | 'trades'
+  | 'front-office'
+  | 'league'
+  | 'stats'
+  | 'history'
+  | 'team'
+  | 'office'
+  | 'around'
+  | 'awards'
+  | 'legacy';
 /**
  * League/History in-tab sections are owned by the league/history peer
  * (`LeagueSection` / `HistorySection` in hot-seat/hot-seat-league.ts): the
@@ -162,33 +180,48 @@ export function themeVarsForTeamColors(colors: { readonly primary: string; reado
 export function shellTabForControllerTab(tab: UniverseControllerTab): UniverseShellTab {
   switch (tab) {
     case 'home':
-      return 'home';
-    case 'team':
-      return 'team';
-    case 'office':
-      return 'office';
-    case 'legacy':
-      return 'history';
-    case 'around':
+    case 'roster':
+    case 'coaching':
+    case 'trades':
+    case 'front-office':
     case 'league':
-      return 'league';
+    case 'stats':
+    case 'history':
+      return tab;
+    case 'team':
+      // Legacy deep link: the roster is the team destination's front door.
+      return 'roster';
+    case 'office':
+      return 'front-office';
+    case 'legacy':
     case 'awards':
       // Awards moved into the single History tab (league/history peer contract).
       return 'history';
+    case 'around':
+      return 'league';
   }
 }
 
 export function controllerTabForShellTab(tab: UniverseShellTab): UniverseControllerTab {
-  switch (tab) {
-    case 'home':
-      return 'home';
-    case 'team':
-      return 'team';
-    case 'office':
-      return 'office';
-    case 'league':
-      return 'league';
-    case 'history':
-      return 'legacy';
+  return tab;
+}
+
+/**
+ * Contextual offseason label for the Front Office transition workspace:
+ * the destination names the current activity (Draft, Free Agency,
+ * Progression, Next season) instead of a generic "Transition".
+ */
+export function offseasonSectionLabelForPhase(phase: string): string {
+  switch (phase) {
+    case 'lottery-and-draft':
+      return 'Draft';
+    case 'options-extensions-fa':
+      return 'Free agency';
+    case 'progression-and-retirements':
+      return 'Progression';
+    case 'next-season-setup':
+      return 'Next season';
+    default:
+      return 'Offseason';
   }
 }

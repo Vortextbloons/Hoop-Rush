@@ -13,7 +13,9 @@
 
   const controller = useUniverseController();
 
-  const inTradeRoom = $derived(controller.activeTab === 'office' && controller.frontOfficeSection === 'trade');
+  const inTradeRoom = $derived(
+    (controller.activeTab === 'office' || controller.activeTab === 'trades') && controller.frontOfficeSection === 'trade',
+  );
   // Real inbox offers only (engine-owned expiry/ownership). Derived market
   // pitches from the trade block carry no clock and never alert here.
   const liveOffers = $derived(liveUniverseIncomingOffers(run));

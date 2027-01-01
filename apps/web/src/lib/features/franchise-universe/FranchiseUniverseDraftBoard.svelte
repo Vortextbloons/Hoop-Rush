@@ -24,6 +24,7 @@
     formatHeightInches,
     formatWeightLbs,
     appearanceForPick,
+    contextualScoutLinesOf,
     portraitIdForEntry,
     portraitIdForPick,
     scoreLabel,
@@ -637,21 +638,25 @@
                   {/if}
 
                   {#if report !== undefined}
+                    {@const scoutLines = contextualScoutLinesOf(report)}
                     <section class="hs-prospect-section hs-scout-report" aria-label="Scout report">
                       <div class="hs-prospect-section-head">
                         <h4>Scout report</h4>
                       </div>
                       <p class="hs-scout-origin">{report.archetypeDetail} · {report.originLabel}</p>
                       <div class="hs-scout-reads" aria-label="Strengths and weaknesses">
-                        {#each report.strengths as strength (strength)}
+                        {#each scoutLines.strengths as strength (strength)}
                           <span data-kind="strength"><i aria-hidden="true">+</i>{strength}</span>
                         {/each}
-                        {#each report.weaknesses as weakness (weakness)}
+                        {#each scoutLines.weaknesses as weakness (weakness)}
                           <span data-kind="weakness"><i aria-hidden="true">−</i>{weakness}</span>
                         {/each}
                       </div>
+                      {#if scoutLines.comboLine !== null}
+                        <p class="hs-scout-combo">{scoutLines.comboLine}</p>
+                      {/if}
                       <p class="hs-scout-swing">
-                        Swing skill <strong>{report.swingSkill}</strong>
+                        Swing skill <strong>{report.swingSkill}</strong> — {scoutLines.swingLine}
                         {#if report.traits.length > 0}
                           <span class="hs-scout-traits">
                             {#each report.traits as trait (trait)}<span>{prospectTraitLabel(trait)}</span>{/each}

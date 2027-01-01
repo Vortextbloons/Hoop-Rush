@@ -287,6 +287,81 @@ export const universeCareerEventSchema = z.object({
 export type UniverseCareerEvent = z.infer<typeof universeCareerEventSchema>;
 
 /**
+ * Exact career totals folded once per completed season (see the engine's
+ * career-history fold). Kept separate from the capped `careerEvents`
+ * narrative memory so permanent accomplishments and exact totals survive
+ * long saves. Regular-season and playoff lines are accounted separately.
+ * Absent on saves from before career accounting existed; those players fold
+ * from their next completed season onward, and presentation labels the
+ * totals as recorded in this save rather than inventing a pre-save baseline.
+ */
+export const universeCareerStatLineSchema = z.object({
+  gamesPlayed: _nonnegativeInt,
+  starts: _nonnegativeInt,
+  seconds: _nonnegativeInt,
+  points: _nonnegativeInt,
+  rebounds: _nonnegativeInt,
+  offRebounds: _nonnegativeInt,
+  assists: _nonnegativeInt,
+  steals: _nonnegativeInt,
+  blocks: _nonnegativeInt,
+  turnovers: _nonnegativeInt,
+  fouls: _nonnegativeInt,
+  fgm: _nonnegativeInt,
+  fga: _nonnegativeInt,
+  tpm: _nonnegativeInt,
+  tpa: _nonnegativeInt,
+  ftm: _nonnegativeInt,
+  fta: _nonnegativeInt,
+});
+export type UniverseCareerStatLine = z.infer<typeof universeCareerStatLineSchema>;
+
+/** One completed season's exact line, split by competition. */
+export const universeCareerSeasonLineSchema = z.object({
+  seasonKey: z.string().min(1).max(16),
+  teamId: franchiseIdSchema,
+  regular: universeCareerStatLineSchema,
+  playoffs: universeCareerStatLineSchema,
+});
+export type UniverseCareerSeasonLine = z.infer<typeof universeCareerSeasonLineSchema>;
+
+/** One permanent honor (award winner or honor-team selection) for a season. */
+export const universeCareerHonorSchema = z.object({
+  seasonKey: z.string().min(1).max(16),
+  awardId: z.string().min(1).max(48),
+  title: z.string().min(1).max(64),
+});
+export type UniverseCareerHonor = z.infer<typeof universeCareerHonorSchema>;
+
+export const universePlayerCareerTotalsSchema = z.object({
+  regular: universeCareerStatLineSchema,
+  playoffs: universeCareerStatLineSchema,
+  championships: _nonnegativeInt,
+  seasons: z.array(universeCareerSeasonLineSchema).max(30),
+  honors: z.array(universeCareerHonorSchema).max(48),
+  /** Season whose line was folded last; makes the fold idempotent per season. */
+  lastFoldedSeasonKey: z.string().min(1).max(16).optional(),
+});
+export type UniversePlayerCareerTotals = z.infer<typeof universePlayerCareerTotalsSchema>;
+
+/**
+ * Compact identity kept after a player retires (the full player object is
+ * dropped from the active pool at progression), so career leaderboards,
+ * former-player lists, and record chases keep retired legends addressable.
+ */
+export const universeRetiredPlayerRecordSchema = z.object({
+  playerId: playerIdSchema,
+  displayName: _shortName,
+  teamId: franchiseIdSchema,
+  overall: z.number().int().min(0).max(100),
+  age: z.number().int().min(18).max(60),
+  positionLabel: z.string().min(1).max(16).optional(),
+  retiredSeasonKey: z.string().min(1).max(16),
+  careerTotals: universePlayerCareerTotalsSchema,
+});
+export type UniverseRetiredPlayerRecord = z.infer<typeof universeRetiredPlayerRecordSchema>;
+
+/**
  * Escalation stages for the persisted morale pipeline: a disgruntled
  * player's demand arc from first grumbles to a formal trade demand.
  * Optional on the player — absent on legacy saves and on players whose
@@ -338,6 +413,8 @@ const universePlayerBaseSchema = z.object({
   overallReview: universeOverallReviewSchema.optional(),
   /** Remembered career beats recorded during this run, oldest first. */
   careerEvents: z.array(universeCareerEventSchema).max(16).optional(),
+  /** Exact folded career totals/honors; absent until the first fold (or on legacy saves). */
+  careerTotals: universePlayerCareerTotalsSchema.optional(),
   starPatience: z.number().int().min(0).max(100),
   /**
    * Persisted mood (0-100) carried across games/seasons when the run has

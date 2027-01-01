@@ -27,7 +27,9 @@ import { trueShootingAttempts, trueShootingRate } from '../../basketball/statist
 import { currentAbilityForPlayer, evaluateUniverseOverall, priorQualifyingSeasonsOf, rawSkillSummaryFor } from '../overall.ts';
 import { createRng } from '../../sim/rng.ts';
 import { minutesBaselineOf } from '../../league/rotation.ts';
-import { ensureUniverseAwardsLocks, universeRegularStatsRows } from '../awards.ts';
+import { buildUniverseAwardsView, ensureUniverseAwardsLocks, universeRegularStatsRows } from '../awards.ts';
+import { foldUniverseCareerSeason, recordUniverseRetiredPlayer } from '../career-history.ts';
+import { mergeUniverseStatsRows } from '../stats-rows.ts';
 import { buildUniverseDevelopmentStats, type UniverseDevelopmentImpactSnapshot } from '../development-history.ts';
 import { buildUniverseLeagueImpact } from '../impact.ts';
 import { ensureHealthForRoster } from './game-sim.ts';
@@ -1052,6 +1054,63 @@ export function advanceUniverseProgression(
   ensureUniverseAwardsLocks(state);
   const regularStatsRows = universeRegularStatsRows(state);
   const regularStatsByPlayer = new Map(regularStatsRows.map((row) => [row.playerId, row] as const));
+  // Permanent career accounting: fold the completed season (exact regular
+  // and playoff lines, honors, championship) into every pool player's
+  // durable totals exactly once, before progression can retire anyone.
+  // Playoff lines are the season totals minus the regular-season snapshot.
+  const careerPoolBefore = [...state.players, ...state.freeAgentPlayers];
+  {
+    const totalByPlayer = new Map(mergeUniverseStatsRows(state.season.playerStats).map((row) => [row.playerId, row] as const));
+    const awardsView = buildUniverseAwardsView(state);
+    const honorsByPlayer = new Map<string, { seasonKey: string; awardId: string; title: string }[]>();
+    const addHonor = (playerId: string | null, awardId: string, title: string): void => {
+      if (playerId === null) return;
+      const list = honorsByPlayer.get(playerId) ?? [];
+      list.push({ seasonKey: state.seasonKey, awardId, title });
+      honorsByPlayer.set(playerId, list);
+    };
+    for (const winner of awardsView.winners) addHonor(winner.playerId, winner.awardId, winner.title);
+    for (const team of awardsView.teams) {
+      for (const winner of team.players) addHonor(winner.playerId, team.id, team.title);
+    }
+    const statFields = [
+      'gamesPlayed',
+      'starts',
+      'seconds',
+      'points',
+      'rebounds',
+      'offRebounds',
+      'assists',
+      'steals',
+      'blocks',
+      'turnovers',
+      'fouls',
+      'fgm',
+      'fga',
+      'tpm',
+      'tpa',
+      'ftm',
+      'fta',
+    ] as const;
+    for (const player of careerPoolBefore) {
+      const regular = regularStatsByPlayer.get(player.playerId) ?? null;
+      const total = totalByPlayer.get(player.playerId) ?? null;
+      let playoffs: UniversePlayerSeasonStats | null = null;
+      if (total !== null) {
+        playoffs = { ...total };
+        if (regular !== null) {
+          for (const field of statFields) playoffs[field] = Math.max(0, total[field] - regular[field]);
+        }
+        if (playoffs.gamesPlayed === 0) playoffs = null;
+      }
+      foldUniverseCareerSeason(state, player, {
+        regular,
+        playoffs,
+        honors: honorsByPlayer.get(player.playerId) ?? [],
+        champion: state.playoffs?.championTeamId !== null && state.playoffs?.championTeamId === player.teamId,
+      });
+    }
+  }
   const hasRegularStatsSnapshot = regularStatsRows.length > 0;
   const trueShootingBaseline = leagueTrueShootingBaselineOf(regularStatsRows);
   const impactByPlayer = new Map(buildUniverseLeagueImpact(state).rows.map((row) => [row.player.playerId, row] as const));
@@ -1388,6 +1447,12 @@ export function advanceUniverseProgression(
     (left, right) => right.summaryRatings.overallRating - left.summaryRatings.overallRating || compareIds(left.playerId, right.playerId),
   );
   state.freeAgentPlayers = nextFreeAgents.slice(0, 400);
+  // Keep compact career records for everyone who retired this summer so
+  // retired legends remain in career leaderboards after leaving the pool.
+  for (const retirement of retirements) {
+    const original = careerPoolBefore.find((player) => player.playerId === retirement.playerId);
+    if (original !== undefined) recordUniverseRetiredPlayer(state, original);
+  }
   state.progression = { completed: true, retirements };
   syncUniverseCoaching(state);
   ensureHealthForRoster(state);

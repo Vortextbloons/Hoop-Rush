@@ -24,6 +24,7 @@ export {
   economicsYearLabelForRun,
   historySectionDeepLink,
   leagueSectionDeepLink,
+  offseasonSectionLabelForPhase,
   runBriefing,
   shellTabForControllerTab,
   showsChallengeReport,
@@ -146,7 +147,15 @@ export {
   trainingFocusHint,
   trainingFocusLabel,
 } from './universe-presentation-training.ts';
-export { PITCH_DIMENSIONS, cleanWireText, motivationLabel, waveLabel, wirePersonaMeta } from './universe-presentation-wire.ts';
+export {
+  PITCH_DIMENSIONS,
+  cleanWireText,
+  motivationLabel,
+  waveLabel,
+  wireAccountForPost,
+  wirePersonaMeta,
+  type WireAccount,
+} from './universe-presentation-wire.ts';
 export {
   assetShortLabel,
   finalsMadeByUser,

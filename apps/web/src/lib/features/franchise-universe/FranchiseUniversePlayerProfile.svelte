@@ -1,7 +1,7 @@
 <script lang="ts">
   import Button from '#lib/components/ui/Button.svelte';
   import './styles/player-profile.css';
-  import type { UniverseGameSummary, UniversePlayer, UniverseState } from '@hoop-rush/data-contracts';
+  import type { UniverseCareerStatLine, UniverseGameSummary, UniversePlayer, UniverseState } from '@hoop-rush/data-contracts';
   import { PROMISE_OPPORTUNITY_GAMES, evaluateUniverseMorale, universeRotationProjection } from '@hoop-rush/engine';
   import { leagueImpactOf } from './universe-league-impact.ts';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
@@ -28,6 +28,9 @@
   } from './universe-player-profile.ts';
   import { playerProfileCareerChartsOf } from './universe-profile-charts.ts';
   import {
+    playerCareerTimelineOf,
+    playerCareerTotalsOf,
+    playerProfileAchievementsOf,
     playerProfileCareerMemoryOf,
     playerProfileCurrentDevelopmentStatsOf,
     playerProfileDemandStageLine,
@@ -38,10 +41,11 @@
     playerProfilePriorSeasonStatsOf,
     playerProfilePriorityOf,
     playerProfileRatingColumnsOf,
+    playerProfileSeasonLinesOf,
     type PlayerProfileDevelopmentView,
   } from './universe-player-profile-presenter.ts';
   import { useUniverseController } from './universe-context.js';
-  import { Star } from '@lucide/svelte';
+  import { Star, Trophy } from '@lucide/svelte';
   import FranchiseUniverseProfileLineChart from './FranchiseUniverseProfileLineChart.svelte';
   import FranchiseUniverseBoxScore from './FranchiseUniverseBoxScore.svelte';
   import {
@@ -102,7 +106,13 @@
   const overall = $derived(Math.round(player.summaryRatings.overallRating));
   const tags = $derived(playerProfileTagsOf(player, { starter: resolvedStarter, injuryGamesRemaining, injurySeverity }));
   const vitals = $derived(playerProfileVitalsOf(player));
-  const perGame = $derived(perGameOf(seasonLineOf(run.season.playerStats, player.playerId)));
+  // Overview production is the regular-season line (the frozen snapshot once
+  // playoffs start); playoff production lives in the Stats tab's own scope.
+  const perGame = $derived(perGameOf(seasonLineOf(run.season.regularPlayerStats ?? run.season.playerStats, player.playerId)));
+  const achievements = $derived(playerProfileAchievementsOf(run, player));
+  const careerTotals = $derived(playerCareerTotalsOf(run, player));
+  const seasonLines = $derived(playerProfileSeasonLinesOf(run, player));
+  const careerTimeline = $derived(playerCareerTimelineOf(run, player));
   const ratingGroups = $derived(playerProfileRatingGroupsOf(player));
   const ratingColumns = $derived(playerProfileRatingColumnsOf(ratingGroups));
   const leagueImpact = $derived(leagueImpactOf(run));
@@ -134,7 +144,11 @@
     ),
   );
   const showSummary = $derived(!flavor.summary.startsWith('No standout'));
-  type ProfileTab = 'overview' | 'development' | 'attributes';
+  type ProfileTab = 'overview' | 'stats' | 'career' | 'development' | 'attributes';
+  let statScope = $state<'regular' | 'playoffs'>('regular');
+  const statLineOf = (line: { readonly regular: UniverseCareerStatLine | null; readonly playoffs: UniverseCareerStatLine | null }) =>
+    statScope === 'regular' ? line.regular : line.playoffs;
+  const formatPct = (made: number, attempted: number): string => (attempted > 0 ? `${Math.round((made / attempted) * 100)}%` : '—');
   const DEVELOPMENT_VIEW_OPTIONS: readonly { readonly value: PlayerProfileDevelopmentView; readonly label: string }[] = [
     { value: 'overview', label: 'Overview' },
     { value: 'impact', label: 'Impact' },
@@ -241,6 +255,16 @@
       {#if showSummary}
         <p class="hs-profile-summary m-0 text-[var(--hs-muted)] hs-type-subhead">
           {flavor.summary}
+        </p>
+      {/if}
+
+      {#if achievements.headline !== ''}
+        <p
+          class="hs-profile-honors m-0 inline-flex items-center gap-1.5 hs-type-ui font-extrabold"
+          aria-label={`Career honors: ${achievements.headline}`}
+        >
+          <Trophy size={14} class="hs-gold-text" aria-hidden="true" />
+          <span>{achievements.headline}</span>
         </p>
       {/if}
 
@@ -383,8 +407,10 @@
       idPrefix="hs-profile"
       options={[
         { value: 'overview' as const, label: 'Overview' },
+        { value: 'stats' as const, label: 'Stats' },
+        { value: 'career' as const, label: 'Career' },
         { value: 'development' as const, label: 'Development' },
-        { value: 'attributes' as const, label: 'Attributes' },
+        { value: 'attributes' as const, label: 'Ratings' },
       ]}
     />
   </div>
@@ -688,6 +714,155 @@
                   <strong class="text-[var(--hs-ink)]">{line.kindLabel}:</strong>
                   {line.summary}
                   <span class="hs-type-label">({line.seasonKey})</span>
+                </li>
+              {/each}
+            </ul>
+          </div>
+        {/if}
+      </section>
+    {/if}
+
+    {#if profileTab === 'stats'}
+      <section class="hs-profile-panel hs-profile-stats" aria-label="Season-by-season stats">
+        <header class="hs-profile-panel-head">
+          <div>
+            <p class="hs-kicker">{statScope === 'regular' ? 'Regular season' : 'Playoffs'} · season by season</p>
+            <h3 class="hs-profile-panel-title text-[var(--hs-ink)] font-display font-extrabold uppercase">Stats</h3>
+          </div>
+          <div class="hs-profile-stats-scope" role="group" aria-label="Stats scope">
+            <Button
+              variant="chip"
+              data-active={statScope === 'regular' ? 'true' : undefined}
+              aria-pressed={statScope === 'regular'}
+              onclick={() => (statScope = 'regular')}
+            >
+              Regular season
+            </Button>
+            <Button
+              variant="chip"
+              data-active={statScope === 'playoffs' ? 'true' : undefined}
+              aria-pressed={statScope === 'playoffs'}
+              onclick={() => (statScope = 'playoffs')}
+            >
+              Playoffs
+            </Button>
+          </div>
+        </header>
+
+        {#if seasonLines.length === 0}
+          <div class="hs-profile-prod-empty grid text-[var(--hs-muted)] hs-type-label">
+            <strong>No recorded games yet</strong>
+            <p>Season lines appear here after tip-off.</p>
+          </div>
+        {:else}
+          <div class="hs-profile-stats-wrap">
+            <table class="hs-profile-stats-table">
+              <thead>
+                <tr>
+                  <th scope="col">Season</th>
+                  <th scope="col">Team</th>
+                  <th scope="col">GP</th>
+                  <th scope="col">MPG</th>
+                  <th scope="col">PTS</th>
+                  <th scope="col">REB</th>
+                  <th scope="col">AST</th>
+                  <th scope="col">STL</th>
+                  <th scope="col">BLK</th>
+                  <th scope="col">FG%</th>
+                  <th scope="col">3P%</th>
+                  <th scope="col">FT%</th>
+                </tr>
+              </thead>
+              <tbody>
+                {#each seasonLines as line (line.seasonKey)}
+                  {@const totals = statLineOf(line)}
+                  <tr data-current={line.isCurrent ? 'true' : undefined}>
+                    <th scope="row">
+                      <strong>{line.seasonKey}</strong>{#if line.isCurrent}
+                        <span class="hs-profile-dev-table-now">Now</span>{/if}
+                    </th>
+                    <td>{line.teamAbbreviation}</td>
+                    {#if totals === null}
+                      <td colspan="10" class="hs-profile-stats-none">Did not play (this split)</td>
+                    {:else}
+                      {@const gp = totals.gamesPlayed}
+                      <td>{gp}</td>
+                      <td>{gp > 0 ? (totals.seconds / 60 / gp).toFixed(1) : '—'}</td>
+                      <td><strong>{gp > 0 ? (totals.points / gp).toFixed(1) : '—'}</strong></td>
+                      <td>{gp > 0 ? (totals.rebounds / gp).toFixed(1) : '—'}</td>
+                      <td>{gp > 0 ? (totals.assists / gp).toFixed(1) : '—'}</td>
+                      <td>{gp > 0 ? (totals.steals / gp).toFixed(1) : '—'}</td>
+                      <td>{gp > 0 ? (totals.blocks / gp).toFixed(1) : '—'}</td>
+                      <td>{formatPct(totals.fgm, totals.fga)}</td>
+                      <td>{formatPct(totals.tpm, totals.tpa)}</td>
+                      <td>{formatPct(totals.ftm, totals.fta)}</td>
+                    {/if}
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+          </div>
+
+          {@const careerLine = statScope === 'regular' ? careerTotals.regular : careerTotals.playoffs}
+          <p class="m-0 text-[var(--hs-muted)] hs-type-label">
+            <strong class="text-[var(--hs-ink)]">Career ({statScope === 'regular' ? 'regular season' : 'playoffs'}):</strong>
+            {careerLine.gamesPlayed.toLocaleString()} GP · {careerLine.points.toLocaleString()} PTS · {careerLine.rebounds.toLocaleString()} REB
+            ·
+            {careerLine.assists.toLocaleString()} AST · {careerLine.steals.toLocaleString()} STL · {careerLine.blocks.toLocaleString()} BLK ·
+            {careerLine.tpm.toLocaleString()} 3PM
+            {#if careerTotals.recordedFromSeasonKey !== null && careerTotals.recordedFromSeasonKey !== run.seasonKey}
+              <span class="hs-profile-stats-note">
+                Exact totals recorded in this save from {careerTotals.recordedFromSeasonKey} onward.
+              </span>
+            {/if}
+          </p>
+        {/if}
+      </section>
+    {/if}
+
+    {#if profileTab === 'career'}
+      <section class="hs-profile-panel hs-profile-career" aria-label="Career accomplishments and milestones">
+        <header class="hs-profile-panel-head">
+          <div>
+            <p class="hs-kicker">Career accomplishments</p>
+            <h3 class="hs-profile-panel-title text-[var(--hs-ink)] font-display font-extrabold uppercase">Honors &amp; milestones</h3>
+          </div>
+          {#if achievements.headline !== ''}
+            <span class="hs-profile-panel-meta">{achievements.headline}</span>
+          {/if}
+        </header>
+
+        {#if achievements.championships === 0 && achievements.lines.length === 0}
+          <p class="m-0 text-[var(--hs-muted)] hs-type-label">No career honors yet.</p>
+        {:else}
+          <ul class="hs-profile-career-list">
+            {#if achievements.championships > 0}
+              <li>
+                <span class="hs-profile-career-icon" aria-hidden="true"><Trophy size={15} /></span>
+                <strong>NBA championships</strong>
+                <span class="hs-profile-career-count">{achievements.championships}</span>
+              </li>
+            {/if}
+            {#each achievements.lines as line (line.awardId)}
+              <li>
+                <span class="hs-profile-career-icon" aria-hidden="true"><Trophy size={15} /></span>
+                <strong>{line.title}</strong>
+                <span class="hs-profile-career-count">×{line.count}</span>
+                <span class="hs-profile-career-seasons">{line.seasonKeys.join(', ')}</span>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+
+        {#if careerTimeline.length > 0}
+          <div class="hs-profile-career-timeline">
+            <h4 class="m-0 text-[var(--hs-ink)] font-display font-extrabold uppercase">Career milestones</h4>
+            <ul class="m-0 grid list-none gap-1 p-0">
+              {#each careerTimeline as entry (`${entry.seasonKey}-${entry.label}-${entry.detail}`)}
+                <li class="text-xs text-[var(--hs-muted)]">
+                  <strong class="text-[var(--hs-ink)]">{entry.label}:</strong>
+                  {entry.detail}
+                  <span class="hs-type-label">({entry.seasonKey})</span>
                 </li>
               {/each}
             </ul>

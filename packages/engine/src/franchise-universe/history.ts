@@ -31,7 +31,10 @@ import { compareIds, round1 } from './util.ts';
 function leadersForState(state: UniverseState): UniversePlayerLeader[] {
   const teamsById = new Map(state.teams.map((team) => [team.teamId, team]));
   const playersById = new Map(state.players.map((player) => [player.playerId, player]));
-  const rows = universeRegularStatsRows(state).filter((row) => row.gamesPlayed > 0);
+  // Rows arrive merged across team stints (a traded player's full season
+  // line ranks once, under his latest team). Per-game leaderboards require
+  // a real sample so a three-game cameo cannot top a season.
+  const rows = universeRegularStatsRows(state).filter((row) => row.gamesPlayed >= 10);
   const leaders: UniversePlayerLeader[] = [];
   for (const category of ['points', 'rebounds', 'assists'] as const) {
     const field = category === 'points' ? 'points' : category === 'rebounds' ? 'rebounds' : 'assists';

@@ -34,6 +34,13 @@ export const advanceUniverseRegularCommandSchema = z.object({
   // a multi-slot chunk. Absent/false keeps legacy bulk callers simulating
   // every requested slot.
   pauseForNewOffers: z.boolean().optional(),
+  // Gameplay pause conditions evaluated inside the engine loop per slot
+  // (major injury, deadline approach, clinch math, ...). Conditions are
+  // keyed by the engine's pause-condition ids; incoming-offer pausing
+  // stays owned by the automation setting via pauseForNewOffers above.
+  pausePolicy: z
+    .object({ conditions: z.record(z.string(), z.boolean()).default({}), watchedPlayerIds: z.array(playerIdSchema).max(24).default([]) })
+    .optional(),
 });
 
 export const advanceUniversePlayoffsCommandSchema = z.object({

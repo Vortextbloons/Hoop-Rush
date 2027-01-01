@@ -82,10 +82,19 @@ export function _upsertNegotiation(session: UniverseOffseasonState, next: Univer
 export const UNIVERSE_ROLE_PROMISE_SEASONS = 3;
 
 export function _persistRolePromise(state: UniverseState, playerId: string, promise: UniverseRolePromise): void {
+  // The window counts PLAYABLE seasons: a promise made signing in the
+  // offseason (after the 2026 season) covers 2027 onward, not the
+  // completed 2026 season — otherwise a three-season promise silently
+  // covers only two seasons of games. Capped by the guaranteed deal
+  // length when the player's contract is already on file.
+  const effectiveSeasonYear = promise.madeSeasonYear ?? (state.phase === 'options-extensions-fa' ? state.seasonYear + 1 : state.seasonYear);
+  const windowEnd = effectiveSeasonYear + UNIVERSE_ROLE_PROMISE_SEASONS - 1;
+  const contract = state.players.find((entry) => entry.playerId === playerId)?.contract;
+  const contractEnd = contract !== undefined && contract.yearsRemaining > 0 ? effectiveSeasonYear + contract.yearsRemaining - 1 : undefined;
   const stamped: UniverseRolePromise = {
     ...promise,
-    madeSeasonYear: promise.madeSeasonYear ?? state.seasonYear,
-    expiresSeasonYear: promise.expiresSeasonYear ?? state.seasonYear + UNIVERSE_ROLE_PROMISE_SEASONS - 1,
+    madeSeasonYear: effectiveSeasonYear,
+    expiresSeasonYear: promise.expiresSeasonYear ?? (contractEnd === undefined ? windowEnd : Math.min(windowEnd, contractEnd)),
   };
   state.rolePromises = { ...(state.rolePromises ?? {}), [playerId]: stamped };
   if (promise.teamId === state.userTeamId) {

@@ -243,9 +243,19 @@ export function buildUniverseRecordBookView(state: UniverseState): UniverseRecor
   if (hasCurrentSeason) {
     const liveBook = buildUniverseSeasonRecordBook(state);
     applySeasonRecordBook({ games, streaks, playerHighs }, state.seasonKey, liveBook);
-    const liveLeague = liveLeagueGameEntries(state, state.seasonKey);
-    for (const category of GAME_CATEGORIES) {
-      for (const entry of liveLeague[category]) addLeagueEntry(category, entry);
+    // Prefer the league-wide highs captured as every game was processed
+    // (CPU games included); older saves without capture derive from the
+    // user-game box scores that were retained.
+    const captured = state.leagueGameHighs ?? [];
+    if (captured.length > 0) {
+      for (const record of captured) {
+        addLeagueEntry(record.category, playerGameEntryOf(state.seasonKey, record));
+      }
+    } else {
+      const liveLeague = liveLeagueGameEntries(state, state.seasonKey);
+      for (const category of GAME_CATEGORIES) {
+        for (const entry of liveLeague[category]) addLeagueEntry(category, entry);
+      }
     }
   }
 

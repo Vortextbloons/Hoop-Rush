@@ -1,12 +1,11 @@
 import type { UniverseRoleExpectation, UniverseRolePromise, UniverseState } from '@hoop-rush/data-contracts';
-import { ROLE_PROMISE_TEMPLATES } from '@hoop-rush/engine';
+import { evaluateUniverseMorale, ROLE_PROMISE_TEMPLATES } from '@hoop-rush/engine';
 
 /**
- * Role-promise tracking for the rotation-facing surfaces: what was
- * promised (role/minutes, and the seasons it covers), what the player is
- * actually getting this season, and whether the commitment is on track.
- * Mirrors the engine morale verdict thresholds (judged only after a real
- * opportunity sample; lapsed promises are concluded, not broken).
+ * Role-promise tracking for the rotation-facing surfaces. Status comes
+ * from the morale engine's own promise assessment (opportunity games,
+ * healthy scratches, injury absences, role fulfillment) — the tracker
+ * never re-derives a second verdict with different thresholds.
  */
 
 export type PromiseTrackerStatus = 'on-track' | 'at-risk' | 'falling-behind' | 'pending' | 'concluding';
@@ -31,35 +30,34 @@ export function isPromiseLapsed(run: UniverseState, promise: UniverseRolePromise
   return promise.expiresSeasonYear !== undefined && run.seasonYear > promise.expiresSeasonYear;
 }
 
-function statusFor(actual: number | null, promised: number, gamesPlayed: number): PromiseTrackerStatus {
-  if (actual === null) return 'pending';
-  if (gamesPlayed < 8) return 'pending';
-  const gap = promised - actual;
-  if (gap <= 2) return 'on-track';
-  if (gap <= 5) return 'at-risk';
-  return 'falling-behind';
-}
-
 export function promiseTrackerForRun(run: UniverseState): PromiseTrackerRow[] {
   const promises = run.rolePromises ?? {};
+  const assessments = new Map(evaluateUniverseMorale(run, run.userTeamId).players.map((assessment) => [assessment.playerId, assessment]));
   const rows: PromiseTrackerRow[] = [];
   for (const [playerId, promise] of Object.entries(promises)) {
     if (String(promise.teamId) !== String(run.userTeamId)) continue;
     const player = run.players.find((entry) => entry.playerId === playerId);
     if (player === undefined) continue;
     const lapsed = isPromiseLapsed(run, promise);
+    const assessment = assessments.get(playerId) ?? null;
     const stats = run.season.playerStats.find((row) => row.playerId === playerId) ?? null;
     const gamesPlayed = stats?.gamesPlayed ?? 0;
-    const actual = stats !== null && gamesPlayed > 0 ? stats.seconds / 60 / gamesPlayed : null;
-    const promised = promisedMinutesOf(promise);
+    const promised = assessment?.promisedMinutes ?? promisedMinutesOf(promise);
+    let status: PromiseTrackerStatus = 'pending';
+    if (lapsed) status = 'concluding';
+    else if (assessment?.promiseStatus === 'kept') status = 'on-track';
+    else if (assessment?.promiseStatus === 'broken') {
+      status = assessment.minutesRatio < 0.75 ? 'falling-behind' : 'at-risk';
+    }
     rows.push({
       playerId,
       playerName: player.displayName,
       role: promise.role,
       promisedMinutes: promised,
-      actualMinutes: actual === null ? null : Math.round(actual * 10) / 10,
+      actualMinutes:
+        assessment === null ? null : assessment.minutesSource === 'actual' ? Math.round(assessment.actualMinutes * 10) / 10 : null,
       gamesPlayed,
-      status: lapsed ? 'concluding' : statusFor(actual, promised, gamesPlayed),
+      status,
       overrideText: lapsed
         ? 'Window closed — commitment concluded, outcome kept in career history.'
         : promise.expiresSeasonYear === undefined

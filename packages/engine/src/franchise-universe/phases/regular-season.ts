@@ -15,6 +15,7 @@ import { applyUniverseAutoDevelopmentFocus, applyUniverseAutoHealth, applyUniver
 import { universeAutomationSettingsOf } from '../automation-settings.ts';
 import { UNIVERSE_MIDSEASON_IMPACT_SLOT, reviewUniverseSeasonOveralls } from '../overall.ts';
 import type { UniverseRuntimeHooks } from '../runtime-hooks.ts';
+import { snapshotUniversePauseState, universePauseHit, type UniversePauseHit, type UniversePausePolicy } from '../pause-conditions.ts';
 import { scheduleForState, simulateUniverseGame } from './game-sim.ts';
 
 function userWinStreak(state: UniverseState): number {
@@ -78,7 +79,13 @@ export function advanceUniverseRegular(
   slots: number,
   profile: EraSimulationProfile,
   context: EngineContext,
-  options?: { readonly record?: boolean; readonly pauseForNewOffers?: boolean; readonly experiment?: UniverseRuntimeHooks },
+  options?: {
+    readonly record?: boolean;
+    readonly pauseForNewOffers?: boolean;
+    readonly experiment?: UniverseRuntimeHooks;
+    /** Engine-owned pause conditions evaluated after each slot (web quick sim). */
+    readonly pausePolicy?: UniversePausePolicy | null;
+  },
 ): {
   simulatedSlots: number;
   gamesSimulated: number;
@@ -86,6 +93,7 @@ export function advanceUniverseRegular(
   playback: UniverseGamePlayback | null;
   offersCreated: number;
   pausedForNewOffers: boolean;
+  pauseHit: UniversePauseHit | null;
   staffNotes: readonly string[];
 } {
   const empty = {
@@ -95,6 +103,7 @@ export function advanceUniverseRegular(
     playback: null,
     offersCreated: 0,
     pausedForNewOffers: false,
+    pauseHit: null,
     staffNotes: [],
   };
   if (state.season.completedRegularSlots >= 82) {
@@ -117,6 +126,7 @@ export function advanceUniverseRegular(
   let userGamesSimulated = 0;
   let offersCreated = 0;
   let pausedForNewOffers = false;
+  let pauseHit: UniversePauseHit | null = null;
   let playback: UniverseGamePlayback | null = null;
   const experiment = options?.experiment;
   // Staff duties run between slots (like offer filtering) so a multi-slot
@@ -137,6 +147,8 @@ export function advanceUniverseRegular(
     // pauses never fired for them and deadline-week offers could be
     // created and expire inside one quick-sim command unseen.
     const pendingBefore = new Set(universePendingIncomingOffers(state).map((offer) => offer.offerId));
+    const pauseBefore =
+      options?.pausePolicy !== undefined && options.pausePolicy !== null ? snapshotUniversePauseState(state, options.pausePolicy) : null;
     if (experiment?.beforeSlot !== undefined) {
       experiment.beforeSlot(state, slot, 'regular');
       syncUniverseCoaching(state);
@@ -219,6 +231,15 @@ export function advanceUniverseRegular(
       pausedForNewOffers = simulatedSlots < requested && state.season.completedRegularSlots < 82;
       break;
     }
+    // Gameplay pause conditions evaluate inside the loop (per slot) so
+    // ten-game chunks stay one dispatch; the controller labels the stop.
+    if (pauseBefore !== null && options?.pausePolicy !== undefined && options.pausePolicy !== null) {
+      const hit = universePauseHit(pauseBefore, state, options.pausePolicy);
+      if (hit !== null) {
+        pauseHit = hit;
+        break;
+      }
+    }
   }
   if (state.season.completedRegularSlots >= 82) {
     ensureUniverseAwardsLocks(state);
@@ -241,5 +262,5 @@ export function advanceUniverseRegular(
         : `Staff auto-declined ${String(staffDeclinedOffers)} incoming offers during the simulation.`,
     );
   }
-  return { simulatedSlots, gamesSimulated, userGamesSimulated, playback, offersCreated, pausedForNewOffers, staffNotes };
+  return { simulatedSlots, gamesSimulated, userGamesSimulated, playback, offersCreated, pausedForNewOffers, pauseHit, staffNotes };
 }

@@ -2,9 +2,9 @@
   import Button from '#lib/components/ui/Button.svelte';
   import type { FranchiseUniverseTeam, WireFeedPost, WirePersona } from '@hoop-rush/data-contracts';
   import { BadgeCheck, Bookmark, Check, Eye, Flame, Heart, MessageCircle, Repeat2, Share2 } from '@lucide/svelte';
-  import TeamLogo from '#lib/components/TeamLogo.svelte';
   import FranchiseUniverseWireAvatar from './FranchiseUniverseWireAvatar.svelte';
-  import { cleanWireText, teamIdentityOf, wirePersonaMeta } from './universe-presentation.js';
+  import { cleanWireText, wireAccountForPost } from './universe-presentation.js';
+  import { loadWirePostInteractions, saveWirePostInteractions, wirePostKey } from './universe-wire-interactions.ts';
   import { formatSocialCount, wireEngagementForPost, wireHeatLabel, wirePostAgeLabel, wireRepliesForPost } from './universe-wire-social.js';
 
   export interface WirePostAuthor {
@@ -22,11 +22,13 @@
 
   let {
     post,
-    team = null,
+    team: _team = null,
     seasonKey = undefined,
     author = undefined,
     threaded = false,
     timestamp = undefined,
+    interactionRunId = null,
+    onPlayerSelect = undefined,
   }: {
     post: WireFeedPost;
     team?: FranchiseUniverseTeam | null;
@@ -37,20 +39,13 @@
     threaded?: boolean;
     /** Overrides the deterministic timeline age (used for freshly composed posts). */
     timestamp?: string;
+    /** Run id for persisting like/repost/bookmark across reloads. */
+    interactionRunId?: string | null;
+    /** Opens the featured player's profile when their name is tapped. */
+    onPlayerSelect?: (playerName: string) => void;
   } = $props();
 
-  const persona = $derived(wirePersonaMeta(post.persona));
-  const account = $derived<WirePostAuthor>(
-    author ?? {
-      name: persona.name,
-      handle: persona.handle,
-      initials: persona.initials,
-      color: persona.color,
-      verified: persona.verified,
-      label: persona.label,
-      persona: post.persona,
-    },
-  );
+  const account = $derived<WirePostAuthor>(author ?? { ...wireAccountForPost(post), persona: post.persona });
   const engagement = $derived(wireEngagementForPost(post));
   const heat = $derived(wireHeatLabel(engagement));
   const replies = $derived(wireRepliesForPost(post));
@@ -58,9 +53,15 @@
   const body = $derived(cleanWireText(post.body));
   const ageLabel = $derived(timestamp ?? wirePostAgeLabel(post));
 
-  let liked = $state(false);
-  let reposted = $state(false);
-  let bookmarked = $state(false);
+  const initialInteractions = interactionRunId !== null ? loadWirePostInteractions(interactionRunId, wirePostKey(post)) : null;
+  let liked = $state(initialInteractions?.liked ?? false);
+  let reposted = $state(initialInteractions?.reposted ?? false);
+  let bookmarked = $state(initialInteractions?.bookmarked ?? false);
+
+  function persistInteractions(): void {
+    if (interactionRunId === null) return;
+    saveWirePostInteractions(interactionRunId, wirePostKey(post), { liked, reposted, bookmarked });
+  }
   let repliesOpen = $state(false);
   let shared = $state(false);
   $effect(() => {
@@ -108,12 +109,7 @@
       <span class="hs-wire-post-handle text-[var(--hs-dim)] hs-type-ui truncate">{account.handle}</span>
       <span class="text-[var(--hs-dim)] hs-type-ui" aria-hidden="true">·</span>
       <span class="text-[var(--hs-dim)] hs-type-label tabular-nums whitespace-nowrap">{ageLabel}</span>
-      {#if account.label}
-        <span class="hs-wire-post-persona rounded-full text-[var(--hs-muted)] hs-type-label font-semibold whitespace-nowrap"
-          >{account.label}</span
-        >
-      {/if}
-      {#if heat === 'Meltdown' || heat === 'Heating up'}
+      {#if heat === 'Meltdown'}
         <span class="hs-wire-post-heat inline-flex items-center gap-1 rounded-full hs-type-label font-bold whitespace-nowrap">
           <Flame size={12} aria-hidden="true" />
           {heat}
@@ -121,26 +117,19 @@
       {/if}
     </header>
 
-    {#if team !== null || post.teamName || post.playerName}
-      <div class="mt-1 flex flex-wrap items-center gap-1.5">
-        {#if team !== null}
-          <span class="hs-wire-post-team">
-            <TeamLogo team={teamIdentityOf(team)} {seasonKey} size="xs" />
-            {team.displayName}
-          </span>
-        {:else if post.teamName}
-          <span class="hs-wire-post-team">{post.teamName}</span>
-        {/if}
-        {#if post.playerName}
-          <span class="hs-wire-post-player inline-flex items-center rounded-full hs-type-label font-semibold whitespace-nowrap"
-            >{post.playerName}</span
-          >
-        {/if}
-      </div>
+    {#if post.playerName && onPlayerSelect !== undefined}
+      <button
+        type="button"
+        class="hs-wire-post-player-link"
+        aria-label={`View ${post.playerName} profile`}
+        onclick={() => onPlayerSelect?.(post.playerName as string)}
+      >
+        {post.playerName}
+      </button>
     {/if}
 
     {#if headline}
-      <h3 class="hs-wire-post-headline text-[var(--hs-ink)] font-display font-extrabold uppercase">
+      <h3 class="hs-wire-post-headline text-[var(--hs-ink)] font-display font-bold">
         {headline}
       </h3>
     {/if}
@@ -165,7 +154,10 @@
         data-tone="repost"
         aria-pressed={reposted}
         aria-label={reposted ? 'Undo repost' : 'Repost'}
-        onclick={() => (reposted = !reposted)}
+        onclick={() => {
+          reposted = !reposted;
+          persistInteractions();
+        }}
       >
         <Repeat2 size={17} aria-hidden="true" />
         <span>{formatSocialCount(engagement.reposts + (reposted ? 1 : 0))}</span>
@@ -177,7 +169,10 @@
         data-tone="like"
         aria-pressed={liked}
         aria-label={liked ? 'Unlike' : 'Like'}
-        onclick={() => (liked = !liked)}
+        onclick={() => {
+          liked = !liked;
+          persistInteractions();
+        }}
       >
         <Heart size={16} fill={liked ? 'currentColor' : 'none'} aria-hidden="true" />
         <span>{formatSocialCount(engagement.likes + (liked ? 1 : 0))}</span>
@@ -206,7 +201,10 @@
         data-active={bookmarked ? 'true' : undefined}
         aria-pressed={bookmarked}
         aria-label={bookmarked ? 'Remove bookmark' : 'Bookmark post'}
-        onclick={() => (bookmarked = !bookmarked)}
+        onclick={() => {
+          bookmarked = !bookmarked;
+          persistInteractions();
+        }}
       >
         <Bookmark size={15} fill={bookmarked ? 'currentColor' : 'none'} aria-hidden="true" />
       </Button>
@@ -276,10 +274,20 @@
     color: var(--hs-rim-text);
   }
 
-  .hs-wire-post-persona {
-    border: 1px solid var(--hs-line);
-    padding: 0.08rem 0.5rem;
-    line-height: 1.5;
+  .hs-wire-post-player-link {
+    display: inline-block;
+    margin-top: 0.2rem;
+    border: 0;
+    background: transparent;
+    color: var(--hs-rim-text);
+    cursor: pointer;
+    font: inherit;
+    font-size: 0.78rem;
+    font-weight: 700;
+    padding: 0;
+  }
+  .hs-wire-post-player-link:hover {
+    text-decoration: underline;
   }
 
   .hs-wire-post-heat {
@@ -289,29 +297,10 @@
     line-height: 1.5;
   }
 
-  .hs-wire-post-team,
-  .hs-wire-post-player {
-    gap: 0.35rem;
-    padding: 0.12rem 0.55rem;
-    line-height: 1.4;
-  }
-
-  .hs-wire-post-team {
-    border: 1px solid var(--hs-line);
-    background: rgb(8 10 14 / 0.5);
-    color: var(--hs-ink);
-  }
-
-  .hs-wire-post-player {
-    background: var(--hs-rim-soft);
-    color: var(--hs-rim-text);
-  }
-
   .hs-wire-post-headline {
-    margin: 0.45rem 0 0;
-    font-size: 1.28rem;
-    line-height: 1.08;
-    letter-spacing: 0.005em;
+    margin: 0.3rem 0 0;
+    font-size: 1.08rem;
+    line-height: 1.25;
     text-wrap: balance;
   }
 

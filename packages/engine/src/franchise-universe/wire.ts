@@ -7,7 +7,9 @@ import {
   type WireFeed,
 } from '@hoop-rush/data-contracts';
 import { buildTemplateFeed } from '../wire/index.ts';
+import { previousTeamIdOf } from './career-history.ts';
 import { buildUniverseCapSummary, collectUniverseRunMetrics, draftLedgerStats, tradeLedgerStats } from './insights.ts';
+import { createRng } from '../sim/rng.ts';
 import { getHotSeatScenarioRule } from './variants/hot-seat/scenario-rules.ts';
 import { computeUniverseStandings } from './projections.ts';
 import { isUngradedUniverseRun } from './run-variant.ts';
@@ -537,16 +539,19 @@ function buildGameSparks(state: UniverseState): StorySpark[] {
       star !== undefined &&
       (star.points >= 28 || (star.points >= 22 && star.rebounds >= 12) || (star.points >= 20 && star.assists >= 12))
     ) {
-      const isHome = last.homeTeamId === state.userTeamId;
-      const userPts = isHome ? last.homePoints : last.awayPoints;
-      const oppPts = isHome ? last.awayPoints : last.homePoints;
-      const opponentName = teamName(state, isHome ? last.awayTeamId : last.homeTeamId);
+      // Outcome and opponent are framed from the featured player's team:
+      // an opponent who scores 50 against the user won that game, and the
+      // story must never describe him losing to his own team.
+      const starIsHome = last.homeTeamId === star.teamId;
+      const starPts = starIsHome ? last.homePoints : last.awayPoints;
+      const oppPts = starIsHome ? last.awayPoints : last.homePoints;
+      const opponentName = teamName(state, starIsHome ? last.awayTeamId : last.homeTeamId);
       const spark = makeSpark({
         sparkId: `hot-seat:game:${last.gameId}`,
         kind: 'chaos-deck',
         dramaScore: Math.min(92, 48 + star.points),
         title: `${star.displayName} erupts for ${String(star.points)}`,
-        summary: `${star.displayName} went for ${String(star.points)} PTS · ${String(star.rebounds)} REB · ${String(star.assists)} AST in the ${userPts > oppPts ? 'win' : 'loss'} over ${opponentName} (${String(userPts)}–${String(oppPts)}).`,
+        summary: `${star.displayName} went for ${String(star.points)} PTS · ${String(star.rebounds)} REB · ${String(star.assists)} AST in the ${starPts > oppPts ? 'win' : 'loss'} over ${opponentName} (${String(starPts)}–${String(oppPts)}).`,
         playerId: star.playerId,
         playerName: star.displayName,
         teamId: star.teamId,
@@ -643,6 +648,211 @@ function buildGameSparks(state: UniverseState): StorySpark[] {
   return sparks;
 }
 
+/**
+ * Situational comedy sparks: entertaining combinations of facts the
+ * simulation already recorded in recent box scores. Every hook is
+ * conditional on the actual line (from the featured player's team
+ * perspective), so the jokes stay grounded — templates in the wire feed
+ * voice them, this builder only verifies the situation happened.
+ */
+function buildSituationalSparks(state: UniverseState): StorySpark[] {
+  const sparks: StorySpark[] = [];
+  const playerById = new Map<string, UniverseState['players'][number]>();
+  for (const player of [...state.players, ...state.freeAgentPlayers]) playerById.set(player.playerId, player);
+  const userGames = state.season.games
+    .filter((game) => (game.homeTeamId === state.userTeamId || game.awayTeamId === state.userTeamId) && game.boxScore !== undefined)
+    .sort((a, b) => a.slot - b.slot || a.dayOffset - b.dayOffset || a.gameId.localeCompare(b.gameId))
+    .slice(-4);
+  const candidates: { spark: StorySpark; priority: number }[] = [];
+  for (const game of userGames) {
+    const lines = game.boxScore ?? [];
+    // Best scoring line among established stars (85+ OVR) per team, for the
+    // bench-outscores-the-expensive-seats bit.
+    const starBestByTeam = new Map<string, number>();
+    for (const line of lines) {
+      const player = playerById.get(line.playerId);
+      if (player !== undefined && player.summaryRatings.overallRating >= 85) {
+        starBestByTeam.set(line.teamId, Math.max(starBestByTeam.get(line.teamId) ?? 0, line.points));
+      }
+    }
+    for (const line of lines) {
+      const player = playerById.get(line.playerId);
+      const lineIsHome = game.homeTeamId === line.teamId;
+      const teamPoints = lineIsHome ? game.homePoints : game.awayPoints;
+      const oppPoints = lineIsHome ? game.awayPoints : game.homePoints;
+      const won = teamPoints > oppPoints;
+      const margin = Math.abs(teamPoints - oppPoints);
+      const opponentTeamId = lineIsHome ? game.awayTeamId : game.homeTeamId;
+      const opponentName = teamName(state, opponentTeamId);
+      const minutes = Math.round(line.seconds / 60);
+      const baseFacts = {
+        points: line.points,
+        rebounds: line.rebounds,
+        assists: line.assists,
+        fieldGoalsMade: line.fgm,
+        fieldGoalsAttempted: line.fga,
+        minutes,
+        freeThrowsMade: line.ftm,
+        freeThrowsAttempted: line.fta,
+        margin,
+        opponentName,
+        won,
+      };
+      const push = (hook: string, kind: StorySpark['kind'], dramaScore: number, priority: number, title: string) => {
+        const spark = makeSpark({
+          sparkId: `hot-seat:situational:${game.gameId}:${line.playerId}:${hook}`,
+          kind,
+          dramaScore,
+          title,
+          summary: `${line.displayName} (${teamName(state, line.teamId)}) vs ${opponentName}: ${String(line.points)} PTS · ${String(line.rebounds)} REB · ${String(line.assists)} AST${line.fga > 0 ? ` on ${String(line.fgm)}-for-${String(line.fga)} FG` : ''} in ${minutes} minutes, ${won ? 'win' : 'loss'} ${String(teamPoints)}–${String(oppPoints)}.`,
+          playerId: line.playerId,
+          playerName: line.displayName,
+          teamId: line.teamId,
+          teamName: teamName(state, line.teamId),
+          gameId: `hot-seat:situational:${game.gameId}:${line.playerId}`,
+          facts: { ...baseFacts, comedyHook: hook },
+        });
+        if (spark !== null) candidates.push({ spark, priority });
+      };
+      if (line.points >= 30 && !won && margin >= 15) {
+        push('blowout-loss', 'empty-stats', 68, 5, `${line.displayName} scores ${String(line.points)} in a blowout loss`);
+      } else if (player?.isRookie === true && line.points >= 35) {
+        push('rookie-eruption', 'monster-night', 74, 6, `Rookie ${line.displayName} erupts for ${String(line.points)}`);
+      } else if (
+        player !== undefined &&
+        previousTeamIdOf(player) === state.userTeamId &&
+        line.teamId !== state.userTeamId &&
+        line.points >= 28
+      ) {
+        push(
+          'former-player',
+          'revenge-game',
+          72,
+          6,
+          `${line.displayName} haunts ${state.userTeamId === game.homeTeamId ? teamName(state, game.homeTeamId) : teamName(state, game.awayTeamId)}`,
+        );
+      } else if (minutes >= 20 && line.points === 0) {
+        push('zero-points', 'chaos-deck', 58, 4, `${line.displayName} plays ${String(minutes)} minutes without scoring`);
+      } else if (line.fga >= 9 && line.fgm <= 1) {
+        push('brick-watch', 'chaos-deck', 60, 4, `${line.displayName} cannot buy a basket`);
+      } else if (line.fta >= 8 && line.ftm / line.fta <= 0.4) {
+        push('free-throws', 'chaos-deck', 56, 3, `${line.displayName} declines free points`);
+      } else if (
+        player !== undefined &&
+        player.summaryRatings.overallRating < 78 &&
+        line.points >= 20 &&
+        line.points > (starBestByTeam.get(line.teamId) ?? 0)
+      ) {
+        push('bench-outscores-stars', 'bench-heater', 62, 5, `${line.displayName} outscored the stars`);
+      } else if (
+        line.points >= 7 &&
+        line.points <= 12 &&
+        line.rebounds >= 7 &&
+        line.rebounds <= 12 &&
+        line.assists >= 7 &&
+        line.assists <= 12
+      ) {
+        push('nine-nine-nine', 'chaos-deck', 54, 3, `${line.displayName} flirts with 9/9/9`);
+      } else if (player !== undefined && player.positions.playable.includes('C') && line.tpa >= 4 && line.tpm === 0) {
+        push('center-threes', 'chaos-deck', 55, 3, `${line.displayName} keeps launching threes`);
+      }
+    }
+  }
+  candidates.sort((left, right) => right.priority - left.priority || right.spark.dramaScore - left.spark.dramaScore);
+  for (const candidate of candidates.slice(0, 3)) sparks.push(candidate.spark);
+
+  // Losing-team fanbase material: a long skid is never a boring Wire.
+  let skid = 0;
+  const orderedUserGames = [...state.season.games]
+    .filter((game) => game.phase === 'regular' && (game.homeTeamId === state.userTeamId || game.awayTeamId === state.userTeamId))
+    .sort((a, b) => a.slot - b.slot || a.dayOffset - b.dayOffset);
+  for (let index = orderedUserGames.length - 1; index >= 0; index -= 1) {
+    const game = orderedUserGames[index];
+    if (game === undefined) break;
+    const won = game.homeTeamId === state.userTeamId ? game.homePoints > game.awayPoints : game.awayPoints > game.homePoints;
+    if (won) break;
+    skid += 1;
+  }
+  if (skid >= 6) {
+    const spark = makeSpark({
+      sparkId: `hot-seat:situational:tank:${state.userTeamId}:${state.seasonKey}:${String(skid)}`,
+      kind: 'chaos-deck',
+      dramaScore: 64,
+      title: `${teamName(state, state.userTeamId)} have lost ${String(skid)} straight`,
+      summary: `${teamName(state, state.userTeamId)} have lost ${String(skid)} straight games.`,
+      teamId: state.userTeamId,
+      teamName: teamName(state, state.userTeamId),
+      gameId: `hot-seat:situational:tank:${state.userTeamId}`,
+      facts: { comedyHook: 'tank-watch', streak: -skid },
+    });
+    if (spark !== null) sparks.push(spark);
+  }
+  return sparks;
+}
+
+/**
+ * Weighted story selection (replacing drama-only sorting): guaranteed
+ * coverage for the biggest major event, then a seeded draw across buckets
+ * — majors, your team, individual performances, petty/unusual situational
+ * bits, and the remaining league pool — so a quiet joke can out-draw a
+ * fifth eruption recap. The presentation seed derives only from stable
+ * run facts, so reopening the Wire shows the same feed and basketball
+ * outcomes are never touched.
+ */
+function selectWireSparks(state: UniverseState, sparks: readonly StorySpark[], maxSparks: number): StorySpark[] {
+  if (sparks.length <= maxSparks) return [...sparks].sort((a, b) => b.dramaScore - a.dramaScore);
+  const rng = createRng(
+    `wire-select:${state.runSeed}:${state.seasonKey}:${String(state.season.games.length)}:${String(state.gmLedger.length)}`,
+  );
+  const selected: StorySpark[] = [];
+  const used = new Set<string>();
+  const add = (spark: StorySpark): void => {
+    if (used.has(spark.sparkId)) return;
+    used.add(spark.sparkId);
+    selected.push(spark);
+  };
+  const byDrama = [...sparks].sort((a, b) => b.dramaScore - a.dramaScore || a.sparkId.localeCompare(b.sparkId));
+  const weightedSample = (pool: readonly StorySpark[], count: number): void => {
+    const remaining = pool.filter((spark) => !used.has(spark.sparkId));
+    let slots = Math.min(count, remaining.length);
+    while (slots > 0 && remaining.length > 0) {
+      let totalWeight = 0;
+      for (const spark of remaining) totalWeight += spark.dramaScore + 20;
+      let draw = rng.next() * totalWeight;
+      let index = 0;
+      for (; index < remaining.length - 1; index += 1) {
+        const spark = remaining[index];
+        if (spark === undefined) break;
+        draw -= spark.dramaScore + 20;
+        if (draw <= 0) break;
+      }
+      const picked = remaining[Math.min(index, remaining.length - 1)];
+      if (picked === undefined) break;
+      add(picked);
+      remaining.splice(remaining.indexOf(picked), 1);
+      slots -= 1;
+    }
+  };
+  const isUserSpark = (spark: StorySpark): boolean => spark.teamId === state.userTeamId;
+  const isPerformance = (spark: StorySpark): boolean =>
+    spark.kind === 'monster-night' || spark.kind === 'triple-double' || typeof spark.facts['points'] === 'number';
+  const isSituational = (spark: StorySpark): boolean => typeof spark.facts['comedyHook'] === 'string';
+
+  // Guaranteed: the single biggest major event always makes the feed.
+  const topMajor = byDrama.find((spark) => spark.dramaScore >= 75);
+  if (topMajor !== undefined) add(topMajor);
+  // Bucket draws approximating the target mix for a six-post feed.
+  weightedSample(sparks.filter(isSituational), maxSparks >= 4 ? 1 : 0);
+  weightedSample(sparks.filter(isUserSpark), maxSparks >= 4 ? 1 : 0);
+  weightedSample(sparks.filter(isPerformance), maxSparks >= 5 ? 1 : 0);
+  weightedSample(
+    sparks.filter((spark) => spark.dramaScore >= 75),
+    maxSparks >= 6 ? 1 : 0,
+  );
+  weightedSample(sparks, maxSparks);
+  return selected.sort((a, b) => b.dramaScore - a.dramaScore || a.sparkId.localeCompare(b.sparkId)).slice(0, maxSparks);
+}
+
 export function projectUniverseStorySparks(state: UniverseState, options: UniverseWireOptions = {}): StorySpark[] {
   const maxSparks = Math.max(1, Math.min(12, options.maxSparks ?? 6));
   const sparks: StorySpark[] = [];
@@ -660,17 +870,16 @@ export function projectUniverseStorySparks(state: UniverseState, options: Univer
     ...buildInjurySparks(state),
     ...buildAiTradeSparks(state),
     ...buildGameSparks(state),
+    ...buildSituationalSparks(state),
     ...buildOffseasonSparks(state),
   );
   const seen = new Set<string>();
-  return sparks
-    .filter((spark) => {
-      if (seen.has(spark.sparkId)) return false;
-      seen.add(spark.sparkId);
-      return true;
-    })
-    .sort((left, right) => right.dramaScore - left.dramaScore || left.sparkId.localeCompare(right.sparkId))
-    .slice(0, maxSparks);
+  const deduped = sparks.filter((spark) => {
+    if (seen.has(spark.sparkId)) return false;
+    seen.add(spark.sparkId);
+    return true;
+  });
+  return selectWireSparks(state, deduped, maxSparks);
 }
 
 function universeWireEra(state: UniverseState): WireEra {

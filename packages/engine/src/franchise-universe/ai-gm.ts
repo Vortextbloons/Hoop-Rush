@@ -1,4 +1,4 @@
-import type { UniverseState } from '@hoop-rush/data-contracts';
+import type { TradeProposal, UniverseState } from '@hoop-rush/data-contracts';
 import { createRng, shuffle } from '../sim/rng.ts';
 import { expireUniverseIncomingOffers } from './trade-tools.ts';
 import { universeOffseasonTradeSeed, universeTradeMarketSeed } from './seeds.ts';
@@ -55,6 +55,24 @@ export interface RunProactiveAiTradesOptions {
    * negotiations the Wire reported can actually become trades.
    */
   readonly rumorsOnly?: boolean;
+  /**
+   * Living-driver accounting gate for rumor-close executions: the driver
+   * vetoes frameworks that would break its seasonal/team/pair/acquired
+   * trade limits. Blocked frameworks stay open (the deadline sweep
+   * resolves them) instead of executing off the books.
+   */
+  readonly aiTradeGuard?: (proposal: TradeProposal) => boolean;
+  /** Called after a rumor-close trade executes, so the living driver records it in the same accounting as checkpoint deals. */
+  readonly onAiTradeExecuted?: (proposal: TradeProposal) => void;
+}
+
+/** End of the market: every still-open regular-season rumor resolves as collapsed talks. */
+export function resolveOpenRumorsAtDeadline(state: UniverseState): void {
+  for (const rumor of state.tradeRumors) {
+    if (rumor.status !== 'open' || rumor.seasonKey !== state.seasonKey) continue;
+    rumor.status = 'fizzled';
+    rumor.detail = `${rumor.detail} Talks ended at the deadline without a deal.`.slice(0, 320);
+  }
 }
 
 /**
@@ -94,7 +112,12 @@ export function runProactiveAiTrades(
   // even when completedRegularSlots has not caught up (direct tick
   // callers).
   expireUniverseIncomingOffers(state, slot);
-  if (slot < 1 || slot > deadline) return zero;
+  if (slot > deadline) {
+    // Market is closed; strands of capped negotiations resolve now.
+    resolveOpenRumorsAtDeadline(state);
+    return zero;
+  }
+  if (slot < 1) return zero;
   const window = universeTradeWindowForSlot(state, slot);
   const baseSeed = universeTradeMarketSeed(state.runSeed, state.seasonYear, slot);
   const rumorRng = createRng(`${baseSeed}:rumors`);
@@ -136,6 +159,12 @@ export function runProactiveAiTrades(
         const proposal = rumor.proposal;
         const eligible = proposal !== null && !proposal.sides.some((side) => side.teamId === state.userTeamId);
         if (eligible && proposal !== null && closes < closeCap) {
+          // Living accounting gate: a vetoed framework stays open for a
+          // later tick (or the deadline sweep) rather than executing
+          // outside the season/team/pair/acquired limits.
+          if (options.aiTradeGuard !== undefined && !options.aiTradeGuard(proposal)) {
+            continue;
+          }
           if (execRng.chance(rumor.confidence / 100)) {
             const applied = _executeAiTrade(state, proposal, slot, _dealSummary(state, proposal, rumor.detail), {
               demandDriven: rumor.kind === 'star-demand',
@@ -144,6 +173,7 @@ export function runProactiveAiTrades(
             if (applied) {
               tradesExecuted += 1;
               closes += 1;
+              options.onAiTradeExecuted?.(proposal);
               indexSource.invalidate();
             }
             continue;
@@ -158,6 +188,12 @@ export function runProactiveAiTrades(
         if (!eligible) {
           rumor.status = 'fizzled';
         }
+      }
+      // Deadline day: frameworks that lost the close-cap race (or sat out
+      // behind the living guard) resolve now — nothing stays open once
+      // the market locks.
+      if (slot >= deadline) {
+        resolveOpenRumorsAtDeadline(state);
       }
       const openCap = window === 'deadline-week' ? 4 : window === 'ramp-up' ? 3 : 2;
       const openCount = state.tradeRumors.filter((rumor) => rumor.status === 'open' && rumor.seasonKey === state.seasonKey).length;
@@ -327,6 +363,9 @@ export function runProactiveAiTrades(
     _maybeCreateIncomingOffer(state, slot, window, offerRng, indexSource.get())
   ) {
     offersCreated += 1;
+  }
+  if (slot >= deadline) {
+    resolveOpenRumorsAtDeadline(state);
   }
   return { tradesExecuted, rumorsCreated, offersCreated };
 }

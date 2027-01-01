@@ -13,7 +13,12 @@ import { trueShootingRate } from '@hoop-rush/engine';
  * mounts `FranchiseUniverseLeague` / `FranchiseUniverseHistory`; these unions are the contract it
  * may deep-link through the controlled `section` props.
  */
-export type LeagueSection = 'standings' | 'leaders' | 'playoffs' | 'news';
+/**
+ * League destination sections. 'leaders' and 'news' remain in the union for
+ * legacy deep links only: leaders now live under Stats and news is the
+ * permanent Wire surface, so neither gets a League tab anymore.
+ */
+export type LeagueSection = 'standings' | 'players' | 'leaders' | 'playoffs' | 'news';
 
 export type HistorySection = 'awards' | 'legacy';
 

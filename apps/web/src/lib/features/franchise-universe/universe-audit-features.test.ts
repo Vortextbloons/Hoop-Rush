@@ -2,7 +2,12 @@ import { describe, expect, test } from 'bun:test';
 import type { UniverseState } from '@hoop-rush/data-contracts';
 import { buildTestLeague } from './universe-test-league.ts';
 import { buildUniverseSimRecap } from './universe-sim-recap.ts';
-import { defaultUniversePauseSettings, pauseSettingsForPreset, universePauseHitFor } from './universe-pause-conditions.ts';
+import {
+  defaultUniversePauseSettings,
+  pausePresetLiveOfferValue,
+  pauseSettingsForPreset,
+  universePauseHitFor,
+} from './universe-pause-conditions.ts';
 import { promiseBadgeForRow, promiseTrackerForRun } from './universe-promise-tracker.ts';
 import { wirePostAgeLabelFor, wireSimAgeLabel } from './universe-wire-social.ts';
 import { stretchStakesFor } from './universe-stretch-stakes.ts';
@@ -92,7 +97,7 @@ describe('audit §5.1 post-simulation recap', () => {
 });
 
 describe('audit §5.2 pause conditions', () => {
-  test('balanced pauses on a fresh offer and a major injury; fly-through never pauses', () => {
+  test('offer pauses are automation-owned (not in the evaluator); injury pauses; presets map to the setting', () => {
     const before = buildTestLeague();
     const after = clone(before);
     after.season.completedRegularSlots += 1;
@@ -111,9 +116,11 @@ describe('audit §5.2 pause conditions', () => {
       userNetGain: 0,
       partnerNetGain: 0,
     } as never);
-    const hit = universePauseHitFor(before, after, defaultUniversePauseSettings());
-    expect(hit?.id).toBe('incoming-offer');
-    expect(universePauseHitFor(before, after, pauseSettingsForPreset('fly-through'))).toBeNull();
+    // The evaluator no longer owns offers: the automation setting does.
+    expect(universePauseHitFor(before, after, defaultUniversePauseSettings())).toBeNull();
+    expect(pausePresetLiveOfferValue('balanced')).toBe(true);
+    expect(pausePresetLiveOfferValue('hands-on')).toBe(true);
+    expect(pausePresetLiveOfferValue('fly-through')).toBe(false);
 
     const hurt = clone(before);
     hurt.season.completedRegularSlots += 1;
@@ -132,6 +139,7 @@ describe('audit §5.2 pause conditions', () => {
       gamesOut: 18,
     } as never);
     expect(universePauseHitFor(before, hurt, defaultUniversePauseSettings())?.id).toBe('major-injury');
+    expect(universePauseHitFor(before, hurt, pauseSettingsForPreset('fly-through'))).toBeNull();
   });
 
   test('deadline condition fires once when crossing three slots out', () => {
@@ -244,18 +252,19 @@ describe('audit §13 late-season stakes', () => {
         streak: 0,
       }) as never;
     const standings = {
-      east: [row('team-01', 'Team 1', 40, 20, 1, true), row('team-00', 'Team 0', 38, 22, 2, true)],
+      east: [row('team-01', 'Team 1', 45, 25, 1, true), row('team-00', 'Team 0', 43, 27, 2, true)],
       west: [row('team-02', 'Team 2', 30, 30, 1, true), row('team-03', 'Team 3', 20, 40, 2, false)],
     };
     const stakes = stretchStakesFor(run, standings);
     expect(stakes).not.toBeNull();
     expect(stakes?.headline).toContain('#2');
-    expect(stakes?.lines.some((line) => line.includes('Loss column') || line.includes('loss column'))).toBe(true);
+    // 45-25 vs 43-27 is two games behind, not four (GB halves the diffs).
+    expect(stakes?.lines.some((line) => line.includes('2 games behind'))).toBe(true);
   });
 });
 
 describe('audit §12 trade retrospectives and pick tracking', () => {
-  test('grades a deal from recorded production and tracks rival-owned firsts', () => {
+  test('attributes deals by destination cycle and tracks rival-owned firsts', () => {
     const run = buildTestLeague();
     const moved = run.players.find((player) => player.teamId === 'team-01')!;
     statsRow(run, moved.playerId, { points: 600, rebounds: 200, assists: 100, gamesPlayed: 20 });
@@ -282,8 +291,51 @@ describe('audit §12 trade retrospectives and pick tracking', () => {
       summary: 'Team 1 sends a star to Team 2.',
     } as never);
     const retros = tradeRetrospectivesFor(run);
-    expect(retros[0]?.verdict).toContain('Team 2');
-    expect(retros[0]?.lines.some((line) => line.playerName === moved.displayName && line.seasonLine !== null)).toBe(true);
+    // No player ids on this fixture deal: legacy path, never graded.
+    expect(retros[0]?.tracked).toBe(false);
+    expect(retros[0]?.verdict).toContain('not graded');
+    expect(
+      retros[0]?.lines.some(
+        (line) => line.playerName === moved.displayName && line.seasonLine !== null && line.receivedByTeamName === 'Team 2',
+      ),
+    ).toBe(true);
+
+    // Tracked three-team deal: each player credits exactly one receiver.
+    const pA = run.players.find((player) => player.teamId === 'team-01')!;
+    const pB = run.players.find((player) => player.teamId === 'team-02')!;
+    const pC = run.players.find((player) => player.teamId === 'team-03')!;
+    run.leagueTransactions.push({
+      transactionId: 'tx-3team',
+      seasonKey: run.seasonKey,
+      slot: 31,
+      kind: 'ai-trade',
+      teamAId: 'team-01',
+      teamAName: 'Team 1',
+      teamBId: 'team-02',
+      teamBName: 'Team 2',
+      teamAOutgoingPlayerNames: [pA.displayName],
+      teamAOutgoingPlayerIds: [pA.playerId],
+      teamAOutgoingAssetLabels: [],
+      teamBOutgoingPlayerNames: [pB.displayName],
+      teamBOutgoingPlayerIds: [pB.playerId],
+      teamBOutgoingAssetLabels: [],
+      teamANetGain: 3,
+      teamBNetGain: 1,
+      teamCId: 'team-03',
+      teamCName: 'Team 3',
+      teamCOutgoingPlayerNames: [pC.displayName],
+      teamCOutgoingPlayerIds: [pC.playerId],
+      teamCOutgoingAssetLabels: [],
+      teamCNetGain: -4,
+      summary: 'Three-team shuffle.',
+    } as never);
+    const trackedDeal = tradeRetrospectivesFor(run).find((deal) => deal.transactionId === 'tx-3team')!;
+    expect(trackedDeal.tracked).toBe(true);
+    expect(trackedDeal.verdict).toContain('Priced at the time');
+    expect(trackedDeal.verdict).not.toContain('winning');
+    expect(trackedDeal.lines.find((line) => line.playerName === pA.displayName)?.receivedByTeamName).toBe('Team 2');
+    expect(trackedDeal.lines.find((line) => line.playerName === pB.displayName)?.receivedByTeamName).toBe('Team 3');
+    expect(trackedDeal.lines.find((line) => line.playerName === pC.displayName)?.receivedByTeamName).toBe('Team 1');
 
     const ownFirst = run.draftAssets.find(
       (asset) => asset.kind === 'pick' && asset.round === 1 && asset.originalTeamId === run.userTeamId && asset.draftYear > run.seasonYear,

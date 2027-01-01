@@ -1,4 +1,5 @@
 export {
+  concludeLapsedRolePromises,
   createUniverseBaseState,
   ensureFutureDraftAssets,
   emptySeasonState,
@@ -21,7 +22,28 @@ export {
   toTradeLeagueSnapshot,
 } from './projections.ts';
 export { archiveUniverseSeason, buildUniverseReportCard, buildUniverseSeasonArchive, championHistoryOf } from './history.ts';
-export { previousTeamIdOf, recordUniverseCareerEvent } from './career-history.ts';
+export {
+  blankUniverseCareerStatLine,
+  blankUniverseCareerTotals,
+  foldUniverseCareerSeason,
+  previousTeamIdOf,
+  recordUniverseCareerEvent,
+  recordUniverseRetiredPlayer,
+} from './career-history.ts';
+export {
+  UNIVERSE_PAUSE_CONDITION_IDS,
+  playoffPictureForRows,
+  playoffPictureOf,
+  snapshotUniversePauseState,
+  universePauseHit,
+  universePauseHitBetween,
+  type PlayoffPictureRow,
+  type UniversePauseConditionId,
+  type UniversePauseHit,
+  type UniversePausePolicy,
+  type UniversePauseSnapshot,
+  type UniversePlayoffPicture,
+} from './pause-conditions.ts';
 export {
   buildUniverseAwardsView,
   ensureUniverseAwardsLocks,

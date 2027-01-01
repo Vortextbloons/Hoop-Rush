@@ -54,6 +54,10 @@ export const universeLeagueTransactionSchema = z.object({
   teamCId: franchiseIdSchema.nullable().default(null),
   teamCName: _shortName.nullable().default(null),
   teamCOutgoingPlayerNames: z.array(_shortName).max(10).default([]),
+  /** Stable outgoing player ids per side (retrospective attribution); absent on deals recorded before tracking. */
+  teamAOutgoingPlayerIds: z.array(playerIdSchema).max(10).optional(),
+  teamBOutgoingPlayerIds: z.array(playerIdSchema).max(10).optional(),
+  teamCOutgoingPlayerIds: z.array(playerIdSchema).max(10).optional(),
   teamCOutgoingAssetLabels: z.array(z.string().min(1).max(120)).max(10).default([]),
   teamCNetGain: z.number().nullable().default(null),
   summary: z.string().min(1).max(320),

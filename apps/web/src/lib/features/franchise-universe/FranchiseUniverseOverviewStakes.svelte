@@ -20,6 +20,7 @@
     userTeamOf,
     variantOfRun,
   } from './universe-presentation.js';
+  import { gamesBehindOf } from './universe-league.ts';
   import { UNIVERSE_WATCHOUT_LIMIT, watchoutsForRun } from './universe-watchouts.js';
   import { stretchStakesFor } from './universe-stretch-stakes.js';
 
@@ -66,6 +67,23 @@
     const wins = results.filter(Boolean).length;
     return { results, wins, losses: results.length - wins, sequenceLabel: results.map((won) => (won ? 'W' : 'L')).join(' ') };
   });
+
+  // Home context line: seed distance, current streak, and last-10 form —
+  // the "how are we doing" answer in one breath under the mandate/briefing.
+  const homeContextLine = $derived.by(() => {
+    if (standingsRow === null || controller.standings === null) return null;
+    const rows = standingsRow.conference === 'east' ? controller.standings.east : controller.standings.west;
+    const leader = [...rows].sort((a, b) => a.seed - b.seed)[0] ?? null;
+    const parts: string[] = [];
+    if (leader !== null) {
+      const gb = gamesBehindOf(leader, standingsRow);
+      parts.push(gb <= 0 ? 'Top of the conference' : `${gb.toFixed(1)} GB`);
+    }
+    if (standingsRow.streak > 0) parts.push(`Won ${standingsRow.streak} straight`);
+    else if (standingsRow.streak < 0) parts.push(`Lost ${-standingsRow.streak} straight`);
+    if (formDots.results.length > 0) parts.push(`Last 10: ${String(formDots.wins)}–${String(formDots.losses)}`);
+    return parts.length > 0 ? parts.join(' · ') : null;
+  });
 </script>
 
 <aside
@@ -98,6 +116,9 @@
       <p class="hs-stakes-desc m-0 text-[var(--hs-muted)] hs-type-ui">
         {run.header.ownerMandate.description}
       </p>
+      {#if homeContextLine !== null}
+        <p class="m-0 text-[var(--hs-muted)] hs-type-label font-semibold">{homeContextLine}</p>
+      {/if}
 
       <div class="hs-stakes-progress">
         <div class="hs-stakes-progress-head flex items-baseline justify-between gap-2 text-[var(--hs-muted)] hs-type-label font-semibold">
@@ -177,6 +198,9 @@
         {/if}
       </div>
       <p class="hs-stakes-desc m-0 text-[var(--hs-muted)] hs-type-ui">{briefing.copy}</p>
+      {#if homeContextLine !== null}
+        <p class="m-0 text-[var(--hs-muted)] hs-type-label font-semibold">{homeContextLine}</p>
+      {/if}
     </section>
   {/if}
 

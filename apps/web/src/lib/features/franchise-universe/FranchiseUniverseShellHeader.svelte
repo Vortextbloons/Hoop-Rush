@@ -1,12 +1,20 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { resolve } from '$app/paths';
   import type { UniverseState } from '@hoop-rush/data-contracts';
-  import { ArrowLeft, CheckCircle2, Film, LoaderCircle, Newspaper, SlidersHorizontal, TriangleAlert, Trophy, Zap } from '@lucide/svelte';
+  import {
+    ArrowLeft,
+    CheckCircle2,
+    Film,
+    LoaderCircle,
+    Newspaper,
+    Search,
+    SlidersHorizontal,
+    TriangleAlert,
+    Trophy,
+    Zap,
+  } from '@lucide/svelte';
   import SimActionCluster, { type SimPrimaryAction } from '#lib/components/basketball/SimActionCluster.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
-  import ActionLink from '#lib/components/ui/ActionLink.svelte';
-  import Badge from '#lib/components/ui/Badge.svelte';
   import { FRANCHISE_UNIVERSE_NAME } from '#lib/branding.js';
   import Button from '#lib/components/ui/Button.svelte';
   import Tabs from '#lib/components/ui/Tabs.svelte';
@@ -17,13 +25,9 @@
   import {
     brandOfRun,
     canOpenFrozenReport,
-    capPresentationForState,
-    capTierLabel,
-    capTierTone,
     clockLabelForRun,
     controllerTabForShellTab,
     deadlineStatusOf,
-    formatMoneyForScenario,
     isDarkLogoTeam,
     phaseLabel,
     regularSeasonPacingOf,
@@ -42,8 +46,6 @@
     $props();
 
   const controller = useUniverseController();
-
-  const capPresentation = $derived(capPresentationForState(run, controller.capSummary));
 
   $effect(() => {
     // Gate on the loading flag too, and untrack the fetch itself: this
@@ -96,9 +98,12 @@
   );
   const tabOptions = $derived([
     { value: 'home' as const, label: 'Home', badge: null },
-    { value: 'team' as const, label: 'Team', badge: injuredCount > 0 ? String(injuredCount) : null },
-    { value: 'office' as const, label: 'Office', badge: liveOfferCount > 0 ? String(liveOfferCount) : officeNeedsAction ? '!' : null },
+    { value: 'roster' as const, label: 'Roster', badge: injuredCount > 0 ? String(injuredCount) : null },
+    { value: 'coaching' as const, label: 'Coaching', badge: null },
+    { value: 'trades' as const, label: 'Trades', badge: liveOfferCount > 0 ? String(liveOfferCount) : null },
+    { value: 'front-office' as const, label: 'Front Office', badge: officeNeedsAction ? '!' : null },
     { value: 'league' as const, label: 'League', badge: null },
+    { value: 'stats' as const, label: 'Stats', badge: null },
     { value: 'history' as const, label: 'History', badge: null },
   ] satisfies readonly { value: UniverseShellTab; label: string; badge: string | null }[]);
 </script>
@@ -171,21 +176,6 @@
         </span>
       </div>
 
-      <div
-        class="hs-shell-payroll"
-        aria-label={`Payroll ${formatMoneyForScenario(capPresentation.payrollDollars, run.header.scenarioId)}, ${capTierLabel(capPresentation.tier)}`}
-      >
-        <div class="hs-payroll-id">
-          <span class="hs-payroll-label">Payroll</span>
-          <span class="hs-payroll-amount text-[var(--hs-ink)] font-display font-extrabold leading-none tabular-nums whitespace-nowrap">
-            {formatMoneyForScenario(capPresentation.payrollDollars, run.header.scenarioId)}
-          </span>
-        </div>
-        <Badge tone={capTierTone(capPresentation.tier)}>
-          {capTierLabel(capPresentation.tier)}
-        </Badge>
-      </div>
-
       {#if ownerPressure}
         <div class="hs-shell-seat">
           {#if rebuildRush}
@@ -199,11 +189,6 @@
 
     <div class="hs-shell-actions">
       <span class="hs-shell-nav-actions">
-        <ActionLink class="hs-shell-modes" href={resolve('/')} tone="ghost" size="sm" aria-label="Back to modes menu">
-          <ArrowLeft size={14} aria-hidden="true" />
-          <span>Modes</span>
-        </ActionLink>
-
         <Button
           size="sm"
           tone="ghost"
@@ -222,6 +207,18 @@
       </span>
 
       <span class="hs-shell-tool-actions">
+        <Button
+          size="sm"
+          tone="ghost"
+          class="hs-shell-search"
+          aria-label="Search players or teams"
+          title="Search the league (Ctrl+K)"
+          onclick={() => controller.setSearchOpen(true)}
+        >
+          <Search size={14} aria-hidden="true" />
+          <span class="hidden lg:inline">Search</span>
+        </Button>
+
         <Button
           size="sm"
           tone="ghost"
@@ -648,7 +645,7 @@
     }
     .hs-shell-pulse {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: minmax(0, 1fr);
       gap: 0;
       justify-content: stretch;
       width: 100%;
@@ -791,6 +788,17 @@
     }
     .hs-shell-seat {
       flex-wrap: wrap;
+    }
+  }
+  /* Phones navigate from the persistent bottom bar; the desktop tab row
+     would only squeeze eight destinations into a scroll strip. The quiet
+     deadline label also yields: it returns when the deadline is near. */
+  @media (max-width: 767px) {
+    .hs-shell-nav {
+      display: none;
+    }
+    .hs-shell-deadline-muted {
+      display: none;
     }
   }
   @media (min-width: 1280px) {

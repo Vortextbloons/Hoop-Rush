@@ -256,7 +256,38 @@ function replyPool(post: WireFeedPost): string[] {
       `Noted. Filing this under things that are exactly as they appear.`,
     ],
   };
+  // Contextual replies respond to what the post actually contains, and the
+  // timeline argues with itself: stat voices push back on hot takes,
+  // rival fans needle stat posts, insiders stay dry under fan posts.
+  const postText = `${post.headline} ${post.body}`;
+  const pointsMatch = /(\d{2,3})\s*(?:points|PTS|pts)\b/.exec(postText);
+  const contextualLines: string[] = [];
+  if (pointsMatch !== null) {
+    contextualLines.push(
+      `the ${pointsMatch[1]}-point game has the whole timeline acting up`,
+      `nobody is talking about the defense ${subject} just cooked. suspicious`,
+    );
+  }
+  if (/trade|waiv|sign|rumor/i.test(postText)) {
+    contextualLines.push(
+      `front offices saw this one and immediately picked up the phone`,
+      `every GM reading this just closed the app. you know who you are`,
+    );
+  }
+  if (/injur|out for|season-ending/i.test(postText)) {
+    contextualLines.push(`next man up is doing cardio in the replies right now`);
+  }
+  if (post.persona === 'hot-take') {
+    contextualLines.push(`cool. now show the context before anyone plans a parade`);
+  }
+  if (post.persona === 'stat-nerd') {
+    contextualLines.push(`congratulations on beating the spreadsheet. the standings remain undefeated`);
+  }
+  if (post.persona === 'insider') {
+    contextualLines.push(`insider says "sources" — the fans say receipts or it did not happen`);
+  }
   return [
+    ...contextualLines,
     ...personaLines[post.persona],
     `The timeline is undefeated today. ${subject} discourse is officially out of control.`,
     `Front-office group chats are BOOKED after this one. ${team} better have a PR plan.`,

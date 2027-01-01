@@ -15,6 +15,7 @@
   import FranchiseUniverseBoxScoreDialog from './FranchiseUniverseBoxScoreDialog.svelte';
   import FranchiseUniverseBracket from './FranchiseUniverseBracket.svelte';
   import type { UniverseBoxScoreModalPayload } from './universe-box-score.js';
+  import FranchiseUniverseLeaguePlayers from './FranchiseUniverseLeaguePlayers.svelte';
   import FranchiseUniverseLeaders from './FranchiseUniverseLeaders.svelte';
   import FranchiseUniverseStandings from './FranchiseUniverseStandings.svelte';
   import FranchiseUniverseTeamSheet from './FranchiseUniverseTeamSheet.svelte';
@@ -62,12 +63,10 @@
   const teamById = $derived(teamMapOf(run.teams));
   const latestPlayoffs = $derived(run.playoffs ?? run.history.at(-1)?.playoffs ?? null);
   const playoffsLive = $derived(latestPlayoffs !== null && latestPlayoffs.series.length > 0 && latestPlayoffs.championTeamId === null);
-  const wirePostCount = $derived(controller.wireFeed?.posts.length ?? 0);
   const leagueTabOptions = $derived([
     { value: 'standings' as const, label: 'Standings', badge: null },
-    { value: 'leaders' as const, label: 'Leaders', badge: null },
+    { value: 'players' as const, label: 'Players', badge: null },
     { value: 'playoffs' as const, label: 'Playoffs', badge: playoffsLive ? 'Live' : null },
-    { value: 'news' as const, label: 'News', badge: wirePostCount > 0 ? String(Math.min(wirePostCount, 99)) : null },
   ]);
   const viewingCurrentPlayoffs = $derived(run.playoffs !== null && run.playoffs.series.length > 0);
 
@@ -85,6 +84,13 @@
   function openTeam(teamId: string): void {
     selectedTeamId = teamId;
   }
+
+  // Deep links from search/wire/profile actions land here with a team sheet
+  // request; consume it once and open that sheet.
+  $effect(() => {
+    const requestedTeamId = controller.consumeTeamSheetRequest();
+    if (requestedTeamId !== null) selectedTeamId = requestedTeamId;
+  });
 
   let selectedSeriesId = $state<string | null>(null);
   const selectedSeries = $derived.by((): LeaguePlayoffSeries | null => {
@@ -196,7 +202,9 @@
   <div role="tabpanel" id={`hs-league-panel-${section}`} aria-labelledby={`hs-league-tab-${section}`} class="hs-tab-panel min-w-0">
     {#key section}
       <div class="hs-enter min-w-0">
-        {#if section === 'leaders'}
+        {#if section === 'players'}
+          <FranchiseUniverseLeaguePlayers {run} onTeamSelect={openTeam} />
+        {:else if section === 'leaders'}
           <FranchiseUniverseLeaders {run} onTeamSelect={openTeam} />
         {:else if section === 'standings'}
           {#if standingsLoading && standings === null}

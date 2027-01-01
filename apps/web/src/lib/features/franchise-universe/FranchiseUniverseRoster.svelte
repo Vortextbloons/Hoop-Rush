@@ -5,11 +5,11 @@
   import { universeRotationProjection, rosterCountsForTeam } from '@hoop-rush/engine';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
+  import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
   import Tabs from '#lib/components/ui/Tabs.svelte';
   import { useUniverseController } from './universe-context.js';
   import FranchiseUniversePlayerProfileDialog from './FranchiseUniversePlayerProfileDialog.svelte';
   import FranchiseUniverseRosterList from './FranchiseUniverseRosterList.svelte';
-  import FranchiseUniverseRosterMoves from './FranchiseUniverseRosterMoves.svelte';
   import FranchiseUniverseRosterSpotlight from './FranchiseUniverseRosterSpotlight.svelte';
   import FranchiseUniverseTeamStats from './FranchiseUniverseTeamStats.svelte';
   import { cycleRosterIndex } from './universe-roster-presenter.js';
@@ -39,8 +39,20 @@
 
   const slotCounts = $derived(rosterCountsForTeam(run, run.userTeamId));
   const flavorByPlayerId = $derived(flavorMapOf(run, projectionByPlayerId));
+  let columnPreset = $state<'overview' | 'production' | 'contracts' | 'development' | 'health'>('overview');
+  const productionByPlayerId = $derived.by(() => {
+    const map = new Map<string, { pointsPerGame: number; reboundsPerGame: number; assistsPerGame: number }>();
+    for (const player of roster) {
+      const line = perGameOf(seasonLineOf(run.season.regularPlayerStats ?? run.season.playerStats, player.playerId));
+      if (line !== null) map.set(player.playerId, line);
+    }
+    return map;
+  });
+  const salaryLabelByPlayerId = $derived(
+    new Map(roster.map((player) => [player.playerId, formatMoneyForScenario(player.contract.salaryDollars, scenarioId)])),
+  );
 
-  let rosterView = $state<'roster' | 'team-stats' | 'moves'>('roster');
+  let rosterView = $state<'roster' | 'team-stats'>('roster');
   let lastRosterView = rosterView;
   $effect(() => {
     if (rosterView === lastRosterView) return;
@@ -104,8 +116,8 @@
 <div class="hs-grid-safe grid w-full min-w-0 gap-3">
   {#if rosterOutOfBounds}
     <Alert tone="warning" title="Standard slots outside bounds">
-      Keep {UNIVERSE_MIN_ROSTER_SIZE}–{UNIVERSE_MAX_ROSTER_SIZE} standard-slot players (currently {slotCounts.standardSlotsUsed}). Open the
-      Moves tab to sign a free agent or a 10-day deal.
+      Keep {UNIVERSE_MIN_ROSTER_SIZE}–{UNIVERSE_MAX_ROSTER_SIZE} standard-slot players (currently {slotCounts.standardSlotsUsed}). Open
+      Front Office → Moves &amp; slots to sign a free agent or a 10-day deal.
     </Alert>
   {/if}
 
@@ -119,7 +131,6 @@
       idPrefix="hs-roster-view"
       options={[
         { value: 'roster', label: 'Roster' },
-        { value: 'moves', label: 'Moves & slots' },
         { value: 'team-stats', label: 'Team stats' },
       ]}
     />
@@ -135,6 +146,18 @@
             {#if selectedPlayer !== null}
               <div class="hs-roster-workspace">
                 <div class="grid min-w-0 content-start gap-2">
+                  <SegmentedControl
+                    label="Roster columns"
+                    value={columnPreset}
+                    onchange={(next) => (columnPreset = next)}
+                    options={[
+                      { value: 'overview' as const, label: 'Overview' },
+                      { value: 'production' as const, label: 'Production' },
+                      { value: 'contracts' as const, label: 'Contracts' },
+                      { value: 'development' as const, label: 'Development' },
+                      { value: 'health' as const, label: 'Health' },
+                    ]}
+                  />
                   <FranchiseUniverseRosterList
                     players={roster}
                     {flavorByPlayerId}
@@ -144,6 +167,9 @@
                     selectedPlayerId={selectedPlayer.playerId}
                     shopEnabled={shopAvailable}
                     shopLockReason={shopDisabledReason}
+                    metaPreset={columnPreset}
+                    {productionByPlayerId}
+                    {salaryLabelByPlayerId}
                     onSelect={selectPlayer}
                     onOpenProfile={openProfile}
                     onShop={requestShopById}
@@ -175,10 +201,6 @@
               </div>
             {/if}
           </Panel>
-        </div>
-      {:else if rosterView === 'moves'}
-        <div role="tabpanel" id="hs-roster-view-panel-moves" aria-labelledby="hs-roster-view-tab-moves" class="hs-tab-panel min-w-0">
-          <FranchiseUniverseRosterMoves {run} />
         </div>
       {:else}
         <div

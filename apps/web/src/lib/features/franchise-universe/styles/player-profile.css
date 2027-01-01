@@ -1366,3 +1366,91 @@
   border-top: 1px solid var(--hs-line-soft);
   line-height: 1.45;
 }
+.hs-profile-honors {
+  color: var(--hs-gold-bright);
+}
+.hs-profile-stats-scope {
+  display: inline-flex;
+  gap: 0.35rem;
+}
+.hs-profile-stats-wrap {
+  overflow-x: auto;
+  min-width: 0;
+}
+.hs-profile-stats-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.hs-profile-stats-table th,
+.hs-profile-stats-table td {
+  padding: 0.4rem 0.5rem;
+  border-bottom: 1px solid var(--hs-line-soft);
+  text-align: right;
+  color: var(--hs-muted);
+}
+.hs-profile-stats-table thead th {
+  color: var(--hs-dim);
+  font-family: var(--hs-font-mono);
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.hs-profile-stats-table tbody th {
+  text-align: left;
+  color: var(--hs-ink);
+}
+.hs-profile-stats-table tr[data-current='true'] {
+  background: color-mix(in oklab, var(--hs-select) 8%, transparent);
+}
+.hs-profile-stats-none {
+  text-align: left;
+  color: var(--hs-dim);
+}
+.hs-profile-stats-note {
+  display: block;
+  margin-top: 0.2rem;
+  color: var(--hs-dim);
+}
+.hs-profile-career-list {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hs-profile-career-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+  color: var(--hs-muted);
+}
+.hs-profile-career-list strong {
+  color: var(--hs-ink);
+}
+.hs-profile-career-icon {
+  color: var(--hs-gold-bright);
+  align-self: center;
+}
+.hs-profile-career-count {
+  font-family: var(--hs-font-display);
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--hs-ink);
+}
+.hs-profile-career-seasons {
+  font-size: 0.72rem;
+  color: var(--hs-dim);
+}
+.hs-profile-career-timeline {
+  display: grid;
+  gap: 0.45rem;
+  margin-top: 0.8rem;
+  border-top: 1px solid var(--hs-line-soft);
+  padding-top: 0.7rem;
+  line-height: 1.5;
+}

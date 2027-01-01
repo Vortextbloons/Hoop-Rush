@@ -108,6 +108,14 @@
                   seasonKey={run?.seasonKey}
                   timestamp={run === null ? undefined : wirePostAgeLabelFor(post, run)}
                   threaded={idx < feed.posts.length - 1}
+                  interactionRunId={run?.runId ?? null}
+                  onPlayerSelect={(playerName) => {
+                    const player =
+                      run === null
+                        ? undefined
+                        : [...run.players, ...run.freeAgentPlayers].find((entry) => entry.displayName === playerName);
+                    if (player !== undefined) controller.openPlayerProfile(player.playerId);
+                  }}
                 />
               {/each}
             {/if}

@@ -157,8 +157,8 @@ export function universeCoachingTabOptionsOf(input: {
 }): readonly UniverseCoachingTabOption[] {
   return [
     { value: 'rotation', label: 'Rotation', badge: input.rotationDirty ? 'Unsaved' : null },
-    { value: 'warroom', label: 'War room', badge: input.schemeId === undefined ? 'New' : null },
-    { value: 'methodology', label: 'Methodology', badge: input.coachingDirty ? 'Unsaved' : null },
+    { value: 'warroom', label: 'Game plan', badge: input.schemeId === undefined ? 'New' : null },
+    { value: 'methodology', label: 'Development', badge: input.coachingDirty ? 'Unsaved' : null },
   ];
 }
 

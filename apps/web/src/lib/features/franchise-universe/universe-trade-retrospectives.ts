@@ -1,17 +1,20 @@
-import type { UniverseState } from '@hoop-rush/data-contracts';
+import type { UniverseDraftPickAsset, UniverseState } from '@hoop-rush/data-contracts';
 
 /**
- * Trade retrospectives & pick tracking, derived from recorded facts:
- * league transactions name the players who moved; the stats table says
- * what they have done since; draft assets say whose pick is whose now.
- * Verdicts compare the value each side received (priced at the time,
- * stored on the transaction) with what the moved players are producing
- * in the current season — an honest "who is winning this deal so far".
+ * Trade retrospectives & pick tracking, derived from recorded facts.
+ * Attribution is by stable player id and the deal's destination cycle
+ * (side i's players go to side i+1): a three-team deal credits each
+ * player to exactly one receiving team. Older deals recorded before
+ * id tracking are shown by name for context but never graded, and no
+ * verdict declares an on-court winner — full-season lines include
+ * pre-trade production and acquired picks may not have conveyed yet.
  */
 
 export interface TradeRetrospectiveLine {
   readonly playerName: string;
   readonly fromTeamName: string;
+  /** Team that received this player in the deal (destination cycle). */
+  readonly receivedByTeamName: string;
   readonly nowTeamName: string | null;
   readonly overall: number | null;
   readonly seasonLine: string | null;
@@ -23,6 +26,7 @@ export interface TradeRetrospective {
   readonly slot: number | null;
   readonly summary: string;
   readonly verdict: string;
+  readonly tracked: boolean;
   readonly lines: readonly TradeRetrospectiveLine[];
 }
 
@@ -43,73 +47,77 @@ function seasonLineFor(run: UniverseState, playerId: string): string | null {
 }
 
 export function tradeRetrospectivesFor(run: UniverseState, limit = 4): TradeRetrospective[] {
-  const byName = new Map(run.players.map((player) => [player.displayName, player]));
-  const freeAgentsByName = new Map(run.freeAgentPlayers.map((player) => [player.displayName, player]));
+  const byId = new Map([...run.players, ...run.freeAgentPlayers].map((player) => [player.playerId, player]));
+  const byName = new Map([...run.players, ...run.freeAgentPlayers].map((player) => [player.displayName, player]));
   const teamNameOf = (teamId: string): string => run.teams.find((team) => team.teamId === teamId)?.displayName ?? teamId;
   const results: TradeRetrospective[] = [];
 
   const deals = [...run.leagueTransactions].reverse().slice(0, Math.max(1, limit));
   for (const deal of deals) {
     const sides = [
-      { teamId: deal.teamAId, teamName: deal.teamAName, outgoing: deal.teamAOutgoingPlayerNames, netGain: deal.teamANetGain },
-      { teamId: deal.teamBId, teamName: deal.teamBName, outgoing: deal.teamBOutgoingPlayerNames, netGain: deal.teamBNetGain },
+      {
+        teamId: deal.teamAId,
+        teamName: deal.teamAName,
+        names: deal.teamAOutgoingPlayerNames,
+        ids: deal.teamAOutgoingPlayerIds ?? [],
+        netGain: deal.teamANetGain,
+      },
+      {
+        teamId: deal.teamBId,
+        teamName: deal.teamBName,
+        names: deal.teamBOutgoingPlayerNames,
+        ids: deal.teamBOutgoingPlayerIds ?? [],
+        netGain: deal.teamBNetGain,
+      },
       ...(deal.teamCId !== null
         ? [
             {
               teamId: deal.teamCId,
               teamName: deal.teamCName ?? deal.teamCId,
-              outgoing: deal.teamCOutgoingPlayerNames,
+              names: deal.teamCOutgoingPlayerNames,
+              ids: deal.teamCOutgoingPlayerIds ?? [],
               netGain: deal.teamCNetGain ?? 0,
             },
           ]
         : []),
     ];
+    const destinationOf = (sideIndex: number): string => sides[(sideIndex + 1) % sides.length]?.teamName ?? '—';
+    const tracked = sides.every((side) => side.names.length === 0 || side.ids.length === side.names.length);
+
     const lines: TradeRetrospectiveLine[] = [];
-    // Current-season production value received per side (moved players only).
-    const receivedProduction = new Map<string, number>();
-    for (const side of sides) {
-      // This side received the OTHER sides' outgoing players.
-      for (const other of sides) {
-        if (other.teamId === side.teamId) continue;
-        for (const name of other.outgoing) {
-          const player = byName.get(name) ?? freeAgentsByName.get(name);
-          if (player === undefined) continue;
-          const row = run.season.playerStats.find((entry) => entry.playerId === player.playerId);
-          const games = row?.gamesPlayed ?? 0;
-          const production = games === 0 ? 0 : (row!.points + row!.rebounds * 1.2 + row!.assists * 1.5) / games;
-          receivedProduction.set(side.teamId, (receivedProduction.get(side.teamId) ?? 0) + production);
-        }
-      }
-    }
-    for (const side of sides) {
-      for (const name of side.outgoing) {
-        const player = byName.get(name) ?? freeAgentsByName.get(name);
+    sides.forEach((side, sideIndex) => {
+      side.names.forEach((name, playerIndex) => {
+        const playerId = tracked ? side.ids[playerIndex] : undefined;
+        const player = (playerId !== undefined ? byId.get(playerId) : undefined) ?? byName.get(name);
         lines.push({
           playerName: name,
           fromTeamName: side.teamName,
+          receivedByTeamName: destinationOf(sideIndex),
           nowTeamName: player === undefined ? null : teamNameOf(player.teamId),
           overall: player === undefined ? null : Math.round(player.summaryRatings.overallRating),
           seasonLine: player === undefined ? null : seasonLineFor(run, player.playerId),
         });
-      }
+      });
+    });
+
+    let verdict: string;
+    if (!tracked) {
+      verdict = 'Older deal predates player-level tracking — shown for context, not graded.';
+    } else {
+      const bestPriced = [...sides].sort((a, b) => b.netGain - a.netGain)[0];
+      verdict =
+        bestPriced === undefined
+          ? 'No winner declared — returns are still settling.'
+          : `Priced at the time: ${bestPriced.teamName} ${bestPriced.netGain >= 0 ? '+' : ''}${bestPriced.netGain.toFixed(1)} by valuation. No on-court winner is declared — lines below are full-season, and acquired picks may not have conveyed yet.`;
     }
-    const ranked = [...sides]
-      .map((side) => ({ name: side.teamName, production: receivedProduction.get(side.teamId) ?? 0, netGain: side.netGain }))
-      .sort((a, b) => b.production - a.production || b.netGain - a.netGain);
-    const leader = ranked[0];
-    const playedEnough = lines.some((line) => line.seasonLine !== null);
-    const verdict =
-      leader === undefined
-        ? 'Too early to grade.'
-        : !playedEnough
-          ? 'Too early to grade — nobody from the deal has logged a line yet.'
-          : `${leader.name} are winning the on-court part so far (priced ${leader.netGain >= 0 ? '+' : ''}${leader.netGain.toFixed(1)} at the time).`;
+
     results.push({
       transactionId: deal.transactionId,
       seasonKey: deal.seasonKey,
       slot: deal.slot,
       summary: deal.summary,
       verdict,
+      tracked,
       lines: lines.slice(0, 8),
     });
   }
@@ -120,10 +128,7 @@ export function tradeRetrospectivesFor(run: UniverseState, limit = 4): TradeRetr
 export function trackedUserPicks(run: UniverseState): TrackedUserPick[] {
   const teamNameOf = (teamId: string): string => run.teams.find((team) => team.teamId === teamId)?.displayName ?? teamId;
   const picks = run.draftAssets
-    .filter(
-      (asset): asset is Extract<typeof asset, { kind: 'pick' }> =>
-        asset.kind === 'pick' && asset.round === 1 && asset.draftYear > run.seasonYear,
-    )
+    .filter((asset): asset is UniverseDraftPickAsset => asset.kind === 'pick' && asset.round === 1 && asset.draftYear > run.seasonYear)
     .sort((a, b) => a.draftYear - b.draftYear || a.pickId.localeCompare(b.pickId));
   const tracked: TrackedUserPick[] = [];
   for (const pick of picks) {

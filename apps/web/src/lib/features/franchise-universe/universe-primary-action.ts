@@ -32,7 +32,10 @@ export function primaryActionFor(controller: UniverseController, run: UniverseSt
           run: () => void controller.dispatch({ type: 'run-hot-seat-draft' }, { busyLabel: 'Opening offseason…', primary: true }),
         };
       }
-      if (controller.activeTab !== 'office' || controller.frontOfficeSection !== 'transition') {
+      if (
+        (controller.activeTab !== 'office' && controller.activeTab !== 'front-office') ||
+        controller.frontOfficeSection !== 'transition'
+      ) {
         return {
           label: 'Open Draft',
           run: () => {
@@ -52,7 +55,8 @@ export function primaryActionFor(controller: UniverseController, run: UniverseSt
       const action = offseasonPrimaryActionOf({
         offseasonCompleted: run.offseason?.completed === true,
         offseasonStarted: run.offseason !== null,
-        inOffseasonView: controller.activeTab === 'office' && controller.frontOfficeSection === 'transition',
+        inOffseasonView:
+          (controller.activeTab === 'office' || controller.activeTab === 'front-office') && controller.frontOfficeSection === 'transition',
       });
       switch (action.kind) {
         case 'continue-to-progression':

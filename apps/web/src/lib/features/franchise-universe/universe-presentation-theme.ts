@@ -3,9 +3,29 @@ import { BKN_2013_SCENARIO, DET_2023_SCENARIO, OKC_2012_SCENARIO, PHI_2013_SCENA
 import { themeVarsForTeamColors } from './entry/universe-shell.js';
 import { REBUILD_RUSH_UI_LIST } from './variants/rebuild-rush/rebuild-rush-presentation.js';
 
-export type UniverseHubTab = 'home' | 'team' | 'office' | 'around' | 'league' | 'awards' | 'legacy';
+/**
+ * Controller tabs. The first five are the eight-destination shell's primary
+ * tabs; the legacy values ('team' | 'office' | 'around' | 'awards' |
+ * 'legacy') remain accepted deep links and map onto those destinations in
+ * `entry/universe-shell.ts`, so older callers and saved view prefs keep
+ * landing in the right place.
+ */
+export type UniverseHubTab =
+  | 'home'
+  | 'roster'
+  | 'coaching'
+  | 'trades'
+  | 'front-office'
+  | 'league'
+  | 'stats'
+  | 'history'
+  | 'team'
+  | 'office'
+  | 'around'
+  | 'awards'
+  | 'legacy';
 export type UniverseTeamSection = 'roster' | 'rotation' | 'locker-room' | 'staff';
-export type UniverseFrontOfficeSection = 'trade' | 'transition' | 'assets';
+export type UniverseFrontOfficeSection = 'trade' | 'transition' | 'assets' | 'moves';
 
 export interface HotSeatScenarioUiMeta {
   readonly id: UniverseScenarioId;

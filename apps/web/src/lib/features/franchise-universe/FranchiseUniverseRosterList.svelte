@@ -23,6 +23,9 @@
     selectedPlayerId,
     shopEnabled,
     shopLockReason = null,
+    metaPreset = 'overview',
+    productionByPlayerId = undefined,
+    salaryLabelByPlayerId = undefined,
     onSelect,
     onOpenProfile,
     onShop,
@@ -35,6 +38,13 @@
     selectedPlayerId: string | null;
     shopEnabled: boolean;
     shopLockReason?: string | null;
+    /** Which facts the meta line emphasizes; the spotlight carries the rest. */
+    metaPreset?: 'overview' | 'production' | 'contracts' | 'development' | 'health';
+    productionByPlayerId?: ReadonlyMap<
+      string,
+      { readonly pointsPerGame: number; readonly reboundsPerGame: number; readonly assistsPerGame: number }
+    >;
+    salaryLabelByPlayerId?: ReadonlyMap<string, string>;
     onSelect: (playerId: string) => void;
     onOpenProfile: (playerId: string) => void;
     onShop: (playerId: string) => void;
@@ -67,17 +77,47 @@
       if (flavor?.moodTell !== null && flavor?.moodTell !== undefined) {
         badges.push({ label: flavor.moodTell, kind: 'warn' });
       }
-      // Contract tags ahead of the flavor text: on narrow rows the meta
-      // line truncates, and the option/Bird rights are the decision-
-      // relevant part — the archetype/trait tail can give way first.
-      const metaParts = [
-        `${formatPositions(player.positions.playable)} · Age ${player.age}`,
-        ...(player.contract.optionType !== 'none' ? [player.contract.optionType === 'team' ? 'TO' : 'PO'] : []),
-        ...(player.contract.birdRights ? ['Bird'] : []),
-        ...(flavor !== null ? [flavor.archetype] : []),
-        ...(flavor?.topTrait != null ? [flavor.topTrait] : []),
-        ...(flavor?.developmentTell != null && flavor.topTrait === null ? [flavor.developmentTell] : []),
-      ];
+      // The meta line follows the chosen column preset. Contract tags stay
+      // ahead of flavor text in Overview: on narrow rows the meta line
+      // truncates, and option/Bird rights are the decision-relevant part.
+      const production = productionByPlayerId?.get(player.playerId) ?? null;
+      const potentialGap = Math.round(player.potentialOverall) - Math.round(player.summaryRatings.overallRating);
+      const metaParts =
+        metaPreset === 'production'
+          ? [
+              production !== null
+                ? `${production.pointsPerGame.toFixed(1)} PTS · ${production.reboundsPerGame.toFixed(1)} REB · ${production.assistsPerGame.toFixed(1)} AST`
+                : 'No games played yet',
+              formatPositions(player.positions.playable),
+            ]
+          : metaPreset === 'contracts'
+            ? [
+                salaryLabelByPlayerId?.get(player.playerId) ?? '—',
+                `${player.contract.yearsRemaining} yr${player.contract.yearsRemaining === 1 ? '' : 's'}`,
+                ...(player.contract.optionType !== 'none' ? [player.contract.optionType === 'team' ? 'Team option' : 'Player option'] : []),
+                ...(player.contract.birdRights ? ['Bird rights'] : []),
+              ]
+            : metaPreset === 'development'
+              ? [
+                  flavor?.developmentTell ?? (potentialGap > 0 ? `+${potentialGap} to potential` : 'At ceiling'),
+                  `POT ${Math.round(player.potentialOverall)}`,
+                  ...(flavor?.topTrait != null ? [flavor.topTrait] : []),
+                ]
+              : metaPreset === 'health'
+                ? [
+                    injured
+                      ? `${health?.injuryLabel ?? 'Injured'} · out ~${health?.injuryGamesRemaining ?? 0}G`
+                      : `Healthy · ${Math.round(player.durability.rating)} durability`,
+                    ...(health !== null && health !== undefined && health.fatigue >= 70 ? [`Fatigue ${Math.round(health.fatigue)}`] : []),
+                  ]
+                : [
+                    `${formatPositions(player.positions.playable)} · Age ${player.age}`,
+                    ...(player.contract.optionType !== 'none' ? [player.contract.optionType === 'team' ? 'TO' : 'PO'] : []),
+                    ...(player.contract.birdRights ? ['Bird'] : []),
+                    ...(flavor !== null ? [flavor.archetype] : []),
+                    ...(flavor?.topTrait != null ? [flavor.topTrait] : []),
+                    ...(flavor?.developmentTell != null && flavor.topTrait === null ? [flavor.developmentTell] : []),
+                  ];
       return {
         id: player.playerId,
         name: player.displayName,

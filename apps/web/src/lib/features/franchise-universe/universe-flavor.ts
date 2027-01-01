@@ -145,6 +145,16 @@ interface FlavorContext {
   readonly completedRegularSlots: number;
 }
 
+/** Deterministic wording variant so the same tell does not repeat everywhere. */
+function pickFlavorVariant(seed: string, variants: readonly string[]): string {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < seed.length; index += 1) {
+    hash ^= seed.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return variants[(hash >>> 0) % variants.length] ?? variants[0] ?? '';
+}
+
 function buildFlavorContext(
   state: UniverseState,
   references: PlayerProfileReferences,
@@ -166,7 +176,40 @@ function buildFlavorContext(
   }
   const motivationByPlayerId = new Map<string, string>();
   for (const fa of state.offseason?.freeAgents ?? []) {
-    motivationByPlayerId.set(fa.player.playerId, motivationLabel(fa.motivation));
+    // Situational motivation phrasing from facts the state supports; the
+    // deterministic fallback varies wording without inventing specifics.
+    const player = fa.player;
+    let tell: string;
+    switch (fa.motivation) {
+      case 'ring-chaser':
+        tell =
+          player.age >= 33
+            ? 'Veteran seeking one final run'
+            : player.summaryRatings.overallRating >= 85
+              ? 'Star looking for a stronger supporting cast'
+              : pickFlavorVariant(player.playerId, ['Chasing one more deep run', 'Wants a contender, not a rebuild']);
+        break;
+      case 'bag-chaser':
+        tell =
+          player.age >= 29
+            ? 'Looking for long-term security'
+            : player.summaryRatings.overallRating >= 82
+              ? 'Seeking maximum annual salary'
+              : pickFlavorVariant(player.playerId, ['Money talks loudest this summer', 'One big number changes everything']);
+        break;
+      case 'spotlight-seeker':
+        tell =
+          player.tendencies.usageRate >= 26
+            ? 'Wants the offense built around him'
+            : pickFlavorVariant(player.playerId, ['Wants a starting opportunity', 'Hunting a bigger stage']);
+        break;
+      case 'loyalist':
+        tell = pickFlavorVariant(player.playerId, ['Comfortable with the organization', 'Established relationships he would rather keep']);
+        break;
+      default:
+        tell = motivationLabel(fa.motivation);
+    }
+    motivationByPlayerId.set(fa.player.playerId, tell);
   }
   const latestInjuryByPlayerId = new Map<string, string>();
   const injuryStintsByPlayerId = new Map<string, number>();

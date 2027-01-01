@@ -17,11 +17,32 @@
     type RecordBookSeasonLeaderEntry,
   } from './universe-record-book.ts';
   import { appearanceByPlayerIdOf, teamColorsOf, teamIdentityOf } from './universe-presentation.js';
+  import { buildFranchiseLegends, buildUniverseCareerLeaders, type CareerLeaderCategory } from './universe-record-watch.ts';
   import type { FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
 
   let { run }: { run: UniverseState } = $props();
 
   const view = $derived(buildUniverseRecordBookView(run));
+  const careerLeaders = $derived(buildUniverseCareerLeaders(run));
+  const legends = $derived(buildFranchiseLegends(run));
+  const champions = $derived(
+    run.history
+      .filter((archive) => archive.championTeamId !== null)
+      .map((archive) => ({ seasonKey: archive.seasonKey, teamName: archive.championTeamName ?? archive.championTeamId ?? '—' })),
+  );
+  let recordTab = $state<'franchise' | 'league' | 'career' | 'team'>('franchise');
+  let recordPhase = $state<'all' | 'regular' | 'playoff'>('all');
+  const careerCategories: readonly { readonly key: CareerLeaderCategory; readonly label: string }[] = [
+    { key: 'points', label: 'Career points' },
+    { key: 'rebounds', label: 'Career rebounds' },
+    { key: 'assists', label: 'Career assists' },
+    { key: 'steals', label: 'Career steals' },
+    { key: 'blocks', label: 'Career blocks' },
+    { key: 'threes', label: 'Career 3-pointers' },
+    { key: 'games', label: 'Games recorded' },
+  ];
+  const leagueEntriesOf = (category: UniversePlayerGameRecordCategory): readonly RecordBookPlayerGameEntry[] =>
+    view.leagueGameHighs[category].filter((entry) => recordPhase === 'all' || entry.record.phase === recordPhase);
   const appearanceByPlayerId = $derived(appearanceByPlayerIdOf(run));
   const comeback = $derived(view.franchiseGames.biggestComeback);
   const blowout = $derived(view.franchiseGames.largestBlowout);
@@ -33,7 +54,9 @@
   const teamById = $derived(new Map<string, FranchiseUniverseTeam>(run.teams.map((team) => [team.teamId, team])));
   let profilePlayerId = $state<string | null>(null);
   const profilePlayer = $derived(
-    profilePlayerId === null ? null : (run.players.find((player) => player.playerId === profilePlayerId) ?? null),
+    profilePlayerId === null
+      ? null
+      : ([...run.players, ...run.freeAgentPlayers].find((player) => player.playerId === profilePlayerId) ?? null),
   );
 
   const categories: readonly { readonly key: UniversePlayerGameRecordCategory; readonly label: string; readonly short: string }[] = [
@@ -51,7 +74,10 @@
   ];
 
   function playerExists(playerId: string | null): boolean {
-    return playerId !== null && run.players.some((player) => player.playerId === playerId);
+    return (
+      playerId !== null &&
+      (run.players.some((player) => player.playerId === playerId) || run.freeAgentPlayers.some((player) => player.playerId === playerId))
+    );
   }
 
   function openPlayer(playerId: string | null): void {
@@ -147,110 +173,209 @@
 {/snippet}
 
 <div class="hs-record-book grid min-w-0 gap-4">
-  <FranchiseUniverseSectionPanel
-    class="hs-glass hs-record-wall"
-    aria-label="Franchise record wall"
-    eyebrow="Franchise record book"
-    title="Record wall"
-  >
-    {#snippet actions()}
-      <Badge tone={view.archivedSeasons > 0 ? 'accent' : 'neutral'}>
-        {view.archivedSeasons} archived {view.archivedSeasons === 1 ? 'season' : 'seasons'}
-      </Badge>
-    {/snippet}
+  <div class="hs-record-tabs" role="group" aria-label="Record book views">
+    {#each [{ value: 'franchise', label: 'Franchise' }, { value: 'league', label: 'League' }, { value: 'career', label: 'Career' }, { value: 'team', label: 'Team history' }] as tabOption (tabOption.value)}
+      <Button
+        variant="chip"
+        data-active={recordTab === tabOption.value ? 'true' : undefined}
+        aria-pressed={recordTab === tabOption.value}
+        onclick={() => (recordTab = tabOption.value as typeof recordTab)}
+      >
+        {tabOption.label}
+      </Button>
+    {/each}
+    {#if recordTab === 'league'}
+      <span class="hs-record-phase" role="group" aria-label="Record phase">
+        {#each [{ value: 'all', label: 'All games' }, { value: 'regular', label: 'Regular season' }, { value: 'playoff', label: 'Playoffs' }] as phaseOption (phaseOption.value)}
+          <Button
+            variant="chip"
+            data-active={recordPhase === phaseOption.value ? 'true' : undefined}
+            aria-pressed={recordPhase === phaseOption.value}
+            onclick={() => (recordPhase = phaseOption.value as typeof recordPhase)}
+          >
+            {phaseOption.label}
+          </Button>
+        {/each}
+      </span>
+    {/if}
+  </div>
 
-    <div class="hs-record-wall-grid">
-      {@render recordCard(
-        'comeback',
-        'Biggest comeback',
-        comeback !== null ? `+${String(comeback.value)}` : '—',
-        'deficit overcome',
-        comeback !== null
-          ? recentGameLabel(comeback.game, comeback.seasonKey)
-          : 'No comeback data yet — new games track the largest deficit overcome.',
-        flameIcon,
-      )}
-      {@render recordCard(
-        'blowout',
-        'Largest blowout',
-        blowout !== null ? `+${String(blowout.value)}` : '—',
-        'point margin',
-        blowout !== null ? recentGameLabel(blowout.game, blowout.seasonKey) : 'Win a game to set the franchise blowout mark.',
-        blowoutIcon,
-      )}
-      {@render recordCard(
-        'streak',
-        'Longest win streak',
-        winStreak !== null ? `${String(winStreak.value)}W` : '—',
-        'consecutive wins',
-        winStreak !== null
-          ? `${winStreak.seasonKey} · ${winStreak.value === 1 ? '1 straight win' : 'unbeaten run'}`
-          : 'No wins recorded yet this run.',
-        trophyIcon,
-      )}
-      {@render recordCard(
-        'skid',
-        'Longest losing skid',
-        lossStreak !== null ? `${String(lossStreak.value)}L` : '—',
-        'consecutive losses',
-        lossStreak !== null
-          ? `${lossStreak.seasonKey} · ${lossStreak.value === 1 ? '1 straight loss' : 'rough patch'}`
-          : 'No losing skids recorded yet.',
-        skidIcon,
-      )}
-    </div>
-  </FranchiseUniverseSectionPanel>
-
-  <div class="hs-record-columns">
+  {#if recordTab === 'franchise'}
     <FranchiseUniverseSectionPanel
-      class="hs-glass grid content-start gap-3"
-      aria-label="Team game records"
-      eyebrow="Team single-game marks"
-      title="Scoreboard records"
+      class="hs-glass hs-record-wall"
+      aria-label="Franchise record wall"
+      eyebrow="Franchise record book"
+      title="Record wall"
     >
-      <div class="grid gap-2.5">
-        <article class="hs-record-line" data-empty={mostPoints === null ? 'true' : undefined}>
-          <div class="hs-record-line-main flex flex-wrap items-baseline justify-between text-[var(--hs-muted)] hs-type-label">
-            <span class="ui-label">Most points</span>
-            <strong>{mostPoints !== null ? String(mostPoints.value) : '—'}</strong>
-          </div>
-          <p class="hs-record-detail text-[var(--hs-muted)] hs-type-ui">
-            {#if mostPoints !== null}
-              {recentGameLabel(mostPoints.game, mostPoints.seasonKey)}
-            {:else}
-              No games recorded.
-            {/if}
-          </p>
-        </article>
-        <article class="hs-record-line" data-empty={fewestAllowed === null ? 'true' : undefined}>
-          <div class="hs-record-line-main flex flex-wrap items-baseline justify-between text-[var(--hs-muted)] hs-type-label">
-            <span class="ui-label">Fewest points allowed</span>
-            <strong>{fewestAllowed !== null ? String(fewestAllowed.value) : '—'}</strong>
-          </div>
-          <p class="hs-record-detail text-[var(--hs-muted)] hs-type-ui">
-            {#if fewestAllowed !== null}
-              {recentGameLabel(fewestAllowed.game, fewestAllowed.seasonKey)}
-            {:else}
-              No games recorded.
-            {/if}
-          </p>
-        </article>
-        <article class="hs-record-line" data-empty={highestScoring === null ? 'true' : undefined}>
-          <div class="hs-record-line-main flex flex-wrap items-baseline justify-between text-[var(--hs-muted)] hs-type-label">
-            <span class="ui-label">Highest-scoring game</span>
-            <strong>{highestScoring !== null ? String(highestScoring.value) : '—'}</strong>
-          </div>
-          <p class="hs-record-detail text-[var(--hs-muted)] hs-type-ui">
-            {#if highestScoring !== null}
-              {recentGameLabel(highestScoring.game, highestScoring.seasonKey)}
-            {:else}
-              No games recorded.
-            {/if}
-          </p>
-        </article>
+      {#snippet actions()}
+        <Badge tone={view.archivedSeasons > 0 ? 'accent' : 'neutral'}>
+          {view.archivedSeasons} archived {view.archivedSeasons === 1 ? 'season' : 'seasons'}
+        </Badge>
+      {/snippet}
+
+      <div class="hs-record-wall-grid">
+        {@render recordCard(
+          'comeback',
+          'Biggest comeback',
+          comeback !== null ? `+${String(comeback.value)}` : '—',
+          'deficit overcome',
+          comeback !== null
+            ? recentGameLabel(comeback.game, comeback.seasonKey)
+            : 'No comeback data yet — new games track the largest deficit overcome.',
+          flameIcon,
+        )}
+        {@render recordCard(
+          'blowout',
+          'Largest blowout',
+          blowout !== null ? `+${String(blowout.value)}` : '—',
+          'point margin',
+          blowout !== null ? recentGameLabel(blowout.game, blowout.seasonKey) : 'Win a game to set the franchise blowout mark.',
+          blowoutIcon,
+        )}
+        {@render recordCard(
+          'streak',
+          'Longest win streak',
+          winStreak !== null ? `${String(winStreak.value)}W` : '—',
+          'consecutive wins',
+          winStreak !== null
+            ? `${winStreak.seasonKey} · ${winStreak.value === 1 ? '1 straight win' : 'unbeaten run'}`
+            : 'No wins recorded yet this run.',
+          trophyIcon,
+        )}
+        {@render recordCard(
+          'skid',
+          'Longest losing skid',
+          lossStreak !== null ? `${String(lossStreak.value)}L` : '—',
+          'consecutive losses',
+          lossStreak !== null
+            ? `${lossStreak.seasonKey} · ${lossStreak.value === 1 ? '1 straight loss' : 'rough patch'}`
+            : 'No losing skids recorded yet.',
+          skidIcon,
+        )}
       </div>
     </FranchiseUniverseSectionPanel>
 
+    <div>
+      <FranchiseUniverseSectionPanel
+        class="hs-glass grid content-start gap-3"
+        aria-label="Team game records"
+        eyebrow="Team single-game marks"
+        title="Scoreboard records"
+      >
+        <div class="grid gap-2.5">
+          <article class="hs-record-line" data-empty={mostPoints === null ? 'true' : undefined}>
+            <div class="hs-record-line-main flex flex-wrap items-baseline justify-between text-[var(--hs-muted)] hs-type-label">
+              <span class="ui-label">Most points</span>
+              <strong>{mostPoints !== null ? String(mostPoints.value) : '—'}</strong>
+            </div>
+            <p class="hs-record-detail text-[var(--hs-muted)] hs-type-ui">
+              {#if mostPoints !== null}
+                {recentGameLabel(mostPoints.game, mostPoints.seasonKey)}
+              {:else}
+                No games recorded.
+              {/if}
+            </p>
+          </article>
+          <article class="hs-record-line" data-empty={fewestAllowed === null ? 'true' : undefined}>
+            <div class="hs-record-line-main flex flex-wrap items-baseline justify-between text-[var(--hs-muted)] hs-type-label">
+              <span class="ui-label">Fewest points allowed</span>
+              <strong>{fewestAllowed !== null ? String(fewestAllowed.value) : '—'}</strong>
+            </div>
+            <p class="hs-record-detail text-[var(--hs-muted)] hs-type-ui">
+              {#if fewestAllowed !== null}
+                {recentGameLabel(fewestAllowed.game, fewestAllowed.seasonKey)}
+              {:else}
+                No games recorded.
+              {/if}
+            </p>
+          </article>
+          <article class="hs-record-line" data-empty={highestScoring === null ? 'true' : undefined}>
+            <div class="hs-record-line-main flex flex-wrap items-baseline justify-between text-[var(--hs-muted)] hs-type-label">
+              <span class="ui-label">Highest-scoring game</span>
+              <strong>{highestScoring !== null ? String(highestScoring.value) : '—'}</strong>
+            </div>
+            <p class="hs-record-detail text-[var(--hs-muted)] hs-type-ui">
+              {#if highestScoring !== null}
+                {recentGameLabel(highestScoring.game, highestScoring.seasonKey)}
+              {:else}
+                No games recorded.
+              {/if}
+            </p>
+          </article>
+        </div>
+      </FranchiseUniverseSectionPanel>
+    </div>
+
+    <FranchiseUniverseSectionPanel
+      class="hs-glass grid content-start gap-3"
+      aria-label="Franchise single-game player highs"
+      eyebrow="Franchise single-game highs"
+      title="Player record book"
+    >
+      {#snippet actions()}
+        <Badge tone="neutral">Regular season + playoffs</Badge>
+      {/snippet}
+      <div class="hs-record-player-grid">
+        {#each categories as category (category.key)}
+          {@const entry = view.franchisePlayerGameHighs[category.key]}
+          {#if entry === null}
+            <article class="hs-record-player-card" data-empty="true">
+              <span class="ui-label">{category.label}</span>
+              <strong class="hs-record-player-value text-[var(--hs-ink)] font-display font-extrabold leading-none tabular-nums">—</strong>
+              <p class="m-0 text-[var(--hs-muted)] hs-type-label">No recorded box scores yet.</p>
+            </article>
+          {:else}
+            <article class="hs-record-player-card">
+              <div class="hs-record-player-top flex items-center justify-between text-[var(--hs-muted)] hs-type-label">
+                <span class="ui-label">{category.label}</span>
+                <span class="hs-record-player-unit text-[var(--hs-dim)] font-mono">{category.short}</span>
+              </div>
+              <div class="hs-record-player-main">
+                {@render profileTrigger(entry)}
+                <div class="min-w-0">
+                  <strong class="hs-record-player-value text-[var(--hs-ink)] font-display font-extrabold leading-none tabular-nums">
+                    {entry.value}
+                    <small>{category.short}</small>
+                  </strong>
+                  {#if playerExists(entry.record.playerId)}
+                    <Button
+                      variant="surface"
+                      class="hs-record-player-name hs-record-link"
+                      aria-label={`View ${entry.record.displayName} profile`}
+                      aria-haspopup="dialog"
+                      onclick={() => openPlayer(entry.record.playerId)}
+                    >
+                      {entry.record.displayName}
+                    </Button>
+                  {:else}
+                    <span class="hs-record-player-name">{entry.record.displayName}</span>
+                  {/if}
+                  <span class="text-[var(--hs-muted)] hs-type-label">
+                    <span class="hs-record-player-logo">
+                      <TeamLogo
+                        team={teamIdentity(entry.record.teamId, entry.record.teamId.slice(0, 3).toUpperCase())}
+                        seasonKey={run.seasonKey}
+                        size="xs"
+                      />
+                    </span>
+                    {teamIdentity(entry.record.teamId, entry.record.teamId.slice(0, 3).toUpperCase()).abbreviation}
+                    · {playerGameContext(entry)}
+                  </span>
+                </div>
+              </div>
+            </article>
+          {/if}
+        {/each}
+      </div>
+      {#if !view.hasHistoricalRecords && !view.hasCurrentSeason}
+        <EmptyState
+          surface="none"
+          title="Record book is empty"
+          message="Sim regular-season games to populate the record wall and all-time leaderboards."
+        />
+      {/if}
+    </FranchiseUniverseSectionPanel>
+  {:else if recordTab === 'league'}
     <FranchiseUniverseSectionPanel
       class="hs-glass grid content-start gap-3"
       aria-label="All-time season leaders"
@@ -260,7 +385,6 @@
       {#snippet actions()}
         <Badge tone="neutral">Top 5 each</Badge>
       {/snippet}
-
       <div class="hs-record-season-grid">
         {#each seasonColumns as column (column.key)}
           {@const rows = view.seasonLeaders[column.key].slice(0, 5)}
@@ -299,82 +423,201 @@
         {/each}
       </div>
     </FranchiseUniverseSectionPanel>
-  </div>
 
-  <FranchiseUniverseSectionPanel
-    class="hs-glass grid content-start gap-3"
-    aria-label="Franchise single-game player highs"
-    eyebrow="Franchise single-game highs"
-    title="Player record book"
-  >
-    {#snippet actions()}
-      <Badge tone="neutral">Regular season + playoffs</Badge>
-    {/snippet}
-    <div class="hs-record-player-grid">
+    <div class="hs-record-league-grid">
       {#each categories as category (category.key)}
-        {@const entry = view.franchisePlayerGameHighs[category.key]}
-        {#if entry === null}
-          <article class="hs-record-player-card" data-empty="true">
-            <span class="ui-label">{category.label}</span>
-            <strong class="hs-record-player-value text-[var(--hs-ink)] font-display font-extrabold leading-none tabular-nums">—</strong>
-            <p class="m-0 text-[var(--hs-muted)] hs-type-label">No recorded box scores yet.</p>
-          </article>
-        {:else}
-          <article class="hs-record-player-card">
-            <div class="hs-record-player-top flex items-center justify-between text-[var(--hs-muted)] hs-type-label">
-              <span class="ui-label">{category.label}</span>
-              <span class="hs-record-player-unit text-[var(--hs-dim)] font-mono">{category.short}</span>
-            </div>
-            <div class="hs-record-player-main">
-              {@render profileTrigger(entry)}
-              <div class="min-w-0">
-                <strong class="hs-record-player-value text-[var(--hs-ink)] font-display font-extrabold leading-none tabular-nums">
-                  {entry.value}
-                  <small>{category.short}</small>
-                </strong>
-                {#if playerExists(entry.record.playerId)}
-                  <Button
-                    variant="surface"
-                    class="hs-record-player-name hs-record-link"
-                    aria-label={`View ${entry.record.displayName} profile`}
-                    aria-haspopup="dialog"
-                    onclick={() => openPlayer(entry.record.playerId)}
-                  >
-                    {entry.record.displayName}
-                  </Button>
-                {:else}
-                  <span class="hs-record-player-name">{entry.record.displayName}</span>
-                {/if}
-                <span class="text-[var(--hs-muted)] hs-type-label">
-                  <span class="hs-record-player-logo">
-                    <TeamLogo
-                      team={teamIdentity(entry.record.teamId, entry.record.teamId.slice(0, 3).toUpperCase())}
-                      seasonKey={run.seasonKey}
-                      size="xs"
-                    />
+        {@const entries = leagueEntriesOf(category.key).slice(0, 5)}
+        <FranchiseUniverseSectionPanel
+          class="hs-glass grid content-start gap-2"
+          aria-label={`League single-game ${category.label} highs`}
+          eyebrow="League single-game highs"
+          title={`${category.label} · one night`}
+        >
+          {#if entries.length === 0}
+            <p class="m-0 text-[var(--hs-muted)] hs-type-label">No recorded marks yet — CPU games count now, so sim a slate.</p>
+          {:else}
+            <ol class="hs-record-season-list grid m-0 p-0 list-none">
+              {#each entries as entry, index (entry.record.gameId + entry.record.playerId)}
+                <li class="hs-record-league-row">
+                  <span class="text-[var(--hs-dim)] font-mono hs-type-label">{index + 1}</span>
+                  {@render profileTrigger(entry)}
+                  <span class="hs-record-season-id">
+                    {#if playerExists(entry.record.playerId)}
+                      <Button
+                        variant="surface"
+                        class="hs-record-player-name hs-record-link"
+                        aria-label={`View ${entry.record.displayName} profile`}
+                        aria-haspopup="dialog"
+                        onclick={() => openPlayer(entry.record.playerId)}
+                      >
+                        {entry.record.displayName}
+                      </Button>
+                    {:else}
+                      <span class="hs-record-player-name">{entry.record.displayName}</span>
+                    {/if}
+                    <span>{playerGameContext(entry)}</span>
                   </span>
-                  {teamIdentity(entry.record.teamId, entry.record.teamId.slice(0, 3).toUpperCase()).abbreviation}
-                  · {playerGameContext(entry)}
-                </span>
-              </div>
-            </div>
-          </article>
-        {/if}
+                  <strong class="hs-record-season-value">{entry.value}<small>{category.short}</small></strong>
+                </li>
+              {/each}
+            </ol>
+          {/if}
+        </FranchiseUniverseSectionPanel>
       {/each}
     </div>
-    {#if !view.hasHistoricalRecords && !view.hasCurrentSeason}
-      <EmptyState
-        surface="none"
-        title="Record book is empty"
-        message="Sim regular-season games to populate the record wall and all-time leaderboards."
-      />
-    {/if}
-  </FranchiseUniverseSectionPanel>
+  {:else if recordTab === 'career'}
+    <p class="m-0 text-[var(--hs-muted)] hs-type-label">
+      Exact career totals folded season by season in this save — retired players stay in the books. Regulated and playoff lines are tracked
+      separately on each player's profile.
+    </p>
+    <div class="hs-record-career-grid">
+      {#each careerCategories as category (category.key)}
+        {@const entries = careerLeaders[category.key]}
+        <FranchiseUniverseSectionPanel
+          class="hs-glass grid content-start gap-2"
+          aria-label={`${category.label} leaderboard`}
+          eyebrow="Career leaders"
+          title={category.label}
+        >
+          {#if entries.length === 0}
+            <p class="m-0 text-[var(--hs-muted)] hs-type-label">No recorded totals yet — finish a season to fold the first lines.</p>
+          {:else}
+            <ol class="hs-record-season-list grid m-0 p-0 list-none">
+              {#each entries as entry, index (entry.playerId)}
+                <li class="hs-record-league-row">
+                  <span class="text-[var(--hs-dim)] font-mono hs-type-label">{index + 1}</span>
+                  <span class="hs-record-season-id">
+                    {#if !entry.isRetired && playerExists(entry.playerId)}
+                      <Button
+                        variant="surface"
+                        class="hs-record-player-name hs-record-link"
+                        aria-label={`View ${entry.displayName} profile`}
+                        aria-haspopup="dialog"
+                        onclick={() => openPlayer(entry.playerId)}
+                      >
+                        {entry.displayName}
+                      </Button>
+                    {:else}
+                      <span class="hs-record-player-name">{entry.displayName}</span>
+                    {/if}
+                    <span>
+                      {entry.teamAbbreviation}{entry.isRetired ? ' · Retired' : ''}{entry.isUserPlayer ? ' · You' : ''}
+                    </span>
+                  </span>
+                  <strong class="hs-record-season-value">{entry.value.toLocaleString()}</strong>
+                </li>
+              {/each}
+            </ol>
+          {/if}
+        </FranchiseUniverseSectionPanel>
+      {/each}
+    </div>
+  {:else}
+    <FranchiseUniverseSectionPanel
+      class="hs-glass grid content-start gap-3"
+      aria-label="Franchise legends"
+      eyebrow="Franchise legends"
+      title="Recognized automatically"
+    >
+      {#if legends.length === 0}
+        <p class="m-0 text-[var(--hs-muted)] hs-type-label">
+          No legends yet. Complete seasons with your franchise and its all-time names will surface here.
+        </p>
+      {:else}
+        <div class="grid gap-2 sm:grid-cols-2">
+          {#each legends as legend (legend.title)}
+            <div class="hs-record-legend">
+              <span class="ui-label">{legend.title}</span>
+              {#if legend.playerId !== null && playerExists(legend.playerId)}
+                <Button
+                  variant="surface"
+                  class="hs-record-player-name hs-record-link"
+                  aria-label={`View ${legend.playerName} profile`}
+                  aria-haspopup="dialog"
+                  onclick={() => openPlayer(legend.playerId)}
+                >
+                  {legend.playerName}
+                </Button>
+              {:else}
+                <strong class="text-[var(--hs-ink)] font-display text-lg uppercase">{legend.playerName}</strong>
+              {/if}
+              <span class="text-xs text-[var(--hs-muted)]">{legend.detail}</span>
+            </div>
+          {/each}
+        </div>
+      {/if}
+    </FranchiseUniverseSectionPanel>
+
+    <FranchiseUniverseSectionPanel
+      class="hs-glass grid content-start gap-3"
+      aria-label="Championship history"
+      eyebrow="Team history"
+      title="Champions by season"
+    >
+      {#if champions.length === 0}
+        <p class="m-0 text-[var(--hs-muted)] hs-type-label">No champion has been crowned in this save yet.</p>
+      {:else}
+        <ol class="hs-record-season-list grid m-0 p-0 list-none">
+          {#each champions as champion (champion.seasonKey)}
+            <li class="hs-record-league-row">
+              <span class="hs-record-season-id">
+                <strong>{champion.seasonKey}</strong>
+                <span>{champion.teamName} · champion</span>
+              </span>
+            </li>
+          {/each}
+        </ol>
+      {/if}
+    </FranchiseUniverseSectionPanel>
+  {/if}
 </div>
 
 <FranchiseUniversePlayerProfileDialog {run} player={profilePlayer} onClose={() => (profilePlayerId = null)} />
 
 <style>
+  .hs-record-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+  }
+  .hs-record-phase {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin-left: auto;
+  }
+  .hs-record-league-grid,
+  .hs-record-career-grid {
+    display: grid;
+    gap: 0.65rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .hs-record-league-row {
+    display: grid;
+    grid-template-columns: 1.4rem 2rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.45rem 0.3rem;
+    border-bottom: 1px solid var(--hs-line-soft);
+  }
+  .hs-record-league-row:last-child {
+    border-bottom: 0;
+  }
+  .hs-record-legend {
+    display: grid;
+    gap: 0.15rem;
+    padding: 0.65rem 0.75rem;
+    border: 1px solid var(--hs-line-soft);
+    border-radius: 0.5rem;
+    background: rgb(8 10 14 / 0.45);
+  }
+  @media (max-width: 820px) {
+    .hs-record-league-grid,
+    .hs-record-career-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
   :global(.hs-record-wall) {
     display: grid;
     gap: 0.55rem;

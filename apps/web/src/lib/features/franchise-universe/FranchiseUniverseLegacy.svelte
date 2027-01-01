@@ -13,7 +13,6 @@
   import FranchiseUniverseAwardWinnerCard from './FranchiseUniverseAwardWinnerCard.svelte';
   import FranchiseUniverseBracket from './FranchiseUniverseBracket.svelte';
   import FranchiseUniverseDraftRecap from './FranchiseUniverseDraftRecap.svelte';
-  import FranchiseUniverseRecordBook from './FranchiseUniverseRecordBook.svelte';
   import FranchiseUniverseSectionPanel from './FranchiseUniverseSectionPanel.svelte';
   import FranchiseUniverseTimeline from './FranchiseUniverseTimeline.svelte';
   import { useUniverseController } from './universe-context.js';
@@ -34,7 +33,9 @@
   const controller = useUniverseController();
   const appearanceByPlayerId = $derived(appearanceByPlayerIdOf(run));
 
-  type LegacySection = 'archive' | 'honors' | 'moves' | 'records';
+  // Records have a single home under Stats; Legacy keeps the archive,
+  // honors, and the moves timeline.
+  type LegacySection = 'archive' | 'honors' | 'moves';
   let section = $state<LegacySection>('archive');
 
   let lastSection = section;
@@ -85,7 +86,6 @@
         { value: 'archive', label: 'Archive' },
         { value: 'honors', label: 'Honors' },
         { value: 'moves', label: 'Moves' },
-        { value: 'records', label: 'Records' },
       ]}
     />
   </div>
@@ -103,7 +103,7 @@
                   message={`Finish Year 1 with ${userTeam.displayName} to unlock the archive — season cards, leaders, awards, playoff brackets, and retirements.`}
                 />
                 <div class="flex justify-center">
-                  <Button size="sm" tone="secondary" onclick={() => (section = 'records')}>View current season records</Button>
+                  <Button size="sm" tone="secondary" onclick={() => controller.setTab('stats')}>View records under Stats</Button>
                 </div>
               </Panel>
             {:else}
@@ -216,9 +216,66 @@
                 </Panel>
               {/each}
             {/if}
+            <FranchiseUniverseDraftRecap {run} />
           </div>
         {:else if section === 'honors'}
           <div class="grid gap-4">
+            <FranchiseUniverseSectionPanel
+              class="hs-glass hs-resume-panel grid gap-3"
+              eyebrow="Franchise résumé"
+              title="The whole story so far"
+            >
+              <StatGrid columns={4} mobile={2} gap="sm">
+                <StatTile
+                  label="All-time record"
+                  value={`${String(allTimeRecord.wins)}–${String(allTimeRecord.losses)}`}
+                  note={allTimeNote}
+                  size="xl"
+                />
+                <StatTile
+                  label="Best season"
+                  value={bestSeason !== null ? `${String(bestSeason.wins)}–${String(bestSeason.losses)}` : '—'}
+                  note={bestSeason !== null
+                    ? `${bestSeason.seasonKey}${bestSeason.isCurrent ? ' (current)' : ''} · ${winPctText(bestSeason.pct)}`
+                    : 'No games played yet'}
+                  size="lg"
+                />
+                <StatTile
+                  label="Worst season"
+                  value={worstSeason !== null ? `${String(worstSeason.wins)}–${String(worstSeason.losses)}` : '—'}
+                  note={worstSeason !== null
+                    ? `${worstSeason.seasonKey}${worstSeason.isCurrent ? ' (current)' : ''} · ${winPctText(worstSeason.pct)}`
+                    : 'No games played yet'}
+                  size="md"
+                />
+                <StatTile label="Playoff appearances" value={String(playoffAppearances)} note="All-time" size="md" />
+                <StatTile
+                  label="Championships"
+                  value={String(championshipCount)}
+                  note={championshipCount === 0 ? 'No banners yet' : 'Banners raised'}
+                  size="md"
+                  tone={championshipCount > 0 ? 'accent' : 'default'}
+                />
+                <StatTile label="Finals trips" value={String(finalsTrips)} note="NBA Finals appearances" size="md" />
+                <StatTile label="Series wins" value={String(totalSeriesWins)} note="Playoff series won" size="md" />
+                <StatTile
+                  label="Draft picks made"
+                  value={String(draftPicks.length)}
+                  note={draftPicks.length === 0 ? 'No picks yet' : 'Via GM ledger'}
+                  size="md"
+                />
+                {#if ownerPressure}
+                  <StatTile
+                    label="Best ownership grade"
+                    value={bestReview !== null ? bestReview.grade : '—'}
+                    note={bestReview !== null ? `${bestReview.score.toFixed(1)} / 100 · ${bestReview.seasonKey}` : 'No reviews yet'}
+                    size="md"
+                    tone={bestReview !== null && isGoldGrade(bestReview.grade) ? 'accent' : 'default'}
+                  />
+                {/if}
+              </StatGrid>
+            </FranchiseUniverseSectionPanel>
+
             <FranchiseUniverseSectionPanel class="hs-glass grid gap-3" eyebrow="Championship banners" title="Raised to the rafters">
               {#snippet actions()}
                 <Badge class={championshipCount > 0 ? 'hs-gold-seal' : undefined} tone={championshipCount > 0 ? 'accent' : 'neutral'}>
@@ -490,63 +547,6 @@
           </div>
         {:else if section === 'moves'}
           <FranchiseUniverseTimeline {run} />
-        {:else}
-          <div class="grid gap-4">
-            <FranchiseUniverseSectionPanel class="hs-glass hs-resume-panel grid gap-3" eyebrow="Record book" title="Franchise résumé">
-              <StatGrid columns={4} mobile={2} gap="sm">
-                <StatTile
-                  label="All-time record"
-                  value={`${String(allTimeRecord.wins)}–${String(allTimeRecord.losses)}`}
-                  note={allTimeNote}
-                  size="xl"
-                />
-                <StatTile
-                  label="Best season"
-                  value={bestSeason !== null ? `${String(bestSeason.wins)}–${String(bestSeason.losses)}` : '—'}
-                  note={bestSeason !== null
-                    ? `${bestSeason.seasonKey}${bestSeason.isCurrent ? ' (current)' : ''} · ${winPctText(bestSeason.pct)}`
-                    : 'No games played yet'}
-                  size="lg"
-                />
-                <StatTile
-                  label="Worst season"
-                  value={worstSeason !== null ? `${String(worstSeason.wins)}–${String(worstSeason.losses)}` : '—'}
-                  note={worstSeason !== null
-                    ? `${worstSeason.seasonKey}${worstSeason.isCurrent ? ' (current)' : ''} · ${winPctText(worstSeason.pct)}`
-                    : 'No games played yet'}
-                  size="md"
-                />
-                <StatTile label="Playoff appearances" value={String(playoffAppearances)} note="All-time" size="md" />
-                <StatTile
-                  label="Championships"
-                  value={String(championshipCount)}
-                  note={championshipCount === 0 ? 'No banners yet' : 'Banners raised'}
-                  size="md"
-                  tone={championshipCount > 0 ? 'accent' : 'default'}
-                />
-                <StatTile label="Finals trips" value={String(finalsTrips)} note="NBA Finals appearances" size="md" />
-                <StatTile label="Series wins" value={String(totalSeriesWins)} note="Playoff series won" size="md" />
-                <StatTile
-                  label="Draft picks made"
-                  value={String(draftPicks.length)}
-                  note={draftPicks.length === 0 ? 'No picks yet' : 'Via GM ledger'}
-                  size="md"
-                />
-                {#if ownerPressure}
-                  <StatTile
-                    label="Best ownership grade"
-                    value={bestReview !== null ? bestReview.grade : '—'}
-                    note={bestReview !== null ? `${bestReview.score.toFixed(1)} / 100 · ${bestReview.seasonKey}` : 'No reviews yet'}
-                    size="md"
-                    tone={bestReview !== null && isGoldGrade(bestReview.grade) ? 'accent' : 'default'}
-                  />
-                {/if}
-              </StatGrid>
-            </FranchiseUniverseSectionPanel>
-
-            <FranchiseUniverseRecordBook {run} />
-            <FranchiseUniverseDraftRecap {run} />
-          </div>
         {/if}
       </div>
     {/key}

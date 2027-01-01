@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { faceToSvgString, type FaceConfig } from 'facesjs';
+  import { display as displayFace, type FaceConfig } from 'facesjs';
   import type { PlayerAppearanceConfig } from '@hoop-rush/data-contracts';
   import { initialsOf } from '#lib/branding.js';
 
@@ -27,24 +27,33 @@
     class?: string;
   } = $props();
 
-  const svgCache = new Map<string, string>();
-
-  function svgFor(config: PlayerAppearanceConfig, colors: readonly [string, string, string] | undefined): string {
-    const teamColors = colors ?? config.teamColors;
-    const key = `${teamColors.join(',')}|${config.body.color}|${config.head.id}|${config.hair.id}|${config.hair.color}|${config.facialHair.id}|${config.eye.id}|${config.eyebrow.id}|${config.nose.id}|${config.mouth.id}|${config.body.id}|${config.jersey.id}|${config.fatness}`;
-    const cached = svgCache.get(key);
-    if (cached !== undefined) return cached;
-    const face: FaceConfig = { ...config, teamColors: [...teamColors] as [string, string, string] };
-    // Slice (cover-crop) instead of Faces.js's default letterboxed meet so
-    // the head fills the well at a consistent scale in any frame shape.
-    const svg = faceToSvgString(face).replace('xMinYMin meet', 'xMidYMin slice');
-    if (svgCache.size > 200) svgCache.clear();
-    svgCache.set(key, svg);
-    return svg;
-  }
-
-  const svg = $derived(svgFor(appearance, jerseyColors));
+  const face = $derived<FaceConfig>({
+    ...appearance,
+    teamColors: [...(jerseyColors ?? appearance.teamColors)] as [string, string, string],
+  });
   const initials = $derived(initialsOf(displayName.trim() === '' ? 'Player' : displayName));
+
+  // Faces.js is rendered with `display()` into a real element instead of
+  // `faceToSvgString()`: the string renderer swaps `globalThis.document`
+  // for its pseudo-DOM, and `Window.document` is getter-only in browsers,
+  // so the assignment throws and no face ever paints (it only worked
+  // under Node/Bun, where `document` starts unset). Rendering into the
+  // live DOM after mount keeps SSR to the monogram placeholder, which
+  // also stays as the fallback if drawing ever fails.
+  let faceEl = $state<HTMLElement | null>(null);
+
+  $effect(() => {
+    const node = faceEl;
+    if (node === null) return;
+    try {
+      displayFace(node, face);
+      // Slice (cover-crop) instead of Faces.js's default letterboxed meet so
+      // the head fills the well at a consistent scale in any frame shape.
+      node.firstElementChild?.setAttribute('preserveAspectRatio', 'xMidYMin slice');
+    } catch {
+      node.replaceChildren();
+    }
+  });
 </script>
 
 <div
@@ -55,11 +64,7 @@
   <div class="generated-well" aria-hidden="true">
     <span class="generated-monogram">{initials}</span>
   </div>
-  <div class="generated-face" aria-hidden="true">
-    <!-- Safe: svg is Faces.js output built solely from schema-validated enum ids and hex colors. -->
-    <!-- eslint-disable-next-line svelte/no-at-html-tags -->
-    {@html svg}
-  </div>
+  <div class="generated-face" aria-hidden="true" bind:this={faceEl}></div>
   {#if showPlaceholderMeta}
     <span class="generated-meta">{appearance.hair.id} · {appearance.facialHair.id}</span>
   {/if}

@@ -1,5 +1,7 @@
 import type {
   UniverseCareerEventKind,
+  UniverseCareerHonor,
+  UniverseCareerStatLine,
   UniverseDevelopmentStats,
   UniversePlayer,
   UniversePlayerSeasonStats,
@@ -240,11 +242,11 @@ export function playerProfileCareerMemoryOf(player: UniversePlayer): readonly Pl
 
 /**
  * What this player currently values most, derived from age/contract/
- * mood facts � the priorities that explain extension, demand, and
+ * mood facts — the priorities that explain extension, demand, and
  * free-agency behavior around the league.
  */
 export function playerProfilePriorityOf(player: UniversePlayer): string | null {
-  if (player.demandStage === 'formal-demand') return 'Fresh start � wants a new home';
+  if (player.demandStage === 'formal-demand') return 'Fresh start — wants a new home';
   if (player.age >= 33) return 'Ring chase in the late-career window';
   const gap = Math.round(player.potentialOverall) - Math.round(player.summaryRatings.overallRating);
   if (player.age <= 23 && gap >= 6) return 'Development minutes over everything right now';
@@ -252,8 +254,295 @@ export function playerProfilePriorityOf(player: UniversePlayer): string | null {
     return 'May test the market this summer';
   }
   if (player.contract.birdRights && player.contract.yearsRemaining <= 2 && player.starPatience >= 70) {
-    return 'Stability has value � the extension path is warm';
+    return 'Stability has value — the extension path is warm';
   }
   if (player.age >= 30 && player.summaryRatings.overallRating >= 78) return 'Winning now is the priority';
   return null;
+}
+
+// ---------------------------------------------------------------------------
+// Career storytelling: exact folded totals, season-by-season lines, honors,
+// and the timeline. Folded totals are recorded in this save from the first
+// folded season onward — presentation never invents a pre-save baseline.
+// ---------------------------------------------------------------------------
+
+const CAREER_LINE_FIELDS = [
+  'gamesPlayed',
+  'starts',
+  'seconds',
+  'points',
+  'rebounds',
+  'offRebounds',
+  'assists',
+  'steals',
+  'blocks',
+  'turnovers',
+  'fouls',
+  'fgm',
+  'fga',
+  'tpm',
+  'tpa',
+  'ftm',
+  'fta',
+] as const;
+
+function blankCareerLine(): UniverseCareerStatLine {
+  return {
+    gamesPlayed: 0,
+    starts: 0,
+    seconds: 0,
+    points: 0,
+    rebounds: 0,
+    offRebounds: 0,
+    assists: 0,
+    steals: 0,
+    blocks: 0,
+    turnovers: 0,
+    fouls: 0,
+    fgm: 0,
+    fga: 0,
+    tpm: 0,
+    tpa: 0,
+    ftm: 0,
+    fta: 0,
+  };
+}
+
+function careerLineOf(row: UniversePlayerSeasonStats | null): UniverseCareerStatLine {
+  const line = blankCareerLine();
+  if (row === null) return line;
+  for (const field of CAREER_LINE_FIELDS) line[field] = row[field];
+  return line;
+}
+
+function subtractCareerLine(total: UniverseCareerStatLine, regular: UniverseCareerStatLine): UniverseCareerStatLine {
+  const line = blankCareerLine();
+  for (const field of CAREER_LINE_FIELDS) line[field] = Math.max(0, total[field] - regular[field]);
+  return line;
+}
+
+function addCareerLine(target: UniverseCareerStatLine, source: UniverseCareerStatLine): void {
+  for (const field of CAREER_LINE_FIELDS) target[field] += source[field];
+}
+
+/** Current-season split: regular snapshot vs playoff remainder (exact once the snapshot freezes). */
+export function playerProfileCurrentSplitOf(
+  run: UniverseState,
+  playerId: UniversePlayer['playerId'],
+): { readonly regular: UniverseCareerStatLine | null; readonly playoffs: UniverseCareerStatLine | null } {
+  const total = seasonLineOf(run.season.playerStats, playerId);
+  if (run.season.regularPlayerStats !== undefined) {
+    const regular = careerLineOf(seasonLineOf(run.season.regularPlayerStats, playerId));
+    const playoffs = total === null ? null : subtractCareerLine(careerLineOf(total), regular);
+    return { regular: regular.gamesPlayed > 0 ? regular : null, playoffs: playoffs !== null && playoffs.gamesPlayed > 0 ? playoffs : null };
+  }
+  return { regular: total === null ? null : careerLineOf(total), playoffs: null };
+}
+
+export interface PlayerProfileSeasonLine {
+  readonly seasonKey: string;
+  readonly teamId: string;
+  readonly teamAbbreviation: string;
+  readonly regular: UniverseCareerStatLine | null;
+  readonly playoffs: UniverseCareerStatLine | null;
+  readonly isCurrent: boolean;
+}
+
+/** Season-by-season exact lines, newest first. Folded seasons plus the live current one. */
+export function playerProfileSeasonLinesOf(run: UniverseState, player: UniversePlayer): readonly PlayerProfileSeasonLine[] {
+  const teamById = new Map(run.teams.map((team) => [team.teamId, team]));
+  const bySeason = new Map<string, PlayerProfileSeasonLine>();
+  for (const season of player.careerTotals?.seasons ?? []) {
+    bySeason.set(season.seasonKey, {
+      seasonKey: season.seasonKey,
+      teamId: season.teamId,
+      teamAbbreviation: teamById.get(season.teamId)?.abbreviation ?? season.teamId.slice(0, 3).toUpperCase(),
+      regular: season.regular.gamesPlayed > 0 ? season.regular : null,
+      playoffs: season.playoffs.gamesPlayed > 0 ? season.playoffs : null,
+      isCurrent: season.seasonKey === run.seasonKey,
+    });
+  }
+  if (player.careerTotals?.lastFoldedSeasonKey !== run.seasonKey) {
+    const split = playerProfileCurrentSplitOf(run, player.playerId);
+    if (split.regular !== null || split.playoffs !== null) {
+      const teamId = split.playoffs !== null ? player.teamId : player.teamId;
+      bySeason.set(run.seasonKey, {
+        seasonKey: run.seasonKey,
+        teamId,
+        teamAbbreviation: teamById.get(teamId)?.abbreviation ?? teamId.slice(0, 3).toUpperCase(),
+        regular: split.regular,
+        playoffs: split.playoffs,
+        isCurrent: true,
+      });
+    }
+  }
+  return [...bySeason.values()].sort((a, b) => b.seasonKey.localeCompare(a.seasonKey));
+}
+
+export interface PlayerCareerTotalsView {
+  readonly regular: UniverseCareerStatLine;
+  readonly playoffs: UniverseCareerStatLine;
+  readonly championships: number;
+  /** First season folded into the totals; totals are exact from here on ("recorded in this save"). */
+  readonly recordedFromSeasonKey: string | null;
+}
+
+/** Career totals: folded permanent lines plus the not-yet-folded current season. */
+export function playerCareerTotalsOf(run: UniverseState, player: UniversePlayer): PlayerCareerTotalsView {
+  const folded = player.careerTotals;
+  const regular = folded ? { ...folded.regular } : blankCareerLine();
+  const playoffs = folded ? { ...folded.playoffs } : blankCareerLine();
+  let championships = folded?.championships ?? 0;
+  if (folded?.lastFoldedSeasonKey !== run.seasonKey) {
+    const split = playerProfileCurrentSplitOf(run, player.playerId);
+    if (split.regular !== null) addCareerLine(regular, split.regular);
+    if (split.playoffs !== null) addCareerLine(playoffs, split.playoffs);
+  }
+  if (championships === 0) {
+    championships = (player.careerEvents ?? []).filter((event) => event.kind === 'champion').length;
+  }
+  const firstFolded = folded?.seasons[0]?.seasonKey ?? null;
+  return {
+    regular,
+    playoffs,
+    championships,
+    recordedFromSeasonKey: firstFolded ?? (regular.gamesPlayed > 0 || playoffs.gamesPlayed > 0 ? run.seasonKey : null),
+  };
+}
+
+export interface PlayerAchievementLine {
+  readonly awardId: string;
+  readonly title: string;
+  readonly shortLabel: string;
+  readonly count: number;
+  readonly seasonKeys: readonly string[];
+}
+
+const ACHIEVEMENT_SHORT_LABELS: Readonly<Record<string, string>> = {
+  mvp: 'MVP',
+  dpoy: 'DPOY',
+  rookie: 'ROY',
+  sixth: '6MOY',
+  mip: 'MIP',
+  'finals-mvp': 'FMVP',
+};
+
+function collectHonors(run: UniverseState, player: UniversePlayer): readonly UniverseCareerHonor[] {
+  const byKey = new Map<string, UniverseCareerHonor>();
+  const add = (honor: UniverseCareerHonor): void => {
+    byKey.set(`${honor.seasonKey}|${honor.awardId}`, honor);
+  };
+  for (const honor of player.careerTotals?.honors ?? []) add(honor);
+  for (const archive of run.history) {
+    for (const award of archive.awards) {
+      if (award.playerId === player.playerId) add({ seasonKey: archive.seasonKey, awardId: award.awardId, title: award.title });
+    }
+    for (const team of archive.honorTeams ?? []) {
+      for (const winner of team.players) {
+        if (winner.playerId === player.playerId) add({ seasonKey: archive.seasonKey, awardId: team.id, title: team.title });
+      }
+    }
+  }
+  // Live locks for the current season (awards are final before progression folds them).
+  const locks = run.season.regularAwards;
+  if (locks !== undefined) {
+    for (const award of locks.winners) {
+      if (award.playerId === player.playerId) add({ seasonKey: run.seasonKey, awardId: award.awardId, title: award.title });
+    }
+    for (const team of locks.honorTeams) {
+      for (const winner of team.players) {
+        if (winner.playerId === player.playerId) add({ seasonKey: run.seasonKey, awardId: team.id, title: team.title });
+      }
+    }
+  }
+  if (run.season.finalsMvp?.playerId === player.playerId) {
+    add({ seasonKey: run.seasonKey, awardId: run.season.finalsMvp.awardId, title: run.season.finalsMvp.title });
+  }
+  for (const team of run.season.allStarTeams ?? []) {
+    for (const winner of team.players) {
+      if (winner.playerId === player.playerId) add({ seasonKey: run.seasonKey, awardId: team.id, title: team.title });
+    }
+  }
+  return [...bySeasonValues(byKey)];
+}
+
+function bySeasonValues(byKey: ReadonlyMap<string, UniverseCareerHonor>): readonly UniverseCareerHonor[] {
+  return [...byKey.values()];
+}
+
+export interface PlayerAchievementsView {
+  readonly championships: number;
+  readonly lines: readonly PlayerAchievementLine[];
+  /** Compact hero line, e.g. "2× champion · MVP ×3 · FMVP ×1"; empty when no honors. */
+  readonly headline: string;
+}
+
+export function playerProfileAchievementsOf(run: UniverseState, player: UniversePlayer): PlayerAchievementsView {
+  const honors = collectHonors(run, player);
+  const grouped = new Map<string, { awardId: string; title: string; shortLabel: string; count: number; seasonKeys: string[] }>();
+  for (const honor of honors) {
+    const existing = grouped.get(honor.awardId);
+    if (existing === undefined) {
+      grouped.set(honor.awardId, {
+        awardId: honor.awardId,
+        title: honor.title,
+        shortLabel: ACHIEVEMENT_SHORT_LABELS[honor.awardId] ?? honor.title,
+        count: 1,
+        seasonKeys: [honor.seasonKey],
+      });
+    } else {
+      existing.count += 1;
+      existing.seasonKeys.push(honor.seasonKey);
+    }
+  }
+  const lines = [...grouped.values()].sort((a, b) => b.count - a.count || a.title.localeCompare(b.title));
+  const championships = playerCareerTotalsOf(run, player).championships;
+  const parts: string[] = [];
+  if (championships > 0) parts.push(championships === 1 ? 'Champion' : `${String(championships)}× champion`);
+  for (const line of lines.slice(0, 3)) {
+    parts.push(line.count === 1 ? line.shortLabel : `${line.shortLabel} ×${String(line.count)}`);
+  }
+  return { championships, lines, headline: parts.join(' · ') };
+}
+
+export interface PlayerCareerTimelineEntry {
+  readonly seasonKey: string;
+  readonly seasonYear: number;
+  readonly label: string;
+  readonly detail: string;
+}
+
+const CAREER_TIMELINE_EVENT_LABELS: Readonly<Record<UniverseCareerEventKind, string>> = {
+  drafted: 'Drafted',
+  traded: 'Traded',
+  signed: 'Signed',
+  waived: 'Waived',
+  champion: 'Champion',
+  'major-injury': 'Major injury',
+  'promise-kept': 'Promise kept',
+  'promise-broken': 'Promise broken',
+  'promise-concluded': 'Promise concluded',
+};
+
+/** Narrative timeline: remembered career events plus permanent honors, newest first. */
+export function playerCareerTimelineOf(run: UniverseState, player: UniversePlayer): readonly PlayerCareerTimelineEntry[] {
+  const entries: PlayerCareerTimelineEntry[] = [];
+  for (const event of player.careerEvents ?? []) {
+    entries.push({
+      seasonKey: event.seasonKey,
+      seasonYear: event.seasonYear,
+      label: CAREER_TIMELINE_EVENT_LABELS[event.kind],
+      detail: event.summary,
+    });
+  }
+  for (const honor of collectHonors(run, player)) {
+    entries.push({
+      seasonKey: honor.seasonKey,
+      seasonYear: Number.parseInt(honor.seasonKey.slice(0, 4), 10) || run.seasonYear,
+      label: honor.title,
+      detail: `Won ${honor.title}`,
+    });
+  }
+  entries.sort((a, b) => b.seasonYear - a.seasonYear || b.seasonKey.localeCompare(a.seasonKey) || a.label.localeCompare(b.label));
+  return entries;
 }

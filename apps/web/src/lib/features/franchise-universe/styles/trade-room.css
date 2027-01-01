@@ -362,6 +362,16 @@
     padding: 0.5rem 0.6rem;
     box-shadow: 0 18px 34px -18px rgb(0 0 0 / 0.85);
   }
+  /* Below the phone-nav breakpoint the sticky deal bar rides above the
+     persistent bottom navigation instead of underneath it. */
+  @media (max-width: 767px) {
+    .deal-bar-mobile {
+      bottom: calc(env(safe-area-inset-bottom, 0px) + 4.35rem);
+    }
+    .trade-builder-wrap {
+      padding-bottom: 9.5rem;
+    }
+  }
   .deal-bar-mobile-verdict {
     flex: 1 1 auto;
     min-width: 0;

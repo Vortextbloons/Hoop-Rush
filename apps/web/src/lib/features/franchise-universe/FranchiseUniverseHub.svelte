@@ -13,10 +13,15 @@
   import FranchiseUniverseLeague from './FranchiseUniverseLeague.svelte';
   import FranchiseUniverseLiveOfferAlert from './FranchiseUniverseLiveOfferAlert.svelte';
   import FranchiseUniverseNotice from './FranchiseUniverseNotice.svelte';
+  import FranchiseUniverseMobileNav from './FranchiseUniverseMobileNav.svelte';
   import FranchiseUniverseOverview from './FranchiseUniverseOverview.svelte';
+  import FranchiseUniversePlayerProfileDialog from './FranchiseUniversePlayerProfileDialog.svelte';
+  import FranchiseUniverseSearchPalette from './FranchiseUniverseSearchPalette.svelte';
   import FranchiseUniverseShellHeader from './FranchiseUniverseShellHeader.svelte';
+  import FranchiseUniverseStats from './FranchiseUniverseStats.svelte';
   import FranchiseUniverseTeam from './FranchiseUniverseTeam.svelte';
   import FranchiseUniverseTradePopups from './FranchiseUniverseTradePopups.svelte';
+  import FranchiseUniverseTradeRoom from './FranchiseUniverseTradeRoom.svelte';
   import FranchiseUniverseWireDrawer from './FranchiseUniverseWireDrawer.svelte';
   import type { HistorySection, LeagueSection } from './universe-league.js';
   import { useUniverseController } from './universe-context.js';
@@ -59,21 +64,59 @@
     if (tab !== lastShellTab) {
       lastShellTab = tab;
       if (tab === 'league') {
-        leagueSection = leagueSectionDeepLink(ctrlTab);
+        applyLeagueDeepLink(ctrlTab);
         // Entering via the 'around' alias skips the controller's standings
-        // load, and the News badge reads wireFeed — warm both (cached by
-        // revision, fire-and-forget).
+        // load — warm the standings query (cached by revision).
         void controller.ensureStandings();
-        void controller.ensureWire();
       }
       if (tab === 'history') historySection = historySectionDeepLink(ctrlTab);
       return;
     }
-    const leagueLink = leagueSectionDeepLink(ctrlTab);
-    if (leagueLink !== null) leagueSection = leagueLink;
+    applyLeagueDeepLink(ctrlTab);
     const historyLink = historySectionDeepLink(ctrlTab);
     if (historyLink !== null) historySection = historyLink;
   });
+
+  // The legacy News destination is the Wire now: deep links open the Wire
+  // drawer (permanent, from any screen) and land League on Standings.
+  function applyLeagueDeepLink(ctrlTab: typeof controller.activeTab): void {
+    const link = leagueSectionDeepLink(ctrlTab);
+    if (link === 'news') {
+      controller.setWireOpen(true);
+      leagueSection = 'standings';
+    } else if (link !== null) {
+      leagueSection = link;
+    }
+  }
+
+  // Explicit section requests (search's "view all players") win over the
+  // deep-link defaults above.
+  $effect(() => {
+    const requested = controller.consumeLeagueSectionRequest();
+    if (requested === 'standings' || requested === 'players' || requested === 'playoffs') {
+      leagueSection = requested;
+    }
+  });
+
+  const inspectedPlayer = $derived.by(() => {
+    const id = controller.inspectedPlayerId;
+    if (id === null) return null;
+    return [...run.players, ...run.freeAgentPlayers].find((player) => player.playerId === id) ?? null;
+  });
+
+  function onHubKeydown(event: KeyboardEvent): void {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+      event.preventDefault();
+      controller.setSearchOpen(!controller.searchOpen);
+      return;
+    }
+    if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return;
+    const target = event.target as HTMLElement | null;
+    const tag = target?.tagName ?? '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable === true) return;
+    event.preventDefault();
+    controller.setSearchOpen(true);
+  }
 
   $effect(() => {
     if (leagueSection === 'news') void controller.ensureWire();
@@ -142,12 +185,18 @@
       <div class="hs-enter min-w-0">
         {#if shellTab === 'home'}
           <FranchiseUniverseOverview {run} />
-        {:else if shellTab === 'team'}
-          <FranchiseUniverseTeam {run} />
-        {:else if shellTab === 'office'}
+        {:else if shellTab === 'roster'}
+          <FranchiseUniverseTeam {run} destination="roster" />
+        {:else if shellTab === 'coaching'}
+          <FranchiseUniverseTeam {run} destination="coaching" />
+        {:else if shellTab === 'trades'}
+          <FranchiseUniverseTradeRoom {run} />
+        {:else if shellTab === 'front-office'}
           <FranchiseUniverseFrontOffice {run} />
         {:else if shellTab === 'league'}
           <FranchiseUniverseLeague {run} section={leagueSection} onSectionChange={(next) => (leagueSection = next)} />
+        {:else if shellTab === 'stats'}
+          <FranchiseUniverseStats {run} />
         {:else}
           <FranchiseUniverseHistory {run} section={historySection} onSectionChange={(next) => (historySection = next)} />
         {/if}
@@ -156,7 +205,12 @@
   </div>
 </div>
 
+<svelte:window onkeydown={onHubKeydown} />
+
 <FranchiseUniverseWireDrawer />
+<FranchiseUniverseMobileNav {run} />
+<FranchiseUniverseSearchPalette {run} />
+<FranchiseUniversePlayerProfileDialog {run} player={inspectedPlayer} onClose={() => controller.closePlayerProfile()} />
 <FranchiseUniverseTradePopups {run} />
 <FranchiseUniverseDraftPickTheater {run} />
 <FranchiseUniverseAutomationSettingsDialog {run} open={controller.settingsOpen} onOpenChange={(open) => controller.setSettingsOpen(open)} />
@@ -172,3 +226,13 @@
   zLayer="top"
   onApply={applyUniverseSettings}
 />
+
+<style>
+  /* Clear the phone bottom navigation so page endings stay reachable
+     (the trade room's sticky action bar lifts above it in its own CSS). */
+  @media (max-width: 767px) {
+    .hs-hub {
+      padding-bottom: 4.9rem;
+    }
+  }
+</style>

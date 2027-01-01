@@ -154,8 +154,8 @@
       next === 'rotation'
         ? 'Rotation and minutes tab selected.'
         : next === 'warroom'
-          ? 'War room tab selected.'
-          : 'Coaching methodology tab selected.';
+          ? 'Game plan tab selected.'
+          : 'Development tab selected.';
   }
   function clearRotationFeedback(): void {
     rotationError = null;

@@ -213,6 +213,62 @@ export function createUniverseFranchiseAiDriver(initialState: UniverseState): Un
   const timelineReviewSlots = new Set<number>([1, 14, 28, Math.max(29, deadline - 12), Math.max(30, deadline - 6), deadline]);
   let seasonTradeCount = 0;
   let hasExecutedTrade = false;
+  let liveState: UniverseState = initialState;
+
+  /**
+   * Single accounting owner for every AI deal this driver executes —
+   * checkpoint trades and rumor-framework closes alike. Season total,
+   * per-team counts, traded pairs, proposal keys, just-acquired players.
+   */
+  const recordExecutedAiTrade = (proposal: TradeProposal): void => {
+    seasonTradeCount += 1;
+    hasExecutedTrade = true;
+    proposalKeys.add(proposalKey(proposal));
+    const teamIds = proposal.sides.map((side) => side.teamId);
+    for (let i = 0; i < teamIds.length; i += 1) {
+      for (let j = i + 1; j < teamIds.length; j += 1) {
+        tradePairs.add([teamIds[i], teamIds[j]].sort().join('|'));
+      }
+    }
+    for (const side of proposal.sides) {
+      teamTradeCounts.set(side.teamId, (teamTradeCounts.get(side.teamId) ?? 0) + 1);
+      for (const playerId of side.playerIds) acquiredPlayerIds.add(playerId);
+    }
+  };
+
+  /**
+   * Pre-execution limits for rumor closes, mirroring the checkpoint
+   * path's buyer/seller caps (plus org-memory urgency): season cap,
+   * per-team cap, no repeat pairs/proposals, no flipping players
+   * acquired this season, never the user franchise.
+   */
+  const livingTradeGuard = (proposal: TradeProposal): boolean => {
+    if (seasonTradeCount >= 24) return false;
+    if (proposalKeys.has(proposalKey(proposal))) return false;
+    if (proposal.sides.some((side) => side.teamId === liveState.userTeamId)) return false;
+    const teamIds = proposal.sides.map((side) => side.teamId);
+    for (let i = 0; i < teamIds.length; i += 1) {
+      for (let j = i + 1; j < teamIds.length; j += 1) {
+        if (tradePairs.has([teamIds[i], teamIds[j]].sort().join('|'))) return false;
+      }
+    }
+    for (const side of proposal.sides) {
+      const team = liveState.teams.find((entry) => entry.teamId === side.teamId);
+      const plan = plans.get(side.teamId);
+      const memoryUrgency =
+        plan !== undefined &&
+        consecutiveFirstRoundExits(liveState, side.teamId) >= 2 &&
+        (plan.timeline === 'all-in-contender' || plan.timeline === 'playoff-hopeful')
+          ? 1
+          : 0;
+      const cap = (team?.gmPersonality === 'win-now-desperate' || team?.gmPersonality === 'chaos-gm' ? 3 : 2) + memoryUrgency;
+      if ((teamTradeCounts.get(side.teamId) ?? 0) >= cap) return false;
+      for (const playerId of side.playerIds) {
+        if (acquiredPlayerIds.has(playerId)) return false;
+      }
+    }
+    return true;
+  };
   const fixturesBySlot = new Map<number, SeasonScheduleGame[]>();
   for (const game of scheduleForState(initialState)) {
     const list = fixturesBySlot.get(game.slot);
@@ -1711,15 +1767,7 @@ export function createUniverseFranchiseAiDriver(initialState: UniverseState): Un
             (rumor.partnerTeamId === buyerId || rumor.partnerTeamId === null);
           if (exact || involves) rumor.status = 'executed';
         }
-        const pairKey = [sellerTeamId, buyerId].sort().join('|');
-        tradePairs.add(pairKey);
-        proposalKeys.add(proposalKey(proposal));
-        for (const playerId of sellerSide.playerIds) acquiredPlayerIds.add(playerId);
-        for (const playerId of buyerSide.playerIds) acquiredPlayerIds.add(playerId);
-        teamTradeCounts.set(sellerTeamId, (teamTradeCounts.get(sellerTeamId) ?? 0) + 1);
-        teamTradeCounts.set(buyerId, (teamTradeCounts.get(buyerId) ?? 0) + 1);
-        seasonTradeCount += 1;
-        hasExecutedTrade = true;
+        recordExecutedAiTrade(proposal);
         executed = true;
         break;
       }
@@ -1736,6 +1784,7 @@ export function createUniverseFranchiseAiDriver(initialState: UniverseState): Un
     skipDefaultAiMarket: true,
     beforeSlot(state, slot, phase) {
       if (phase !== 'regular') return;
+      liveState = state;
       refreshPlans(state, slot);
       livingRosterMoves(state, slot);
       refreshPlans(state, slot);
@@ -1746,13 +1795,21 @@ export function createUniverseFranchiseAiDriver(initialState: UniverseState): Un
     },
     afterSlot(state, slot, phase) {
       if (phase !== 'regular') return;
+      liveState = state;
       refreshPlans(state, slot);
       livingAfterSlotTrades(state, slot);
       if (hasExecutedTrade) refreshPlans(state, slot);
       // Living trades execute at checkpoints below; the rumor mill runs
       // daily so those deals (and plenty of fizzles) have been whispered
-      // about long before they close.
-      runProactiveAiTrades(state, slot, { onlyOffers: true, rumorsOnly: true });
+      // about long before they close. Rumor closes share this driver's
+      // accounting via the guard + recorder above.
+      runProactiveAiTrades(state, slot, {
+        onlyOffers: true,
+        rumorsOnly: true,
+        aiTradeGuard: livingTradeGuard,
+        onAiTradeExecuted: recordExecutedAiTrade,
+      });
+      if (hasExecutedTrade) refreshPlans(state, slot);
       persistStateSnapshot(state);
     },
     gameExperimentFor() {

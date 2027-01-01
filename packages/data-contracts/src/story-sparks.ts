@@ -76,7 +76,9 @@ export const wireFeedPostSchema = z.object({
   sparkId: z.string().min(1).max(128).nullable(),
   playerName: nullableName,
   teamName: nullableName,
-  headline: z.string().min(1).max(160),
+  // Empty is valid: most posts read like people posting, not articles, so a
+  // headline is optional presentation, reserved for genuine announcements.
+  headline: z.string().max(160),
   body: z.string().min(1).max(360),
 });
 export type WireFeedPost = z.infer<typeof wireFeedPostSchema>;
@@ -98,7 +100,7 @@ export const wireAiFeedResponseSchema = z.object({
         sparkId: z.string().min(1).max(128).nullable(),
         playerName: nullableName,
         teamName: nullableName,
-        headline: z.string().min(1).max(160),
+        headline: z.string().max(160),
         body: z.string().min(1).max(360),
       }),
     )

@@ -88,7 +88,13 @@ function playerGameRecord(
   facts: UserGameFacts,
   line: UniverseGameBoxScoreLine,
   category: UniversePlayerGameRecordCategory,
+  teamById: ReadonlyMap<string, { readonly abbreviation: string }>,
 ): UniverseSeasonPlayerGameRecord {
+  // Opponent is computed from the featured player's team, not the user's:
+  // an opponent who torches the user franchise lost to the user team, never
+  // to themselves.
+  const lineIsHome = facts.game.homeTeamId === line.teamId;
+  const opponentTeamId = lineIsHome ? facts.game.awayTeamId : facts.game.homeTeamId;
   return {
     category,
     value: lineValue(line, category),
@@ -96,8 +102,8 @@ function playerGameRecord(
     playerId: line.playerId,
     displayName: line.displayName,
     teamId: line.teamId,
-    opponentTeamId: facts.opponentTeamId,
-    opponentAbbreviation: facts.opponentAbbreviation,
+    opponentTeamId,
+    opponentAbbreviation: teamById.get(opponentTeamId)?.abbreviation ?? opponentTeamId.slice(0, 3).toUpperCase(),
     phase: facts.game.phase,
     dayOffset: facts.game.dayOffset,
     slot: facts.game.slot,
@@ -105,6 +111,7 @@ function playerGameRecord(
 }
 
 export function buildUniverseSeasonRecordBook(state: UniverseState): UniverseSeasonRecordBook {
+  const teamById = new Map(state.teams.map((team) => [team.teamId, team]));
   const games = userGamesOf(state);
   let biggestComeback: UniverseSeasonGameRecord | null = null;
   let largestBlowout: UniverseSeasonGameRecord | null = null;
@@ -159,12 +166,12 @@ export function buildUniverseSeasonRecordBook(state: UniverseState): UniverseSea
         const value = lineValue(line, category);
         const leagueExisting = bestLeaguePlayerByCategory.get(category);
         if (leagueExisting === undefined || value > leagueExisting.value) {
-          bestLeaguePlayerByCategory.set(category, playerGameRecord(facts, line, category));
+          bestLeaguePlayerByCategory.set(category, playerGameRecord(facts, line, category, teamById));
         }
         if (line.teamId !== state.userTeamId) continue;
         const existing = bestPlayerByCategory.get(category);
         if (existing === undefined || value > existing.value) {
-          bestPlayerByCategory.set(category, playerGameRecord(facts, line, category));
+          bestPlayerByCategory.set(category, playerGameRecord(facts, line, category, teamById));
         }
       }
     }
@@ -177,10 +184,25 @@ export function buildUniverseSeasonRecordBook(state: UniverseState): UniverseSea
     const record = bestPlayerByCategory.get(category);
     return record === undefined ? [] : [record];
   });
-  const leaguePlayerGameHighs = PLAYER_GAME_RECORD_CATEGORIES.flatMap((category) => {
-    const record = bestLeaguePlayerByCategory.get(category);
-    return record === undefined ? [] : [record];
-  });
+  // League-wide highs prefer the entries captured as every game result was
+  // processed (CPU-vs-CPU games included). Pre-capture saves fall back to
+  // the user-game derivation above. The archived book keeps the best mark
+  // per category and phase (schema cap), regular season first.
+  const capturedLeagueHighs = state.leagueGameHighs ?? [];
+  const leaguePlayerGameHighs =
+    capturedLeagueHighs.length > 0
+      ? PLAYER_GAME_RECORD_CATEGORIES.flatMap((category) =>
+          (['regular', 'playoff'] as const).flatMap((phase) => {
+            const best = capturedLeagueHighs
+              .filter((record) => record.category === category && record.phase === phase)
+              .sort((left, right) => right.value - left.value || left.gameId.localeCompare(right.gameId))[0];
+            return best === undefined ? [] : [best];
+          }),
+        )
+      : PLAYER_GAME_RECORD_CATEGORIES.flatMap((category) => {
+          const record = bestLeaguePlayerByCategory.get(category);
+          return record === undefined ? [] : [record];
+        });
 
   return {
     biggestComeback,
