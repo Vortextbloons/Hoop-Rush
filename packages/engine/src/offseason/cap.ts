@@ -20,6 +20,7 @@ export {
   maxSalaryPercentForServiceYears,
   maxSalaryTierForServiceYears,
   offseasonCapRulesFor,
+  offseasonEraSalaryScaleForYear,
   offseasonPayrollTierFor,
   rookieScaleDollarsFor,
   rookieScaleDollarsForPick,

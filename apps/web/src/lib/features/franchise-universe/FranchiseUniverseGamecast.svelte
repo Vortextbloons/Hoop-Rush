@@ -51,7 +51,7 @@
     seasonKey,
     homeTeam = null,
     awayTeam = null,
-    portraitByPlayerId = undefined,
+    appearanceByPlayerId = undefined,
     onclose,
   }: {
     game: UniverseGamePlayback;
@@ -60,8 +60,8 @@
     seasonKey: string;
     homeTeam?: FranchiseUniverseTeam | null;
     awayTeam?: FranchiseUniverseTeam | null;
-    /** Generated-player deck portraits by playerId (see portraitByPlayerIdOf). */
-    portraitByPlayerId?: ReadonlyMap<string, ProspectPortraitDescriptor> | undefined;
+    /** Generated-player deck portraits by playerId (see appearanceByPlayerIdOf). */
+    appearanceByPlayerId?: ReadonlyMap<string, ProspectPortraitDescriptor> | undefined;
     onclose: () => void;
   } = $props();
 
@@ -334,7 +334,7 @@
               <PlayerPortrait
                 playerId={row.playerId}
                 displayName={row.displayName}
-                descriptor={portraitByPlayerId?.get(row.playerId)}
+                appearance={appearanceByPlayerId?.get(row.playerId)}
                 variant="circle"
                 frame="thumb"
                 eager

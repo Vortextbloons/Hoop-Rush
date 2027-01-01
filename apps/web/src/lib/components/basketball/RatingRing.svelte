@@ -11,28 +11,40 @@
     overall,
     size = 'sm',
     label = true,
+    selected = false,
     class: className = '',
   }: {
-    overall: number;
+    overall: number | null;
     size?: 'xs' | 'sm' | 'md' | 'lg';
     /** Show the tiny OVR caption inside the ring (auto-off at xs in callers' intent). */
     label?: boolean;
+    /** Gold treatment while the rated asset is the active selection (trade rooms). */
+    selected?: boolean;
     class?: string;
   } = $props();
 
-  const value = $derived(clampRating(overall));
-  const pct = $derived(Math.min(100, Math.max(12, value)));
+  const value = $derived(overall === null ? null : clampRating(overall));
+  const pct = $derived(value === null ? 0 : Math.min(100, Math.max(12, value)));
   // Rush Heat tier (see player-hero.ts): the arc is a heat trail — dim tail
   // at the top warming to a bright leading tip — instead of a flat color.
-  const tier = $derived(overallTierFor(value));
+  const tier = $derived(
+    value === null
+      ? { min: 0, label: 'No rating', from: '#232634', to: '#232634', tip: '#232634', solid: '#232634' }
+      : overallTierFor(value),
+  );
   const color = $derived(tier.solid);
+  const ringVars = $derived(
+    selected
+      ? `--ui-ring-color:#ffda46;--ui-ring-from:#c9971c;--ui-ring-to:#ffda46;--ui-ring-tip:#fff3c9;--ui-ring-pct:${pct}%;--ui-ring-spin:0deg`
+      : `--ui-ring-color:${color};--ui-ring-from:${tier.from};--ui-ring-to:${tier.to};--ui-ring-tip:${tier.tip};--ui-ring-pct:${pct}%;--ui-ring-spin:0deg`,
+  );
   // Overdrive (99+): slow molten rotation + breathing glow. A perfect 100
   // runs both faster/brighter. Rare by design — see player-hero.ts.
-  const overdrive = $derived(isOverdriveOverall(value));
-  const perfect = $derived(isPerfectOverall(value));
+  const overdrive = $derived(value !== null && isOverdriveOverall(value));
+  const perfect = $derived(value !== null && isPerfectOverall(value));
   // Deep Freeze (≤50): Overdrive's cold mirror — slow reverse creep plus a
   // dimming pulse toward slate. See player-hero.ts.
-  const frozen = $derived(isFrozenOverall(value));
+  const frozen = $derived(value !== null && isFrozenOverall(value));
   const showLabel = $derived(label && size !== 'xs');
 </script>
 
@@ -43,13 +55,14 @@
   data-overdrive={overdrive ? 'true' : undefined}
   data-perfect={perfect ? 'true' : undefined}
   data-frozen={frozen ? 'true' : undefined}
-  style={`--ui-ring-color:${color};--ui-ring-from:${tier.from};--ui-ring-to:${tier.to};--ui-ring-tip:${tier.tip};--ui-ring-pct:${pct}%;--ui-ring-spin:0deg`}
+  data-selected={selected ? 'true' : undefined}
+  style={ringVars}
   role="img"
-  aria-label={`Overall rating ${value} (${tier.label})`}
+  aria-label={value === null ? 'No overall rating' : `Overall rating ${value} (${tier.label})`}
 >
   <span class="ui-rating-ring-inner">
     {#if showLabel}<span class="ui-rating-ring-caption">OVR</span>{/if}
-    <strong>{value}</strong>
+    <strong>{value ?? '—'}</strong>
   </span>
 </span>
 
@@ -83,6 +96,15 @@
       --ui-ring-from 320ms ease,
       --ui-ring-to 320ms ease,
       --ui-ring-tip 320ms ease;
+  }
+
+  .ui-rating-ring[data-selected='true'] {
+    background: radial-gradient(circle at 50% 44%, rgb(255 218 70 / 0.16) 0%, rgb(255 218 70 / 0.04) 56%, transparent 72%);
+    filter: drop-shadow(0 0 10px rgb(255 218 70 / 0.22));
+  }
+
+  .ui-rating-ring[data-selected='true'] strong {
+    color: #ffda46;
   }
 
   /* Larger rings carry a soft heat glow in their tier color; xs/sm stay flat

@@ -71,63 +71,6 @@ export const labCommands: CommandSpec[] = [
     },
   },
   {
-    name: 'lab wire',
-    options: {
-      season: 'string',
-      scenario: 'string',
-      era: 'string',
-      seed: 'string',
-      slots: 'string',
-      input: 'string',
-      profile: 'string',
-      manifest: 'string',
-      model: 'string',
-      'base-url': 'string',
-      'api-key-env': 'string',
-      'max-sparks': 'string',
-      count: 'string',
-      offline: 'flag',
-      'no-chaos': 'flag',
-    },
-    help: `  lab wire               Simulate a short Rewrite block, extract Story Sparks,
-                         and print a Hoop Wire drama feed (AI or offline templates).
-                         --season <year|season-key>  e.g. 2015 or 2015-16
-                         --scenario <id>      Exact scenario id (wins over --season)
-                         --era <modern|classic>  Media skin (default modern)
-                         --seed <n|hex>       Run seed; integers derive a hex seed
-                         --slots <n>          Regular-season slots per block (default 10, max 82)
-                         --count <n>          Seeded blocks to sim and generate in parallel (default 1, max 5)
-                         --input <path>       Load a Rewrite run-state JSON instead of simming
-                         --offline            Deterministic template feed, no model call
-                         --no-chaos           Skip the seeded chaos-deck spark
-                         --model <id> --base-url <url> --api-key-env <VAR>
-                                              OpenAI Chat Completions v1 overrides.
-                                              Key env: HOOP_RUSH_WIRE_API_KEY, OPENAI_API_KEY,
-                                              NVIDIA_API_KEY, or OPENCODE_API_KEY;
-                                              base URL default https://api.openai.com/v1;
-                                              model default gpt-4o-mini`,
-    run: async (args) => {
-      const { labWire } = await import('../commands/wire.ts');
-      return labWire({
-        season: s(args, 'season'),
-        scenario: s(args, 'scenario'),
-        era: s(args, 'era'),
-        seed: s(args, 'seed'),
-        slots: s(args, 'slots'),
-        input: s(args, 'input'),
-        profile: s(args, 'profile'),
-        manifest: s(args, 'manifest'),
-        model: s(args, 'model'),
-        baseUrl: s(args, 'base-url'),
-        apiKeyEnv: s(args, 'api-key-env'),
-        maxSparks: s(args, 'max-sparks'),
-        count: s(args, 'count'),
-        offline: hasOption(args, 'offline'),
-        chaos: !hasOption(args, 'no-chaos'),
-      });
-    },
-  },
-  {
     name: 'lab draft',
     options: { class: 'string', seed: 'string', 'scouting-level': 'string' },
     help: `  lab draft              Simulate a seeded two-round draft night from the

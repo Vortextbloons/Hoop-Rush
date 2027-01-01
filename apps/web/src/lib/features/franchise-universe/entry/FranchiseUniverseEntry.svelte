@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
+  import '../styles/franchise-entry.css';
   import {
     Archive,
     ArrowRight,

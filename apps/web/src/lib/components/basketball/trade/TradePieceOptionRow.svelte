@@ -49,7 +49,7 @@
     {#if avatar !== undefined}
       {@render avatar()}
     {:else if piece.playerId !== null}
-      <PlayerPortrait playerId={piece.playerId} displayName={piece.label} descriptor={piece.portrait} variant="circle" />
+      <PlayerPortrait playerId={piece.playerId} displayName={piece.label} appearance={piece.appearance} variant="circle" />
     {:else}
       <PickIcon
         kind={piece.kind === 'swap' ? 'swap' : piece.kind === 'live-pick' ? 'live-pick' : 'pick'}

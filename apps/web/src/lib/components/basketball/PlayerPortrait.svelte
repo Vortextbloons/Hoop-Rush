@@ -6,8 +6,8 @@
     shouldStallTimeoutHeadshot,
     type HoopRushManifest,
     type PeakPlayerSeason,
-    type ProspectPortraitDescriptor,
-  } from '@hoop-rush/data-contracts';
+    type PlayerAppearanceConfig,
+    } from '@hoop-rush/data-contracts';
   import {
     HEADSHOT_STALL_TIMEOUT_MS,
     faceEntryFor,
@@ -17,7 +17,7 @@
     type HeadshotPlayer,
     type SharedArt,
   } from '#lib/assets/shared-art.js';
-  import DeckPortrait from './DeckPortrait.svelte';
+  import GeneratedPortrait from './GeneratedPortrait.svelte';
   import { initialsOf } from '#lib/branding.js';
   import { cachedImageObjectUrl } from '#lib/assets/cached-image.js';
   import { useImageFallback } from '#lib/use-image-fallback.svelte.js';
@@ -43,7 +43,8 @@
     frame = 'hero',
     size = 'md',
     eager = false,
-    descriptor = undefined,
+    appearance = undefined,
+    jerseyColors = undefined,
     manifest = undefined,
     ring = 'none',
     legacyMask = false,
@@ -62,8 +63,10 @@
     frame?: 'hero' | 'thumb' | 'card';
     size?: PlayerFaceSize;
     eager?: boolean;
-    /** Dealt deck portrait for generated players; wins over shared-art photos. */
-    descriptor?: ProspectPortraitDescriptor | undefined;
+    /** Permanent Faces.js appearance for generated players; wins over shared-art photos. */
+    appearance?: PlayerAppearanceConfig | undefined;
+    /** Current-club kit colors re-stamped over the appearance's stored colors. */
+    jerseyColors?: readonly [string, string, string] | undefined;
     manifest?: HoopRushManifest | null;
     ring?: 'none' | 'soft' | 'strong' | 'lime';
     legacyMask?: boolean;
@@ -240,8 +243,8 @@
 </script>
 
 {#snippet content()}
-  {#if descriptor !== undefined}
-    <DeckPortrait {descriptor} displayName={effectiveDisplayName} {eager} class="pointer-events-none h-full w-full" />
+  {#if appearance !== undefined}
+    <GeneratedPortrait {appearance} {jerseyColors} displayName={effectiveDisplayName} class="pointer-events-none h-full w-full" />
   {:else}
     {#if src !== ''}
       {#key src}

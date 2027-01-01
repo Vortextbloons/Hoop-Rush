@@ -30,10 +30,10 @@ import { interpolateUniverseSlider, resolveUniverseSettings } from './universe-s
 import { clamp, round2 } from './util.ts';
 import { isRebuildRushProtectedPlayer } from './variants/rebuild-rush/protection.ts';
 
-export const UNIVERSE_IN_GAME_INJURY_SHARE = 0.22;
+const UNIVERSE_IN_GAME_INJURY_SHARE = 0.22;
 export const UNIVERSE_POST_GAME_INJURY_SHARE = 1 - UNIVERSE_IN_GAME_INJURY_SHARE;
 
-export interface UniverseDurabilityProfile {
+interface UniverseDurabilityProfile {
   readonly baseRating: number;
   readonly effectiveRating: number;
   readonly adjustment: number;
@@ -43,7 +43,7 @@ export interface UniverseDurabilityProfile {
   readonly rustScale: number;
 }
 
-export interface UniverseInjurySample {
+interface UniverseInjurySample {
   readonly severity: UniverseInjurySeverity;
   readonly gamesOut: number;
   readonly seasonEnding: boolean;
@@ -51,13 +51,13 @@ export interface UniverseInjurySample {
   readonly label: string;
 }
 
-export interface UniverseReturnPlan {
+interface UniverseReturnPlan {
   readonly returnGamesRemaining: number;
   readonly minutesLimit: number;
   readonly returnRust: number;
 }
 
-export interface UniverseInjuryContext {
+interface UniverseInjuryContext {
   readonly state: UniverseState;
   readonly player: UniversePlayer;
   readonly health: UniversePlayerHealth;
@@ -254,10 +254,6 @@ export function universeDurabilityProfile(player: UniversePlayer): UniverseDurab
     severityScale: clamp(severityScale, 0.55, 1.85),
     rustScale: clamp(rustScale, 0.7, 1.4),
   };
-}
-
-export function universeEffectiveDurability(player: UniversePlayer): number {
-  return universeDurabilityProfile(player).effectiveRating;
 }
 
 export function universeLoadProfileFor(
@@ -467,7 +463,7 @@ export function applyUniverseInjuryToHealth(health: UniversePlayerHealth, outcom
   health.fatigue = round2(clamp(health.fatigue + INJURY_FATIGUE_BOOST[outcome.severity], 0, 100));
 }
 
-export function universeReturnPlanFor(input: {
+function universeReturnPlanFor(input: {
   readonly state: UniverseState;
   readonly player: UniversePlayer;
   readonly severity: UniverseInjurySeverity;
@@ -547,12 +543,6 @@ export function universeRestingForDay(health: UniversePlayerHealth | undefined, 
   const until = health?.restUntilDay;
   if (until === null || until === undefined) return false;
   return dayOffset === undefined || dayOffset <= until;
-}
-
-export function universeUnavailableReason(health: UniversePlayerHealth | undefined, dayOffset?: number): 'injury' | 'rest' | null {
-  if ((health?.injuryGamesRemaining ?? 0) > 0) return 'injury';
-  if (universeRestingForDay(health, dayOffset)) return 'rest';
-  return null;
 }
 
 export function updateUniverseTrainingLoadAfterGame(input: {

@@ -10,6 +10,8 @@
   import { Briefcase, HeartPulse, ShieldCheck, Sparkles } from '@lucide/svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
+  import StatGrid from '#lib/components/ui/StatGrid.svelte';
+  import StatTile from '#lib/components/ui/StatTile.svelte';
   import { formatMillions } from '#lib/format.js';
   import { formatMoneyForScenario } from './universe-presentation.js';
   import { staffQualityLabel } from './universe-health-presentation.js';
@@ -66,42 +68,28 @@
       <Badge tone="neutral">{run.seasonKey}</Badge>
     </div>
 
-    <div class="hs-staff-stats hs-staff-stats-4">
-      <div class="hs-staff-stat">
-        <span class="hs-staff-stat-label text-[var(--hs-dim)] font-mono hs-type-micro font-bold uppercase">Staff budget</span>
-        <strong class="hs-staff-stat-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums truncate">
-          {userStaffTeam === null ? '—' : formatMoneyForScenario(userStaffTeam.budgetDollars, scenarioId)}
-        </strong>
-      </div>
-      <div class="hs-staff-stat">
-        <span class="hs-staff-stat-label text-[var(--hs-dim)] font-mono hs-type-micro font-bold uppercase">Committed</span>
-        <strong class="hs-staff-stat-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums truncate">
-          {userStaffTeam === null ? '—' : formatMoneyForScenario(committed, scenarioId)}
-        </strong>
-        {#if userStaffTeam !== null}
-          <span class="hs-staff-stat-note text-[var(--hs-muted)] hs-type-label">
-            {String(Math.round((committed / Math.max(1, userStaffTeam.budgetDollars)) * 100))}% of budget
-          </span>
-        {/if}
-      </div>
-      <div class="hs-staff-stat">
-        <span class="hs-staff-stat-label text-[var(--hs-dim)] font-mono hs-type-micro font-bold uppercase">Head coach</span>
-        <strong class="hs-staff-stat-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums truncate">
-          {userStaffTeam?.staff['head-coach']?.displayName ?? 'Vacant'}
-        </strong>
-        {#if userStaffTeam?.staff['head-coach']?.personality}
-          <span class="hs-staff-stat-note text-[var(--hs-muted)] hs-type-label">
-            {userStaffTeam.staff['head-coach'].personality}
-          </span>
-        {/if}
-      </div>
-      <div class="hs-staff-stat">
-        <span class="hs-staff-stat-label text-[var(--hs-dim)] font-mono hs-type-micro font-bold uppercase">Performance tier</span>
-        <strong class="hs-staff-stat-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums truncate">{performedTier}</strong>
-        <span class="hs-staff-stat-note text-[var(--hs-muted)] hs-type-label">Injury prevention &amp; recovery</span>
-      </div>
-    </div>
-
+    <StatGrid columns={4} mobile={2}>
+      <StatTile
+        label="Staff budget"
+        value={userStaffTeam === null ? '—' : formatMoneyForScenario(userStaffTeam.budgetDollars, scenarioId)}
+        surface="tile"
+      />
+      <StatTile
+        label="Committed"
+        value={userStaffTeam === null ? '—' : formatMoneyForScenario(committed, scenarioId)}
+        note={userStaffTeam === null
+          ? null
+          : `${String(Math.round((committed / Math.max(1, userStaffTeam.budgetDollars)) * 100))}% of budget`}
+        surface="tile"
+      />
+      <StatTile
+        label="Head coach"
+        value={userStaffTeam?.staff['head-coach']?.displayName ?? 'Vacant'}
+        note={userStaffTeam?.staff['head-coach']?.personality ?? null}
+        surface="tile"
+      />
+      <StatTile label="Performance tier" value={performedTier} note="Injury prevention & recovery" surface="tile" />
+    </StatGrid>
     {#if userStaffTeam !== null}
       <div class="hs-staff-roles">
         {#each staffRoles as role (role)}
@@ -196,26 +184,15 @@
           {crisisLevelLabel(crisisEvaluation.level)}
         </Badge>
       </div>
-      <div class="hs-staff-stats hs-staff-stats-3">
-        <div class="hs-staff-stat">
-          <span class="hs-staff-stat-label text-[var(--hs-dim)] font-mono hs-type-micro font-bold uppercase">Injured / rotation</span>
-          <strong class="hs-staff-stat-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums truncate">
-            {String(crisisEvaluation.injuredCount)} / {String(crisisEvaluation.rotationInjured)}
-          </strong>
-        </div>
-        <div class="hs-staff-stat">
-          <span class="hs-staff-stat-label text-[var(--hs-dim)] font-mono hs-type-micro font-bold uppercase">Healthy bodies</span>
-          <strong class="hs-staff-stat-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums truncate">
-            {String(crisisEvaluation.availableHealthy)}
-          </strong>
-        </div>
-        <div class="hs-staff-stat">
-          <span class="hs-staff-stat-label text-[var(--hs-dim)] font-mono hs-type-micro font-bold uppercase">Hardship signings</span>
-          <strong class="hs-staff-stat-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums truncate">
-            {String(userCrisisState?.hardshipSignings ?? 0)}
-          </strong>
-        </div>
-      </div>
+      <StatGrid columns={3} mobile={2}>
+        <StatTile
+          label="Injured / rotation"
+          value={`${String(crisisEvaluation.injuredCount)} / ${String(crisisEvaluation.rotationInjured)}`}
+          surface="tile"
+        />
+        <StatTile label="Healthy bodies" value={String(crisisEvaluation.availableHealthy)} surface="tile" />
+        <StatTile label="Hardship signings" value={String(userCrisisState?.hardshipSignings ?? 0)} surface="tile" />
+      </StatGrid>
       {#if crisisEvaluation.disabledPlayer !== null}
         <Alert tone="warning" title="Disabled Player Exception filed">
           {crisisEvaluation.disabledPlayer.player.displayName} ({crisisEvaluation.disabledPlayer.injuryLabel}) is out {String(
@@ -254,33 +231,17 @@
           {era.evolved ? 'Evolving' : 'Fitted'}
         </Badge>
       </div>
-      <div class="hs-staff-stats hs-staff-stats-2">
-        <div class="hs-staff-stat">
-          <span class="hs-staff-stat-label text-[var(--hs-dim)] font-mono hs-type-micro font-bold uppercase">Salary cap</span>
-          <strong class="hs-staff-stat-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums truncate"
-            >{formatMillions(era.salaryCapDollars)}</strong
-          >
-          <span class="hs-staff-stat-note text-[var(--hs-muted)] hs-type-label">Tax {formatMillions(era.taxLineDollars)}</span>
-        </div>
-        <div class="hs-staff-stat">
-          <span class="hs-staff-stat-label text-[var(--hs-dim)] font-mono hs-type-micro font-bold uppercase">Second apron</span>
-          <strong class="hs-staff-stat-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums truncate"
-            >{formatMillions(era.secondApronDollars)}</strong
-          >
-        </div>
-        <div class="hs-staff-stat">
-          <span class="hs-staff-stat-label text-[var(--hs-dim)] font-mono hs-type-micro font-bold uppercase">Pace</span>
-          <strong class="hs-staff-stat-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums truncate"
-            >{era.pace.toFixed(1)}</strong
-          >
-        </div>
-        <div class="hs-staff-stat">
-          <span class="hs-staff-stat-label text-[var(--hs-dim)] font-mono hs-type-micro font-bold uppercase">Three-point rate</span>
-          <strong class="hs-staff-stat-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums truncate"
-            >{`${(era.threePointRate * 100).toFixed(1)}%`}</strong
-          >
-        </div>
-      </div>
+      <StatGrid columns={4} mobile={2}>
+        <StatTile
+          label="Salary cap"
+          value={formatMillions(era.salaryCapDollars)}
+          note={`Tax ${formatMillions(era.taxLineDollars)}`}
+          surface="tile"
+        />
+        <StatTile label="Second apron" value={formatMillions(era.secondApronDollars)} surface="tile" />
+        <StatTile label="Pace" value={era.pace.toFixed(1)} surface="tile" />
+        <StatTile label="Three-point rate" value={`${(era.threePointRate * 100).toFixed(1)}%`} surface="tile" />
+      </StatGrid>
       <p class="m-0 text-sm leading-relaxed text-[var(--hs-muted)]">
         Year-interpolated historical anchors set league pace, shot mix, cap growth, and contract repricing from your {String(
           run.header.startedSeasonYear,
@@ -318,37 +279,6 @@
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 0.055),
       0 18px 38px -30px rgb(0 0 0 / 0.94);
-  }
-  .hs-staff-stats {
-    display: grid;
-    gap: 0.55rem;
-    min-width: 0;
-  }
-  .hs-staff-stats-4 {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-  .hs-staff-stats-3 {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .hs-staff-stats-2 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .hs-staff-stat {
-    display: grid;
-    align-content: start;
-    gap: 0.15rem;
-    min-width: 0;
-    padding: 0.15rem 0.25rem;
-  }
-  .hs-staff-stat-label {
-    letter-spacing: 0.06em;
-  }
-  .hs-staff-stat-value {
-    font-size: 1.45rem;
-    line-height: 1.05;
-  }
-  .hs-staff-stat-note {
-    line-height: 1.35;
   }
   .hs-staff-roles {
     display: grid;
@@ -413,12 +343,5 @@
     padding: 0.15rem 0.25rem;
   }
   @media (max-width: 760px) {
-    .hs-staff-stats-4,
-    .hs-staff-stats-3 {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    .hs-staff-stat-value {
-      font-size: 1.2rem;
-    }
   }
 </style>

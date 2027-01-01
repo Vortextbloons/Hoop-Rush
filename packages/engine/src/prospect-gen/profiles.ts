@@ -46,7 +46,7 @@ import {
 import { generateProspectName, normalizeNameKey, regionNamePool } from './names.ts';
 import { clamp, formatHeight, positionLabel, round2, seededRngSeed } from './util.ts';
 
-export type ProspectCore = Omit<ProspectProfile, 'prospectId' | 'hypeTag' | 'nickname' | 'portrait'>;
+export type ProspectCore = Omit<ProspectProfile, 'prospectId' | 'hypeTag' | 'nickname' | 'appearance'>;
 
 export const POSITION_RATING_OFFSETS: Readonly<Record<Position, Readonly<Record<RatingKey, number>>>> = {
   PG: {

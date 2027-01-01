@@ -1,19 +1,12 @@
-/* Franchise Universe stylesheet hub. Sections split by subdomain; import
-   order is the cascade order (tokens first, motion last). Edit the section
-   files. */
+/* Franchise Universe shared foundations. Screen-specific stylesheets live
+   beside their owning component and are imported there (awards-night,
+   coaching, draft-board, franchise-entry, lottery-stage, player-profile,
+   rebuild-tracker, trade-room, universe-settings, offseason-desk), so a
+   screen's CSS is not globally active just because the hub loaded.
+   Import order is the cascade order (tokens first, motion last). */
 @import './universe-tokens.css';
 @import './universe-shell.css';
 @import './universe-primitives.css';
 @import './universe-scale.css';
 @import './universe-entry.css';
-@import '../offseason/offseason-desk.css';
-@import './player-profile.css';
-@import './lottery-stage.css';
-@import './awards-night.css';
-@import './franchise-entry.css';
-@import './trade-room.css';
-@import './draft-board.css';
-@import './coaching.css';
-@import './universe-settings.css';
-@import './rebuild-tracker.css';
 @import './universe-motion.css';

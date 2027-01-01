@@ -1,11 +1,6 @@
 <script lang="ts">
-  import type {
-    UniversePlayer,
-    UniversePlayerHealth,
-    UniverseState,
-    StarPatienceBand,
-    StarPatienceEventKind,
-  } from '@hoop-rush/data-contracts';
+  import { appearanceWithTeamJersey } from './universe-presentation.js';
+  import type { UniverseState, StarPatienceBand, StarPatienceEventKind } from '@hoop-rush/data-contracts';
   import { ClipboardList, Dumbbell, RefreshCw, Sparkles } from '@lucide/svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
@@ -15,8 +10,6 @@
   import Meter from '#lib/components/ui/Meter.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
-  import StatGrid from '#lib/components/ui/StatGrid.svelte';
-  import StatTile from '#lib/components/ui/StatTile.svelte';
   import { formatPositions } from '#lib/player-positions.js';
   import FranchiseUniverseHealthControls from './FranchiseUniverseHealthControls.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
@@ -25,7 +18,7 @@
     moodDotColor,
     patienceBandLabel,
     patienceBandTone,
-    portraitByPlayerIdOf,
+    appearanceByPlayerIdOf,
     trainingIntensityHint,
     trainingIntensityLabel,
     userRosterOf,
@@ -39,11 +32,10 @@
 
   type AlertTone = 'info' | 'warning' | 'danger';
   type MeterTone = 'positive' | 'warning' | 'negative';
-  type StatTone = 'default' | 'muted' | 'accent' | 'negative';
 
   const team = $derived(userTeamOf(run));
   const roster = $derived(userRosterOf(run));
-  const portraitByPlayerId = $derived(portraitByPlayerIdOf(run));
+  const appearanceByPlayerId = $derived(appearanceByPlayerIdOf(run));
   const pressureItems = $derived(lockerPressureForRun(run));
 
   function pressureTone(severity: LockerPressureSeverity): AlertTone {
@@ -184,7 +176,7 @@
               <PlayerPortrait
                 playerId={developmentPlayer.playerId}
                 displayName={developmentPlayer.displayName}
-                descriptor={developmentPlayer.portrait}
+                appearance={appearanceWithTeamJersey(developmentPlayer)}
                 variant="circle"
               />
             </span>
@@ -267,7 +259,7 @@
                   <PlayerPortrait
                     playerId={player.playerId}
                     displayName={player.displayName}
-                    descriptor={portraitByPlayerId.get(player.playerId)}
+                    appearance={appearanceByPlayerId.get(player.playerId)}
                     variant="circle"
                   />
                 </span>

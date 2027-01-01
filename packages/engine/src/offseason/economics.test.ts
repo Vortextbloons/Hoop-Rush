@@ -26,6 +26,7 @@ import {
   decideOption,
   evaluateEarlyExtensionDecision,
   evaluateOfferLegality,
+  expectedMarketSalaryDollars,
   isNoTradeClauseEligible,
   maxContractYearsForContractType,
   maxRaisePercentForContractType,
@@ -34,6 +35,7 @@ import {
   maxSalaryTierForServiceYears,
   offseasonApronPenaltyForPayroll,
   offseasonCapRulesFor,
+  offseasonEraSalaryScaleForYear,
   offseasonLuxuryTaxFor,
   rookieScaleDollarsForPick,
   yearsOfServiceForPlayer,
@@ -102,6 +104,43 @@ describe('season-growing modern cap economics', () => {
     expect(later.firstApronDollars).toBeLessThan(later.secondApronDollars);
     expect(offseasonCapRulesFor(2012, 2012).salaryCapDollars).toBe(OFFSEASON_CAP_LINE_DOLLARS);
     expect(offseasonCapRulesFor(2013, 2012).salaryCapDollars).toBeGreaterThan(OFFSEASON_CAP_LINE_DOLLARS);
+  });
+
+  it('scales cap lines at real ratios and market salaries with cap growth', () => {
+    // Real announced ratios (2024-25/2025-26): tax ~1.215x cap, first
+    // apron ~1.267x, second apron ~1.344x. The mean real payroll is
+    // ~1.22x the cap, so a typical team sits over the cap but under the
+    // first apron instead of every team clearing both aprons.
+    const base = offseasonCapRulesFor(2026, 2026);
+    expect(base.taxLineDollars / base.salaryCapDollars).toBeCloseTo(1.22, 2);
+    expect(base.firstApronDollars / base.salaryCapDollars).toBeCloseTo(1.267, 2);
+    expect(base.secondApronDollars / base.salaryCapDollars).toBeCloseTo(1.344, 2);
+    // Scaling cap: 6%/yr growth (recent real cap growth with the new TV
+    // money), and market salaries scale by the same factor so later
+    // seasons do not price stars against a stale flat anchor curve.
+    const grown = offseasonCapRulesFor(2030, 2026);
+    expect(grown.salaryCapDollars).toBe(Math.round((OFFSEASON_CAP_LINE_DOLLARS * Math.pow(1.06, 4)) / 100_000) * 100_000);
+    expect(grown.firstApronDollars / grown.salaryCapDollars).toBeCloseTo(1.267, 2);
+    const player = { age: 27, overall: 80 };
+    const now = expectedMarketSalaryDollars(player, 2026, 2026);
+    const later = expectedMarketSalaryDollars(player, 2030, 2026);
+    expect(later).toBeGreaterThan(now * 1.2);
+    expect(later).toBeLessThan(now * 1.35);
+  });
+
+  it('backtracks the salary scale to older eras and fades it out by 2020', () => {
+    // Older catalogs are shallower (opening medians 0.65-0.95x the
+    // normalized cap before this scale); the multiplier lifts those
+    // markets into the same real band, then fades to 1.0 for modern eras.
+    expect(offseasonEraSalaryScaleForYear(2026)).toBe(1);
+    expect(offseasonEraSalaryScaleForYear(2020)).toBe(1);
+    expect(offseasonEraSalaryScaleForYear(2010)).toBeCloseTo(1.06, 5);
+    expect(offseasonEraSalaryScaleForYear(1975)).toBeGreaterThan(1.3);
+    expect(offseasonEraSalaryScaleForYear(1960)).toBeGreaterThan(1.3);
+    expect(offseasonEraSalaryScaleForYear(1995)).toBeGreaterThan(offseasonEraSalaryScaleForYear(2005));
+    // Market pricing applies the same backtrack in older-era seasons.
+    const player = { age: 27, overall: 80 };
+    expect(expectedMarketSalaryDollars(player, 1975, 1975)).toBeGreaterThan(expectedMarketSalaryDollars(player, 2026, 2026) * 1.25);
   });
 
   it('prices and enforces 25/30/35 service max tiers', () => {

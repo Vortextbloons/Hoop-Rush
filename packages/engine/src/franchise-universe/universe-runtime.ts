@@ -34,7 +34,7 @@ import {
 } from './systems/crisis-roster.ts';
 import type { FranchiseTimeline } from '@hoop-rush/data-contracts';
 
-export interface UniverseRuntimeDriver extends UniverseRuntimeHooks {
+interface UniverseRuntimeDriver extends UniverseRuntimeHooks {
   readonly skipDefaultAiMarket: boolean;
   readonly allTeamsAi: boolean;
 }

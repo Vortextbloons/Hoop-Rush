@@ -1,5 +1,6 @@
 ﻿<script lang="ts">
   import type { UniverseLotteryRevealView, UniverseState } from '@hoop-rush/data-contracts';
+  import './styles/lottery-stage.css';
   import { ArrowRight, Sparkles } from '@lucide/svelte';
   import { Dialog } from 'bits-ui';
   import DialogShell from '#lib/components/DialogShell.svelte';

@@ -19,13 +19,8 @@ import type { FreeAgentOfferCandidate } from '../offseason/index.ts';
 import { isRestrictedFreeAgent } from '../offseason/market.ts';
 import { universeHardCapViolationMessage } from './hard-cap.ts';
 import { compareIds, round1 } from './util.ts';
-import {
-  _offerIdFor,
-  _payscaleForTeam,
-  _promiseFromInput,
-  _rosterRolePlayers,
-  _standardSlotCountFor,
-} from './offseason-session-support.ts';
+import { offerIdFor } from '../offseason/market.ts';
+import { _payscaleForTeam, _promiseFromInput, _rosterRolePlayers, _standardSlotCountFor } from './offseason-session-support.ts';
 import type { UniverseFreeAgentOfferInput } from './offseason-session-support.ts';
 import { _generateOfferForTeam, _offerEvaluationCandidate, _tradePlayerFromEntry } from './offseason-offers.ts';
 
@@ -127,7 +122,7 @@ export function _legalityForUserOffer(
   offerInput: UniverseFreeAgentOfferInput,
 ) {
   const offer = buildContractOffer({
-    offerId: _offerIdFor(fa.wave, state.userTeamId, fa.player.playerId, offerInput.contractType),
+    offerId: offerIdFor(fa.wave, state.userTeamId, fa.player.playerId, offerInput.contractType),
     teamId: state.userTeamId,
     playerId: fa.player.playerId,
     contractType: offerInput.contractType,

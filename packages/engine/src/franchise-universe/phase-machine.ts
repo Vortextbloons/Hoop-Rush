@@ -1,9 +1,9 @@
 import type { UniverseCommand, UniversePhase, UniverseState } from '@hoop-rush/data-contracts';
 
-export type UniverseWorkspaceSection = 'trade' | 'transition' | 'assets';
-export type UniversePrimaryActionKind = 'regular-season' | 'playoffs' | 'draft' | 'offseason' | 'progression' | 'next-season';
+type UniverseWorkspaceSection = 'trade' | 'transition' | 'assets';
+type UniversePrimaryActionKind = 'regular-season' | 'playoffs' | 'draft' | 'offseason' | 'progression' | 'next-season';
 
-export interface UniversePhaseDescriptor {
+interface UniversePhaseDescriptor {
   readonly id: UniversePhase;
   readonly label: string;
   readonly stepLabel: string;
@@ -18,7 +18,7 @@ const TRADE_COMMANDS = ['execute-hot-seat-trade', 'respond-hot-seat-incoming-off
 const ROSTER_MOVE_COMMANDS = ['waive-hot-seat-player', 'sign-hot-seat-free-agent', 'convert-hot-seat-roster-slot'] as const;
 const AUTOMATION_COMMANDS = ['set-hot-seat-automation-settings'] as const;
 
-export const UNIVERSE_PHASE_DESCRIPTORS: readonly UniversePhaseDescriptor[] = [
+const UNIVERSE_PHASE_DESCRIPTORS: readonly UniversePhaseDescriptor[] = [
   {
     id: 'regular-season',
     label: 'Regular season',
@@ -114,7 +114,7 @@ export function phaseLabel(phase: UniversePhase): string {
   return universePhaseDescriptor(phase).label;
 }
 
-export interface UniversePhaseStep {
+interface UniversePhaseStep {
   readonly id: string;
   readonly label: string;
   readonly state: 'complete' | 'current' | 'upcoming';

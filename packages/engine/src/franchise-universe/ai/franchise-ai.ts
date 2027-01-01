@@ -1,3 +1,4 @@
+import { teamNameOf, scheduleForState } from '../systems/util.ts';
 import {
   UNIVERSE_MAX_ROSTER_SIZE,
   UNIVERSE_MIN_ROSTER_SIZE,
@@ -14,7 +15,7 @@ import {
   type TradeProposal,
 } from '@hoop-rush/data-contracts';
 import { allocateMinutes, ensurePositiveMinutes, minutesBaselineOf, pickStarters } from '../../league/rotation.ts';
-import { buildRoundRobinSeasonSchedule, type SeasonScheduleGame } from '../../league/schedule.ts';
+import type { SeasonScheduleGame } from '../../league/schedule.ts';
 import { createRng } from '../../sim/rng.ts';
 import { shopTradePlayer } from '../../trade/finder.ts';
 import { runProactiveAiTrades } from '../ai-gm.ts';
@@ -30,7 +31,7 @@ import { universeLoadProfileFor } from '../health.ts';
 import { buildUniverseMoraleContext, evaluateUniverseMoraleWithContext } from '../morale.ts';
 import type { UniverseRuntimeProgressionPlan } from '../runtime-hooks.ts';
 import { computeUniverseStandings, toTradeLeagueIndex } from '../projections.ts';
-import { universeLedgerEntryId, universeScheduleSeed } from '../seeds.ts';
+import { universeLedgerEntryId } from '../seeds.ts';
 import {
   isCareerEndingInPool,
   rosterCountsForTeam,
@@ -66,12 +67,10 @@ import {
   roleNeedForUniversePlayer,
   sortedByOverall,
   specialistCandidatesFor,
-  teamNameOf,
   teamNeedRole,
   teamRoster,
   type SpecialistKind,
 } from './role-evaluation.ts';
-import { acquisitionDecisionValue } from './decision-value.ts';
 import {
   buildFocusLeagueProfile,
   chooseTrainingFocusForTeam,
@@ -204,12 +203,7 @@ export function createUniverseFranchiseAiDriver(initialState: UniverseState): Un
   let seasonTradeCount = 0;
   let hasExecutedTrade = false;
   const fixturesBySlot = new Map<number, SeasonScheduleGame[]>();
-  for (const game of buildRoundRobinSeasonSchedule({
-    teams: initialState.teams,
-    runSeed: universeScheduleSeed(initialState.runSeed, initialState.seasonYear),
-    slots: 82,
-    gameIdPrefix: 'hs',
-  }).games) {
+  for (const game of scheduleForState(initialState)) {
     const list = fixturesBySlot.get(game.slot);
     if (list === undefined) fixturesBySlot.set(game.slot, [game]);
     else list.push(game);
@@ -1581,17 +1575,16 @@ export function createUniverseFranchiseAiDriver(initialState: UniverseState): Un
               }, 0) ?? 0;
             const sellerReturnRatio =
               offer.outgoingValueFromShopTeam > 0 ? offer.returnValueToShopTeam / offer.outgoingValueFromShopTeam : 1;
-            const decision = acquisitionDecisionValue({
-              player: target.player,
-              roleFit: fit,
-              timeline: buyerPlan.timeline,
-              gmPersonality: buyerPlan.gmPersonality,
-              cost: pickValue * 0.15,
-              risk: Math.abs(sellerReturnRatio - 1) * 12,
-              needUrgency: injuredNeed !== undefined ? 6 : 0,
-              demandUrgency: isDemandDeal ? 6 : 0,
-            });
-            const score = decision.total + rng.next() * 5;
+            const score =
+              target.player.summaryRatings.overallRating +
+              fit * 0.35 +
+              (buyerPlan.timeline === 'all-in-contender' ? 8 : 0) +
+              (buyerPlan.gmPersonality === 'win-now-desperate' ? 6 : 0) +
+              (injuredNeed !== undefined ? 6 : 0) +
+              (isDemandDeal ? 6 : 0) -
+              pickValue * 0.15 -
+              Math.abs(sellerReturnRatio - 1) * 12 +
+              rng.next() * 5;
             return { offer, buyerId, buyerPlan, score };
           })
           .filter((entry): entry is NonNullable<typeof entry> => entry !== null)

@@ -23,7 +23,7 @@ export function interpolateUniverseSlider(value: number, atMin: number, atNeutra
   return atNeutral + (atMax - atNeutral) * share;
 }
 
-export interface ResolvedUniverseSettings {
+interface ResolvedUniverseSettings {
   readonly values: UniverseSettings;
   /** False only on legacy saves that never recorded a history choice. */
   readonly historyDriftKnown: boolean;
@@ -87,7 +87,7 @@ export function universeHistoryDriftOf(state: UniverseSettingsStateLike): number
   return state.universeSettings?.historyDrift ?? null;
 }
 
-export interface UniverseSetupSettingsInput {
+interface UniverseSetupSettingsInput {
   readonly settings?: UniverseSettings;
   /** Legacy optional preset; must agree with settings.injuryFrequency when both are sent. */
   readonly injuryFrequency?: number;

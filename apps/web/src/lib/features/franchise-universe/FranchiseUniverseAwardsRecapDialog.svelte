@@ -7,7 +7,7 @@
   import Button from '#lib/components/ui/Button.svelte';
   import FranchiseUniverseAwardTeams from './FranchiseUniverseAwardTeams.svelte';
   import { compactStatLine, teamLookupOf, type AwardsNightSlide, type UniverseAwardsView } from './universe-awards.js';
-  import { portraitByPlayerIdOf, teamColorsOf, userTeamOf } from './universe-presentation.js';
+  import { appearanceByPlayerIdOf, teamColorsOf, userTeamOf } from './universe-presentation.js';
   import { teamMetaFromMap } from './universe-presentation-teams.js';
 
   type WinnerSlide = Extract<AwardsNightSlide, { kind: 'winner' }>;
@@ -45,7 +45,7 @@
   } = $props();
 
   const teamById = $derived(teamLookupOf(run));
-  const portraitByPlayerId = $derived(portraitByPlayerIdOf(run));
+  const appearanceByPlayerId = $derived(appearanceByPlayerIdOf(run));
   const userTeam = $derived(userTeamOf(run));
   const userColors = $derived(teamColorsOf(run.userTeamId));
 
@@ -262,7 +262,7 @@
           <FranchiseUniverseAwardTeams
             allStars={allStarsSlide.conferences}
             showAllLeague={false}
-            {portraitByPlayerId}
+            {appearanceByPlayerId}
             {teamById}
             userTeamId={run.userTeamId}
             {seasonKey}
@@ -275,7 +275,7 @@
           <FranchiseUniverseAwardTeams
             showAllStars={false}
             allLeagueTeams={honorSlide.teams}
-            {portraitByPlayerId}
+            {appearanceByPlayerId}
             {teamById}
             userTeamId={run.userTeamId}
             {seasonKey}

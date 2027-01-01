@@ -10,7 +10,7 @@
   import { formatMillions } from '#lib/format.js';
   import type { PlayerPerGame } from './universe-league.ts';
   import { playerProfileProductionOf, playerProfileTagsOf } from './universe-player-profile.ts';
-  import { optionTypeLabel } from './universe-presentation.js';
+  import { optionTypeLabel  appearanceWithTeamJersey, from './universe-presentation.js';
   import { playerNameParts, rosterSlotLabelOf } from './universe-roster-presenter.js';
   import type { UniversePlayerFlavor } from './universe-flavor.js';
 
@@ -164,7 +164,7 @@
     firstName: name.firstName,
     lastName: name.lastName,
     portraitId: player.playerId,
-    portrait: player.portrait,
+    appearance: appearanceWithTeamJersey(player),
     positionLabel,
     overall,
     age: player.age,

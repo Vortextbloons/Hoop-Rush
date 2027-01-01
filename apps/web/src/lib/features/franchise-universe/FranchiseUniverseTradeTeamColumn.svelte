@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { appearanceWithTeamJersey } from './universe-presentation.js';
   import Button from '#lib/components/ui/Button.svelte';
   import type { UniverseDraftAsset, UniversePlayer, FranchiseUniverseTeam, Position } from '@hoop-rush/data-contracts';
   import { ArrowLeftRight, ChevronDown, Info, Search, X } from '@lucide/svelte';
@@ -24,18 +25,18 @@
     teamColorsOf,
     teamIdentityOf,
   } from './universe-presentation.js';
+  import { draftAssetTradePieceOf } from './universe-trade-draft.ts';
   import {
-    draftAssetTradePieceOf,
     formatSignedTradeMoney,
     packageCountLabel,
     playerTradePieceOf,
-    salaryDeltaToneOf,
     sortAndFilterRosterPlayers,
     teamRecordLabelOf,
     tradeBlockTagLabel,
     type TeamRecord,
     type TradeRosterSortKey,
-  } from './universe-trade.js';
+  } from './universe-trade-pieces.ts';
+  import { salaryDeltaToneOf } from '#lib/components/basketball/trade/trade-view.ts';
   import type { UniversePlayerFlavor } from './universe-flavor.js';
   import { untrack } from 'svelte';
   import {
@@ -287,6 +288,11 @@
 
   {#if tab !== 'selected'}
     <div class="trade-team-controls">
+      {#snippet clearSearch()}
+        <IconButton label="Clear search" size="sm" onclick={() => (search = '')}>
+          <X size={12} aria-hidden="true" />
+        </IconButton>
+      {/snippet}
       <TextField
         class="trade-search-field"
         label={`Search ${team.displayName} ${tab}`}
@@ -294,15 +300,9 @@
         type="search"
         bind:value={search}
         placeholder={tab === 'players' ? 'Search player…' : 'Search year, team, protection…'}
+        trailing={search !== '' ? clearSearch : null}
       >
         {#snippet leading()}<Search size={13} aria-hidden="true" />{/snippet}
-        {#if search !== ''}
-          {#snippet trailing()}
-            <IconButton label="Clear search" size="sm" onclick={() => (search = '')}>
-              <X size={12} aria-hidden="true" />
-            </IconButton>
-          {/snippet}
-        {/if}
       </TextField>
 
       {#if tab === 'players'}
@@ -358,7 +358,7 @@
                     <PlayerPortrait
                       playerId={player.playerId}
                       displayName={player.displayName}
-                      descriptor={player.portrait}
+                      appearance={appearanceWithTeamJersey(player)}
                       variant="circle"
                     />
                   {/snippet}
@@ -430,7 +430,7 @@
                   <PlayerPortrait
                     playerId={player.playerId}
                     displayName={player.displayName}
-                    descriptor={player.portrait}
+                    appearance={appearanceWithTeamJersey(player)}
                     variant="circle"
                   />
                 {/snippet}

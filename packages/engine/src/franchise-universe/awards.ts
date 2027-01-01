@@ -18,7 +18,7 @@ import { mergeUniverseStatsRows, universeRegularStatsRows } from './stats-rows.t
 import { compareIds } from './util.ts';
 import { createRng } from '../sim/rng.ts';
 
-export const UNIVERSE_ALL_STAR_SLOT = 41;
+const UNIVERSE_ALL_STAR_SLOT = 41;
 
 const FINALS_MVP_ID = 'finals-mvp';
 const FINALS_MVP_TITLE = 'Finals MVP';

@@ -29,7 +29,7 @@ import { buildProspectIdentity, scoutReportFor } from '../prospect-identity.ts';
 import { universeVeteranMinimumDollarsForSeason } from '../roster.ts';
 import type { UniverseHistoricalCatalog } from '../scenarios/types.ts';
 import { clamp, compareIds } from '../util.ts';
-import { _prospectToDraftProspect, _withDealtPortraits, generateUniverseProspects } from './draft-prospects.ts';
+import { _prospectToDraftProspect, _withGeneratedAppearances, generateUniverseProspects } from './draft-prospects.ts';
 
 export function _scoutingBoardOf(
   state: UniverseState,
@@ -168,7 +168,7 @@ function buildUniverseUdfaPool(state: UniverseState, historicalCatalog?: Univers
     guardState.usedNameKeys.add(normalizeNameKey(candidate.displayName));
     return candidate;
   });
-  return _withDealtPortraits(state, draft.draftYear, dealtPool, universeProspectCount());
+  return _withGeneratedAppearances(state, draft.draftYear, dealtPool);
 }
 
 /**

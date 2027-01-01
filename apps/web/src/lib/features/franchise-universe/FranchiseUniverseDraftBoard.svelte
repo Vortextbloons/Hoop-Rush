@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
+  import './styles/draft-board.css';
   import type { UniverseDraftBoardView, UniverseScoutReport, UniverseState } from '@hoop-rush/data-contracts';
   import { BellRing, Check, Eye, Sparkles, Sun } from '@lucide/svelte';
   import { flip } from 'svelte/animate';
@@ -22,7 +23,7 @@
     formatCombineValue,
     formatHeightInches,
     formatWeightLbs,
-    portraitDescriptorForPick,
+    appearanceForPick,
     portraitIdForEntry,
     portraitIdForPick,
     scoreLabel,
@@ -244,7 +245,7 @@
                 <span class="ui-draft-avatar" data-size="sm">
                   <PlayerPortrait
                     playerId={portraitIdForPick(pick)}
-                    descriptor={portraitDescriptorForPick(draftBoard.entries, pick)}
+                    appearance={appearanceForPick(draftBoard.entries, pick)}
                     displayName={pick.prospectName}
                     variant="circle"
                   />
@@ -280,7 +281,7 @@
                 <span class="hs-udfa-avatar">
                   <PlayerPortrait
                     playerId={portraitIdForEntry(entry)}
-                    descriptor={entry.portrait}
+                    appearance={entry.appearance}
                     displayName={s.displayName}
                     variant="circle"
                   />
@@ -467,7 +468,7 @@
                       <span class="ui-draft-avatar">
                         <PlayerPortrait
                           playerId={portraitIdForEntry(entry)}
-                          descriptor={entry.portrait}
+                          appearance={entry.appearance}
                           displayName={s.displayName}
                           variant="circle"
                         />
@@ -595,7 +596,7 @@
                     <div class="hs-prospect-card-portrait">
                       <PlayerPortrait
                         playerId={portraitIdForEntry(selectedProspect)}
-                        descriptor={selectedProspect.portrait}
+                        appearance={selectedProspect.appearance}
                         displayName={s.displayName}
                         variant="cutout"
                         frame="card"
@@ -758,7 +759,7 @@
                       <span class="hs-draft-ticker-avatar">
                         <PlayerPortrait
                           playerId={portraitIdForPick(pick)}
-                          descriptor={portraitDescriptorForPick(draftBoard.entries, pick)}
+                          appearance={appearanceForPick(draftBoard.entries, pick)}
                           displayName={pick.prospectName}
                           variant="circle"
                         />

@@ -3,7 +3,7 @@
   import { AlertTriangle, ArrowUpDown, Flag, TrendingDown, TrendingUp, Trophy } from '@lucide/svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
-  import { portraitByPlayerIdOf } from './universe-presentation.js';
+  import { appearanceByPlayerIdOf } from './universe-presentation.js';
   import { identityForTeam } from './universe-presentation-teams.js';
   import {
     progressionRecapOf,
@@ -21,7 +21,7 @@
   let { run }: { run: UniverseState } = $props();
 
   const teamById = $derived(new Map<string, FranchiseUniverseTeam>(run.teams.map((team) => [team.teamId, team])));
-  const portraitByPlayerId = $derived(portraitByPlayerIdOf(run));
+  const appearanceByPlayerId = $derived(appearanceByPlayerIdOf(run));
   const watchlist = $derived(progressionWatchlistOf(run));
   const recap = $derived(progressionRecapOf(run));
   const showWatchlist = $derived(run.phase === 'progression-and-retirements' && !recap.completed);
@@ -64,7 +64,7 @@
       <PlayerPortrait
         playerId={entry.playerId}
         displayName={entry.displayName}
-        descriptor={portraitByPlayerId.get(entry.playerId)}
+        appearance={appearanceByPlayerId.get(entry.playerId)}
         variant="circle"
       />
     </span>
@@ -112,7 +112,7 @@
       <PlayerPortrait
         playerId={row.playerId}
         displayName={row.displayName}
-        descriptor={portraitByPlayerId.get(row.playerId)}
+        appearance={appearanceByPlayerId.get(row.playerId)}
         variant="circle"
       />
     </span>
@@ -144,7 +144,7 @@
       <PlayerPortrait
         playerId={record.playerId}
         displayName={record.displayName}
-        descriptor={portraitByPlayerId.get(record.playerId)}
+        appearance={appearanceByPlayerId.get(record.playerId)}
         variant="circle"
       />
     </span>

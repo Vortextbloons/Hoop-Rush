@@ -8,9 +8,9 @@ export {
   rebuildRushScenarioDefinitionOrNull,
   resolveRebuildRushAttemptDefinition,
 } from './catalog.ts';
-export { buildRebuildRushPlayer, buildRebuildRushUserRoster, rebuildRushPlayerId, rebuildRushPortraitFor } from './players.ts';
+export { buildRebuildRushPlayer, buildRebuildRushUserRoster, rebuildRushPlayerId, rebuildRushAppearanceFor } from './players.ts';
 export { REBUILD_RUSH_PLAYER_TEMPLATE_LIBRARY, templateRatings, templateTendencies } from './player-templates.ts';
-export { createRebuildRushScenarioState, validateRebuildRushRosterDefinition, type CreateRebuildRushStateInput } from './initialize.ts';
+export { createRebuildRushScenarioState, type CreateRebuildRushStateInput } from './initialize.ts';
 export {
   buildRebuildRushSnapshot,
   buildRebuildRushTimelineEntry,
@@ -31,9 +31,6 @@ export {
   continueRebuildRushRun,
   enforceRebuildRushLockedSettings,
   freezeRebuildRushChallenge,
-  initialChallengeState,
-  isRebuildRushCompleted,
-  isRebuildRushContinued,
   reconcileRebuildRushState,
   recordRebuildRushTradeAudit,
   type RebuildRushTrackerSnapshot,

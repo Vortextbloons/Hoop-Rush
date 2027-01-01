@@ -13,7 +13,6 @@ import type {
   OffseasonWave,
   TradePlayer,
 } from '@hoop-rush/data-contracts';
-import { fnv1a32, hex32 } from '../sim/rng.ts';
 import {
   ROLE_PROMISE_TEMPLATES,
   buildOffseasonCapSheet,
@@ -115,10 +114,6 @@ export function _toTradePlayer(player: UniversePlayer): TradePlayer {
       ...(player.contract.noTradeClause === true ? { noTradeClause: true } : {}),
     },
   };
-}
-
-export function _teamNameOf(state: UniverseState, teamId: string): string {
-  return state.teams.find((team) => team.teamId === teamId)?.displayName ?? teamId;
 }
 
 export function _teamOf(state: UniverseState, teamId: string) {
@@ -237,16 +232,4 @@ export function _standingsRecord(state: UniverseState, teamId: string): { wins: 
 
 export function _rosterRolePlayers(roster: readonly UniversePlayer[]): RoleRosterPlayer[] {
   return roster.map((player) => ({ overall: Math.round(player.summaryRatings.overallRating), positions: [...player.positions.playable] }));
-}
-
-export function _betterOffer(left: OffseasonContractOffer, right: OffseasonContractOffer): boolean {
-  if (left.firstYearSalaryDollars !== right.firstYearSalaryDollars) {
-    return left.firstYearSalaryDollars > right.firstYearSalaryDollars;
-  }
-  if (left.years !== right.years) return left.years > right.years;
-  return left.guaranteedDollars > right.guaranteedDollars;
-}
-
-export function _offerIdFor(wave: OffseasonWave, teamId: string, playerId: string, tool: OffseasonContractType): string {
-  return `off-${tool}-${hex32(fnv1a32(`${wave}:${teamId}:${playerId}:${tool}`))}`;
 }

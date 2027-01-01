@@ -23,7 +23,6 @@ import type { EngineContext } from '../../sim/kernel.ts';
 import { createRng } from '../../sim/rng.ts';
 import { leagueGameStrain, recoverLeagueFatigueWithProfile } from '../../league/health.ts';
 import { cpuRotationFor, ensurePositiveMinutes, pickStarters } from '../../league/rotation.ts';
-import { buildRoundRobinSeasonSchedule, type SeasonScheduleGame } from '../../league/schedule.ts';
 import { simulateLeagueGame, toSimulationPlayer, type LeagueGameDescriptor, type LeagueGameResult } from '../../league/season.ts';
 import type {
   FullCourtGameLineupFacts,
@@ -57,7 +56,7 @@ import {
 } from '../health.ts';
 import { resolveUniverseSettings } from '../universe-settings.ts';
 import { mergeUniverseStatsRows } from '../stats-rows.ts';
-import { universeGameInjurySeed, universeGameSeed, universeScheduleSeed } from '../seeds.ts';
+import { universeGameInjurySeed, universeGameSeed } from '../seeds.ts';
 
 import { clamp, compareIds, round1, round2 } from '../util.ts';
 import { applyUniverseReturnMinuteLimits, resolveUniverseRotation } from '../rotation.ts';
@@ -67,14 +66,8 @@ import { rotationOptionsForState } from '../roster.ts';
 import { createUniverseCoachingExperiment, universeCoachingExperimentApplies } from '../game-plan.ts';
 import type { UniverseRuntimeHooks, UniverseRuntimeGameExperiment, UniverseRuntimeRotationPlan } from '../runtime-hooks.ts';
 
-export function scheduleForState(state: UniverseState): SeasonScheduleGame[] {
-  return buildRoundRobinSeasonSchedule({
-    teams: state.teams,
-    runSeed: universeScheduleSeed(state.runSeed, state.seasonYear),
-    slots: 82,
-    gameIdPrefix: 'hs',
-  }).games;
-}
+import { scheduleForState } from '../systems/util.ts';
+export { scheduleForState };
 
 export function teamRosterOf(state: UniverseState, teamId: string): UniversePlayer[] {
   return state.players.filter((player) => player.teamId === teamId).sort((left, right) => compareIds(left.playerId, right.playerId));
@@ -1117,10 +1110,6 @@ export function simulateUniverseGame(
   state.season.games.push(summary);
   const playback = record && tape !== null && tape.length > 0 ? universeGamePlaybackSchema.parse({ result: raw, tape }) : null;
   return { summary, result, playback };
-}
-
-export function universePlayerStatsMap(state: UniverseState): Map<string, UniversePlayerSeasonStats> {
-  return new Map(mergeUniverseStatsRows(state.season.playerStats).map((row) => [row.playerId, row] as const));
 }
 
 export function formatStatLine(stats: UniversePlayerSeasonStats): string {

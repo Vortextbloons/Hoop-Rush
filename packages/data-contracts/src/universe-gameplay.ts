@@ -4,7 +4,7 @@ import { positionSchema } from './positions.ts';
 import { tradeOfferSchema, tradeProposalSchema } from './trade.ts';
 import { offseasonCapSheetSchema, starPatienceBandSchema, starPatienceEventKindSchema } from './offseason.ts';
 import { pickProtectionSchema } from './draft-lab.ts';
-import { prospectPortraitDescriptorSchema } from './prospect-portrait.ts';
+import { playerAppearanceConfigSchema } from './player-appearance.ts';
 import { universeInjurySeveritySchema } from './universe-health.ts';
 import { universeIncomingTradeOfferSchema, universeTradeRumorSchema } from './universe.ts';
 import {
@@ -43,8 +43,8 @@ export const universeRotationPlayerSchema = z.object({
   returnGamesRemaining: nonnegativeInt.optional(),
   returnRust: z.number().min(0).max(100).optional(),
   minutesLimit: z.number().int().min(0).max(48).nullable().optional(),
-  /** Dealt deck portrait for generated players (see UniversePlayer.portrait). */
-  portrait: prospectPortraitDescriptorSchema.optional(),
+  /** Permanent Faces.js appearance for generated players (see UniversePlayer.appearance). */
+  appearance: playerAppearanceConfigSchema.optional(),
 });
 export const universeRotationProjectionSchema = z.object({
   starters: z.array(playerIdSchema).max(5),

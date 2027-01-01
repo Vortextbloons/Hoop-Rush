@@ -107,7 +107,7 @@
             <span class="slot-art ui-enter-fast" aria-hidden="true">
               <PlayerPortrait
                 playerId={player.portraitId ?? player.id}
-                descriptor={player.portrait}
+                appearance={player.appearance}
                 displayName={player.name}
                 variant="cutout"
                 frame="card"
@@ -177,7 +177,7 @@
             <span class="lineup-option-avatar">
               <PlayerPortrait
                 playerId={player.portraitId ?? player.id}
-                descriptor={player.portrait}
+                appearance={player.appearance}
                 displayName={player.name}
                 variant="circle"
               />

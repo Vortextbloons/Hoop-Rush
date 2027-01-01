@@ -18,7 +18,7 @@
     teamColorsOf,
     teamIdentityOf,
   } from './universe-presentation.js';
-  import { teamRecordLabelOf, type TeamRecord } from './universe-trade.js';
+  import { teamRecordLabelOf, type TeamRecord } from './universe-trade-pieces.ts';
   import type { RivalIntel } from './universe-rival-intel.ts';
 
   let {
@@ -197,6 +197,11 @@
   {/snippet}
 
   <div class="partner-drawer-bar">
+    {#snippet clearTeamSearch()}
+      <IconButton label="Clear team search" size="sm" onclick={() => (search = '')}>
+        <X size={13} aria-hidden="true" />
+      </IconButton>
+    {/snippet}
     <TextField
       class="partner-search-field"
       label="Search trade partners"
@@ -204,15 +209,9 @@
       type="search"
       bind:value={search}
       placeholder="Search team, city, or GM style…"
+      trailing={search !== '' ? clearTeamSearch : null}
     >
       {#snippet leading()}<Search size={14} aria-hidden="true" />{/snippet}
-      {#if search !== ''}
-        {#snippet trailing()}
-          <IconButton label="Clear team search" size="sm" onclick={() => (search = '')}>
-            <X size={13} aria-hidden="true" />
-          </IconButton>
-        {/snippet}
-      {/if}
     </TextField>
 
     <SegmentedControl

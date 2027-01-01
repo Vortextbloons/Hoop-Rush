@@ -44,8 +44,8 @@
     error = null,
     onPick,
     onReroll,
-    onRemove,
-    onLock,
+    onRemove: _onRemove,
+    onLock: _onLock,
   }: {
     mode: FixedFiveRoomMode;
     selfId: FixedFiveParticipantId;

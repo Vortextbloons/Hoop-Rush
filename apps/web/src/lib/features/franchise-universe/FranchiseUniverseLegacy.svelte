@@ -23,7 +23,7 @@
   import {
     isGoldGrade,
     playoffFinishLabel,
-    portraitByPlayerIdOf,
+    appearanceByPlayerIdOf,
     scenarioMetaOf,
     seatStatusLabel,
     seatStatusTone,
@@ -32,7 +32,7 @@
   let { run }: { run: UniverseState } = $props();
 
   const controller = useUniverseController();
-  const portraitByPlayerId = $derived(portraitByPlayerIdOf(run));
+  const appearanceByPlayerId = $derived(appearanceByPlayerIdOf(run));
 
   type LegacySection = 'archive' | 'honors' | 'moves' | 'records';
   let section = $state<LegacySection>('archive');
@@ -188,7 +188,7 @@
                             seasonKey={archive.seasonKey}
                             userHighlight={award.teamId === run.userTeamId}
                             index={idx}
-                            descriptor={award.playerId ? portraitByPlayerId.get(award.playerId) : undefined}
+                            appearance={award.playerId ? appearanceByPlayerId.get(award.playerId) : undefined}
                           />
                         {/each}
                       </div>
@@ -405,7 +405,7 @@
                       userHighlight={true}
                       index={idx}
                       portraitClass="h-10 w-10"
-                      descriptor={row.award.playerId ? portraitByPlayerId.get(row.award.playerId) : undefined}
+                      appearance={row.award.playerId ? appearanceByPlayerId.get(row.award.playerId) : undefined}
                     />
                   {/each}
                 </div>
@@ -949,76 +949,6 @@
     }
   }
 
-  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
-     and bigger player wells. Mobile keeps the compact sizes above. */
-  @media (min-width: 1024px) {
-    .hs-legacy-season-key {
-      font-size: 1.85rem;
-    }
-    .hs-legacy-season-record {
-      font-size: 1.02rem;
-    }
-    .hs-legacy-season-champ {
-      font-size: 0.86rem;
-    }
-    .hs-legacy-leaders {
-      gap: 0.61rem;
-      padding: 0.671rem 0.793rem;
-    }
-    .hs-legacy-leader {
-      gap: 0.061rem;
-    }
-    .hs-legacy-leader-label {
-      font-size: 0.8255rem;
-    }
-    .hs-legacy-leader strong {
-      font-size: 0.976rem;
-    }
-    .hs-legacy-leader-value {
-      font-size: 0.915rem;
-    }
-    .hs-legacy-banners {
-      gap: 0.793rem;
-    }
-    .hs-legacy-banner {
-      gap: 0.488rem;
-      padding: 1.098rem 1.22rem;
-    }
-    .hs-legacy-banner-seal {
-      gap: 0.366rem;
-      font-size: 0.8255rem;
-    }
-    .hs-legacy-chip {
-      gap: 0.427rem;
-      padding: 0.305rem 0.61rem;
-      font-size: 0.9144rem;
-    }
-    .hs-legacy-badge {
-      gap: 0.732rem;
-      padding: 0.793rem 0.915rem;
-    }
-    .hs-legacy-reviews {
-      gap: 0.793rem;
-    }
-    .hs-legacy-review {
-      gap: 0.183rem;
-      padding: 0.915rem 1.037rem;
-    }
-    .hs-legacy-scenario-grid {
-      gap: 0.793rem;
-    }
-    .hs-legacy-scenario-card {
-      gap: 0.793rem;
-      padding: 0.915rem 1.037rem;
-    }
-    .hs-legacy-scenario-stats {
-      gap: 0.61rem;
-    }
-    .hs-legacy-scenario-stats > div {
-      gap: 0.122rem;
-      padding: 0.61rem 0.671rem;
-    }
-  }
   /* Franchise résumé — the dramatic gold/rim hero panel for the Legacy tab. */
   :global(.hs-resume-panel) {
     border-color: color-mix(in oklab, var(--hs-gold) 35%, var(--hs-line));

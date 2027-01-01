@@ -23,7 +23,7 @@ import type { UniverseHistoricalCatalog } from './scenarios/types.ts';
  * ceiling) so absent-dial saves keep their seeded results.
  */
 
-export interface CareerArcSeason {
+interface CareerArcSeason {
   readonly seasonYear: number;
   readonly ovr: number;
   readonly gamesPlayed: number | null;
@@ -64,7 +64,7 @@ export function buildCareerArcIndex(catalog: UniverseHistoricalCatalog): Readonl
   return index;
 }
 
-export interface ArcDestiny {
+interface ArcDestiny {
   readonly hiddenArc: ProspectHiddenArc;
   readonly trajectory: ProgressionTrajectory;
   readonly boomOrBustOutcome: BoomOrBustOutcome | null;
@@ -76,7 +76,7 @@ export interface ArcDestiny {
 }
 
 /** Classify a real career arc into the hidden-arc vocabulary the engine speaks. */
-export function classifyCareerArc(arc: CareerArc): ArcDestiny {
+function classifyCareerArc(arc: CareerArc): ArcDestiny {
   const seasons = arc.seasons;
   const first = seasons[0];
   const last = seasons[seasons.length - 1];
@@ -143,7 +143,7 @@ export function careerFactsFromArc(arc: CareerArc): HistoricalCareerFacts {
   return { catalogSeasons: arc.seasons.length, totalGames, peakMinutesPerGame, lowAvailabilitySeasons, ironSeasons };
 }
 
-export interface PlayerDestinyInput {
+interface PlayerDestinyInput {
   readonly runSeed: Seed;
   readonly playerId: PlayerId;
   readonly age: number;
@@ -157,7 +157,7 @@ export interface PlayerDestinyInput {
   readonly historyDrift?: number;
 }
 
-export interface PlayerDestiny {
+interface PlayerDestiny {
   readonly trajectory: ProgressionTrajectory;
   readonly potentialOverall: number;
   readonly boomOrBustOutcome: BoomOrBustOutcome | null;
@@ -166,7 +166,7 @@ export interface PlayerDestiny {
   readonly leap: boolean;
 }
 
-export interface HistoryDriftCoefficients {
+interface HistoryDriftCoefficients {
   readonly drift: number;
   /** Chance to use a classified historical path, before multiplying by confidence. */
   readonly anchorChance: number;

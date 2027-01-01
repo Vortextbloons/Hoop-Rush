@@ -8,12 +8,12 @@
   import FranchiseUniversePlayerProfileDialog from './FranchiseUniversePlayerProfileDialog.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import { buildUniverseDraftRecap, type DraftPickStatus, type DraftRecapPick } from './universe-draft-recap.ts';
-  import { portraitByPlayerIdOf } from './universe-presentation.js';
+  import { appearanceByPlayerIdOf } from './universe-presentation.js';
 
   let { run }: { run: UniverseState } = $props();
 
   const recap = $derived(buildUniverseDraftRecap(run));
-  const portraitByPlayerId = $derived(portraitByPlayerIdOf(run));
+  const appearanceByPlayerId = $derived(appearanceByPlayerIdOf(run));
   let profilePlayerId = $state<string | null>(null);
   const profilePlayer = $derived(
     profilePlayerId === null ? null : (run.players.find((player) => player.playerId === profilePlayerId) ?? null),
@@ -144,7 +144,7 @@
       <PlayerPortrait
         playerId={pick.currentPlayerId}
         displayName={pick.prospectName}
-        descriptor={portraitByPlayerId.get(pick.currentPlayerId)}
+        appearance={appearanceByPlayerId.get(pick.currentPlayerId)}
         variant="circle"
       />
     {:else}
@@ -367,73 +367,6 @@
   @media (prefers-reduced-motion: reduce) {
     :global(.hs-draft-pick) {
       transition: none;
-    }
-  }
-
-  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
-     and bigger player wells. Mobile keeps the compact sizes above. */
-  @media (min-width: 1024px) {
-    .hs-draft-recap-head {
-      gap: 0.732rem 1.22rem;
-    }
-    .hs-draft-classes {
-      gap: 1.098rem;
-    }
-    .hs-draft-class {
-      gap: 0.549rem;
-      padding: 0.915rem 0.915rem 0.427rem;
-    }
-    .hs-draft-class-head {
-      gap: 0.427rem 0.915rem;
-      padding-bottom: 0.549rem;
-    }
-    .hs-draft-class-year {
-      font-size: 1.7655rem;
-    }
-    .hs-draft-best {
-      gap: 0.366rem;
-      font-size: 0.889rem;
-    }
-    :global(.hs-draft-pick) {
-      gap: 0.732rem;
-      padding: 0.549rem 0.305rem;
-    }
-    .hs-draft-pick-face {
-      width: 2.666rem;
-      height: 2.666rem;
-    }
-    .hs-draft-pick-fallback {
-      font-size: 0.976rem;
-    }
-    .hs-draft-pick-id {
-      gap: 0.0976rem;
-    }
-    .hs-draft-pick-name {
-      gap: 0.427rem;
-    }
-    .hs-draft-pick-name strong {
-      font-size: 1.0492rem;
-    }
-    .hs-draft-pick-number {
-      font-size: 0.8184rem;
-    }
-    .hs-draft-pick-meta {
-      font-size: 0.889rem;
-    }
-    .hs-draft-pick-ovr {
-      gap: 0.061rem;
-    }
-    .hs-draft-pick-ovr strong {
-      font-size: 1.456rem;
-    }
-    .hs-draft-pick-ovr span {
-      font-size: 0.726rem;
-    }
-    .hs-draft-pick-side {
-      gap: 0.2684rem;
-    }
-    .hs-draft-pick-delta {
-      font-size: 0.8184rem;
     }
   }
 </style>

@@ -12,7 +12,7 @@ import {
 import { universeRotationProjectionFor } from '@hoop-rush/engine';
 import { formatPositions } from '#lib/player-positions.js';
 import type { RosterListBadge, RosterListRow } from '#lib/ui/player-view.js';
-import { offseasonProgramLabel, trainingFocusLabel, trainingIntensityLabel } from './universe-presentation.js';
+import { offseasonProgramLabel, trainingFocusLabel, trainingIntensityLabel  appearanceWithTeamJersey, from './universe-presentation.js';
 import {
   rotationDraftCoaching,
   rotationDraftSignature,
@@ -228,7 +228,7 @@ export function buildUniverseDevelopmentRows(input: {
         id: player.playerId,
         name: player.displayName,
         portraitId: player.playerId,
-        portrait: player.portrait,
+        appearance: appearanceWithTeamJersey(player),
         meta: `${formatPositions(player.positions.playable)} · Age ${player.age} · Pot ${potential}`,
         overall,
         minutes,

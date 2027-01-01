@@ -14,6 +14,7 @@ import { seasonDraftCandidateDurabilitySchema, seasonDraftCandidateStaminaSchema
 import { scoutingLevelSchema } from './draft-lab.ts';
 import { offseasonContractTypeSchema } from './offseason.ts';
 import { boomOrBustOutcomeSchema, progressionTrajectorySchema } from './player-progression.ts';
+import { appearanceFromLegacyPortrait, appearanceFromSeed, playerAppearanceConfigSchema } from './player-appearance.ts';
 import { prospectPortraitDescriptorSchema } from './prospect-portrait.ts';
 import { _assetIdSchema, _nonnegativeInt, _shortName } from './universe-core.ts';
 import { ratingPositionGroupOf, shiftRatingsToDisplayedOverall, summaryRatingsOfRatings } from './summary-ratings.ts';
@@ -266,7 +267,7 @@ export const UNIVERSE_DEMAND_STAGES = ['content', 'grumbling', 'role-pushback', 
 export const universeDemandStageSchema = z.enum(UNIVERSE_DEMAND_STAGES);
 export type UniverseDemandStage = z.infer<typeof universeDemandStageSchema>;
 
-export const universePlayerSchema = z.object({
+const universePlayerBaseSchema = z.object({
   playerId: playerIdSchema,
   playerVersionId: playerVersionIdSchema,
   displayName: _shortName,
@@ -324,9 +325,16 @@ export const universePlayerSchema = z.object({
   country: z.string().min(1).max(48).optional(),
   nickname: z.string().min(1).max(64).nullable().optional(),
   /**
-   * Dealt portrait-deck descriptor for generated (non-historical) players.
-   * Absent on historical sorts and pre-portrait saves; rendering falls back
-   * to shared-art photos, then the monogram well.
+   * Permanent Faces.js appearance for generated (non-historical) players,
+   * generated once at creation and preserved for the player's career.
+   * Absent on historical players (real headshots win) — the schema
+   * transform below derives one for legacy generated saves.
+   */
+  appearance: playerAppearanceConfigSchema.optional(),
+  /**
+   * Legacy dealt portrait-deck descriptor (pre-Faces.js saves only).
+   * Accepted on parse and stripped by the transform into `appearance`;
+   * never written by current factories.
    */
   portrait: prospectPortraitDescriptorSchema.optional(),
   /**
@@ -340,7 +348,40 @@ export const universePlayerSchema = z.object({
   consecutiveTenDayStints: z.number().int().min(0).max(10).optional(),
   tenDayTeamId: franchiseIdSchema.nullable().optional(),
 });
+export const universePlayerSchema = universePlayerBaseSchema.transform((player) => migrateUniversePlayerAppearance(player));
 export type UniversePlayer = z.infer<typeof universePlayerSchema>;
+type UniversePlayerInput = z.infer<typeof universePlayerBaseSchema>;
+
+/**
+ * Convert a legacy dealt portrait (or a pre-portrait generated record)
+ * into the permanent Faces.js appearance, stripping the legacy field.
+ * Runs inside the schema transform so every save boundary (load, worker
+ * round-trip, command commit) converges old saves onto the new identity
+ * without a version bump. Idempotent: a player who already carries an
+ * appearance — and no legacy descriptor — is returned untouched, and an
+ * existing appearance is never regenerated. Historical players (catalog
+ * ids, real headshots) never gain a generated face.
+ */
+export function migrateUniversePlayerAppearance(
+  player: UniversePlayerInput,
+): Omit<UniversePlayerInput, 'portrait'> {
+  if (player.portrait === undefined && player.appearance !== undefined) return player;
+  if (player.portrait !== undefined) {
+    const { portrait: legacy, ...rest } = player;
+    return {
+      ...rest,
+      appearance: player.appearance ?? appearanceFromLegacyPortrait(legacy, String(player.playerId)),
+    };
+  }
+  const id = String(player.playerId);
+  if (id.startsWith('hs-') || id.startsWith('rr-') || id.startsWith('pg-')) {
+    return {
+      ...player,
+      appearance: appearanceFromSeed(id, { age: player.age, heightInches: player.heightInches }),
+    };
+  }
+  return player;
+}
 export type UniverseRosterSlot = NonNullable<UniversePlayer['rosterSlot']>;
 
 /** Ability a legacy player already displayed, in whatever model produced it. */

@@ -120,13 +120,4 @@
   .hs-profile-scope {
     min-width: 0;
   }
-
-  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
-     and bigger player wells. Mobile keeps the compact sizes above. */
-  @media (min-width: 1024px) {
-    :global(.hs-profile-dialog-close.ui-icon-btn) {
-      width: 2.604rem;
-      height: 2.604rem;
-    }
-  }
 </style>

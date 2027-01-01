@@ -1,8 +1,9 @@
 <script lang="ts">
+  import { appearanceWithTeamJersey } from './universe-presentation.js';
   import { onDestroy, onMount } from 'svelte';
+  import './styles/trade-room.css';
   import type {
     FranchiseId,
-    UniverseIncomingTradeOffer,
     UniversePlayer,
     UniverseState,
     UniverseTradeCounter,
@@ -10,7 +11,6 @@
     UniverseTradeEvaluationView,
     UniverseTradeShopTarget,
     PlayerId,
-    TradeOffer,
     TradeProposal,
   } from '@hoop-rush/data-contracts';
   import {
@@ -56,7 +56,8 @@
   } from './universe-presentation.js';
   import { ownerAbbrOf } from './universe-presentation-teams.ts';
   import { rivalIntelByTeamId } from './universe-rival-intel.ts';
-  import { toggleTradePieceId, tradeBlockTagLabel, type UniverseTradeRoomView, type TradeBlockerView } from './universe-trade.js';
+  import { toggleTradePieceId, type UniverseTradeRoomView } from './universe-trade-pieces.ts';
+  import { type TradeBlockerView } from './universe-trade-verdict.ts';
   import { confirmPendingTrade, type PendingTradeConfirmation } from './universe-trade-confirm.js';
 
   let {
@@ -166,9 +167,6 @@
     firstRoundCount,
     secondRoundCount,
     partnerTeams,
-    tradeBlock,
-    blockLoading,
-    blockError,
     marketWindow,
     direction,
     pendingOffers,
@@ -184,7 +182,6 @@
     userPlayerTagsById,
     userAssetTagsById,
     marketPulse,
-    lockReason,
     tabOptions,
     effectivePartnerId,
     partnerTeam,
@@ -199,22 +196,15 @@
     currentPayrollSim,
     capSpaceOrApronLabel,
     partnerPayrollSim,
-    outgoingSalarySim,
-    incomingSalarySim,
     thirdPayrollSim,
-    thirdOutgoingSalarySim,
-    userIncomingSalarySim,
     userSalaryImpact,
     partnerSalaryImpact,
     thirdSalaryImpact,
     hasAnySelection,
-    hasUserSide,
-    hasPartnerSide,
     hasCompleteSides,
     activeProposal,
     proposalFingerprint,
     currentEval,
-    currentShopOffers,
     sortedShopOffers,
     incomingOfferTotal,
     shopDisabledReason,
@@ -277,17 +267,6 @@
     const asset = assetById.get(id);
     if (asset === undefined) return id;
     return assetShortLabel(asset, abbrOf);
-  }
-
-  function quickShopPlayer(playerId: string): void {
-    shopKind = 'player';
-    shopTargetId = playerId;
-    resetShopResults();
-    if (!deadline.open) {
-      setView('shop');
-      return;
-    }
-    openShopDialog({ kind: 'player', playerId: playerId as PlayerId });
   }
 
   function openShopDialog(target: UniverseTradeShopTarget): void {
@@ -635,7 +614,7 @@
                 <PlayerPortrait
                   playerId={marketPulse.star.playerId}
                   displayName={marketPulse.star.displayName}
-                  descriptor={marketPulse.star.portrait}
+                  appearance={appearanceWithTeamJersey(marketPulse.star)}
                   variant="circle"
                 />
               {:else if pulseTeam !== null}

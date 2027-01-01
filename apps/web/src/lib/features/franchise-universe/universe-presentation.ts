@@ -1,4 +1,5 @@
-import type { ProspectPortraitDescriptor, UniverseState } from '@hoop-rush/data-contracts';
+import type { PlayerAppearanceConfig, UniverseState } from '@hoop-rush/data-contracts';
+import { teamColorsOf } from './universe-presentation-theme.js';
 
 export {
   capPresentationForState,
@@ -57,18 +58,34 @@ export function canOpenFrozenReport(
 }
 
 /**
- * Dealt portrait-deck descriptors for generated (non-historical) players,
- * keyed by playerId. Historical players carry no descriptor and resolve
- * through shared-art photos instead, so they are absent from the map.
- * Rows that only know a playerId (awards, leaders, records, progression)
- * pass `portraitByPlayerIdOf(run).get(playerId)` as the portrait
- * `descriptor` so generated players keep their dealt face everywhere,
- * not just where a full UniversePlayer is in scope.
+ * A generated player's appearance re-stamped into his current club's
+ * kit colors. The face fields are permanent; only the jersey follows
+ * the team (trades and signings restamp automatically at render).
+ * Returns the stored appearance untouched when none is present.
  */
-export function portraitByPlayerIdOf(run: Pick<UniverseState, 'players'>): ReadonlyMap<string, ProspectPortraitDescriptor> {
-  const byPlayerId = new Map<string, ProspectPortraitDescriptor>();
+export function appearanceWithTeamJersey(
+  player: Pick<UniverseState['players'][number], 'appearance' | 'teamId'> | null | undefined,
+): PlayerAppearanceConfig | undefined {
+  if (player === null || player === undefined || player.appearance === undefined) return undefined;
+  const { primary, secondary } = teamColorsOf(player.teamId);
+  return { ...player.appearance, teamColors: [primary, secondary, '#f3f1eb'] };
+}
+
+/**
+ * Permanent Faces.js appearances for generated (non-historical) players,
+ * keyed by playerId and already wearing their current club's jersey.
+ * Historical players carry no appearance and resolve through
+ * shared-art photos instead, so they are absent from the map. Rows that
+ * only know a playerId (awards, leaders, records, progression) pass
+ * `appearanceByPlayerIdOf(run).get(playerId)` as the portrait
+ * `appearance` so generated players keep their face everywhere, not
+ * just where a full UniversePlayer is in scope.
+ */
+export function appearanceByPlayerIdOf(run: Pick<UniverseState, 'players'>): ReadonlyMap<string, PlayerAppearanceConfig> {
+  const byPlayerId = new Map<string, PlayerAppearanceConfig>();
   for (const player of run.players) {
-    if (player.portrait !== undefined) byPlayerId.set(player.playerId, player.portrait);
+    const appearance = appearanceWithTeamJersey(player);
+    if (appearance !== undefined) byPlayerId.set(player.playerId, appearance);
   }
   return byPlayerId;
 }

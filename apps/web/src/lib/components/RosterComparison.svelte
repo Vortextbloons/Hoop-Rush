@@ -15,7 +15,7 @@
     manifest,
     franchiseName,
     eraLabel,
-    oncompare,
+    oncompare: _oncompare,
     onremove,
     onclear,
     detailsError = null,
@@ -49,9 +49,6 @@
   }
   function displayName(player: RosterRow): string {
     return player.displayName || `${player.firstName} ${player.lastName}`;
-  }
-  function isSelected(player: RosterRow): boolean {
-    return selected.some((entry) => entry.playerId === player.playerId);
   }
   function optional(value: number | null | undefined, digits = 1): string {
     return typeof value === 'number' && Number.isFinite(value) ? value.toFixed(digits) : '—';

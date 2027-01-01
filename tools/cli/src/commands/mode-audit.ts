@@ -1,10 +1,7 @@
 import {
-  advanceRewriteRegular,
-  buildRewriteSchedule,
   canPlay,
   classic,
   createEngineContext,
-  createRewriteRun,
   fnv1a32,
   hex32,
   slotRequirement,
@@ -14,9 +11,8 @@ import {
 import { seedSchema, simulationPlayerSchema, slotIndexSchema, type ClassicDraftCatalog, type Seed } from '@hoop-rush/data-contracts';
 import { parseCount, parseSeed } from '../args.ts';
 import { makeReport, EXIT_USAGE_OR_DATA_ERROR, type CliReport } from '../report.ts';
-import { classicAuditReportSchema, rewriteAuditReportSchema, sandboxAuditReportSchema } from '../report-schemas.ts';
+import { classicAuditReportSchema, sandboxAuditReportSchema } from '../report-schemas.ts';
 import { createPackagedData, resolveEraProfile, type PackagedData } from './data-loader.ts';
-import { loadRewriteCatalogFile } from './wire.ts';
 
 export interface ModeAuditArgs {
   seed?: string;
@@ -225,97 +221,4 @@ export function sandboxAudit(args: ModeAuditArgs): CliReport {
       payload,
     },
   );
-}
-
-export function rewriteAudit(args: ModeAuditArgs): CliReport {
-  const failures: string[] = [];
-  const details: string[] = [];
-  let data: PackagedData;
-  try {
-    data = packData(args.manifest);
-  } catch (error) {
-    return makeReport('rewrite audit', {}, { failures: [(error as Error).message], exitCode: EXIT_USAGE_OR_DATA_ERROR });
-  }
-  const catalog = loadRewriteCatalogFile();
-  const slots = Math.min(10, parseCount(args.slots, '--slots', 1));
-  const limit = limitOf(args.samples);
-  const scenarios = catalog.scenarios.slice(0, limit === Number.POSITIVE_INFINITY ? undefined : limit);
-  const rows: Array<{
-    scenarioId: string;
-    eraId: string;
-    gamesSimulated: number;
-    userGames: number;
-    wins: number;
-    losses: number;
-    deterministic: boolean;
-  }> = [];
-
-  for (const scenario of scenarios) {
-    const seed = auditSeed(args.seed, `rewrite:${scenario.id}`);
-    const profile = resolveEraProfile(data, undefined, scenario.eraId);
-    const simulate = () => {
-      const context = createEngineContext();
-      const run = createRewriteRun({ runId: `rewrite-audit-${scenario.id}`, runSeed: seed, scenario, nowIso: AUDIT_NOW_ISO });
-      const advanced = advanceRewriteRegular(run, scenario, profile, context, slots);
-      return advanced.state;
-    };
-    try {
-      const state = simulate();
-      const replay = simulate();
-      const digest = (games: typeof state.games) =>
-        JSON.stringify(games.map((g) => [g.homeTeamId, g.awayTeamId, g.homePoints, g.awayPoints]));
-      const deterministic = digest(state.games) === digest(replay.games);
-      if (!deterministic) failures.push(`${scenario.id}: seeded advance is not deterministic`);
-      const schedule = buildRewriteSchedule(scenario, seed);
-      const expected = schedule.games.filter((g) => g.slot <= state.completedRegularSlots).length;
-      if (state.games.length !== expected) {
-        failures.push(`${scenario.id}: simulated ${String(state.games.length)} games, schedule expects ${String(expected)}`);
-      }
-      const teamIds = new Set<string>(scenario.teams.map((t) => t.teamId));
-      let userGames = 0;
-      let wins = 0;
-      let losses = 0;
-      for (const game of state.games) {
-        if (game.homeTeamId === game.awayTeamId || !teamIds.has(game.homeTeamId) || !teamIds.has(game.awayTeamId)) {
-          if (failures.length < MAX_FAILURE_LINES) failures.push(`${scenario.id}: game ${game.gameId} has illegal teams`);
-        }
-        const winnerTeamId = game.homePoints > game.awayPoints ? game.homeTeamId : game.awayTeamId;
-        if (winnerTeamId === scenario.teamId) wins += 1;
-        if (winnerTeamId !== scenario.teamId && (game.homeTeamId === scenario.teamId || game.awayTeamId === scenario.teamId)) losses += 1;
-        if (game.homeTeamId === scenario.teamId || game.awayTeamId === scenario.teamId) userGames += 1;
-      }
-      rows.push({
-        scenarioId: scenario.id,
-        eraId: scenario.eraId,
-        gamesSimulated: state.games.length,
-        userGames,
-        wins,
-        losses,
-        deterministic,
-      });
-    } catch (error) {
-      if (failures.length < MAX_FAILURE_LINES) failures.push(`${scenario.id}: ${(error as Error).message}`);
-      rows.push({
-        scenarioId: scenario.id,
-        eraId: scenario.eraId,
-        gamesSimulated: 0,
-        userGames: 0,
-        wins: 0,
-        losses: 0,
-        deterministic: false,
-      });
-    }
-  }
-  if (rows.length > 0) details.push(`advanced ${String(rows.length)} scenarios × ${String(slots)} slot(s)`);
-
-  const pass = failures.length === 0;
-  const payload = rewriteAuditReportSchema.parse({
-    schemaVersion: 1,
-    command: 'rewrite audit',
-    dataVersion: data.manifest.dataVersion,
-    slotsPerScenario: slots,
-    scenarios: rows,
-    pass,
-  });
-  return makeReport('rewrite audit', { scenarios: rows.length, slots }, { failures: capped(failures), details, payload });
 }

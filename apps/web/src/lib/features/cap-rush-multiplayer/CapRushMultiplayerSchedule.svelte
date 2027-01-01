@@ -10,7 +10,7 @@
   let {
     state: roomState,
     localSeat,
-    art = null,
+    art: _art = null,
     busy = false,
     onreviewgame,
   }: {

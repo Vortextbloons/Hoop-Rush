@@ -63,26 +63,6 @@
  * Named typography helpers — applied across ALL Hot Seat screens
  * ------------------------------------------------------------------------ */
 
-.hs-display-hero {
-  margin: 0;
-  font-family: var(--hs-font-display);
-  font-size: var(--hs-text-hero);
-  font-weight: 800;
-  line-height: 0.9;
-  letter-spacing: -0.02em;
-  text-transform: uppercase;
-  text-wrap: balance;
-}
-
-.hs-display-year {
-  font-family: var(--hs-font-display);
-  font-size: var(--hs-text-year);
-  font-weight: 800;
-  line-height: 0.82;
-  letter-spacing: -0.03em;
-  font-variant-numeric: tabular-nums;
-}
-
 .hs-title {
   margin: 0;
   font-family: var(--hs-font-display);

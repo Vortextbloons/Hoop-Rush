@@ -12,7 +12,7 @@
   let {
     slots,
     manifest,
-    ready,
+    ready: _ready,
     allowRemove = true,
     onmove,
     onremove,

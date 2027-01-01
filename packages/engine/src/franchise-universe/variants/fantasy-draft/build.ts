@@ -38,12 +38,12 @@ import { compareIds } from '../../util.ts';
  * `variant: 'fantasy-draft'`; lifecycle handling keys off that field.
  */
 
-export const FANTASY_DRAFT_ROSTER_SIZE = UNIVERSE_MIN_ROSTER_SIZE;
+const FANTASY_DRAFT_ROSTER_SIZE = UNIVERSE_MIN_ROSTER_SIZE;
 
 /** The shared MyNBA setup shape for this variant (data-contracts). */
-export type FantasyDraftSetupInput = UniverseFantasyDraftSetup;
+type FantasyDraftSetupInput = UniverseFantasyDraftSetup;
 
-export interface BuildFantasyDraftStateInput {
+interface BuildFantasyDraftStateInput {
   readonly setup: FantasyDraftSetupInput;
   readonly catalog: UniverseHistoricalCatalog;
   readonly runId: string;
@@ -52,9 +52,9 @@ export interface BuildFantasyDraftStateInput {
 }
 
 /** A validated fantasy state: schema-valid, always tagged with its variant. */
-export type FantasyDraftState = UniverseState & { readonly variant: 'fantasy-draft' };
+type FantasyDraftState = UniverseState & { readonly variant: 'fantasy-draft' };
 
-export interface FantasyDraftValidation {
+interface FantasyDraftValidation {
   readonly ok: boolean;
   readonly issues: readonly string[];
 }
@@ -98,7 +98,7 @@ export function fantasyDraftCanFieldStartingFive(
  * FANTASY_DRAFT_ROSTER_SIZE unique picks, every pick in the pool, and a
  * legal starting five. Pure — shared by the builder and its tests.
  */
-export function validateFantasyDraftSelection(
+function validateFantasyDraftSelection(
   pool: readonly { readonly playerId: string; readonly positions: { readonly playable: readonly Position[] } }[],
   playerIds: readonly string[],
 ): FantasyDraftValidation {

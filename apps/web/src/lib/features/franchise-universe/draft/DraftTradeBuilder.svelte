@@ -34,17 +34,18 @@
     draftProspectTargetsAtPosition,
     draftTradeVerdictOf,
     filterDraftTradePieces,
-    filterTradePieces,
-    formatSignedTradeMoney,
-    salaryDeltaToneOf,
-    sumTradeSalaries,
-    toggleTradePieceId,
-    tradeSalaryImpact,
     tradeSelectionLines,
     type DraftPickMarketEntry,
     type DraftTradeQuickFilter,
-    type TradePieceOption,
-  } from '../universe-trade.js';
+  } from '../universe-trade-draft.ts';
+  import {
+    filterTradePieces,
+    formatSignedTradeMoney,
+    sumTradeSalaries,
+    toggleTradePieceId,
+    tradeSalaryImpact,
+  } from '../universe-trade-pieces.ts';
+  import { salaryDeltaToneOf, type TradePieceOptionView as TradePieceOption } from '#lib/components/basketball/trade/trade-view.ts';
 
   type MarketTab = 'live' | 'future';
   type RoundFilter = 'all' | 'first' | 'second';

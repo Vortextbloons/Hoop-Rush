@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { appearanceWithTeamJersey } from './universe-presentation.js';
   import { untrack } from 'svelte';
   import type { UniversePlayer, UniverseState, UniverseTrainingStaffQuality } from '@hoop-rush/data-contracts';
   import { UNIVERSE_INJURY_FREQUENCY_DEFAULT, UNIVERSE_TRAINING_STAFF_QUALITIES } from '@hoop-rush/data-contracts';
@@ -427,7 +428,7 @@
                     <PlayerPortrait
                       playerId={row.player.playerId}
                       displayName={row.player.displayName}
-                      descriptor={row.player.portrait}
+                      appearance={appearanceWithTeamJersey(row.player)}
                       variant="circle"
                     />
                   </span>

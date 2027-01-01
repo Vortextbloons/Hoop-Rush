@@ -1,8 +1,18 @@
 import { describe, expect, test } from 'bun:test';
-import { franchiseIdSchema, playerIdSchema, playerVersionId, seedFromString, seedSchema, seasonKeySchema } from '@hoop-rush/data-contracts';
+import {
+  OFFSEASON_CAP_LINE_DOLLARS,
+  OFFSEASON_FIRST_APRON_DOLLARS,
+  franchiseIdSchema,
+  playerIdSchema,
+  playerVersionId,
+  seedFromString,
+  seedSchema,
+  seasonKeySchema,
+} from '@hoop-rush/data-contracts';
 import { buildSeasonDraftCandidate } from '@hoop-rush/test-fixtures';
 import { maxSalaryDollarsForPlayer, offseasonCapRulesFor } from '../../offseason/index.ts';
-import { historicalContractFor } from './roster-builder.ts';
+import { eraFairSalaryDollarsForPlayer } from '../systems/era-fidelity.ts';
+import { historicalContractFor, toUniverseHistoricalPlayer } from './roster-builder.ts';
 import type { UniverseHistoricalPlayer } from './types.ts';
 
 const RUN_SEED = seedSchema.parse(seedFromString('historical-contract-test'));
@@ -109,6 +119,49 @@ describe('historical estimated contracts', () => {
     expect(oldEraRookie.rookieScale).toBe(true);
     expect(oldEraRookie.optionType).toBe('team');
     expect(oldEraRookie.rookieScalePick).toBeUndefined();
+  });
+
+  test('a typical 15-man roster sums near the real ~1.2x-cap payroll, below the first apron', () => {
+    // Overall/age/minutes ladder of a median catalog rotation. Both salary
+    // models (estimated contracts and era-fair repricing) must price this
+    // roster in the real band: above the cap line, below the first apron
+    // (158.4M at the normalized $125M cap). Regression guard for the
+    // "every team above the apron" drift.
+    const ladder: readonly (readonly [number, number, number])[] = [
+      [88, 26, 34],
+      [84, 29, 32],
+      [81, 24, 30],
+      [79, 27, 28],
+      [77, 31, 26],
+      [75, 25, 22],
+      [73, 28, 20],
+      [71, 33, 18],
+      [69, 23, 15],
+      [67, 30, 12],
+      [65, 26, 10],
+      [63, 34, 9],
+      [61, 22, 8],
+      [59, 29, 8],
+      [57, 35, 8],
+    ];
+    let estimatedPayroll = 0;
+    let eraFairPayroll = 0;
+    for (const [index, [overall, age, mpg]] of ladder.entries()) {
+      const player = makePlayer({ name: `ladder${String(index)}`, overall, age, mpg, draftYear: 2021 - (age - 19) });
+      estimatedPayroll += estimate(player).salaryDollars;
+      const converted = toUniverseHistoricalPlayer(player, {
+        teamId: franchiseIdSchema.parse('lakers'),
+        seasonYear: 2021,
+        seasonKey: seasonKeySchema.parse('2021-22'),
+        runSeed: RUN_SEED,
+        specs: [],
+      });
+      eraFairPayroll += eraFairSalaryDollarsForPlayer(converted, { seasonYear: 2021, baseSeasonYear: 2021 });
+    }
+    expect(estimatedPayroll).toBeGreaterThan(OFFSEASON_CAP_LINE_DOLLARS);
+    expect(estimatedPayroll).toBeLessThan(OFFSEASON_FIRST_APRON_DOLLARS);
+    expect(eraFairPayroll).toBeGreaterThan(OFFSEASON_CAP_LINE_DOLLARS * 0.8);
+    expect(eraFairPayroll).toBeLessThan(OFFSEASON_FIRST_APRON_DOLLARS);
   });
 
   test('veteran estimates vary term and never leave a one-year option unresolved', () => {

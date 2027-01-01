@@ -1,6 +1,6 @@
 import type { HotSeatMandate, HotSeatRequirementResult, HotSeatScenarioId } from '@hoop-rush/data-contracts';
 
-export interface HotSeatScenarioCorePlayer {
+interface HotSeatScenarioCorePlayer {
   readonly key: string;
   readonly label: string;
   readonly tokens: readonly string[];
@@ -29,12 +29,12 @@ export interface UniverseRunTotals {
   readonly tradeNetValue: number;
 }
 
-export interface HotSeatScenarioExpectation {
+interface HotSeatScenarioExpectation {
   readonly label: string;
   readonly detail: string;
 }
 
-export interface HotSeatScenarioRule {
+interface HotSeatScenarioRule {
   readonly id: HotSeatScenarioId;
   readonly label: string;
   readonly shortLabel: string;

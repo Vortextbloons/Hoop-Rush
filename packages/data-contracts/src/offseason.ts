@@ -12,21 +12,31 @@ export const OFFSEASON_CAP_BASE_SEASON_YEAR = 2026;
  * `offseasonCapRulesFor`), keeping new deals priced against the cap.
  */
 export const OFFSEASON_CAP_GROWTH_RATE = 0.06;
-export const OFFSEASON_TAX_LINE_RATIO = 1.12;
-export const OFFSEASON_FIRST_APRON_RATIO = 1.38;
-export const OFFSEASON_SECOND_APRON_RATIO = 1.58;
+/**
+ * Real NBA line ratios (2024-25/2025-26 announced figures): the luxury
+ * tax line sits at ~1.215x the cap, the first apron at ~1.267x and the
+ * second apron at ~1.344x. The mean real opening-night payroll is
+ * ~1.22x the cap, so these ratios put a minority of teams over the
+ * first apron and only a handful over the second.
+ */
+export const OFFSEASON_TAX_LINE_RATIO = 1.22;
+export const OFFSEASON_FIRST_APRON_RATIO = 1.267;
+export const OFFSEASON_SECOND_APRON_RATIO = 1.344;
 
 export const OFFSEASON_CAP_LINE_DOLLARS = CAP_RUSH_CAP_LINE_DOLLARS;
-export const OFFSEASON_TAX_LINE_DOLLARS = Math.round(CAP_RUSH_CAP_LINE_DOLLARS * OFFSEASON_TAX_LINE_RATIO);
+/** Cap lines are rounded to $100k, matching `offseasonCapRulesFor`. */
+const roundCapLineDollars = (amount: number): number => Math.round(amount / 100_000) * 100_000;
+export const OFFSEASON_TAX_LINE_DOLLARS = roundCapLineDollars(CAP_RUSH_CAP_LINE_DOLLARS * OFFSEASON_TAX_LINE_RATIO);
 /** Offseason aprons are decoupled from Cap Rush's tighter 1.2x/1.4x lines. */
-export const OFFSEASON_FIRST_APRON_DOLLARS = Math.round(CAP_RUSH_CAP_LINE_DOLLARS * OFFSEASON_FIRST_APRON_RATIO);
-export const OFFSEASON_SECOND_APRON_DOLLARS = Math.round(CAP_RUSH_CAP_LINE_DOLLARS * OFFSEASON_SECOND_APRON_RATIO);
+export const OFFSEASON_FIRST_APRON_DOLLARS = roundCapLineDollars(CAP_RUSH_CAP_LINE_DOLLARS * OFFSEASON_FIRST_APRON_RATIO);
+export const OFFSEASON_SECOND_APRON_DOLLARS = roundCapLineDollars(CAP_RUSH_CAP_LINE_DOLLARS * OFFSEASON_SECOND_APRON_RATIO);
 
-export const OFFSEASON_FULL_MLE_DOLLARS = 14_000_000;
+/** Real exception sizes as cap shares (2024-25: full MLE 9.1% of cap). */
+export const OFFSEASON_FULL_MLE_DOLLARS = 11_400_000;
 export const OFFSEASON_FULL_MLE_MAX_YEARS = 4;
-export const OFFSEASON_TAXPAYER_MLE_DOLLARS = 6_000_000;
+export const OFFSEASON_TAXPAYER_MLE_DOLLARS = 4_600_000;
 export const OFFSEASON_TAXPAYER_MLE_MAX_YEARS = 2;
-export const OFFSEASON_ROOM_EXCEPTION_DOLLARS = 8_000_000;
+export const OFFSEASON_ROOM_EXCEPTION_DOLLARS = 6_800_000;
 export const OFFSEASON_ROOM_EXCEPTION_MAX_YEARS = 2;
 export const OFFSEASON_VETERAN_MINIMUM_DOLLARS = 2_500_000;
 export const OFFSEASON_VETERAN_MINIMUM_MAX_YEARS = 2;

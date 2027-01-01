@@ -20,7 +20,7 @@ import {
   type TraitContext,
 } from '#lib/players/player-profile-traits.ts';
 import { formatMoneyForScenario, motivationLabel } from './universe-presentation.js';
-import { ordinal } from './universe-ordinal.js';
+import { ordinal } from '#lib/format.js';
 
 /**
  * Derived "tells" for the Franchise Universe: archetype, trait chips, role

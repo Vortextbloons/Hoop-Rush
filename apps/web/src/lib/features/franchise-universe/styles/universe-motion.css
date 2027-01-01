@@ -288,11 +288,6 @@
   transition: background-color 300ms ease;
 }
 
-/* Scenario shelf stage recolors with the selected era. */
-.hs-quad-shelf .scenario-stage {
-  transition: border-color 300ms ease;
-}
-
 /* Native <details> disclosures: animate height where the browser supports
    keyword interpolation; elsewhere they keep the instant toggle. */
 .hs-root {

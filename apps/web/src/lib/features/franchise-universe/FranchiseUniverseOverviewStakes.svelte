@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { appearanceWithTeamJersey } from './universe-presentation.js';
   import type { UniverseState } from '@hoop-rush/data-contracts';
   import { AlertTriangle, CheckCircle2, Clock3, XCircle } from '@lucide/svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
@@ -196,7 +197,7 @@
             <PlayerPortrait
               playerId={member.player?.playerId ?? ''}
               displayName={member.name}
-              descriptor={member.player?.portrait}
+              appearance={appearanceWithTeamJersey(member.player)}
               variant="circle"
             />
           </div>
@@ -530,74 +531,6 @@
 
     .hs-stakes-watchouts {
       border-left: 1px solid var(--hs-line-soft);
-    }
-  }
-
-  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
-     and bigger player wells. Mobile keeps the compact sizes above. */
-  @media (min-width: 1024px) {
-    .hs-stakes-section {
-      gap: 0.8784rem;
-      padding: 1.22rem 1.281rem;
-    }
-    .hs-stakes-mandate-head {
-      gap: 0.671rem;
-    }
-    .hs-stakes-mandate-copy {
-      gap: 0.2684rem;
-    }
-    .hs-stakes-desc {
-      font-size: 0.9638rem;
-    }
-    .hs-stakes-progress {
-      gap: 0.5124rem;
-      padding: 0.7564rem 0.8296rem;
-    }
-    .hs-stakes-progress-head {
-      gap: 0.61rem;
-      font-size: 0.9144rem;
-    }
-    .hs-stakes-progress-head small {
-      font-size: 0.9144rem;
-    }
-    .hs-stakes-callout {
-      gap: 0.61rem;
-      padding: 0.671rem 0.793rem;
-      font-size: 0.9398rem;
-    }
-    .hs-stakes :global(.hs-stakes-disclosure summary) {
-      padding: 0.5856rem 0.7564rem;
-    }
-    .hs-stakes :global(.hs-stakes-disclosure .ui-disclosure-body) {
-      padding: 0 0.7564rem 0.7564rem;
-    }
-    .hs-stakes-section-head {
-      gap: 0.61rem;
-    }
-    .hs-stakes-section-tag {
-      font-size: 0.889rem;
-    }
-    .hs-stakes-core-card {
-      gap: 0.793rem;
-      padding: 0.5856rem 0.732rem;
-    }
-    .hs-stakes-portrait {
-      width: 3.162rem;
-      height: 3.162rem;
-    }
-    .hs-stakes-player-name {
-      font-size: 1.037rem;
-    }
-    .hs-stakes-player-meta {
-      gap: 0.427rem;
-      font-size: 0.889rem;
-    }
-    .hs-stakes-watchouts {
-      gap: 0.732rem;
-    }
-    .hs-form-dots > span {
-      height: 2.2rem;
-      font-size: 1.1rem;
     }
   }
 </style>

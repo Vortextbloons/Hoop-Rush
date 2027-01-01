@@ -17,6 +17,7 @@
     savedRunForScenario,
     slotStatusLabel,
   } from './rebuild-rush-presentation.js';
+  import RebuildRushStars from './RebuildRushStars.svelte';
 
   let {
     selectedId,
@@ -156,7 +157,7 @@
           <div class="rr-hero-portrait relative z-[1] flex h-64 w-64 items-end justify-center sm:h-72 sm:w-72">
             <PlayerPortrait
               displayName={item.hero.definition.displayName}
-              descriptor={item.hero.portrait}
+              appearance={item.hero.appearance}
               variant="cutout"
               frame="hero"
               eager
@@ -166,7 +167,7 @@
             <div class="flex shrink-0 items-center -space-x-2" aria-hidden="true">
               {#each item.featuredPlayers.slice(0, 4) as player (player.id)}
                 <span class="h-9 w-9 overflow-hidden rounded-full border-2 border-[#0e1118] bg-[var(--hs-surface-2)]">
-                  <PlayerPortrait displayName={player.definition.displayName} descriptor={player.portrait} variant="circle" eager />
+                  <PlayerPortrait displayName={player.definition.displayName} appearance={player.appearance} variant="circle" eager />
                 </span>
               {/each}
             </div>
@@ -210,7 +211,7 @@
         <div class="-mr-2 flex h-28 w-32 items-end justify-end" aria-hidden="true">
           <PlayerPortrait
             displayName={item.hero.definition.displayName}
-            descriptor={item.hero.portrait}
+            appearance={item.hero.appearance}
             variant="cutout"
             frame="thumb"
             eager
@@ -229,11 +230,7 @@
         </strong>
         <span class="truncate hs-type-ui text-[var(--hs-muted)]">{item.primaryObjective.label}</span>
         <div class="flex items-center justify-between gap-2 pt-0.5">
-          <span class="rr-stars" aria-label={`${String(itemStars)} of ${String(item.bonuses.length)} bonus stars earned`}>
-            {#each item.bonuses as bonus (bonus.id)}
-              <Star size={12} class={itemStars > item.bonuses.indexOf(bonus) ? 'rr-star-lit' : 'rr-star-dim'} aria-hidden="true" />
-            {/each}
-          </span>
+          <RebuildRushStars earned={itemStars} total={item.bonuses.length} size={12} />
           {#if itemSlot !== null}
             <span class="rr-save-chip"
               >{itemSlot.status === 'completed' ? 'Complete' : itemSlot.status === 'continued' ? 'Continued' : 'In progress'}</span
@@ -345,7 +342,7 @@
           {#each scenario.featuredPlayers as player (player.id)}
             <article class="rr-player-card">
               <div class="rr-player-face">
-                <PlayerPortrait displayName={player.definition.displayName} descriptor={player.portrait} variant="circle" eager />
+                <PlayerPortrait displayName={player.definition.displayName} appearance={player.appearance} variant="circle" eager />
               </div>
               <div class="min-w-0">
                 <div class="flex items-baseline justify-between gap-2">
@@ -374,11 +371,7 @@
                 {scenario.definition.team.shortName} history
               </h3>
             </div>
-            <span class="rr-stars rr-stars-big" aria-label={`${String(stars)} of ${String(scenario.bonuses.length)} stars collected`}>
-              {#each scenario.bonuses as bonus, index (bonus.id)}
-                <Star size={16} class={index < stars ? 'rr-star-lit' : 'rr-star-dim'} aria-hidden="true" />
-              {/each}
-            </span>
+            <RebuildRushStars earned={stars} total={scenario.bonuses.length} size={16} />
           </div>
           <StatGrid class="rr-record-grid" columns={3} mobile={2} gap="sm">
             <StatTile
@@ -520,18 +513,6 @@
   .rr-card-body {
     border-top: 1px solid var(--hs-line-soft);
     background: #0e1117;
-  }
-  .rr-stars {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.18rem;
-  }
-  .rr-star-lit {
-    color: var(--rr-accent);
-    fill: var(--rr-accent);
-  }
-  .rr-star-dim {
-    color: rgb(243 241 235 / 0.22);
   }
   .rr-save-chip {
     padding: 0.12rem 0.42rem;
@@ -708,10 +689,6 @@
     color: var(--hs-muted);
     font-family: var(--hs-font-body);
     font-size: 0.72rem;
-  }
-  .rr-stars-big :global(svg) {
-    width: 1rem;
-    height: 1rem;
   }
   @media (max-width: 639px) {
     .rr-hero-logo {

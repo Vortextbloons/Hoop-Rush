@@ -1,3 +1,4 @@
+import { teamNameOf } from '../systems/util.ts';
 import {
   slotGroupOf,
   UNIVERSE_DRAFT_CLASS_VERSION,
@@ -527,7 +528,6 @@ function maybeCpuTradeUpForSlot(
   } catch {
     return;
   }
-  const teamNameOf = (teamId: string): string => state.teams.find((team) => team.teamId === teamId)?.displayName ?? teamId;
   const transaction = {
     transactionId: universeLedgerEntryId(
       state.runSeed,
@@ -539,9 +539,9 @@ function maybeCpuTradeUpForSlot(
     slot: null,
     kind: 'ai-trade' as const,
     teamAId: buyerSlot.teamId,
-    teamAName: teamNameOf(buyerSlot.teamId),
+    teamAName: teamNameOf(state, buyerSlot.teamId),
     teamBId: slot.teamId,
-    teamBName: teamNameOf(slot.teamId),
+    teamBName: teamNameOf(state, slot.teamId),
     teamAOutgoingPlayerNames: [],
     teamAOutgoingAssetLabels: [`Pick #${String(buyerSlot.pickNumber)} (${String(buyerSlot.originalTeamId)})`, compensationLabel],
     teamBOutgoingPlayerNames: [],
@@ -842,7 +842,7 @@ export function autoInviteUniverseSummerLeague(state: UniverseState, historicalC
   return invited;
 }
 
-export type UniverseUdfaContractKind = 'standard' | 'two-way';
+type UniverseUdfaContractKind = 'standard' | 'two-way';
 
 /**
  * Sign an undrafted prospect from the completed draft board. `standard`
@@ -957,7 +957,7 @@ function signUndraftedProspect(
     ...(prospect.hometown === undefined ? {} : { hometown: prospect.hometown }),
     ...(prospect.country === undefined ? {} : { country: prospect.country }),
     ...(prospect.nickname === undefined ? {} : { nickname: prospect.nickname }),
-    ...(prospect.portrait === undefined ? {} : { portrait: prospect.portrait }),
+    ...(prospect.appearance === undefined ? {} : { appearance: prospect.appearance }),
     contract:
       contractKind === 'two-way'
         ? {

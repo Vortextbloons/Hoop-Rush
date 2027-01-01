@@ -7,6 +7,7 @@ import { simulationRatingsSchema, simulationTendenciesSchema } from './simulatio
 import { seasonDraftCandidateDurabilitySchema, seasonDraftCandidateStaminaSchema } from './season-draft-catalog.ts';
 import { pickProtectionSchema, prospectSkillRatingsSchema } from './draft-lab.ts';
 import { tradeGmPersonalitySchema } from './trade.ts';
+import { appearanceFromLegacyPortrait, playerAppearanceConfigSchema } from './player-appearance.ts';
 import { portraitHeritageBucketSchema, prospectPortraitDescriptorSchema } from './prospect-portrait.ts';
 import {
   prospectBloodlineSchema,
@@ -87,7 +88,9 @@ export const universeProspectSchema = z
     weightLbs: z.number().int().min(120).max(400).nullable(),
     historicalPlayerId: z.string().min(1).max(80).optional(),
     identity: universePlayerIdentitySchema.optional(),
-    /** Dealt portrait for synthetic prospects; historical prospects use photos. */
+    /** Permanent Faces.js appearance for synthetic prospects; historical prospects use photos. */
+    appearance: playerAppearanceConfigSchema.optional(),
+    /** Legacy dealt portrait (pre-Faces.js saves); migrated to `appearance` by the schema transform. */
     portrait: prospectPortraitDescriptorSchema.optional(),
     /**
      * Rich generated-profile flavor (prospect-gen). Present on prospects from
@@ -121,5 +124,10 @@ export const universeProspectSchema = z
     if (!prospect.playablePositions.includes(prospect.primaryPosition)) {
       addIssue(ctx, ['playablePositions'], 'playable positions must include the primary position');
     }
+  })
+  .transform((prospect) => {
+    if (prospect.portrait === undefined) return prospect;
+    const { portrait, ...rest } = prospect;
+    return { ...rest, appearance: prospect.appearance ?? appearanceFromLegacyPortrait(portrait, prospect.prospectId) };
   });
 export type UniverseProspect = z.infer<typeof universeProspectSchema>;

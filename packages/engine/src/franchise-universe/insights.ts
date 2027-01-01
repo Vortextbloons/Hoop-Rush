@@ -32,7 +32,7 @@ export function expectedOverallForPick(pickNumber: number): number {
   return clamp(80 - Math.max(0, pickNumber - 1) * 0.5, 55, 80);
 }
 
-export function playoffSeriesWinsForPlayoffs(playoffs: UniversePlayoffState | null, teamId: string): number {
+function playoffSeriesWinsForPlayoffs(playoffs: UniversePlayoffState | null, teamId: string): number {
   if (playoffs === null) return 0;
   let wins = 0;
   for (const series of playoffs.series) {
@@ -98,7 +98,7 @@ function conferenceFinalsAppearance(finish: LeaguePlayoffFinish): boolean {
   return finish === 'conference-finals' || finalAppearance(finish);
 }
 
-export interface UniverseRunMetricsOptions {
+interface UniverseRunMetricsOptions {
   readonly includeCurrentSeason?: boolean;
 }
 
@@ -284,7 +284,7 @@ export function buildUniverseCapSummary(state: UniverseState): UniverseCapSummar
   };
 }
 
-export interface TradeLedgerStats {
+interface TradeLedgerStats {
   readonly best: UniverseTradeLedgerEntry | null;
   readonly worst: UniverseTradeLedgerEntry | null;
 }
@@ -301,7 +301,7 @@ export function tradeLedgerStats(state: UniverseState): TradeLedgerStats {
   };
 }
 
-export interface DraftLedgerStats {
+interface DraftLedgerStats {
   readonly best: { readonly entry: UniverseDraftLedgerEntry; readonly stealScore: number } | null;
   readonly worst: { readonly entry: UniverseDraftLedgerEntry; readonly bustScore: number } | null;
 }
@@ -333,7 +333,7 @@ export function hotSeatGradeForScore(score: number): HotSeatGrade {
   return 'F';
 }
 
-export interface HotSeatGradePolicy {
+interface HotSeatGradePolicy {
   readonly score: number;
   readonly grade: HotSeatGrade;
   readonly gradeNote: string | null;
@@ -379,7 +379,7 @@ export function describeTradePieces(
   return pieces.length === 0 ? emptyLabel : pieces.join(', ');
 }
 
-export interface HotSeatMandateEvaluation {
+interface HotSeatMandateEvaluation {
   readonly met: boolean;
   readonly evidence: string;
   readonly label: string;

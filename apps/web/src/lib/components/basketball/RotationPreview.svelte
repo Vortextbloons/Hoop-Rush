@@ -145,7 +145,7 @@
     >
       <span class="preview-bar-bg" aria-hidden="true"></span>
       <span class="preview-avatar">
-        <PlayerPortrait playerId={row.portraitId ?? row.id} descriptor={row.portrait} displayName={row.name} variant="circle" />
+        <PlayerPortrait playerId={row.portraitId ?? row.id} appearance={row.appearance} displayName={row.name} variant="circle" />
       </span>
       <div class="preview-row-text">
         <div class="preview-row-name-line">

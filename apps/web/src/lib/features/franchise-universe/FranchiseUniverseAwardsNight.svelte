@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { UniverseState } from '@hoop-rush/data-contracts';
+  import './styles/awards-night.css';
   import { Crown, Sparkles, Star, Trophy } from '@lucide/svelte';
   import DialogShell from '#lib/components/DialogShell.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
@@ -25,7 +26,7 @@
     type UniverseAwardsView,
   } from './universe-awards.js';
   import { universeAwardsNightReplay } from './universe-awards-night.svelte.js';
-  import { portraitByPlayerIdOf, teamColorsOf, userTeamOf } from './universe-presentation.js';
+  import { appearanceByPlayerIdOf, teamColorsOf, userTeamOf } from './universe-presentation.js';
   import { identityForTeam, teamMetaFromMap } from './universe-presentation-teams.js';
   import { AWARD_CONFETTI, BURST_SPARKS, ENVELOPE_SPARKS, HIGHLIGHT_CONFETTI, RISING_EMBERS } from './universe-awards-night-fx.js';
 
@@ -50,7 +51,7 @@
   let handledReplayNonce = 0;
 
   const teamById = $derived(teamLookupOf(run));
-  const portraitByPlayerId = $derived(portraitByPlayerIdOf(run));
+  const appearanceByPlayerId = $derived(appearanceByPlayerIdOf(run));
   const userTeam = $derived(userTeamOf(run));
   const deck = useCeremonyDeck({
     steps: () => presentation?.slides.map((slide) => ({ id: slide.id, label: slide.label, holdMs: awardsNightSlideHoldMs(slide) })) ?? [],
@@ -406,7 +407,7 @@
               <PlayerPortrait
                 playerId={currentSlide.award.playerId ?? ''}
                 displayName={currentSlide.award.displayName ?? 'Winner'}
-                descriptor={currentSlide.award.playerId ? portraitByPlayerId.get(currentSlide.award.playerId) : undefined}
+                appearance={currentSlide.award.playerId ? appearanceByPlayerId.get(currentSlide.award.playerId) : undefined}
                 variant="cutout"
                 eager
               />
@@ -423,7 +424,7 @@
             <FranchiseUniverseAwardTeams
               allStars={currentSlide.conferences}
               showAllLeague={false}
-              {portraitByPlayerId}
+              {appearanceByPlayerId}
               {teamById}
               userTeamId={run.userTeamId}
               seasonKey={presentation.seasonKey}
@@ -437,7 +438,7 @@
             <FranchiseUniverseAwardTeams
               showAllStars={false}
               allLeagueTeams={currentSlide.teams}
-              {portraitByPlayerId}
+              {appearanceByPlayerId}
               {teamById}
               userTeamId={run.userTeamId}
               seasonKey={presentation.seasonKey}

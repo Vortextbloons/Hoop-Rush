@@ -1,13 +1,6 @@
 <script lang="ts">
-  import type {
-    UniverseGameBoxScoreLine,
-    UniverseGameSummary,
-    UniverseState,
-    FranchiseUniverseTeam,
-    LeaguePlayoffSeries,
-  } from '@hoop-rush/data-contracts';
+  import type { UniverseGameSummary, UniverseState, FranchiseUniverseTeam, LeaguePlayoffSeries } from '@hoop-rush/data-contracts';
   import { seriesWinnerOf } from '@hoop-rush/engine';
-  import { flip } from 'svelte/animate';
   import { AlertTriangle, ArrowRight, BarChart3, FastForward, Play, Trophy, X } from '@lucide/svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import type { BracketSeries } from '#lib/components/basketball/playoff-bracket.js';
@@ -30,9 +23,6 @@
     universeTeamOf,
   } from './universe-game-day-model.js';
   import { isDarkLogoTeam, phaseLabel, playoffFinishLabel, teamIdentityOf } from './universe-presentation.js';
-  import { flipDurationMs } from './universe-motion.js';
-
-  const flipDuration = flipDurationMs();
 
   const CHAMPION_CONFETTI = [
     { x: 3, delay: 0, duration: 1900, rotate: 250, drift: -26, tone: 'gold' },

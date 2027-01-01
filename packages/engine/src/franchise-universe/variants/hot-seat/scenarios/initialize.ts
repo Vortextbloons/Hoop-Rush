@@ -9,10 +9,6 @@ import { buildScenarioCustomUserRoster, buildScenarioPlayers } from '../../../sc
 import { buildCareerArcIndex } from '../../../career-destiny.ts';
 import type { CreateHotSeatScenarioStateInput, HotSeatScenarioDefinition } from '../../../scenarios/types.ts';
 
-export function applyScenarioPickObligations(state: UniverseState, definition: HotSeatScenarioDefinition): UniverseState {
-  return applyPickObligations(state, definition.pickObligations);
-}
-
 /** Attach `header.scenarioId`; the state schema carries the optional field. */
 export function withHeaderScenarioId(state: UniverseState, scenarioId: string): UniverseState {
   return { ...state, header: { ...state.header, scenarioId } };
@@ -66,6 +62,6 @@ export function createHotSeatScenarioState(input: CreateHotSeatScenarioStateInpu
     universeSettings: settings,
     ...(input.automation === undefined ? {} : { automation: input.automation }),
   });
-  const withPicks = applyScenarioPickObligations(base, definition);
+  const withPicks = applyPickObligations(base, definition.pickObligations);
   return universeStateSchema.parse(withHeaderScenarioId(withPicks, definition.id));
 }

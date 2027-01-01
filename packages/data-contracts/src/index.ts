@@ -76,6 +76,7 @@ export * from './opponent.ts';
 export * from './overall-bands.ts';
 export * from './overall-evidence.ts';
 export * from './overall-scale.ts';
+export * from './player-appearance.ts';
 export * from './player-progression.ts';
 export * from './player-season.ts';
 export * from './positions.ts';

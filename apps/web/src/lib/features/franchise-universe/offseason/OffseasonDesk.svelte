@@ -1,44 +1,13 @@
 <script lang="ts">
-  import type {
-    FranchiseId,
-    OffseasonContractOption,
-    OffseasonContractType,
-    PlayerId,
-    UniverseOffseasonFreeAgentView,
-    UniverseOffseasonOfferResult,
-    UniverseOffseasonOptionPrompt,
-    UniverseRoleExpectation,
-    UniverseState,
-  } from '@hoop-rush/data-contracts';
-  import {
-    ArrowLeftRight,
-    ArrowRight,
-    CalendarDays,
-    CheckCircle2,
-    FastForward,
-    Gavel,
-    Handshake,
-    Lock,
-    SlidersHorizontal,
-    Sparkles,
-    XCircle,
-  } from '@lucide/svelte';
-  import { Dialog } from 'bits-ui';
-  import { developmentStaffScoreForTeam, universeAutomationSettingsOf } from '@hoop-rush/engine';
+  import type { PlayerId, UniverseOffseasonBoard, UniverseOffseasonOptionPrompt, UniverseState } from '@hoop-rush/data-contracts';
+  import { ArrowRight, CalendarDays, CheckCircle2, FastForward, SlidersHorizontal, XCircle } from '@lucide/svelte';
+  import { universeAutomationSettingsOf } from '@hoop-rush/engine';
   import CapBar from '#lib/components/CapBar.svelte';
-  import DialogShell from '#lib/components/DialogShell.svelte';
-  import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
-  import EmptyState from '#lib/components/ui/EmptyState.svelte';
-  import FilterBar from '#lib/components/ui/FilterBar.svelte';
   import LoadingState from '#lib/components/ui/LoadingState.svelte';
   import Meter from '#lib/components/ui/Meter.svelte';
-  import Select from '#lib/components/ui/Select.svelte';
-  import StatGrid from '#lib/components/ui/StatGrid.svelte';
-  import StatTile from '#lib/components/ui/StatTile.svelte';
-  import TextField from '#lib/components/ui/TextField.svelte';
   import RatingRing from '#lib/components/basketball/RatingRing.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import { formatMillions } from '#lib/format.js';
@@ -54,49 +23,30 @@
     displayMillionsInputOf,
     formatMoneyForScenario,
     moodDotColor,
-    motivationLabel,
-    negotiationStatusLabel,
     optionTypeLabel,
-    PITCH_DIMENSIONS,
     patienceBandLabel,
-    portraitByPlayerIdOf,
-    roleExpectationLabel,
-    teamColorsOf,
-    teamIdentityOf,
+    appearanceByPlayerIdOf,
     userRosterOf,
     userTeamOf,
     waveLabel,
   } from '../universe-presentation.js';
-  import { ownerAbbrOf } from '../universe-presentation-teams.ts';
   import { salaryFromMillions } from '../universe-presentation-money.js';
   import OffseasonFreeAgency from './OffseasonFreeAgency.svelte';
+  import './offseason-desk.css';
 
   let { run }: { run: UniverseState } = $props();
 
   const controller = useUniverseController();
 
   const team = $derived(userTeamOf(run));
-  const portraitByPlayerId = $derived(portraitByPlayerIdOf(run));
+  const appearanceByPlayerId = $derived(appearanceByPlayerIdOf(run));
   const scenarioId = $derived(run.header.scenarioId);
-  const teamById = $derived(new Map(run.teams.map((entry) => [entry.teamId, entry])));
   const roster = $derived(userRosterOf(run));
   const rosterById = $derived(new Map(roster.map((player) => [player.playerId as string, player])));
-  const userAssets = $derived(
-    run.draftAssets.filter((asset) => asset.ownerTeamId === run.userTeamId).sort((a, b) => a.draftYear - b.draftYear || a.round - b.round),
-  );
   const capPresentation = $derived(capPresentationForState(run, controller.capSummary));
-
-  function moneyOf(simulationDollars: number | null | undefined): string {
-    return simulationDollars === null || simulationDollars === undefined ? '—' : formatMoneyForScenario(simulationDollars, scenarioId);
-  }
 
   function money(simulationDollars: number): string {
     return formatMoneyForScenario(simulationDollars, scenarioId);
-  }
-
-  function originTeamOf(asset: (typeof userAssets)[number]) {
-    const clubId = asset.kind === 'swap' ? asset.counterpartyTeamId : asset.originalTeamId;
-    return teamById.get(clubId) ?? null;
   }
 
   function rosterPlayerOf(playerId: string) {
@@ -107,7 +57,7 @@
     return rosterPlayerOf(playerId)?.age ?? null;
   }
 
-  function optionPositionsOf(playerId: string): string {
+  function playerPositionsOf(playerId: string): string {
     const player = rosterPlayerOf(playerId);
     return player === undefined ? '' : formatPositions(player.positions.playable);
   }
@@ -118,13 +68,20 @@
     return Math.round(player.summaryRatings.overallRating);
   }
 
-  function extensionPositionsOf(playerId: string): string {
-    const player = rosterPlayerOf(playerId);
-    return player === undefined ? '' : formatPositions(player.positions.playable);
-  }
-
-  // Offseason state
-  const offseason = $derived(controller.offseasonBoard);
+  // Offseason state. A command bumps the run revision, which makes the
+  // cached board momentarily unavailable while it refetches. Keep showing
+  // the last board for this run+season during that refresh so the desk —
+  // and the free-agency negotiation state inside it — never unmounts and
+  // loses the player's selection/offer. A new run or season deliberately
+  // drops the stale board (key mismatch) and starts clean.
+  const liveOffseason = $derived(controller.offseasonBoard);
+  const deskKey = $derived(`${run.runId}:${String(run.seasonYear)}`);
+  let lastBoard = $state.raw<{ readonly key: string; readonly board: UniverseOffseasonBoard } | null>(null);
+  $effect(() => {
+    if (liveOffseason !== null) lastBoard = { key: deskKey, board: liveOffseason };
+  });
+  const offseason = $derived(liveOffseason ?? (lastBoard?.key === deskKey ? lastBoard.board : null));
+  const offseasonRefreshing = $derived(liveOffseason === null && offseason !== null);
   const staffDuties = $derived.by(() => {
     const settings = universeAutomationSettingsOf(run);
     const items: string[] = [];
@@ -153,7 +110,6 @@
     readonly deskKey: string;
   }
   let decidedOptions = $state<Record<string, DecidedOption>>({});
-  const deskKey = $derived(`${run.runId}:${String(run.seasonYear)}`);
   const visibleOptions = $derived.by(() => {
     const pending = offseason?.pendingOptions ?? [];
     const pendingIds = new Set<string>(pending.map((opt) => opt.playerId));
@@ -229,7 +185,11 @@
 </script>
 
 <div class="hs-od-wrap">
-  <section class="hs-od hs-glass hs-glass-rim" aria-label="Options, extensions and free agency">
+  <section
+    class="hs-od hs-glass hs-glass-rim"
+    aria-label="Options, extensions and free agency"
+    aria-busy={offseasonRefreshing || undefined}
+  >
     <header class="hs-od-head">
       <div class="hs-od-head-copy">
         <p class="hs-od-eyebrow">
@@ -318,7 +278,7 @@
       <div class="hs-od-state">
         <LoadingState variant="skeleton" lines={5} title="Loading offseason desk" />
       </div>
-    {:else if offseasonError !== null}
+    {:else if offseasonError !== null && offseason === null}
       <Alert tone="danger" title="Offseason desk failed to load">
         {offseasonError}
         {#snippet actions()}
@@ -340,6 +300,14 @@
         </Button>
       </div>
     {:else}
+      {#if offseasonError !== null}
+        <Alert tone="danger" title="Offseason desk is out of date">
+          {offseasonError} Showing the last loaded desk — retry to refresh it.
+          {#snippet actions()}
+            <Button size="sm" tone="secondary" onclick={() => void controller.ensureOffseasonBoard(true)}>Retry</Button>
+          {/snippet}
+        </Alert>
+      {/if}
       <div class="hs-od-cap">
         <div class="hs-od-stat">
           <span>Payroll</span>
@@ -422,7 +390,7 @@
                 {#each activeOptions as entry (entry.opt.playerId)}
                   {@const opt = entry.opt}
                   {@const age = optionAgeOf(opt.playerId)}
-                  {@const positions = optionPositionsOf(opt.playerId)}
+                  {@const positions = playerPositionsOf(opt.playerId)}
                   {@const overall = optionOverallOf(opt.playerId)}
                   <article
                     class="hs-od-card"
@@ -438,7 +406,7 @@
                         <PlayerPortrait
                           playerId={opt.playerId}
                           displayName={opt.displayName}
-                          descriptor={portraitByPlayerId.get(opt.playerId)}
+                          appearance={appearanceByPlayerId.get(opt.playerId)}
                           variant="cutout"
                           frame="card"
                         />
@@ -482,7 +450,7 @@
                   {@const offer = salaryFromMillions(salary, scenarioId)}
                   {@const years = Number(extYearsOf(cand.playerId, cand.offeredYearsRemaining))}
                   {@const validYears = Number.isInteger(years) && years >= 1 && years <= 5}
-                  {@const positions = extensionPositionsOf(cand.playerId)}
+                  {@const positions = playerPositionsOf(cand.playerId)}
                   <article
                     class="hs-od-card"
                     data-kind="extension"
@@ -504,7 +472,7 @@
                         <PlayerPortrait
                           playerId={cand.playerId}
                           displayName={cand.displayName}
-                          descriptor={portraitByPlayerId.get(cand.playerId)}
+                          appearance={appearanceByPlayerId.get(cand.playerId)}
                           variant="cutout"
                           frame="card"
                         />

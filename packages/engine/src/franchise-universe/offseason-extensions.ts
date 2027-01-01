@@ -1,3 +1,4 @@
+import { teamNameOf } from './systems/util.ts';
 import type {
   UniverseOffseasonState,
   UniversePlayer,
@@ -15,7 +16,7 @@ import {
 import { UNIVERSE_FREE_AGENT_HEALTH_KEY, preservePlayerHealthForPool, restorePlayerHealthToTeam } from './roster.ts';
 import { universeOffseasonSeed } from './seeds.ts';
 import { compareIds, seasonKeyForYear } from './util.ts';
-import { _createFreeAgentEntry, _teamNameOf, _toTradePlayer } from './offseason-session-support.ts';
+import { _createFreeAgentEntry, _toTradePlayer } from './offseason-session-support.ts';
 import {
   rebuildRushProtectedPlayer,
   rebuildRushProtectedPlayers,
@@ -32,7 +33,7 @@ function _pushProtectedRenewalRecord(
 ): void {
   const existing = session.protectedRenewals ?? [];
   if (existing.some((renewal) => renewal.playerId === player.playerId)) return;
-  const teamName = _teamNameOf(state, player.teamId);
+  const teamName = teamNameOf(state, player.teamId);
   session.protectedRenewals = [
     ...existing,
     {
@@ -74,7 +75,7 @@ export function _expirePlayerToFreeAgency(state: UniverseState, session: Univers
     _applyProtectedRenewal(state, session, player, protectedEntry);
     return;
   }
-  const teamName = _teamNameOf(state, teamId);
+  const teamName = teamNameOf(state, teamId);
   preservePlayerHealthForPool(state, teamId, player.playerId);
   state.players = state.players.filter((entry) => entry.playerId !== player.playerId);
   const entry = _createFreeAgentEntry(state, player, teamId, teamName);

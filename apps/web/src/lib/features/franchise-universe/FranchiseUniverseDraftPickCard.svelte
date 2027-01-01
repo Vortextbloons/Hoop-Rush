@@ -331,51 +331,6 @@
     }
   }
 
-  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
-     and bigger player wells. Mobile keeps the compact sizes above. */
-  @media (min-width: 1024px) {
-    .pick-year-block {
-      gap: 0.2684rem;
-      padding: 0.732rem 0.671rem 0.732rem 1.037rem;
-    }
-    .pick-year {
-      font-size: 2.0865rem;
-    }
-    .pick-round {
-      font-size: 0.792rem;
-    }
-    .pick-body {
-      gap: 0.7564rem;
-      padding: 0.732rem 0.854rem;
-    }
-    .pick-club-tile {
-      width: 3.348rem;
-      height: 3.348rem;
-    }
-    .pick-club-tile-abbr {
-      font-size: 1.121rem;
-    }
-    .pick-copy {
-      gap: 0.122rem;
-    }
-    .pick-headline {
-      font-size: 1.3664rem;
-    }
-    .pick-subline {
-      font-size: 0.8382rem;
-    }
-    .pick-stamp {
-      gap: 0.3416rem;
-      padding: 0.1708rem 0.5124rem;
-      font-size: 0.7656rem;
-    }
-    .pick-stub :global(.pick-shop) {
-      gap: 0.366rem;
-      padding: 0.8784rem 0.366rem;
-      font-size: 0.8382rem;
-    }
-  }
-
   /* Narrow-card containment: the cupboard grid can hand this card as little
      as 19.5rem, where the desktop-scale type above leaves the protection
      stamp wider than its column — it then spilled across the stub and

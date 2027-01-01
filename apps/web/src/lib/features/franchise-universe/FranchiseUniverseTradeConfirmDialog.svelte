@@ -17,7 +17,7 @@
     tradeProposalLines,
     type TradeBlockerView,
     type TradeCapLineDisplay,
-  } from './universe-trade.js';
+  } from './universe-trade-verdict.ts';
   import { GraduationCap } from '@lucide/svelte';
   import { mentorTradeImpactOf } from './universe-trade-mentor.ts';
 

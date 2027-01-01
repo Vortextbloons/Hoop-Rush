@@ -7,7 +7,8 @@
   import FranchiseUniverseTradeCapLines from './FranchiseUniverseTradeCapLines.svelte';
   import FranchiseUniverseTradePackage from './FranchiseUniverseTradePackage.svelte';
   import { gmPersonalityLabel, gmPersonalityTone, teamIdentityOf } from './universe-presentation.js';
-  import type { TradeAssetLine, TradeCapLineDisplay } from './universe-trade.js';
+  import type { TradeAssetLine } from './universe-trade-pieces.ts';
+  import type { TradeCapLineDisplay } from './universe-trade-verdict.ts';
 
   let {
     partner,
@@ -269,43 +270,6 @@
     .trade-offer-actions :global(.ui-btn) {
       flex: 0 0 auto;
       min-height: 2.75rem;
-    }
-  }
-
-  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
-     and bigger player wells. Mobile keeps the compact sizes above. */
-  @media (min-width: 1024px) {
-    :global(.trade-offer) {
-      --ui-card-body-gap: 1.05rem;
-      padding: 1.3rem;
-    }
-    .trade-offer-partner {
-      gap: 0.854rem;
-    }
-    .trade-offer-logo {
-      width: 4rem;
-      height: 4rem;
-      padding: 0.36rem;
-    }
-    .trade-offer-title {
-      gap: 0.2196rem;
-    }
-    .trade-offer-name-row {
-      gap: 0.366rem 0.61rem;
-    }
-    .trade-offer-name {
-      font-size: 1.9rem;
-    }
-    .trade-offer-tags {
-      gap: 0.427rem;
-    }
-    .trade-offer-actions {
-      gap: 0.6rem;
-    }
-    .trade-offer-actions :global(.ui-btn) {
-      min-height: 2.9rem;
-      padding-inline: 1.15rem;
-      font-size: 0.98rem;
     }
   }
 </style>

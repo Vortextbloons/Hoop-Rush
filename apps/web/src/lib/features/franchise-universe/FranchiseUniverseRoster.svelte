@@ -225,12 +225,4 @@
       gap: 0.9rem;
     }
   }
-
-  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
-     and bigger player wells. Mobile keeps the compact sizes above. */
-  @media (min-width: 1024px) {
-    .hs-roster-workspace {
-      gap: 1.037rem;
-    }
-  }
 </style>

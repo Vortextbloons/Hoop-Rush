@@ -8,11 +8,11 @@ import {
 } from '../impact/index.ts';
 import { universeRegularStatsRows } from './awards.ts';
 
-export interface UniverseImpactSummary extends PlayerImpactSummary {
+interface UniverseImpactSummary extends PlayerImpactSummary {
   readonly regularGames: number;
 }
 
-export interface UniverseLeagueImpactSummary extends PlayerImpactSummary {
+interface UniverseLeagueImpactSummary extends PlayerImpactSummary {
   readonly regularGames: number;
 }
 

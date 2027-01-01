@@ -13,7 +13,7 @@ import { interpolateUniverseSlider, resolveUniverseSettings } from './universe-s
 import { clamp } from './util.ts';
 
 /** Attempt multiplier for the incoming-offers slider (0× / 1× / 4× stops). */
-export function universeIncomingOfferMultiplier(value: number): number {
+function universeIncomingOfferMultiplier(value: number): number {
   return interpolateUniverseSlider(value, 0, 1, 4);
 }
 

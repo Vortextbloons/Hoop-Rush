@@ -6,7 +6,8 @@
   import IconButton from '#lib/components/ui/IconButton.svelte';
   import { useUniverseController } from './universe-context.js';
   import { teamColorsOf, teamIdentityOf } from './universe-presentation.js';
-  import { incomingOfferExpiryLabel, liveUniverseIncomingOffers, tradeProposalLines } from './universe-trade.js';
+  import { incomingOfferExpiryLabel, liveUniverseIncomingOffers } from './universe-trade-pieces.ts';
+  import { tradeProposalLines } from './universe-trade-verdict.ts';
 
   let { run }: { run: UniverseState } = $props();
 

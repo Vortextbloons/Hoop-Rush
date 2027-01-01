@@ -35,7 +35,7 @@ import { rebuildRushDefinitionForState } from '../rebuild-rush/catalog.ts';
 
 const SEVERE_FAILURE_SCORE = 35;
 
-export interface HotSeatSeatAssessmentOptions {
+interface HotSeatSeatAssessmentOptions {
   readonly includeCurrentSeason?: boolean;
 }
 

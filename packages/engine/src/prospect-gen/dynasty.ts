@@ -1,13 +1,13 @@
 import {
-  PORTRAIT_FALLBACK_REASONS,
   PROSPECT_CLASS_THEMES,
   PROSPECT_HIDDEN_ARCS,
   PROSPECT_ORIGIN_PATHS,
+  appearanceSimilarity,
   canonicalJson,
+  isSameAppearance,
   seasonDigestHex,
   type BloodlineParent,
-  type PortraitDeckManifest,
-  type PortraitFallbackReason,
+  type PlayerAppearanceConfig,
   type Position,
   type ProspectClassTheme,
   type ProspectDraftClass,
@@ -18,13 +18,6 @@ import {
 } from '@hoop-rush/data-contracts';
 import { MOCK_BLOODLINE_ARCHIVE } from './backgrounds.ts';
 import { generateProspectDraftClass } from './class-generator.ts';
-import { createMockPortraitDeckManifest } from './mock-deck.ts';
-import {
-  createPortraitDeckState,
-  retirePortraitDealsBeforeYear,
-  type PortraitDealRecord,
-  type PortraitDeckState,
-} from './portrait-deck.ts';
 import { formatHeight, positionLabel } from './util.ts';
 
 const RECENT_ERA_WINDOW = 10;
@@ -45,10 +38,6 @@ export interface ProspectDynastyAudit {
   readonly totalProspects: number;
   readonly duplicateNameSameClassCount: number;
   readonly duplicateNameRecentWindowCount: number;
-  readonly activePortraitCollisionCount: number;
-  readonly cooldownViolationCount: number;
-  readonly sameClassLotteryRepeatCount: number;
-  readonly sameDivisionStarterTwinCount: number;
   readonly regionCounts: Readonly<Record<ProspectRegion, number>>;
   readonly originCounts: Readonly<Record<ProspectOriginPath, number>>;
   readonly themeCounts: Readonly<Record<ProspectClassTheme, number>>;
@@ -59,30 +48,17 @@ export interface ProspectDynastyAudit {
   readonly weirdBuildCount: number;
   readonly weirdBuilds: readonly WeirdBuildEntry[];
   readonly bloodlineNames: readonly string[];
-  readonly deckStats: {
-    readonly standardSlots: number;
-    readonly heroSlots: number;
-    readonly standardDeals: number;
-    readonly heroDeals: number;
-    readonly uniqueStandardPortraitsUsed: number;
-    readonly uniqueHeroPortraitsUsed: number;
-    readonly freeStandardSlotsAtEnd: number;
-    readonly peakActivePlayers: number;
-    readonly activeAtEnd: number;
-    readonly retiredAtEnd: number;
-    readonly cooldownYears: number;
+  /** Faces.js appearance audit across every simulated class. */
+  readonly appearanceStats: {
+    /** Pairwise identical core faces (must stay 0 with reroll guards on). */
+    readonly identicalAppearanceCount: number;
+    /** Closest same-class pair by recognizable-feature similarity. */
+    readonly closestSameClassSimilarity: number;
+    /** Extra draws spent dodging lookalikes. */
+    readonly rerolls: number;
+    /** Distinct hairstyles seen. */
+    readonly uniqueHairstylesUsed: number;
   };
-  readonly portraitTagFallbacks: {
-    readonly buildVibe: number;
-    readonly regionBucket: number;
-    readonly ageLook: number;
-    readonly exhaustion: number;
-    readonly lookalikeGuardRelaxed: number;
-    readonly cooldownRelaxed: number;
-    readonly activeCollisionForced: number;
-  };
-  readonly portraitFallbackCounts: Readonly<Record<PortraitFallbackReason, number>>;
-  readonly bloodlineLookalikeMatches: number;
   readonly determinismDigest: string;
 }
 
@@ -91,15 +67,14 @@ export interface SimulateProspectDynastyInput {
   readonly classes: number;
   readonly startYear?: number;
   readonly classSize?: number;
-  readonly cooldownYears?: number;
-  readonly deckManifest?: PortraitDeckManifest;
+  /** Faces already active before the simulation; each class rerolls past 95% matches. */
+  readonly existingAppearances?: readonly PlayerAppearanceConfig[];
   readonly bloodlineArchive?: readonly BloodlineParent[];
 }
 
 export interface SimulateProspectDynastyResult {
   readonly classes: readonly ProspectDraftClass[];
   readonly audit: ProspectDynastyAudit;
-  readonly deckState: PortraitDeckState;
   readonly spotlightYears: readonly number[];
 }
 
@@ -269,6 +244,20 @@ function countMap<K extends string>(keys: readonly K[]): Record<K, number> {
   return record;
 }
 
+function appearanceCoreKey(appearance: PlayerAppearanceConfig): string {
+  return [
+    appearance.hair.id,
+    appearance.hair.color,
+    appearance.head.id,
+    appearance.facialHair.id,
+    appearance.body.color,
+    appearance.eye.id,
+    appearance.eyebrow.id,
+    appearance.nose.id,
+    appearance.mouth.id,
+  ].join('|');
+}
+
 export function simulateProspectDynasty(input: SimulateProspectDynastyInput): SimulateProspectDynastyResult {
   if (!Number.isInteger(input.classes) || input.classes < 1 || input.classes > 40) {
     throw new Error(`class count must be an integer in 1..40 (got ${String(input.classes)})`);
@@ -281,48 +270,35 @@ export function simulateProspectDynasty(input: SimulateProspectDynastyInput): Si
   if (!Number.isInteger(classSize) || classSize < 1 || classSize > 80) {
     throw new Error(`class size must be an integer in 1..80 (got ${String(classSize)})`);
   }
-  const cooldownYears = input.cooldownYears ?? 22;
-  if (!Number.isInteger(cooldownYears) || cooldownYears < 20 || cooldownYears > 25) {
-    throw new Error(`cooldown years must be an integer in 20..25 (got ${String(cooldownYears)})`);
-  }
-  const manifest = input.deckManifest ?? createMockPortraitDeckManifest();
-  let deckState = createPortraitDeckState(cooldownYears);
   const archive: BloodlineParent[] = [...(input.bloodlineArchive ?? MOCK_BLOODLINE_ARCHIVE)];
   const archivedIds = new Set(archive.map((parent) => parent.parentId));
   const classes: ProspectDraftClass[] = [];
-  const profileById = new Map<string, ProspectProfile>();
   const recentClasses: ProspectDraftClass[] = [];
-  let buildVibeFallbacks = 0;
-  let regionBucketFallbacks = 0;
-  let ageLookFallbacks = 0;
-  let exhaustionFallbacks = 0;
-  let lookalikeGuardRelaxed = 0;
-  let cooldownRelaxed = 0;
-  let activeCollisionForced = 0;
-  let bloodlineLookalikeMatches = 0;
-  const fallbackCounts = {} as Record<PortraitFallbackReason, number>;
-  for (const reason of PORTRAIT_FALLBACK_REASONS) fallbackCounts[reason] = 0;
+  const leagueAppearances: PlayerAppearanceConfig[] = [...(input.existingAppearances ?? [])];
+  const pendingRetirements: Array<{ readonly profile: ProspectProfile; readonly retireYear: number }> = [];
+  let appearanceRerolls = 0;
 
   for (let offset = 0; offset < input.classes; offset += 1) {
     const classYear = startYear + offset;
-    deckState = retirePortraitDealsBeforeYear(deckState, classYear);
 
-    for (const deal of deckState.deals) {
-      if (deal.retireAtYear > classYear || archivedIds.has(deal.prospectId)) continue;
-      const profile = profileById.get(deal.prospectId);
-      if (profile === undefined) continue;
+    // Retired graduates join the bloodline archive for later classes.
+    for (let index = pendingRetirements.length - 1; index >= 0; index -= 1) {
+      const pending = pendingRetirements[index]!;
+      if (pending.retireYear > classYear || archivedIds.has(pending.profile.prospectId)) continue;
+      pendingRetirements.splice(index, 1);
+      const profile = pending.profile;
       archivedIds.add(profile.prospectId);
       archive.push({
         parentId: profile.prospectId,
         displayName: profile.displayName,
         surname: profile.lastName,
         region: profile.region,
-        regionBucket: profile.portrait.regionBucket,
+        regionBucket: profile.heritageBucket,
         primaryPosition: profile.primaryPosition,
         signatureTrait: signatureTraitFor(profile),
         eraLabel: `${String(Math.floor(profile.classYear / 10) * 10)}s`,
-        familyPoolTag: profile.portrait.familyPoolTag,
-        portraitId: profile.portrait.portraitId,
+        familyPoolTag: null,
+        portraitId: null,
       });
     }
 
@@ -337,30 +313,22 @@ export function simulateProspectDynasty(input: SimulateProspectDynastyInput): Si
       seed: input.seed,
       classYear,
       classSize,
-      cooldownYears,
-      deckManifest: manifest,
-      deckState,
+      existingAppearances: leagueAppearances,
       bloodlineArchive: archive,
       recentNames,
       recentNicknames,
     });
-    deckState = generated.nextDeckState;
-    buildVibeFallbacks += generated.buildVibeFallbacks;
-    regionBucketFallbacks += generated.regionBucketFallbacks;
-    ageLookFallbacks += generated.ageLookFallbacks;
-    exhaustionFallbacks += generated.exhaustionFallbacks;
-    cooldownRelaxed += generated.cooldownRelaxedDeals;
-    activeCollisionForced += generated.activeCollisionForcedDeals;
-    bloodlineLookalikeMatches += generated.bloodlineLookalikeMatches;
-    for (const reason of PORTRAIT_FALLBACK_REASONS) {
-      fallbackCounts[reason] += generated.fallbackCounts[reason];
+    appearanceRerolls += generated.appearanceRerolls;
+    for (const prospect of generated.draftClass.prospects) {
+      leagueAppearances.push(prospect.appearance);
+      const retireAge = generated.retireAges.get(prospect.prospectId) ?? prospect.age + 10;
+      pendingRetirements.push({
+        profile: prospect,
+        retireYear: prospect.classYear + Math.max(1, retireAge - prospect.age),
+      });
     }
-    lookalikeGuardRelaxed += generated.fallbackCounts['lookalike-guard-relaxed'];
     classes.push(generated.draftClass);
     recentClasses.push(generated.draftClass);
-    for (const prospect of generated.draftClass.prospects) {
-      profileById.set(prospect.prospectId, prospect);
-    }
   }
 
   const regionCounts = countMap<ProspectRegion>([
@@ -432,88 +400,35 @@ export function simulateProspectDynasty(input: SimulateProspectDynastyInput): Si
     }
   }
 
-  const deals = deckState.deals;
-  const dealsByPortrait = new Map<string, PortraitDealRecord[]>();
-  for (const deal of deals) {
-    const existing = dealsByPortrait.get(deal.portraitId) ?? [];
-    existing.push(deal);
-    dealsByPortrait.set(deal.portraitId, existing);
+  // Appearance audit: identical core faces across the whole run (keyed,
+  // O(n)) and the closest same-class pair (the pairs players actually
+  // compare side by side on draft night).
+  const seenCores = new Map<string, number>();
+  let identicalAppearanceCount = 0;
+  const hairstyles = new Set<string>();
+  for (const appearance of leagueAppearances) {
+    const key = appearanceCoreKey(appearance);
+    const seen = seenCores.get(key) ?? 0;
+    if (seen > 0) identicalAppearanceCount += seen;
+    seenCores.set(key, seen + 1);
+    hairstyles.add(appearance.hair.id);
   }
-  let activePortraitCollisionCount = 0;
-  let cooldownViolationCount = 0;
-  for (const history of dealsByPortrait.values()) {
-    const sorted = [...history].sort((left, right) => left.classYear - right.classYear);
-    for (let i = 0; i < sorted.length; i += 1) {
-      for (let j = i + 1; j < sorted.length; j += 1) {
-        const prior = sorted[i];
-        const later = sorted[j];
-        if (prior === undefined || later === undefined) continue;
-        const priorEnd = prior.retiredYear ?? prior.retireAtYear;
-        if (priorEnd > later.classYear) {
-          activePortraitCollisionCount += 1;
-        } else if (later.classYear - priorEnd < cooldownYears) {
-          cooldownViolationCount += 1;
+  let closestSameClassSimilarity = 0;
+  for (const draftClass of classes) {
+    const prospects = draftClass.prospects;
+    for (let i = 0; i < prospects.length; i += 1) {
+      for (let j = i + 1; j < prospects.length; j += 1) {
+        const left = prospects[i]!;
+        const right = prospects[j]!;
+        if (isSameAppearance(left.appearance, right.appearance)) {
+          closestSameClassSimilarity = 1;
+        } else {
+          const similarity = appearanceSimilarity(left.appearance, right.appearance);
+          if (similarity > closestSameClassSimilarity) closestSameClassSimilarity = similarity;
         }
       }
     }
   }
-
-  let sameClassLotteryRepeatCount = 0;
-  const lotteryDealsByClass = new Map<number, PortraitDealRecord[]>();
-  for (const deal of deals) {
-    if (!deal.lotteryPick) continue;
-    const list = lotteryDealsByClass.get(deal.classYear) ?? [];
-    list.push(deal);
-    lotteryDealsByClass.set(deal.classYear, list);
-  }
-  for (const lotteryDeals of lotteryDealsByClass.values()) {
-    const seenFamilies = new Set<string>();
-    const seenPortraits = new Set<string>();
-    for (const deal of lotteryDeals) {
-      if (seenFamilies.has(deal.familyPoolTag) || seenPortraits.has(deal.portraitId)) {
-        sameClassLotteryRepeatCount += 1;
-      }
-      seenFamilies.add(deal.familyPoolTag);
-      seenPortraits.add(deal.portraitId);
-    }
-  }
-
-  let sameDivisionStarterTwinCount = 0;
-  for (let i = 0; i < deals.length; i += 1) {
-    const left = deals[i];
-    if (left === undefined || !left.projectedStarter) continue;
-    for (let j = i + 1; j < deals.length; j += 1) {
-      const right = deals[j];
-      if (right === undefined || !right.projectedStarter) continue;
-      if (left.division !== right.division) continue;
-      const leftEnd = left.retiredYear ?? left.retireAtYear;
-      const rightEnd = right.retiredYear ?? right.retireAtYear;
-      const overlap = Math.max(left.classYear, right.classYear) < Math.min(leftEnd, rightEnd);
-      if (!overlap) continue;
-      if (left.familyPoolTag === right.familyPoolTag || left.portraitId === right.portraitId) {
-        sameDivisionStarterTwinCount += 1;
-      }
-    }
-  }
-
-  const lastYear = startYear + input.classes - 1;
-  let peakActivePlayers = 0;
-  let activeAtEnd = 0;
-  let retiredAtEnd = 0;
-  for (let offset = 0; offset < input.classes; offset += 1) {
-    const year = startYear + offset;
-    const active = deals.filter((deal) => deal.classYear <= year && (deal.retiredYear ?? deal.retireAtYear) > year).length;
-    peakActivePlayers = Math.max(peakActivePlayers, active);
-  }
-  for (const deal of deals) {
-    const endYear = deal.retiredYear ?? deal.retireAtYear;
-    if (deal.classYear <= lastYear && endYear > lastYear) activeAtEnd += 1;
-    else retiredAtEnd += 1;
-  }
-  const standardDealList = deals.filter((deal) => deal.portraitId.startsWith('pp-std-'));
-  const heroDealList = deals.filter((deal) => deal.portraitId.startsWith('pp-hero-'));
-  const uniqueStandardPortraitsUsed = new Set(standardDealList.map((deal) => deal.portraitId)).size;
-  const uniqueHeroPortraitsUsed = new Set(heroDealList.map((deal) => deal.portraitId)).size;
 
   const digest = prospectDynastyDigest(classes);
   const audit: ProspectDynastyAudit = {
@@ -521,10 +436,6 @@ export function simulateProspectDynasty(input: SimulateProspectDynastyInput): Si
     totalProspects,
     duplicateNameSameClassCount,
     duplicateNameRecentWindowCount,
-    activePortraitCollisionCount,
-    cooldownViolationCount,
-    sameClassLotteryRepeatCount,
-    sameDivisionStarterTwinCount,
     regionCounts,
     originCounts,
     themeCounts,
@@ -535,32 +446,14 @@ export function simulateProspectDynasty(input: SimulateProspectDynastyInput): Si
     weirdBuildCount: weirdBuilds.length,
     weirdBuilds,
     bloodlineNames,
-    deckStats: {
-      standardSlots: manifest.standardCount,
-      heroSlots: manifest.heroCount,
-      standardDeals: standardDealList.length,
-      heroDeals: heroDealList.length,
-      uniqueStandardPortraitsUsed,
-      uniqueHeroPortraitsUsed,
-      freeStandardSlotsAtEnd: manifest.standardCount - uniqueStandardPortraitsUsed,
-      peakActivePlayers,
-      activeAtEnd,
-      retiredAtEnd,
-      cooldownYears,
+    appearanceStats: {
+      identicalAppearanceCount,
+      closestSameClassSimilarity,
+      rerolls: appearanceRerolls,
+      uniqueHairstylesUsed: hairstyles.size,
     },
-    portraitTagFallbacks: {
-      buildVibe: buildVibeFallbacks,
-      regionBucket: regionBucketFallbacks,
-      ageLook: ageLookFallbacks,
-      exhaustion: exhaustionFallbacks,
-      lookalikeGuardRelaxed,
-      cooldownRelaxed,
-      activeCollisionForced,
-    },
-    portraitFallbackCounts: fallbackCounts,
-    bloodlineLookalikeMatches,
     determinismDigest: digest,
   };
 
-  return { classes, audit, deckState, spotlightYears: pickSpotlightYears(classes) };
+  return { classes, audit, spotlightYears: pickSpotlightYears(classes) };
 }

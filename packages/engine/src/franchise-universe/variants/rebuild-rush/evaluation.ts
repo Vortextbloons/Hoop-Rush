@@ -933,7 +933,3 @@ export function rebuildRushConditionTarget(condition: RebuildRushCondition): num
       return condition.minMpg;
   }
 }
-
-export function userRosterPlayersOf(state: UniverseState): UniversePlayer[] {
-  return state.players.filter((player) => player.teamId === state.userTeamId);
-}

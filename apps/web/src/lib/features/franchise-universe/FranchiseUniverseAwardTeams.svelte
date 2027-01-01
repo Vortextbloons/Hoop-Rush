@@ -1,15 +1,11 @@
 <script lang="ts">
   import type { ProspectPortraitDescriptor, UniverseHonorTeam, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
   import { Shield, Sparkles, Star } from '@lucide/svelte';
-  import { flip } from 'svelte/animate';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import { compactStatLine, slotLabelForHonorTeam, type UniverseAllStarConferenceGroup } from './universe-awards.js';
-  import { flipDurationMs } from './universe-motion.js';
   import { teamMetaFromMap } from './universe-presentation-teams.js';
-
-  const flipDuration = flipDurationMs();
 
   let {
     allStars = [],
@@ -23,7 +19,7 @@
     compact = false,
     showAllStars = true,
     showAllLeague = true,
-    portraitByPlayerId = undefined,
+    appearanceByPlayerId = undefined,
   }: {
     allStars?: readonly UniverseAllStarConferenceGroup[];
     allLeagueTeams?: readonly UniverseHonorTeam[];
@@ -36,12 +32,54 @@
     compact?: boolean;
     showAllStars?: boolean;
     showAllLeague?: boolean;
-    /** Generated-player deck portraits by playerId (see portraitByPlayerIdOf). */
-    portraitByPlayerId?: ReadonlyMap<string, ProspectPortraitDescriptor> | undefined;
+    /** Generated-player deck portraits by playerId (see appearanceByPlayerIdOf). */
+    appearanceByPlayerId?: ReadonlyMap<string, ProspectPortraitDescriptor> | undefined;
   } = $props();
 
   const lineupTeams = $derived([...allLeagueTeams, ...otherTeams]);
+  type HonorRowPlayer = {
+    readonly playerId?: string | null;
+    readonly displayName?: string | null;
+    readonly teamId: string;
+    readonly teamName?: string;
+    readonly statLine: string;
+  };
 </script>
+
+{#snippet honorRow(player: HonorRowPlayer, rowIndex: number, tier: string, chip: string, nameClass: string)}
+  {@const meta = teamMetaFromMap(teamById, player.teamId, player.teamName ?? '')}
+  {@const isUser = player.teamId === userTeamId}
+  <li data-user={isUser ? 'true' : undefined} style={`--row-accent:${meta.colors.primary};--row-i:${rowIndex};`}>
+    <span class="hs-slot-chip grid place-items-center font-mono hs-type-label font-extrabold" data-tier={tier}>
+      {chip}
+    </span>
+    <div class="hs-face-sm">
+      <PlayerPortrait
+        playerId={player.playerId ?? ''}
+        displayName={player.displayName ?? 'Player'}
+        appearance={player.playerId ? appearanceByPlayerId?.get(player.playerId) : undefined}
+        variant="circle"
+      />
+    </div>
+    <div class="min-w-0 grid gap-0.5">
+      <div class="flex min-w-0 items-baseline gap-1.5">
+        <strong class="truncate {nameClass} text-[var(--hs-ink)]">
+          {player.displayName ?? '—'}
+        </strong>
+        <span class="shrink-0 font-mono hs-type-label font-bold text-[var(--hs-dim)]">
+          {meta.abbr}
+        </span>
+        {#if isUser}
+          <span class="hs-user-dot inline-flex flex-none items-center hs-type-micro font-bold" title="Your franchise">You</span>
+        {/if}
+      </div>
+      <span class="truncate hs-type-label text-[var(--hs-muted)] tabular-nums">
+        {compactStatLine(player.statLine)}
+      </span>
+    </div>
+    <TeamLogo team={meta.identity} {seasonKey} size="xs" />
+  </li>
+{/snippet}
 
 {#if showAllStars && allStars.length > 0}
   <section class="grid gap-3" aria-label="All-Star rosters by conference">
@@ -79,44 +117,7 @@
               <p class="hs-group-label m-0 font-bold text-[var(--hs-dim)]">Starters</p>
               <ol class="hs-roster-list" data-tier="starter">
                 {#each group.starters as player, i (player.playerId ?? `${group.conference}-s-${i}`)}
-                  {@const meta = teamMetaFromMap(teamById, player.teamId, player.teamName)}
-                  {@const isUser = player.teamId === userTeamId}
-                  <li
-                    animate:flip={{ duration: flipDuration }}
-                    data-user={isUser ? 'true' : undefined}
-                    style={`--row-accent:${meta.colors.primary};--row-i:${i};`}
-                  >
-                    <span class="hs-slot-chip grid place-items-center font-mono hs-type-label font-extrabold" data-tier="starter">
-                      {['G', 'G', 'F', 'F', 'C'][i] ?? 'S'}
-                    </span>
-                    <div class="hs-face-sm">
-                      <PlayerPortrait
-                        playerId={player.playerId ?? ''}
-                        displayName={player.displayName ?? 'Player'}
-                        descriptor={player.playerId ? portraitByPlayerId?.get(player.playerId) : undefined}
-                        variant="circle"
-                      />
-                    </div>
-                    <div class="min-w-0 grid gap-0.5">
-                      <div class="flex min-w-0 items-baseline gap-1.5">
-                        <strong class="truncate hs-type-body font-bold text-[var(--hs-ink)]">
-                          {player.displayName ?? '—'}
-                        </strong>
-                        <span class="shrink-0 font-mono hs-type-label font-bold text-[var(--hs-dim)]">
-                          {meta.abbr}
-                        </span>
-                        {#if isUser}
-                          <span class="hs-user-dot inline-flex flex-none items-center hs-type-micro font-bold" title="Your franchise"
-                            >You</span
-                          >
-                        {/if}
-                      </div>
-                      <span class="truncate hs-type-label text-[var(--hs-muted)] tabular-nums">
-                        {compactStatLine(player.statLine)}
-                      </span>
-                    </div>
-                    <TeamLogo team={meta.identity} {seasonKey} size="xs" />
-                  </li>
+                  {@render honorRow(player, i, 'starter', ['G', 'G', 'F', 'F', 'C'][i] ?? 'S', 'hs-type-body font-bold')}
                 {/each}
               </ol>
             </div>
@@ -127,42 +128,7 @@
               <p class="hs-group-label m-0 font-bold text-[var(--hs-dim)]">Reserves</p>
               <ol class="hs-roster-list" data-tier="reserve">
                 {#each group.reserves as player, i (player.playerId ?? `${group.conference}-r-${i}`)}
-                  {@const meta = teamMetaFromMap(teamById, player.teamId, player.teamName)}
-                  {@const isUser = player.teamId === userTeamId}
-                  <li
-                    animate:flip={{ duration: flipDuration }}
-                    data-user={isUser ? 'true' : undefined}
-                    style={`--row-accent:${meta.colors.primary};--row-i:${group.starters.length + i};`}
-                  >
-                    <span class="hs-slot-chip grid place-items-center font-mono hs-type-label font-extrabold" data-tier="reserve">R</span>
-                    <div class="hs-face-sm">
-                      <PlayerPortrait
-                        playerId={player.playerId ?? ''}
-                        displayName={player.displayName ?? 'Player'}
-                        descriptor={player.playerId ? portraitByPlayerId?.get(player.playerId) : undefined}
-                        variant="circle"
-                      />
-                    </div>
-                    <div class="min-w-0 grid gap-0.5">
-                      <div class="flex min-w-0 items-baseline gap-1.5">
-                        <strong class="truncate hs-type-ui font-semibold text-[var(--hs-ink)]">
-                          {player.displayName ?? '—'}
-                        </strong>
-                        <span class="shrink-0 font-mono hs-type-label font-bold text-[var(--hs-dim)]">
-                          {meta.abbr}
-                        </span>
-                        {#if isUser}
-                          <span class="hs-user-dot inline-flex flex-none items-center hs-type-micro font-bold" title="Your franchise"
-                            >You</span
-                          >
-                        {/if}
-                      </div>
-                      <span class="truncate hs-type-label text-[var(--hs-muted)] tabular-nums">
-                        {compactStatLine(player.statLine)}
-                      </span>
-                    </div>
-                    <TeamLogo team={meta.identity} {seasonKey} size="xs" />
-                  </li>
+                  {@render honorRow(player, group.starters.length + i, 'reserve', 'R', 'hs-type-ui font-semibold')}
                 {/each}
               </ol>
             </div>
@@ -220,44 +186,7 @@
           {:else}
             <ol class="hs-roster-list" data-tier="league">
               {#each team.players as player, i (player.playerId ?? `${team.id}-${i}`)}
-                {@const meta = teamMetaFromMap(teamById, player.teamId, player.teamName)}
-                {@const isUser = player.teamId === userTeamId}
-                <li
-                  animate:flip={{ duration: flipDuration }}
-                  data-user={isUser ? 'true' : undefined}
-                  style={`--row-accent:${meta.colors.primary};--row-i:${i};`}
-                >
-                  <span class="hs-slot-chip grid place-items-center font-mono hs-type-label font-extrabold" data-tier="league">
-                    {slotLabelForHonorTeam(team, i)}
-                  </span>
-                  <div class="hs-face-sm">
-                    <PlayerPortrait
-                      playerId={player.playerId ?? ''}
-                      displayName={player.displayName ?? 'Player'}
-                      descriptor={player.playerId ? portraitByPlayerId?.get(player.playerId) : undefined}
-                      variant="circle"
-                    />
-                  </div>
-                  <div class="min-w-0 grid gap-0.5">
-                    <div class="flex min-w-0 items-baseline gap-1.5">
-                      <strong class="truncate hs-type-ui font-bold text-[var(--hs-ink)]">
-                        {player.displayName ?? '—'}
-                      </strong>
-                      <span class="shrink-0 font-mono hs-type-label font-bold text-[var(--hs-dim)]">
-                        {meta.abbr}
-                      </span>
-                      {#if isUser}
-                        <span class="hs-user-dot inline-flex flex-none items-center hs-type-micro font-bold" title="Your franchise"
-                          >You</span
-                        >
-                      {/if}
-                    </div>
-                    <span class="truncate hs-type-label text-[var(--hs-muted)] tabular-nums">
-                      {compactStatLine(player.statLine)}
-                    </span>
-                  </div>
-                  <TeamLogo team={meta.identity} {seasonKey} size="xs" />
-                </li>
+                {@render honorRow(player, i, 'league', slotLabelForHonorTeam(team, i), 'hs-type-ui font-bold')}
               {/each}
             </ol>
           {/if}
@@ -500,45 +429,6 @@
 
     .hs-team-card::after {
       display: none;
-    }
-  }
-
-  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
-     and bigger player wells. Mobile keeps the compact sizes above. */
-  @media (min-width: 1024px) {
-    .hs-team-card {
-      gap: 0.854rem;
-      padding: 1.159rem 1.22rem;
-    }
-    .hs-team-head {
-      gap: 0.732rem;
-      padding-bottom: 0.671rem;
-    }
-    .hs-team-title {
-      font-size: 1.4336rem;
-    }
-    .hs-conf-tag {
-      padding: 0.2196rem 0.6344rem;
-    }
-    .hs-roster-list {
-      gap: 0.366rem;
-    }
-    .hs-roster-list li {
-      gap: 0.671rem;
-      padding: 0.4636rem 0.61rem;
-    }
-    .hs-slot-chip {
-      width: 1.922rem;
-      height: 1.922rem;
-      font-size: 0.8731rem;
-    }
-    .hs-face-sm {
-      width: 2.852rem;
-      height: 2.852rem;
-    }
-    .hs-user-dot {
-      padding: 0.061rem 0.427rem;
-      font-size: 0.7937rem;
     }
   }
 </style>

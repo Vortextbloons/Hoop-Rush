@@ -8,11 +8,9 @@ import { executeUniverseTrade } from './commands/trade.ts';
 import { UNIVERSE_YOUNG_CORE_MIN_OVERALL } from './trade-tools.ts';
 
 /** Minimum roster-need score for staff to consider an incoming player a need. */
-export const UNIVERSE_NEED_FILL_THRESHOLD = 0.3;
 /** Staff declines need-fillers that are clearly short on trade value. */
-export const UNIVERSE_NEED_VALUE_FLOOR_RATIO = -0.18;
 
-export interface IncomingOfferNeedVerdict {
+interface IncomingOfferNeedVerdict {
   readonly keep: boolean;
   readonly reason: string;
 }

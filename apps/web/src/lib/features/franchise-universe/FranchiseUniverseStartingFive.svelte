@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { appearanceWithTeamJersey } from './universe-presentation.js';
   import type { UniversePlayer, PlayerId } from '@hoop-rush/data-contracts';
   import LineupSlots from '#lib/components/basketball/LineupSlots.svelte';
   import type { LineupSlotPlayer } from '#lib/ui/player-view.js';
@@ -25,7 +26,7 @@
       id: player.playerId,
       name: player.displayName,
       portraitId: player.playerId,
-      portrait: player.portrait,
+      appearance: appearanceWithTeamJersey(player),
       overall: Math.round(player.summaryRatings.overallRating),
       positionLabel: formatPositions(player.positions.playable),
       minutes: minutes[player.playerId] ?? 0,

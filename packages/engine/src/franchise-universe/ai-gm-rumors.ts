@@ -1,3 +1,4 @@
+import { teamNameOf } from './systems/util.ts';
 import type {
   UniverseIncomingTradeOffer,
   UniverseState,
@@ -18,12 +19,12 @@ import { universeLedgerEntryId } from './seeds.ts';
 import { _universeCandidateFilter } from './trade-shop.ts';
 import { neutralPackageTradeValue } from '../trade/valuation.ts';
 import { compareIds, round1 } from './util.ts';
-import { _proposalKey, _teamNameOf } from './ai-gm-support.ts';
+import { _proposalKey } from './ai-gm-support.ts';
 import type { UniverseTradeWindow } from './ai-gm-support.ts';
 import type { _FoundProposal, _MarketCandidate } from './ai-gm-market.ts';
 
 export function _dealSummary(state: UniverseState, proposal: TradeProposal, detail?: string): string {
-  const names = proposal.sides.map((side) => _teamNameOf(state, side.teamId));
+  const names = proposal.sides.map((side) => teamNameOf(state, side.teamId));
   const joined = names.join(' + ');
   return (detail === undefined ? `${joined} agreed on a deal.` : `${joined} agreed: ${detail}`).slice(0, 320);
 }
@@ -34,10 +35,10 @@ function rumorHeadline(
   candidate: _MarketCandidate,
   partnerTeamId: string | null,
 ): string {
-  const teamName = _teamNameOf(state, candidate.sellerTeamId);
+  const teamName = teamNameOf(state, candidate.sellerTeamId);
   const playerName =
     candidate.playerId === null ? null : (state.players.find((player) => player.playerId === candidate.playerId)?.displayName ?? null);
-  const partnerName = partnerTeamId === null ? null : _teamNameOf(state, partnerTeamId);
+  const partnerName = partnerTeamId === null ? null : teamNameOf(state, partnerTeamId);
   switch (kind) {
     case 'star-demand':
       return `${playerName ?? 'Star'} camp pushing for a fresh start`;
@@ -223,7 +224,7 @@ export function _maybeCreateIncomingOffer(
   scored.sort((left, right) => right.score - left.score || compareIds(left.offer.offerId, right.offer.offerId));
   const offer = scored[0]?.offer;
   if (offer === undefined) return false;
-  const partnerName = _teamNameOf(state, offer.partnerTeamId);
+  const partnerName = teamNameOf(state, offer.partnerTeamId);
   const userAcceptance = universeTeamTradeAcceptanceForIndex(index, offer.proposal, state.userTeamId);
   const partnerAcceptance = universeTeamTradeAcceptanceForIndex(index, offer.proposal, offer.partnerTeamId);
   const offerId = universeLedgerEntryId(
@@ -289,8 +290,8 @@ export function _createRumor(
   const headline = rumorHeadline(kind, state, candidate, partnerTeamId);
   const detail =
     found === null
-      ? `${_teamNameOf(state, candidate.sellerTeamId)} is gauging the market${player === undefined ? '' : ` on ${player.displayName}`}; no framework is real yet.`
-      : `${_teamNameOf(state, candidate.sellerTeamId)} and ${_teamNameOf(state, found.partnerTeamId)} built a real framework${third === null ? '' : ` with ${_teamNameOf(state, third.teamId)} brokering the math`}.`;
+      ? `${teamNameOf(state, candidate.sellerTeamId)} is gauging the market${player === undefined ? '' : ` on ${player.displayName}`}; no framework is real yet.`
+      : `${teamNameOf(state, candidate.sellerTeamId)} and ${teamNameOf(state, found.partnerTeamId)} built a real framework${third === null ? '' : ` with ${teamNameOf(state, third.teamId)} brokering the math`}.`;
   let rumorId = universeLedgerEntryId(
     state.runSeed,
     'trade-rumor',
@@ -313,11 +314,11 @@ export function _createRumor(
     playerId: candidate.playerId,
     playerName: player?.displayName ?? null,
     teamId: candidate.sellerTeamId,
-    teamName: _teamNameOf(state, candidate.sellerTeamId),
+    teamName: teamNameOf(state, candidate.sellerTeamId),
     partnerTeamId,
-    partnerTeamName: partnerTeamId === null ? null : _teamNameOf(state, partnerTeamId),
+    partnerTeamName: partnerTeamId === null ? null : teamNameOf(state, partnerTeamId),
     thirdTeamId: third?.teamId ?? null,
-    thirdTeamName: third === null ? null : _teamNameOf(state, third.teamId),
+    thirdTeamName: third === null ? null : teamNameOf(state, third.teamId),
     headline: headline.slice(0, 160),
     detail: detail.slice(0, 320),
     confidence,

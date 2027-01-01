@@ -160,14 +160,6 @@ export function continueRebuildRushRun(state: UniverseState, definition: Rebuild
   return true;
 }
 
-export function isRebuildRushCompleted(state: UniverseState): boolean {
-  return state.challenge?.frozenResult != null;
-}
-
-export function isRebuildRushContinued(state: UniverseState): boolean {
-  return state.status === 'continued' && state.challenge?.frozenResult != null;
-}
-
 export interface RebuildRushTrackerSnapshot {
   readonly scenarioId: RebuildRushScenarioDefinition['id'];
   readonly seasonsTaken: number;
@@ -204,28 +196,4 @@ export function buildRebuildRushTracker(
     frozenResult: challenge.frozenResult,
     baseline: challenge.baseline,
   };
-}
-
-export function initialChallengeState(input: {
-  readonly scenarioId: RebuildRushScenarioDefinition['id'];
-  readonly contentVersion: number;
-  readonly startedSeasonYear: number;
-  readonly challenge: Omit<RebuildRushChallengeState, 'mode' | 'scenarioId' | 'contentVersion' | 'startedSeasonYear' | 'frozenResult'>;
-}): RebuildRushChallengeState {
-  return rebuildRushChallengeStateSchema.parse({
-    mode: 'rebuild-rush',
-    scenarioId: input.scenarioId,
-    contentVersion: input.contentVersion,
-    startedSeasonYear: input.startedSeasonYear,
-    ...input.challenge,
-    frozenResult: null,
-  });
-}
-
-export function rebuildRushCareerSeriesWinTotal(state: UniverseState): number {
-  return rebuildRushCareerSeriesWins(state);
-}
-
-export function rebuildRushCurrentSeriesWins(state: UniverseState): number {
-  return rebuildRushPlayoffSeriesWinsFor(state.playoffs, state.userTeamId);
 }

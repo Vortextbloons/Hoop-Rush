@@ -49,7 +49,7 @@ function userCoachingRoles(state: UniverseState): Map<string, ProjectedRole> {
   return roles;
 }
 
-export function starPlayoffResultForTeam(state: UniverseState, teamId: string): StarPlayoffResult {
+function starPlayoffResultForTeam(state: UniverseState, teamId: string): StarPlayoffResult {
   const playoffs = state.playoffs;
   if (playoffs === null) return 'missed-playoffs';
   if (playoffs.championTeamId === teamId) return 'champion';
@@ -90,7 +90,7 @@ export function universePlayoffResultsByTeam(state: UniverseState): Record<strin
   return map;
 }
 
-export interface UniversePatienceUpdate {
+interface UniversePatienceUpdate {
   readonly playerId: string;
   readonly previousPatience: number;
   readonly patience: number;
@@ -189,7 +189,7 @@ function actualMinutesByPlayer(state: UniverseState): Map<string, number> {
   return minutes;
 }
 
-export function evaluateUniverseStarPatience(state: UniverseState): { updates: UniversePatienceUpdate[]; events: StarPatienceEvent[] } {
+function evaluateUniverseStarPatience(state: UniverseState): { updates: UniversePatienceUpdate[]; events: StarPatienceEvent[] } {
   const standings = computeUniverseStandings(state);
   const rows = [...standings.east, ...standings.west];
   const rowByTeam = new Map(rows.map((row) => [row.teamId, row]));

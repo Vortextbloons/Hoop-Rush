@@ -39,7 +39,7 @@
     negotiationStatusLabel,
     optionTypeLabel,
     PITCH_DIMENSIONS,
-    portraitByPlayerIdOf,
+    appearanceByPlayerIdOf,
     roleExpectationLabel,
     teamColorsOf,
     teamIdentityOf,
@@ -54,7 +54,7 @@
 
   const controller = useUniverseController();
   const team = $derived(userTeamOf(run));
-  const portraitByPlayerId = $derived(portraitByPlayerIdOf(run));
+  const appearanceByPlayerId = $derived(appearanceByPlayerIdOf(run));
   const scenarioId = $derived(run.header.scenarioId);
   const teamById = $derived(new Map(run.teams.map((entry) => [entry.teamId, entry])));
   const roster = $derived(userRosterOf(run));
@@ -111,8 +111,14 @@
       .slice(0, 40);
   });
 
+  // The dossier resolves against every unsigned free agent, not just the
+  // filtered list, so searching or filtering never drops the player (and
+  // their in-progress offer) the user is negotiating with.
+  const allUnsignedFreeAgents = $derived(offseason.freeAgents.filter((fa) => !fa.signed));
   const activeFa = $derived(
-    activeFaId === null ? (visibleFreeAgents[0] ?? null) : (visibleFreeAgents.find((fa) => fa.playerId === activeFaId) ?? null),
+    activeFaId === null
+      ? (visibleFreeAgents[0] ?? null)
+      : (allUnsignedFreeAgents.find((fa) => fa.playerId === activeFaId) ?? null),
   );
 
   const waveOpen = $derived(activeFa !== null && activeFa.wave === offseason?.currentWave);
@@ -158,7 +164,16 @@
 
   // Open the room on the top free agent so the meeting panel is populated;
   // the derived fallback above covers the first render before this runs.
+  // Selection only resets deliberately: when the selected player leaves the
+  // unsigned board (signed/wave resolved), fall forward to the top visible
+  // free agent instead of going blank mid-negotiation.
   $effect(() => {
+    if (activeFaId !== null && allUnsignedFreeAgents.every((fa) => fa.playerId !== activeFaId)) {
+      const first = visibleFreeAgents[0];
+      if (first !== undefined) selectFreeAgent(first);
+      else activeFaId = null;
+      return;
+    }
     if (offseason?.stage === 'free-agency' && activeFaId === null && visibleFreeAgents.length > 0) {
       const first = visibleFreeAgents[0];
       if (first !== undefined) selectFreeAgent(first);
@@ -477,7 +492,7 @@
               <PlayerPortrait
                 playerId={fa.playerId}
                 displayName={fa.displayName}
-                descriptor={portraitByPlayerId.get(fa.playerId)}
+                appearance={appearanceByPlayerId.get(fa.playerId)}
                 variant="circle"
               />
             </span>
@@ -537,7 +552,7 @@
                 <PlayerPortrait
                   playerId={activeFa.playerId}
                   displayName={activeFa.displayName}
-                  descriptor={portraitByPlayerId.get(activeFa.playerId)}
+                  appearance={appearanceByPlayerId.get(activeFa.playerId)}
                   variant="cutout"
                   frame="card"
                 />

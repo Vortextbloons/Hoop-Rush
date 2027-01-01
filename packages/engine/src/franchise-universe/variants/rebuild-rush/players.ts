@@ -1,4 +1,6 @@
 import {
+  APPEARANCE_HAIR_COLORS,
+  APPEARANCE_SKIN_TONE_PALETTES,
   SEASON_DURABILITY_VERSION,
   SEASON_STAMINA_VERSION,
   playerIdSchema,
@@ -7,9 +9,10 @@ import {
   seedSchema,
   simulationRatingsSchema,
   summaryRatingsOfRatings,
+  type AppearanceHairId,
+  type PlayerAppearanceConfig,
   type PlayerId,
   type Position,
-  type ProspectPortraitDescriptor,
   type RebuildRushPlayerDefinition,
   type RebuildRushScenarioDefinition,
   type UniversePlayer,
@@ -20,42 +23,63 @@ import { clamp, round1 } from '../../../domain/math.ts';
 import { buildProspectIdentity } from '../../prospect-identity.ts';
 import { createRng } from '../../../sim/rng.ts';
 import { templateRatings, templateTendencies, REBUILD_RUSH_PLAYER_TEMPLATE_LIBRARY } from './player-templates.ts';
+import { generatePlayerAppearance, type AppearanceHints } from '../../../prospect-gen/appearance.ts';
 
 export function rebuildRushPlayerId(scenarioId: string, contentId: string): PlayerId {
   return playerIdSchema.parse(`rr-${scenarioId.slice(0, 12)}-${contentId}`.slice(0, 64));
 }
 
-export function rebuildRushPortraitFor(scenarioId: string, player: RebuildRushPlayerDefinition, index: number): ProspectPortraitDescriptor {
-  const appearance = player.appearance;
-  const seed = encodeURIComponent(`${player.displayName} ${scenarioId}`);
-  const photoUrl = appearance?.photoUrl ?? `https://api.dicebear.com/9.x/personas/png?seed=${seed}&backgroundColor=1d2433&size=512`;
-  const ageLook = player.age <= 22 ? 'rookie' : player.age >= 31 ? 'vet' : 'prime';
-  const heightBuild = player.heightInches >= 82 ? 'big' : player.heightInches >= 76 ? 'wing' : 'guard';
-  const faceGear = appearance?.faceGear ?? 'none';
-  return {
-    portraitId: `pp-std-${String(100 + (index % 800)).padStart(3, '0')}`,
-    tier: 'standard',
-    buildVibe: appearance?.build ?? heightBuild,
-    ageLook,
-    regionBucket: appearance?.region ?? 'north-american',
-    symmetrical: true,
-    supportsFaceGear: true,
-    styleTag: appearance?.hairStyle ?? 'short-fade',
-    familyPoolTag: `rebuild-rush-${scenarioId}`,
-    recipe: {
-      mirror: false,
-      cropVariant: 'standard',
-      collarVibe: 'tank',
-      lightingMood: 'team-glow',
-      eraFilter: '2020s',
-      faceGear: faceGear === 'earring' ? 'earring' : faceGear,
-      rimTintTeamId: null,
-    },
-    appearance: { skinTone: appearance?.skinTone ?? 'medium', hairColor: appearance?.hairColor ?? 'black', noseShape: 'straight' },
-    bloodlinePoolTag: null,
-    source: { kind: 'deck', deckId: `rebuild-rush-${scenarioId}` },
-    photoUrl,
-  };
+const REBUILD_RUSH_HAIR_BY_STYLE: Readonly<Record<string, readonly AppearanceHairId[]>> = {
+  'short-fade': ['short-fade', 'crop-fade'],
+  'buzz-cut': ['crop', 'short-bald'],
+  locs: ['dreads'],
+  braids: ['cornrows'],
+  curls: ['curly', 'curlyFade1'],
+  afro: ['afro', 'afro2'],
+  'swept-back': ['parted', 'messy-short'],
+  bald: ['bald'],
+  waves: ['short3', 'short-fade-2'],
+};
+
+/**
+ * Permanent Faces.js appearance for an authored Rebuild Rush player.
+ * Content appearance hints (skin tone, haircut, hair color, face gear,
+ * region) are honored as generator constraints; everything else is
+ * drawn deterministically from the scenario + content id, so the same
+ * scenario always deals the same faces offline — no external avatars.
+ */
+export function rebuildRushAppearanceFor(
+  scenarioId: string,
+  player: RebuildRushPlayerDefinition,
+  teamColors?: readonly [string, string, string],
+): PlayerAppearanceConfig {
+  const authored = player.appearance;
+  const seed = `${scenarioId}:${player.id}:appearance`;
+  const rng = createRng(seed);
+  const hints: AppearanceHints = {};
+  if (authored?.skinTone !== undefined) {
+    hints.skinColor = rng.pick(APPEARANCE_SKIN_TONE_PALETTES[authored.skinTone]);
+  }
+  if (authored?.hairStyle !== undefined) {
+    const candidates = REBUILD_RUSH_HAIR_BY_STYLE[authored.hairStyle];
+    if (candidates !== undefined) hints.hairId = rng.pick(candidates);
+  }
+  if (authored?.hairColor !== undefined) {
+    hints.hairColor = APPEARANCE_HAIR_COLORS[authored.hairColor];
+  }
+  if (authored?.faceGear === 'terry-headband') hints.accessoriesId = 'headband';
+  if (authored?.faceGear === 'rec-spec-goggles') hints.glassesId = 'glasses1-primary';
+  if (authored?.faceGear === 'tinted-shades') hints.glassesId = 'glasses2-black';
+  return generatePlayerAppearance({
+    seed,
+    age: player.age,
+    heritageBucket: authored?.region ?? 'north-american',
+    heightInches: player.heightInches,
+    primaryPosition: player.position,
+    buildVibe: authored?.build,
+    teamColors,
+    hints,
+  });
 }
 
 function calibratedRatings(
@@ -114,7 +138,6 @@ function calibratedRatings(
 export function buildRebuildRushPlayer(
   definition: RebuildRushScenarioDefinition,
   player: RebuildRushPlayerDefinition,
-  index: number,
 ): UniversePlayer {
   const template = REBUILD_RUSH_PLAYER_TEMPLATE_LIBRARY[player.template];
   const playerId = rebuildRushPlayerId(definition.id, player.id);
@@ -180,7 +203,7 @@ export function buildRebuildRushPlayer(
     durability: { rating: template.durability, derivationVersion: SEASON_DURABILITY_VERSION },
     ...(player.nickname !== undefined ? { nickname: player.nickname } : {}),
     identity,
-    portrait: rebuildRushPortraitFor(definition.id, player, index),
+    appearance: rebuildRushAppearanceFor(definition.id, player, [definition.theme.primary, definition.theme.secondary, definition.theme.accent]),
     isRookie: false,
     draftYear: null,
     trajectory,
@@ -201,5 +224,5 @@ export function buildRebuildRushPlayer(
 }
 
 export function buildRebuildRushUserRoster(definition: RebuildRushScenarioDefinition): UniversePlayer[] {
-  return definition.roster.players.map((player, index) => buildRebuildRushPlayer(definition, player, index));
+  return definition.roster.players.map((player) => buildRebuildRushPlayer(definition, player));
 }

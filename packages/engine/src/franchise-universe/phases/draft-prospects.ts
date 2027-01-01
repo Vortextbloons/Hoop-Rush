@@ -1,17 +1,5 @@
-import {
-  PORTRAIT_REGION_BUCKETS,
-  UNIVERSE_DRAFT_CLASS_VERSION,
-  UNIVERSE_DRAFT_CLASS_VERSION_PREVIOUS,
-  portraitDeckStateSchema,
-} from '@hoop-rush/data-contracts';
-import type {
-  DraftProspect,
-  UniverseProspect,
-  UniverseState,
-  PortraitDeckState,
-  PortraitDealRecord,
-  ProspectPortraitDescriptor,
-} from '@hoop-rush/data-contracts';
+import { PORTRAIT_REGION_BUCKETS, UNIVERSE_DRAFT_CLASS_VERSION, UNIVERSE_DRAFT_CLASS_VERSION_PREVIOUS } from '@hoop-rush/data-contracts';
+import type { DraftProspect, PlayerAppearanceConfig, UniverseProspect, UniverseState } from '@hoop-rush/data-contracts';
 import { createRng } from '../../sim/rng.ts';
 import { universeDraftClassSeed, universeProspectProfileSeed } from '../seeds.ts';
 import {
@@ -21,12 +9,10 @@ import {
   newProspectClassBuildState,
 } from '../player-factory.ts';
 import { resolveUniverseSettings } from '../universe-settings.ts';
-import { createMockPortraitDeckManifest } from '../../prospect-gen/mock-deck.ts';
-import { dealClassPortraits, lotteryPickCountFor, retirePortraitDealsBeforeYear } from '../../prospect-gen/portrait-deck.ts';
-import type { PortraitDealCandidate } from '../../prospect-gen/portrait-deck.ts';
+import { APPEARANCE_SIMILARITY_THRESHOLDS, generateUniquePlayerAppearance } from '../../prospect-gen/appearance.ts';
 import { buildHistoricalDraftClass, historicalDraftYearOf } from '../scenarios/draft-class.ts';
 import type { UniverseHistoricalCatalog } from '../scenarios/types.ts';
-import { clamp, compareIds } from '../util.ts';
+import { compareIds } from '../util.ts';
 
 function historicalIdentityByProspectName(
   catalog: UniverseHistoricalCatalog,
@@ -73,109 +59,67 @@ function historicalIdentityByProspectName(
 }
 
 /**
- * Dealt portraits for synthetic Hot Seat prospects.
+ * Permanent Faces.js appearances for synthetic prospects.
  *
- * Classes are regenerated deterministically on every board read, so dealing
- * is derived the same way identities and scout reports are: the dealer runs
- * over the synthetic tail with a deck state reconstructed from the portraits
- * already carried by signed players. Unsigned prospects from earlier classes
- * leave the UI with their class, so excluding them from the reconstruction
- * only risks reusing a face nobody active is showing. Historical prospects
- * never enter the deal — they resolve real photos via `historicalPlayerId`.
- * Deal years clamp into the portrait schema's 1990..2049 window (historical
- * Hot Seat sorts predate it); intra-class uniqueness is unaffected.
+ * Classes are regenerated deterministically on every board read, so faces
+ * are derived the same way identities and scout reports are: each
+ * prospect's face is seeded by run + prospect id, drawn in board order
+ * against the class faces already drawn (85% similarity cap) and the
+ * faces carried by signed players from other classes (95% cap). This
+ * class's own graduates are excluded from the league set, so signing a
+ * prospect never reshuffles the remaining board. Historical prospects
+ * never enter generation — they resolve real photos via
+ * `historicalPlayerId`. Once drafted, the graduate copies the face
+ * verbatim, so it survives trades and reloads unchanged.
  */
 const PORTRAIT_HERITAGE_WEIGHTS: readonly number[] = [145, 41, 34, 31, 35, 8, 6];
 
-function portraitDealYear(draftYear: number): number {
-  return Math.min(2049, Math.max(1990, draftYear));
-}
-
-function deckStateFromSignedPlayers(state: UniverseState, excludeDraftYear?: number): PortraitDeckState {
-  const deals: PortraitDealRecord[] = [];
-  for (const player of [...state.players, ...state.freeAgentPlayers]) {
-    // This class's own graduates (drafted or signed UDFAs) were dealt in the
-    // same dealer run the board regenerates from; counting them here would
-    // reshuffle the remaining prospects' portraits after every signing.
-    if (player.draftYear === excludeDraftYear) continue;
-    const portrait = player.portrait;
-    if (portrait === undefined || player.draftYear === null) continue;
-    const classYear = portraitDealYear(player.draftYear);
-    const ageAtDraft = clamp(player.age - Math.max(0, state.seasonYear - player.draftYear), 18, 30);
-    const retireAge = 35;
-    deals.push({
-      portraitId: portrait.portraitId,
-      prospectId: player.playerId,
-      classYear,
-      pickRank: 30,
-      lotteryPick: false,
-      division: 'div-0',
-      projectedStarter: false,
-      familyPoolTag: portrait.familyPoolTag,
-      ageAtDraft,
-      retireAge,
-      retireAtYear: classYear + Math.max(1, retireAge - ageAtDraft),
-      retiredYear: null,
-      fallbackReasons: [],
-    });
-  }
-  return portraitDeckStateSchema.parse({ cooldownYears: 22, deals });
-}
-
-export function _withDealtPortraits(
+export function _withGeneratedAppearances(
   state: UniverseState,
   draftYear: number,
   prospects: readonly UniverseProspect[],
-  rankOffset = 0,
 ): UniverseProspect[] {
   if (prospects.length === 0) return [...prospects];
-  let dealt: ReadonlyMap<string, ProspectPortraitDescriptor>;
   try {
     const classSeed = universeDraftClassSeed(state.runSeed, draftYear);
-    const lotteryCount = lotteryPickCountFor(rankOffset + prospects.length);
-    const candidates: PortraitDealCandidate[] = [];
-    prospects.forEach((prospect, index) => {
-      if (prospect.historicalPlayerId !== undefined) return;
-      const rank = rankOffset + index + 1;
-      const heritageRng = createRng(`${classSeed}:portrait-heritage:${prospect.prospectId}`);
-      candidates.push({
-        prospectId: prospect.prospectId,
-        pickRank: rank,
-        classYear: portraitDealYear(draftYear),
-        lotteryPick: rank <= lotteryCount,
+    const leagueAppearances: PlayerAppearanceConfig[] = [];
+    for (const player of [...state.players, ...state.freeAgentPlayers]) {
+      if (player.draftYear === draftYear) continue;
+      if (player.appearance !== undefined) leagueAppearances.push(player.appearance);
+    }
+    const classAppearances: PlayerAppearanceConfig[] = [];
+    return prospects.map((prospect) => {
+      if (prospect.historicalPlayerId !== undefined) return prospect;
+      // Already-stamped prospects (e.g. the UDFA pool re-entering through
+      // the scouting board) keep their face; it still counts for the
+      // uniqueness of faces drawn after it in this pass.
+      if (prospect.appearance !== undefined) {
+        classAppearances.push(prospect.appearance);
+        return prospect;
+      }
+      const heritageRng = createRng(`${classSeed}:appearance-heritage:${prospect.prospectId}`);
+      const generated = generateUniquePlayerAppearance({
+        seed: `${String(state.runSeed)}:appearances:${prospect.prospectId}`,
         age: prospect.age,
-        primaryPosition: prospect.primaryPosition,
-        heightInches: prospect.heightInches ?? 78,
         // Generated prospects carry their name-region heritage bucket, so
-        // the dealt face matches the name; the weighted roll is only a
-        // fallback for prospects without a generated profile.
+        // the face matches the name; the weighted roll is only a fallback
+        // for prospects without a generated profile.
         heritageBucket: prospect.heritageBucket ?? heritageRng.weightedPick(PORTRAIT_REGION_BUCKETS, PORTRAIT_HERITAGE_WEIGHTS),
-        isUnicorn: prospect.isGenerationalUnicorn ?? false,
-        division: `div-${String((rank - 1) % 6)}`,
-        projectedStarter: rank <= 5,
-        retireAge: 35,
-        bloodlineParentFamily: null,
-        compArchetype: prospect.compArchetype,
-        tendencies: prospect.tendencies,
+        heightInches: prospect.heightInches ?? 78,
+        primaryPosition: prospect.primaryPosition,
+        existingGroups: [
+          { appearances: classAppearances, threshold: APPEARANCE_SIMILARITY_THRESHOLDS.draftClass },
+          { appearances: leagueAppearances, threshold: APPEARANCE_SIMILARITY_THRESHOLDS.league },
+        ],
       });
+      classAppearances.push(generated.appearance);
+      return { ...prospect, appearance: generated.appearance };
     });
-    if (candidates.length === 0) return [...prospects];
-    dealt = dealClassPortraits({
-      seed: `${String(state.runSeed)}:portraits`,
-      manifest: createMockPortraitDeckManifest(),
-      state: retirePortraitDealsBeforeYear(deckStateFromSignedPlayers(state, draftYear), portraitDealYear(draftYear)),
-      candidates,
-    }).descriptors;
   } catch {
-    // Portraits are presentation only — a board must never fail because the
-    // deck could not deal. Prospects fall back to monogram wells.
+    // Faces are presentation only — a board must never fail because the
+    // generator could not draw. Prospects fall back to monogram wells.
     return [...prospects];
   }
-  if (dealt.size === 0) return [...prospects];
-  return prospects.map((prospect) => {
-    const portrait = dealt.get(prospect.prospectId);
-    return portrait === undefined ? prospect : { ...prospect, portrait };
-  });
 }
 
 export function generateUniverseProspects(
@@ -221,7 +165,7 @@ export function generateUniverseProspects(
       const historicalPlayerId = ids[offset] ?? ids[0];
       return historicalPlayerId === undefined ? prospect : { ...prospect, historicalPlayerId };
     });
-    return _withDealtPortraits(state, draftYear, prospects);
+    return _withGeneratedAppearances(state, draftYear, prospects);
   }
   // Names already in the league (from other classes) are taken, so a new
   // class never drafts a duplicate of a rostered player. Graduates of this
@@ -230,7 +174,7 @@ export function generateUniverseProspects(
   const takenLeagueNames = [...state.players, ...state.freeAgentPlayers]
     .filter((player) => player.draftYear !== draftYear)
     .map((player) => player.displayName);
-  return _withDealtPortraits(
+  return _withGeneratedAppearances(
     state,
     draftYear,
     createUniverseProspectClass({

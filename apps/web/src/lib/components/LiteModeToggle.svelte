@@ -1,13 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { Zap } from '@lucide/svelte';
-  import {
-    LITE_TOGGLE_EVENT,
-    isLiteMode,
-    readLiteModePreference,
-    setLiteModePreference,
-    type LiteModePreference,
-  } from '#lib/device-capabilities.js';
+  import { LITE_TOGGLE_EVENT, isLiteMode, setLiteModePreference, type LiteModePreference } from '#lib/device-capabilities.js';
   import TogglePill from '#lib/components/ui/TogglePill.svelte';
 
   let { className = '' }: { className?: string } = $props();

@@ -169,9 +169,6 @@
   flex: none;
   margin-top: 0.15rem;
 }
-.rr-obj-met {
-  color: var(--hs-good);
-}
 .rr-obj-open {
   color: var(--hs-warn);
 }
@@ -210,18 +207,6 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-}
-.rr-stars {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.16rem;
-}
-.rr-star-lit {
-  color: var(--hs-gold-bright);
-  fill: var(--hs-gold-bright);
-}
-.rr-star-dim {
-  color: rgb(243 241 235 / 0.2);
 }
 .rr-bonus-grid {
   display: grid;

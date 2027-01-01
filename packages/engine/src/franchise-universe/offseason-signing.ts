@@ -1,3 +1,4 @@
+import { teamNameOf } from './systems/util.ts';
 import { UNIVERSE_MAX_ROSTER_SIZE, offseasonSigningSchema } from '@hoop-rush/data-contracts';
 import type {
   FranchiseId,
@@ -29,18 +30,17 @@ import { addPlayerToFreeAgentPool, restorePlayerHealthToTeam } from './roster.ts
 import { syncUniverseCoaching } from './state.ts';
 import { compareIds } from './util.ts';
 import { _currentWaveOf, _nextSeasonKeyOf } from './offseason-session.ts';
+import { offerIdFor } from '../offseason/market.ts';
 import {
   UNIVERSE_FREE_AGENCY_DAY_LIMIT,
   _RFA_MIN_MATCH_PATIENCE,
   _freeAgencyDayOf,
   _freeAgentPlayerOf,
   _negotiationOf,
-  _offerIdFor,
   _payscaleForTeam,
   _persistRolePromise,
   _rosterRolePlayers,
   _standardSlotCountFor,
-  _teamNameOf,
   _teamOf,
   _upsertNegotiation,
 } from './offseason-session-support.ts';
@@ -124,13 +124,13 @@ function resolveFreeAgentSigning(input: {
     const projectedIncumbentPayroll = universeTeamPayrollDollars(state, incumbentTeam.teamId) + winningOffer.firstYearSalaryDollars;
     const matchHardCapViolation = universeHardCapViolationMessage(state, incumbentTeam.teamId, projectedIncumbentPayroll);
     if (matchTool !== null && winningOffer.firstYearSalaryDollars <= poisonPillLimit && matchHardCapViolation === null) {
-      const winnerTeamName = _teamNameOf(state, winningTeamId);
+      const winnerTeamName = teamNameOf(state, winningTeamId);
       const matchRaise =
         winningOffer.raisePercent === undefined
           ? undefined
           : Math.min(winningOffer.raisePercent, maxRaisePercentForContractType(matchTool));
       const matchedOffer = buildContractOffer({
-        offerId: _offerIdFor(wave, incumbentTeam.teamId, fa.player.playerId, matchTool),
+        offerId: offerIdFor(wave, incumbentTeam.teamId, fa.player.playerId, matchTool),
         teamId: incumbentTeam.teamId,
         playerId: fa.player.playerId,
         contractType: matchTool,

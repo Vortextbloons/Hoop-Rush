@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { appearanceWithTeamJersey } from './universe-presentation.js';
   import type { UniversePlayer, UniversePlayerHealth } from '@hoop-rush/data-contracts';
   import { ArrowLeftRight, IdCard } from '@lucide/svelte';
   import IconButton from '#lib/components/ui/IconButton.svelte';
@@ -81,7 +82,7 @@
         id: player.playerId,
         name: player.displayName,
         portraitId: player.playerId,
-        portrait: player.portrait,
+        appearance: appearanceWithTeamJersey(player),
         meta: metaParts.join(' · '),
         overall: Math.round(player.summaryRatings.overallRating),
         minutes: info?.projectedMinutes ?? 0,

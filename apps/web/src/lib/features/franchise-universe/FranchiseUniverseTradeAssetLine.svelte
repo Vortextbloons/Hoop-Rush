@@ -3,7 +3,7 @@
   import RatingRing from '#lib/components/basketball/RatingRing.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import PickIcon from '#lib/components/basketball/trade/PickIcon.svelte';
-  import { tradeBlockTagLabel, type TradeAssetLine } from './universe-trade.js';
+  import { tradeBlockTagLabel, type TradeAssetLine } from './universe-trade-pieces.ts';
 
   let { line, compact = false }: { line: TradeAssetLine; compact?: boolean } = $props();
 
@@ -19,7 +19,7 @@
 <li class="trade-asset-line" data-compact={compact ? 'true' : undefined}>
   {#if line.kind === 'player' && line.playerId !== null}
     <span class="trade-asset-avatar" aria-hidden="true">
-      <PlayerPortrait playerId={line.playerId} displayName={line.label} descriptor={line.descriptor} variant="circle" />
+      <PlayerPortrait playerId={line.playerId} displayName={line.label} appearance={line.appearance} variant="circle" />
     </span>
   {:else if line.kind === 'pick'}
     <PickIcon

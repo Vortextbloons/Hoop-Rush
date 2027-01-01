@@ -10,7 +10,7 @@ const LOGISTIC_SCALE = 8.5;
 
 export type UniversePowerTier = 'contender' | 'playoff' | 'bubble' | 'lottery';
 
-export interface UniversePowerRankRow {
+interface UniversePowerRankRow {
   readonly rank: number;
   readonly teamId: string;
   readonly displayName: string;
@@ -33,7 +33,7 @@ export interface UniversePowerRankRow {
   readonly currentQualified: boolean;
 }
 
-export interface UniversePlayoffOddsRow {
+interface UniversePlayoffOddsRow {
   readonly teamId: string;
   readonly displayName: string;
   readonly abbreviation: string;

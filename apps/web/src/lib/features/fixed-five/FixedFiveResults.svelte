@@ -37,7 +37,7 @@
     manifest,
     p1Rows = [],
     p2Rows = [],
-    presentation = 'ratings',
+    presentation: _presentation = 'ratings',
     digest = null,
     stats = null,
     statsState = 'empty',
@@ -133,9 +133,6 @@
   const duel = $derived(result.competition === 'duel' ? result : null);
   const youShared = $derived(shared?.participants.find((p) => p.participantId === selfId) ?? null);
   const oppShared = $derived(shared?.participants.find((p) => p.participantId !== selfId) ?? null);
-  function laneName(id: 'p1' | 'p2'): string {
-    return id === selfId ? 'You' : 'Opponent';
-  }
   const duelScores = $derived.by((): Array<{ gameNumber: number; youScore: number | null; oppScore: number | null; won: boolean }> => {
     if (!duel) return [];
     const duelEntries = entries

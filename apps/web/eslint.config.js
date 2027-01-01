@@ -61,6 +61,15 @@ export default tseslint.config(
     rules: { 'svelte/no-navigation-without-resolve': 'off' },
   },
   { files: ['**/*.svelte', '**/*.svelte.ts'], rules: { 'svelte/prefer-svelte-reactivity': 'off' } },
+  {
+    // Unused imports/vars slipped through Svelte files before: the
+    // no-unused-vars rule above only covers **/*.ts.
+    files: ['**/*.svelte'],
+    plugins: { '@typescript-eslint': tseslint.plugin },
+    rules: {
+      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', ignoreRestSiblings: true }],
+    },
+  },
   { files: ['**/*.svelte'], languageOptions: { parserOptions: { parser: tseslint.parser } } },
   {
     files: ['**/*.svelte.ts'],

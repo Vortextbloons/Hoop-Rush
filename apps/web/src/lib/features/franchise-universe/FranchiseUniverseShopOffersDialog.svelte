@@ -7,7 +7,8 @@
   import LoadingState from '#lib/components/ui/LoadingState.svelte';
   import FranchiseUniverseOfferDeckDialog from './FranchiseUniverseOfferDeckDialog.svelte';
   import FranchiseUniverseTradeOfferCard from './FranchiseUniverseTradeOfferCard.svelte';
-  import type { TradeAssetLine, TradeCapLineDisplay } from './universe-trade.js';
+  import type { TradeAssetLine } from './universe-trade-pieces.ts';
+  import type { TradeCapLineDisplay } from './universe-trade-verdict.ts';
 
   type ShopOfferView = {
     readonly offer: TradeOffer;

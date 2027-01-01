@@ -1,4 +1,6 @@
-import { seasonDigestHex, type UniversePlayer, type UniverseState, type Seed } from '@hoop-rush/data-contracts';
+import { seasonDigestHex, type SimulationRatings, type UniversePlayer, type UniverseState, type Seed } from '@hoop-rush/data-contracts';
+import { buildRoundRobinSeasonSchedule, type SeasonScheduleGame } from '../../league/schedule.ts';
+import { universeScheduleSeed } from '../seeds.ts';
 
 import { clamp, compareIds, mean, round1, round2 } from '../../domain/math.ts';
 export { clamp, compareIds, round1, round2 };
@@ -35,4 +37,28 @@ export function teamGamesPlayed(state: UniverseState, teamId: string): { wins: n
     }
   }
   return { wins, losses };
+}
+
+export function teamNameOf(state: UniverseState, teamId: string): string {
+  return state.teams.find((team) => team.teamId === teamId)?.displayName ?? teamId;
+}
+
+export function scheduleForState(state: UniverseState): SeasonScheduleGame[] {
+  return buildRoundRobinSeasonSchedule({
+    teams: state.teams,
+    runSeed: universeScheduleSeed(state.runSeed, state.seasonYear),
+    slots: 82,
+    gameIdPrefix: 'hs',
+  }).games;
+}
+
+export function skillsOf(ratings: SimulationRatings) {
+  const clampRating = (value: number): number => Math.round(clamp(value, 20, 99));
+  return {
+    shooting: clampRating(ratings.threePoint * 0.45 + ratings.midrange * 0.3 + ratings.freeThrow * 0.25),
+    creation: clampRating(ratings.ballHandling * 0.4 + ratings.passing * 0.35 + ratings.offensiveIq * 0.25),
+    defense: clampRating((ratings.perimeterDefense + ratings.interiorDefense + ratings.defensiveIq) / 3),
+    rebounding: clampRating((ratings.offensiveRebound + ratings.defensiveRebound) / 2),
+    athleticism: clampRating((ratings.speed + ratings.strength + ratings.vertical) / 3),
+  };
 }

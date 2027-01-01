@@ -2,7 +2,7 @@
   import type { UniverseDraftAsset, UniversePlayer, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
   import FranchiseUniverseTradeTeamColumn from './FranchiseUniverseTradeTeamColumn.svelte';
   import type { UniversePlayerFlavor } from './universe-flavor.js';
-  import type { TeamRecord } from './universe-trade.js';
+  import type { TeamRecord } from './universe-trade-pieces.ts';
 
   let {
     userTeam,
@@ -220,22 +220,6 @@
   @media (min-width: 1500px) {
     .trade-board-three {
       grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-  }
-
-  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
-     and bigger player wells. Mobile keeps the compact sizes above. */
-  @media (min-width: 1024px) {
-    .trade-board {
-      gap: 0.915rem;
-    }
-    .trade-board-empty {
-      gap: 0.427rem;
-      padding: 1.22rem;
-      font-size: 0.976rem;
-    }
-    .trade-board-empty strong {
-      font-size: 1.498rem;
     }
   }
 </style>

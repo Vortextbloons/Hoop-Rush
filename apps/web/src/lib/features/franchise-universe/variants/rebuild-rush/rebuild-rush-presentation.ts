@@ -2,7 +2,7 @@ import {
   UNIVERSE_SETTING_DEFINITIONS,
   labelForUniverseSettingValue,
   rebuildRushGradeForScore,
-  type ProspectPortraitDescriptor,
+  type PlayerAppearanceConfig,
   type RebuildRushBonusDefinition,
   type RebuildRushGradingCategoryDefinition,
   type RebuildRushObjectiveDefinition,
@@ -21,7 +21,7 @@ import {
   isRebuildRushScenarioId,
   rebuildRushDefinitionForAttempt,
   rebuildRushDefinitionForState,
-  rebuildRushPortraitFor,
+  rebuildRushAppearanceFor,
   rebuildRushScenarioDefinitionOrNull,
   type RebuildRushTrackerSnapshot,
 } from '@hoop-rush/engine';
@@ -29,7 +29,7 @@ import {
 export interface RebuildRushPlayerPresentation {
   readonly id: string;
   readonly definition: RebuildRushPlayerDefinition;
-  readonly portrait: ProspectPortraitDescriptor;
+  readonly appearance: PlayerAppearanceConfig;
   readonly overallLabel: string;
   readonly contractLabel: string;
 }
@@ -66,7 +66,11 @@ function playerPresentation(
   return {
     id: player.id,
     definition: player,
-    portrait: rebuildRushPortraitFor(definition.id, player, index),
+    appearance: rebuildRushAppearanceFor(definition.id, player, [
+      definition.theme.primary,
+      definition.theme.secondary,
+      definition.theme.accent,
+    ]),
     overallLabel: player.overallTarget !== undefined ? `${String(player.overallTarget)} OVR` : 'TBD',
     contractLabel: `${formatMoneyCompact(player.contract.salaryDollars)} × ${String(player.contract.yearsRemaining)}y`,
   };
@@ -151,32 +155,6 @@ export function rebuildRushPresentationFor(
   return REBUILD_RUSH_UI_LIST.find((entry) => entry.id === scenarioId) ?? null;
 }
 
-export function rebuildRushPlayerDefinitionFor(
-  scenarioId: string | null | undefined,
-  contentId: string | null | undefined,
-  contentVersion?: number | null,
-): RebuildRushPlayerDefinition | null {
-  if (contentId == null) return null;
-  const presentation = rebuildRushPresentationFor(scenarioId, contentVersion);
-  return presentation?.players.find((player) => player.id === contentId)?.definition ?? null;
-}
-
-export function rebuildRushPlayerDefinitionForRuntimeId(
-  scenarioId: string | null | undefined,
-  playerId: string | null | undefined,
-  contentVersion?: number | null,
-): RebuildRushPlayerDefinition | null {
-  if (playerId == null) return null;
-  const definition =
-    contentVersion === undefined || contentVersion === null
-      ? rebuildRushScenarioDefinitionOrNull(scenarioId)
-      : rebuildRushDefinitionForAttempt(scenarioId ?? '', contentVersion);
-  const presentation = rebuildRushPresentationFor(scenarioId, contentVersion);
-  if (definition === null || presentation === null) return null;
-  const original = definition.roster.players.find((player) => playerId.endsWith(`-${player.id}`));
-  return original ?? null;
-}
-
 export function isRebuildRushRun(run: Pick<UniverseState, 'challenge'> | null | undefined): boolean {
   return run?.challenge !== undefined;
 }
@@ -236,35 +214,6 @@ export function collectionProgressFor(records: readonly HotSeatScenarioRecord[])
   return { completed, totalScenarios: REBUILD_RUSH_UI_LIST.length, stars, totalStars, bestGrade, bestScore };
 }
 
-export function gradeRank(grade: string | null | undefined): number {
-  switch (grade) {
-    case 'S+':
-      return 7;
-    case 'S':
-      return 6;
-    case 'A':
-    case 'A+':
-      return 5;
-    case 'B':
-    case 'B+':
-      return 4;
-    case 'C':
-    case 'C+':
-      return 3;
-    case 'D':
-    case 'D-':
-      return 2;
-    case 'F':
-      return 1;
-    default:
-      return 0;
-  }
-}
-
-export function liveGradePreview(score: number): string {
-  return rebuildRushGradeForScore(score);
-}
-
 export function savedRunForScenario(slots: readonly UniverseSaveSummary[], scenarioId: string): UniverseSaveSummary | null {
   const matching = slots
     .filter((slot) => slot.kind === 'hot-seat' && slot.scenarioId === scenarioId)
@@ -278,16 +227,6 @@ export function slotStatusLabel(slot: UniverseSaveSummary | null): string | null
   if (slot.status === 'continued') return 'Continuing ungraded';
   if (slot.status === 'fired') return 'Legacy run ended';
   return 'In progress';
-}
-
-export function lockedModifierSummary(
-  settings: UniverseSettings,
-): readonly { readonly key: UniverseSettingKey; readonly label: string; readonly value: string }[] {
-  return UNIVERSE_SETTING_DEFINITIONS.map((definition) => ({
-    key: definition.key,
-    label: definition.label,
-    value: modifierValueLabel(definition.key, settings[definition.key]),
-  }));
 }
 
 export function isRebuildRushScenario(value: string | null | undefined): value is RebuildRushScenarioId {

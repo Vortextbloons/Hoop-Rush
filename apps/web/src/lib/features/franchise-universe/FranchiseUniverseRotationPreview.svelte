@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { appearanceWithTeamJersey } from './universe-presentation.js';
   import type { UniverseRotationProjection } from '@hoop-rush/data-contracts';
   import RotationPreview from '#lib/components/basketball/RotationPreview.svelte';
   import type { RotationPreviewModel, RotationPreviewRow } from '#lib/ui/player-view.js';
@@ -14,7 +15,7 @@
       id: player.playerId,
       name: player.displayName,
       portraitId: player.playerId,
-      portrait: player.portrait,
+      appearance: appearanceWithTeamJersey(player),
       slotLabel: slotIndex !== null ? (SLOT_LABELS[slotIndex] ?? 'S') : undefined,
       overall: Math.round(player.overall),
       projectedMinutes: player.projectedMinutes,

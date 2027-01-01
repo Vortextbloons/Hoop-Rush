@@ -129,6 +129,40 @@ export function offseasonCapRulesFor(
   };
 }
 
+/**
+ * Era backtrack scale for salary pricing. Older catalogs carry fewer,
+ * shallower rotations, so their opening payrolls land at 0.65-0.95x the
+ * normalized cap instead of the real ~1.1-1.25x band modern seasons
+ * hit. This smooth per-era multiplier (applied on top of the 6% scaling
+ * growth relative to a run's opening season) brings every era's opening
+ * market into the same real band; it is 1.0 from 2020 onward.
+ */
+const OFFSEASON_ERA_SALARY_SCALE_ANCHORS = [
+  { year: 1960, scale: 1.32 },
+  { year: 1970, scale: 1.35 },
+  { year: 1980, scale: 1.3 },
+  { year: 1990, scale: 1.24 },
+  { year: 2000, scale: 1.18 },
+  { year: 2010, scale: 1.06 },
+  { year: 2020, scale: 1.0 },
+] as const;
+
+export function offseasonEraSalaryScaleForYear(seasonYear = OFFSEASON_CAP_BASE_SEASON_YEAR): number {
+  assertSeasonYear(seasonYear);
+  const anchors = OFFSEASON_ERA_SALARY_SCALE_ANCHORS;
+  const first = anchors[0]!;
+  const last = anchors[anchors.length - 1]!;
+  if (seasonYear <= first.year) return first.scale;
+  if (seasonYear >= last.year) return last.scale;
+  const upper = anchors.find((anchor) => anchor.year >= seasonYear) ?? last;
+  let lower: (typeof anchors)[number] = first;
+  for (const anchor of anchors) {
+    if (anchor.year < seasonYear) lower = anchor;
+  }
+  const span = Math.max(1, upper.year - lower.year);
+  return lower.scale + ((upper.scale - lower.scale) * (seasonYear - lower.year)) / span;
+}
+
 export function offseasonPayrollTierFor(
   payrollDollars: number,
   seasonYear = OFFSEASON_CAP_BASE_SEASON_YEAR,
@@ -235,7 +269,9 @@ export function rookieScaleDollarsForPick(
   baseSeasonYear = OFFSEASON_CAP_BASE_SEASON_YEAR,
 ): number {
   const rules = offseasonCapRulesFor(seasonYear, baseSeasonYear);
-  return roundToHundredThousands(rookieScaleBaseDollarsForPick(pickNumber) * rules.growthFactor);
+  return roundToHundredThousands(
+    rookieScaleBaseDollarsForPick(pickNumber) * rules.growthFactor * offseasonEraSalaryScaleForYear(seasonYear),
+  );
 }
 
 /**
@@ -252,7 +288,9 @@ export function rookieScaleDollarsFor(
     return rookieScaleDollarsForPick(pickNumber, seasonYear, baseSeasonYear);
   }
   const rules = offseasonCapRulesFor(seasonYear, baseSeasonYear);
-  const fair = fairSalaryDollarsFor(overall, seasonYear);
+  // Base-season anchors scale with the cap growth factor (scaling cap)
+  // and the era backtrack scale for older seasons.
+  const fair = fairSalaryDollarsFor(overall, seasonYear) * rules.growthFactor * offseasonEraSalaryScaleForYear(seasonYear);
   return roundToHundredThousands(Math.max(1_500_000, Math.min(rules.rookieScaleMaxDollars, fair * 0.45)));
 }
 

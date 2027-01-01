@@ -532,7 +532,7 @@ export function scoutReportFor(
 // carries the durability signal instead.
 // ---------------------------------------------------------------------------
 
-export type HistoricalArchetype =
+type HistoricalArchetype =
   | 'ironman-floor-raiser'
   | 'fiery-alpha'
   | 'quiet-craft-vet'
@@ -541,7 +541,7 @@ export type HistoricalArchetype =
   | 'volatile-spark'
   | 'steady-pro';
 
-export type HistoricalGrowthCurve = 'early-peak' | 'standard-peak' | 'late-bloom' | 'ageless-plateau' | 'boom-or-bust';
+type HistoricalGrowthCurve = 'early-peak' | 'standard-peak' | 'late-bloom' | 'ageless-plateau' | 'boom-or-bust';
 
 export interface HistoricalCareerFacts {
   /** Distinct catalog seasons observed for this player (longevity proxy). */
@@ -599,7 +599,7 @@ const FALLBACK_FACTS: HistoricalCareerFacts = {
   ironSeasons: 0,
 };
 
-export function historicalArchetypeLabel(archetype: HistoricalArchetype): string {
+function historicalArchetypeLabel(archetype: HistoricalArchetype): string {
   switch (archetype) {
     case 'ironman-floor-raiser':
       return 'Ironman floor-raiser';

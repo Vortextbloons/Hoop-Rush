@@ -47,7 +47,7 @@ export function buildTradeSideLines(
       label: piece.label,
       meta: piece.meta,
       overall: piece.overall,
-      descriptor: player.portrait,
+      appearance: player.appearance,
       tags: piece.tags,
       statLine: piece.statLine,
       locked: piece.locked,

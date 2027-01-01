@@ -1,6 +1,6 @@
 import type { UniverseState, UniverseStretchBadge } from '@hoop-rush/data-contracts';
 
-export interface UniverseBadgeInput {
+interface UniverseBadgeInput {
   readonly id: string;
   readonly label: string;
   readonly detail: string;

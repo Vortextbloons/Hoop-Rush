@@ -1,3 +1,4 @@
+import { skillsOf } from '../systems/util.ts';
 import {
   CORE_RATING_KEYS,
   REQUIRED_RATING_KEYS,
@@ -24,17 +25,6 @@ import { clamp, compareIds } from '../util.ts';
 import type { UniverseHistoricalCatalog, UniverseHistoricalPlayer } from './types.ts';
 
 const RATING_KEYS = [...REQUIRED_RATING_KEYS];
-
-function skillsOf(ratings: SimulationRatings) {
-  const clampRating = (value: number): number => Math.round(clamp(value, 20, 99));
-  return {
-    shooting: clampRating(ratings.threePoint * 0.45 + ratings.midrange * 0.3 + ratings.freeThrow * 0.25),
-    creation: clampRating(ratings.ballHandling * 0.4 + ratings.passing * 0.35 + ratings.offensiveIq * 0.25),
-    defense: clampRating((ratings.perimeterDefense + ratings.interiorDefense + ratings.defensiveIq) / 3),
-    rebounding: clampRating((ratings.offensiveRebound + ratings.defensiveRebound) / 2),
-    athleticism: clampRating((ratings.speed + ratings.strength + ratings.vertical) / 3),
-  };
-}
 
 function minutesOf(player: UniverseHistoricalPlayer): number {
   return player.anchors?.minutesPerGame ?? player.stamina.historicalMpg;

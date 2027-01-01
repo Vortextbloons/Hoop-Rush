@@ -2,6 +2,9 @@
   import { onMount } from 'svelte';
   import { Check, Copy, Gauge, RefreshCw, Trash2 } from '@lucide/svelte';
   import Button from '#lib/components/ui/Button.svelte';
+  import Meter from '#lib/components/ui/Meter.svelte';
+  import StatGrid from '#lib/components/ui/StatGrid.svelte';
+  import StatTile from '#lib/components/ui/StatTile.svelte';
   import DialogShell from '#lib/components/DialogShell.svelte';
   import {
     PERF_SAVED_STATE_LABEL,
@@ -123,6 +126,59 @@
     })),
   );
   const seasonRows = $derived(snapshot.seasons as PerfSeasonAggregate[]);
+  interface PerfCell {
+    readonly text?: string;
+    readonly cls?: string;
+    readonly barPct?: number;
+  }
+  const sampleRows = $derived<PerfCell[][]>(
+    snapshot.samples.map((sample) => [
+      { text: sample.label },
+      { text: String(sample.count) },
+      { text: fmtMs(sample.medianMs), cls: medianClass(sample) },
+      { text: fmtMs(sample.p95Ms) },
+      { text: fmtMs(sample.maxMs) },
+      { text: fmtMs(sample.lastMs) },
+    ]),
+  );
+  const dispatchRows = $derived<PerfCell[][]>(
+    dispatchPipeline.map((row) => [
+      { text: row.display },
+      { text: row.sample === null ? '—' : String(row.sample.count) },
+      { text: row.sample === null ? '—' : fmtMs(row.sample.medianMs), cls: row.sample === null ? '' : medianClass(row.sample) },
+      { text: row.sample === null ? '—' : fmtMs(row.sample.p95Ms) },
+      { text: row.sample === null ? '—' : fmtMs(row.sample.maxMs) },
+      { text: row.sample === null ? '—' : fmtMs(row.sample.lastMs) },
+    ]),
+  );
+  const savedTrendTableRows = $derived<PerfCell[][]>(
+    savedTrendRows.map((row) => [
+      { text: String(row.sequence) },
+      { text: row.seasonKey ?? '—' },
+      { text: fmtBytes(row.bytes) },
+      { text: fmtDelta(row.delta), cls: row.delta !== null && row.delta > 0 ? 'hs-perf-warn' : '' },
+      { cls: 'hs-perf-bar-cell', barPct: Math.max(2, Math.round((row.bytes / maxSavedBytes) * 100)) },
+    ]),
+  );
+  const seasonTableRows = $derived<PerfCell[][]>(
+    seasonRows.map((season) => [
+      { text: season.seasonKey },
+      { text: String(season.commandCount) },
+      { text: fmtMs(season.commandMedianMs) },
+      { text: fmtMs(season.commandP95Ms) },
+      { text: season.workerMedianMs === null ? '—' : fmtMs(season.workerMedianMs) },
+      { text: season.saveMedianMs === null ? '—' : fmtMs(season.saveMedianMs) },
+      { text: fmtBytes(season.savedBytesLast ?? 0) },
+      { text: fmtDelta(season.savedBytesGrowth) },
+    ]),
+  );
+  const resourceRows = $derived<PerfCell[][]>(
+    env.resources.map((resource) => [
+      { text: resource.name },
+      { text: fmtMs(resource.durationMs) },
+      { text: fmtBytes(resource.transferBytes) },
+    ]),
+  );
   const deviceStats = $derived([
     ['CPU cores', env.hardwareConcurrency === null ? '—' : String(env.hardwareConcurrency)],
     ['Device memory', env.deviceMemoryGb === null ? '—' : `${env.deviceMemoryGb} GB`],
@@ -143,6 +199,45 @@
   <Gauge size={15} aria-hidden="true" />
   <span>Perf</span>
 </Button>
+
+{#snippet perfStatGrid(stats: string[][], sub: boolean)}
+  <StatGrid columns={3} mobile={2} class={sub ? 'hs-perf-grid-sub' : ''}>
+    {#each stats as [label, value] (label)}
+      <StatTile label={label ?? ''} value={value ?? ''} surface="tile" />
+    {/each}
+  </StatGrid>
+{/snippet}
+
+{#snippet emptyNote(text: string)}
+  <p class="hs-perf-empty m-0 hs-type-body text-[var(--hs-muted)]">{text}</p>
+{/snippet}
+
+{#snippet perfTable(headers: string[], rows: PerfCell[][], wrapClass = '')}
+  <div class="hs-perf-tablewrap {wrapClass}">
+    <table class="hs-perf-table">
+      <thead>
+        <tr>
+          {#each headers as header (header)}
+            <th>{header}</th>
+          {/each}
+        </tr>
+      </thead>
+      <tbody>
+        {#each rows as row, ri (ri)}
+          <tr>
+            {#each row as cell, ci (ci)}
+              <td class={cell.cls ? cell.cls : ci === 0 ? 'hs-perf-label' : ''}>
+                {#if cell.barPct !== undefined}
+                  <Meter value={cell.barPct} size="sm" tone="accent" />
+                {:else}{cell.text ?? ''}{/if}
+              </td>
+            {/each}
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+  </div>
+{/snippet}
 
 <DialogShell
   {open}
@@ -169,230 +264,70 @@
   <div class="hs-perf-body">
     <section aria-label="Page load">
       <h4 class="hs-perf-h">Page load</h4>
-      <dl class="hs-perf-grid">
-        {#each pageStats as [label, value] (label)}
-          <div class="hs-perf-stat">
-            <dt>{label}</dt>
-            <dd>{value}</dd>
-          </div>
-        {/each}
-      </dl>
-      <dl class="hs-perf-grid hs-perf-grid-sub">
-        {#each deviceStats as [label, value] (label)}
-          <div class="hs-perf-stat">
-            <dt>{label}</dt>
-            <dd>{value}</dd>
-          </div>
-        {/each}
-      </dl>
+      {@render perfStatGrid(pageStats, false)}
+      {@render perfStatGrid(deviceStats, true)}
     </section>
 
     <section aria-label="Recorded timings">
       <h4 class="hs-perf-h">Franchise Universe timings</h4>
       {#if snapshot.samples.length === 0}
-        <p class="hs-perf-empty m-0 hs-type-body text-[var(--hs-muted)]">
-          No samples yet. Advance the season, switch hub tabs, open or create a save — then look here again.
-        </p>
+        {@render emptyNote('No samples yet. Advance the season, switch hub tabs, open or create a save — then look here again.')}
       {:else}
-        <div class="hs-perf-tablewrap">
-          <table class="hs-perf-table">
-            <thead>
-              <tr>
-                <th>measure</th>
-                <th>n</th>
-                <th>median</th>
-                <th>p95</th>
-                <th>max</th>
-                <th>last</th>
-              </tr>
-            </thead>
-            <tbody>
-              {#each snapshot.samples as sample (sample.label)}
-                <tr>
-                  <td class="hs-perf-label">{sample.label}</td>
-                  <td>{sample.count}</td>
-                  <td class={medianClass(sample)}>{fmtMs(sample.medianMs)}</td>
-                  <td>{fmtMs(sample.p95Ms)}</td>
-                  <td>{fmtMs(sample.maxMs)}</td>
-                  <td>{fmtMs(sample.lastMs)}</td>
-                </tr>
-              {/each}
-            </tbody>
-          </table>
-        </div>
+        {@render perfTable(['measure', 'n', 'median', 'p95', 'max', 'last'], sampleRows)}
       {/if}
     </section>
 
     <section aria-label="Dispatch pipeline">
       <h4 class="hs-perf-h">Dispatch pipeline</h4>
       {#if snapshot.samples.length === 0}
-        <p class="hs-perf-empty m-0 hs-type-body text-[var(--hs-muted)]">
-          Advance a game or make a move to break down request parse, worker apply, wire parse, round-trip, persistence, and IndexedDB write
-          costs.
-        </p>
+        {@render emptyNote(
+          'Advance a game or make a move to break down request parse, worker apply, wire parse, round-trip, persistence, and IndexedDB write costs.',
+        )}
       {:else}
-        <dl class="hs-perf-grid hs-perf-grid-sub">
-          {#each workerColdStats as stat (stat.label)}
-            <div class="hs-perf-stat">
-              <dt>{stat.label}</dt>
-              <dd>
-                {stat.sample === null ? '—' : `${fmtMs(stat.sample.medianMs)} · n ${stat.sample.count}`}
-              </dd>
-            </div>
-          {/each}
-        </dl>
-        <div class="hs-perf-tablewrap hs-perf-mt">
-          <table class="hs-perf-table">
-            <thead>
-              <tr>
-                <th>step</th>
-                <th>n</th>
-                <th>median</th>
-                <th>p95</th>
-                <th>max</th>
-                <th>last</th>
-              </tr>
-            </thead>
-            <tbody>
-              {#each dispatchPipeline as row (row.label)}
-                <tr>
-                  <td class="hs-perf-label">{row.display}</td>
-                  <td>{row.sample?.count ?? '—'}</td>
-                  <td class={row.sample === null ? '' : medianClass(row.sample)}>
-                    {row.sample === null ? '—' : fmtMs(row.sample.medianMs)}
-                  </td>
-                  <td>{row.sample === null ? '—' : fmtMs(row.sample.p95Ms)}</td>
-                  <td>{row.sample === null ? '—' : fmtMs(row.sample.maxMs)}</td>
-                  <td>{row.sample === null ? '—' : fmtMs(row.sample.lastMs)}</td>
-                </tr>
-              {/each}
-            </tbody>
-          </table>
-        </div>
+        {@render perfStatGrid(
+          workerColdStats.map((stat) => [
+            stat.label,
+            stat.sample === null ? '—' : `${fmtMs(stat.sample.medianMs)} · n ${stat.sample.count}`,
+          ]),
+          true,
+        )}
+        {@render perfTable(['step', 'n', 'median', 'p95', 'max', 'last'], dispatchRows, 'hs-perf-mt')}
       {/if}
     </section>
 
     <section aria-label="Saved state size and trend">
       <h4 class="hs-perf-h">Saved state size &amp; trend</h4>
       {#if savedTrendRows.length === 0}
-        <p class="hs-perf-empty m-0 hs-type-body text-[var(--hs-muted)]">
-          No persisted-state sizes yet. Create or advance a save to track serialized bytes per autosave.
-        </p>
+        {@render emptyNote('No persisted-state sizes yet. Create or advance a save to track serialized bytes per autosave.')}
       {:else}
-        <dl class="hs-perf-grid hs-perf-grid-sub">
-          <div class="hs-perf-stat">
-            <dt>Latest save</dt>
-            <dd>{fmtBytes(latestSaved?.bytes ?? 0)}</dd>
-          </div>
-          <div class="hs-perf-stat">
-            <dt>Median save</dt>
-            <dd>{fmtBytes(savedSizeAggregate?.medianBytes ?? 0)}</dd>
-          </div>
-          <div class="hs-perf-stat">
-            <dt>Peak save</dt>
-            <dd>{fmtBytes(savedSizeAggregate?.maxBytes ?? 0)}</dd>
-          </div>
-          <div class="hs-perf-stat">
-            <dt>Saves tracked</dt>
-            <dd>{savedSizeAggregate?.count ?? 0}</dd>
-          </div>
-        </dl>
-        <div class="hs-perf-tablewrap hs-perf-trendwrap hs-perf-mt">
-          <table class="hs-perf-table">
-            <thead>
-              <tr>
-                <th>#</th>
-                <th>season</th>
-                <th>size</th>
-                <th>Δ</th>
-                <th>trend</th>
-              </tr>
-            </thead>
-            <tbody>
-              {#each savedTrendRows as row (row.sequence)}
-                <tr>
-                  <td>{row.sequence}</td>
-                  <td>{row.seasonKey ?? '—'}</td>
-                  <td class="hs-perf-label">{fmtBytes(row.bytes)}</td>
-                  <td class={row.delta !== null && row.delta > 0 ? 'hs-perf-warn' : ''}>
-                    {fmtDelta(row.delta)}
-                  </td>
-                  <td class="hs-perf-bar-cell">
-                    <span class="hs-perf-bar" style:width={`${Math.max(2, Math.round((row.bytes / maxSavedBytes) * 100))}%`}></span>
-                  </td>
-                </tr>
-              {/each}
-            </tbody>
-          </table>
-        </div>
+        {@render perfStatGrid(
+          [
+            ['Latest save', fmtBytes(latestSaved?.bytes ?? 0)],
+            ['Median save', fmtBytes(savedSizeAggregate?.medianBytes ?? 0)],
+            ['Peak save', fmtBytes(savedSizeAggregate?.maxBytes ?? 0)],
+            ['Saves tracked', String(savedSizeAggregate?.count ?? 0)],
+          ],
+          true,
+        )}
+        {@render perfTable(['#', 'season', 'size', 'Δ', 'trend'], savedTrendTableRows, 'hs-perf-trendwrap hs-perf-mt')}
       {/if}
     </section>
 
     <section aria-label="Season rollups">
       <h4 class="hs-perf-h">Season rollups</h4>
       {#if seasonRows.length === 0}
-        <p class="hs-perf-empty m-0 hs-type-body text-[var(--hs-muted)]">
-          Play seasonal commands to roll up command latency, worker time, save time, and saved-state growth by season.
-        </p>
+        {@render emptyNote('Play seasonal commands to roll up command latency, worker time, save time, and saved-state growth by season.')}
       {:else}
-        <div class="hs-perf-tablewrap">
-          <table class="hs-perf-table">
-            <thead>
-              <tr>
-                <th>season</th>
-                <th>cmds</th>
-                <th>cmd med</th>
-                <th>cmd p95</th>
-                <th>worker med</th>
-                <th>save med</th>
-                <th>saved</th>
-                <th>growth</th>
-              </tr>
-            </thead>
-            <tbody>
-              {#each seasonRows as season (season.seasonKey)}
-                <tr>
-                  <td class="hs-perf-label">{season.seasonKey}</td>
-                  <td>{season.commandCount}</td>
-                  <td>{fmtMs(season.commandMedianMs)}</td>
-                  <td>{fmtMs(season.commandP95Ms)}</td>
-                  <td>{season.workerMedianMs === null ? '—' : fmtMs(season.workerMedianMs)}</td>
-                  <td>{season.saveMedianMs === null ? '—' : fmtMs(season.saveMedianMs)}</td>
-                  <td>{fmtBytes(season.savedBytesLast ?? 0)}</td>
-                  <td>{fmtDelta(season.savedBytesGrowth)}</td>
-                </tr>
-              {/each}
-            </tbody>
-          </table>
-        </div>
+        {@render perfTable(['season', 'cmds', 'cmd med', 'cmd p95', 'worker med', 'save med', 'saved', 'growth'], seasonTableRows)}
       {/if}
     </section>
 
     <section aria-label="Slowest resources">
       <h4 class="hs-perf-h">Slowest resources</h4>
       {#if env.resources.length === 0}
-        <p class="hs-perf-empty m-0 hs-type-body text-[var(--hs-muted)]">No resource timings reported by this browser yet.</p>
+        {@render emptyNote('No resource timings reported by this browser yet.')}
       {:else}
-        <div class="hs-perf-tablewrap">
-          <table class="hs-perf-table">
-            <thead>
-              <tr>
-                <th>resource</th>
-                <th>duration</th>
-                <th>transferred</th>
-              </tr>
-            </thead>
-            <tbody>
-              {#each env.resources as resource, i (`${resource.name}#${String(i)}`)}
-                <tr>
-                  <td class="hs-perf-label">{resource.name}</td>
-                  <td>{fmtMs(resource.durationMs)}</td>
-                  <td>{fmtBytes(resource.transferBytes)}</td>
-                </tr>
-              {/each}
-            </tbody>
-          </table>
-        </div>
+        {@render perfTable(['resource', 'duration', 'transferred'], resourceRows)}
       {/if}
     </section>
 
@@ -494,38 +429,8 @@
     color: var(--hs-dim);
   }
 
-  .hs-perf-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
-    gap: 0.5rem;
-    margin: 0;
-  }
-
   .hs-perf-grid-sub {
     margin-top: 0.5rem;
-  }
-
-  .hs-perf-stat {
-    border: 1px solid var(--hs-line-soft, var(--hs-line-strong));
-    border-radius: 0.4rem;
-    background: var(--hs-surface-1);
-    padding: 0.5rem 0.65rem;
-  }
-
-  .hs-perf-stat dt {
-    font-size: 0.66rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--hs-dim);
-  }
-
-  .hs-perf-stat dd {
-    margin: 0.15rem 0 0;
-    font-family: ui-monospace, monospace;
-    font-size: 0.95rem;
-    font-weight: 700;
-    color: var(--hs-ink);
   }
 
   .hs-perf-empty {
@@ -549,15 +454,6 @@
 
   .hs-perf-bar-cell {
     width: 9rem;
-  }
-
-  .hs-perf-bar {
-    display: block;
-    height: 0.45rem;
-    min-width: 2px;
-    border-radius: 999px;
-    background: var(--hs-accent, var(--hs-select));
-    opacity: 0.75;
   }
 
   .hs-perf-table {

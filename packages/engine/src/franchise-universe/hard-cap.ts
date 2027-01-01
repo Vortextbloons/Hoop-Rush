@@ -146,7 +146,7 @@ export function pruneHardCapLocksForSeason(state: UniverseState, nextSeasonKey: 
   state.hardCapLocks = state.hardCapLocks.filter((lock) => lock.seasonKey === nextSeasonKey);
 }
 
-export type FrozenFirstRoundPick = HotSeatFrozenFirstPick;
+type FrozenFirstRoundPick = HotSeatFrozenFirstPick;
 
 type FrozenPickState = Pick<
   UniverseState,
@@ -164,7 +164,7 @@ function frozenPickKey(originalTeamId: string, draftYear: number): string {
  * year's assessed freezes are history from that point on and must
  * never surface as active freezes or future assets again.
  */
-export function nextUnconsumedDraftYear(state: FrozenPickState): number {
+function nextUnconsumedDraftYear(state: FrozenPickState): number {
   const draft = state.draft;
   if (draft !== null && !draft.completed) return draft.draftYear;
   if (draft !== null && draft.completed) {

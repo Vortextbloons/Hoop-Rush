@@ -18,13 +18,13 @@ import { canPlay } from '../domain/positions.ts';
 import { universeInjurySeverityOf, universeRestingForDay } from './health.ts';
 import { compareIds } from './util.ts';
 
-export interface UniverseRotationInput {
+interface UniverseRotationInput {
   readonly startingFive?: readonly PlayerId[] | undefined;
   readonly minuteTargets?: Readonly<Record<string, number>> | undefined;
   readonly developmentPlayerId?: string | null | undefined;
 }
 
-export interface UniverseRotationResolution {
+interface UniverseRotationResolution {
   /** Resolved starters in slot order (PG, SG, SF, PF, C), after safe availability fallback. */
   readonly starters: readonly PlayerId[];
   /** Available players with at least one resolved minute, in roster order. */
@@ -41,11 +41,11 @@ export interface UniverseRotationResolution {
   readonly starterFallbackUsed: boolean;
 }
 
-export function clampUniversePlayerMinutes(minutes: number): number {
+function clampUniversePlayerMinutes(minutes: number): number {
   if (!Number.isFinite(minutes)) return 0;
   return Math.max(0, Math.min(UNIVERSE_MAX_PLAYER_MINUTES, Math.round(minutes)));
 }
-export interface UniverseRotationDraftPlayer {
+interface UniverseRotationDraftPlayer {
   readonly playerId: string;
   readonly displayName?: string | undefined;
   readonly summaryRatings: { readonly overallRating: number };
@@ -591,7 +591,7 @@ export function universeRotationProjectionFor(
       returnGamesRemaining: entry?.returnGamesRemaining ?? 0,
       returnRust: entry?.returnRust ?? 0,
       minutesLimit: entry?.minutesLimit ?? null,
-      ...(player.portrait === undefined ? {} : { portrait: player.portrait }),
+      ...(player.appearance === undefined ? {} : { appearance: player.appearance }),
     };
   });
   const minuteTotal = players.reduce((sum, player) => sum + player.projectedMinutes, 0);

@@ -12,7 +12,6 @@ export {
   type HistoricalDraftClassResult,
 } from './draft-class.ts';
 export {
-  HISTORICAL_CAP_DOLLARS_BY_YEAR,
   historicalDisplayDollars,
   historicalDisplayDollars as hotSeatDisplayDollars,
   historicalOpeningCapDollarsForScenario,
@@ -27,7 +26,6 @@ export {
   buildScenarioPlayers,
   contractSpecFor,
   historicalContractFor,
-  historicalSalaryDollarsFor,
   toUniverseHistoricalPlayer,
   type BuildHistoricalSeasonPlayersInput,
 } from './roster-builder.ts';

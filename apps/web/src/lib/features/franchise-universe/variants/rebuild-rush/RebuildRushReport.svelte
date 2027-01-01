@@ -1,6 +1,5 @@
 <script lang="ts">
   import type { UniverseState } from '@hoop-rush/data-contracts';
-  import type { HotSeatScenarioRecord } from '@hoop-rush/application/franchise-universe';
   import { ArrowLeft, ArrowRight, CheckCircle2, RotateCcw, Star, Trophy, XCircle } from '@lucide/svelte';
   import ActionRow from '#lib/components/ui/ActionRow.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
@@ -12,6 +11,7 @@
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import { useUniverseController } from '../../universe-context.js';
   import { earnedStarsFor, rebuildRushPersonalRecordFor, rebuildRushPresentationFor } from './rebuild-rush-presentation.js';
+  import RebuildRushStars from './RebuildRushStars.svelte';
 
   let {
     run,
@@ -106,11 +106,7 @@
         <strong class="rr-grade-letter">{result.grade}</strong>
         <span class="rr-grade-score">{result.score.toFixed(1)} / 100</span>
         <span class="rr-grade-title">{result.gradeTitle}</span>
-        <div class="rr-grade-stars" aria-label={`${String(stars)} of ${String(presentation.bonuses.length)} bonus stars collected`}>
-          {#each presentation.bonuses as bonus, index (bonus.id)}
-            <Star size={16} class={index < stars ? 'rr-star-lit' : 'rr-star-dim'} aria-hidden="true" />
-          {/each}
-        </div>
+        <RebuildRushStars earned={stars} total={presentation.bonuses.length} size={16} />
         <span class="rr-grade-time">{frozenAtLabel}</span>
       </div>
     </header>
@@ -148,7 +144,7 @@
           {@const definition = presentation.objectives.find((entry) => entry.id === objective.id)}
           <article class="rr-objective-card" data-met={objective.met ? 'true' : undefined}>
             {#if objective.met}
-              <CheckCircle2 size={16} class="rr-obj-met" aria-hidden="true" />
+              <CheckCircle2 size={16} class="mt-0.5 flex-none text-[var(--hs-good)]" aria-hidden="true" />
             {:else}
               <XCircle size={16} class="rr-obj-bad" aria-hidden="true" />
             {/if}
@@ -192,7 +188,7 @@
           {#each result.bonuses as bonus (bonus.id)}
             {@const definition = bonusFor(bonus.id)}
             <div class="rr-bonus-result" data-earned={bonus.earned ? 'true' : undefined} data-status={bonus.status}>
-              <Star size={14} class={bonus.earned ? 'rr-star-lit' : 'rr-star-dim'} aria-hidden="true" />
+              <RebuildRushStars earned={bonus.earned ? 1 : 0} total={1} size={14} decorative />
               <div class="min-w-0 flex-1">
                 <div class="flex items-baseline justify-between gap-2">
                   <strong>{bonus.label}</strong>
@@ -286,7 +282,7 @@
                     <PlayerPortrait
                       playerId={player.playerId}
                       displayName={player.displayName}
-                      descriptor={run.players.find((entry) => entry.playerId === player.playerId)?.portrait}
+                      appearance={run.players.find((entry) => entry.playerId === player.playerId)?.appearance}
                       variant="circle"
                     />
                   </span>
@@ -490,17 +486,6 @@
     letter-spacing: 0.03em;
     text-transform: uppercase;
   }
-  .rr-grade-stars {
-    display: inline-flex;
-    gap: 0.18rem;
-  }
-  .rr-star-lit {
-    color: var(--hs-gold-bright);
-    fill: var(--hs-gold-bright);
-  }
-  .rr-star-dim {
-    color: rgb(243 241 235 / 0.2);
-  }
   .rr-grade-time {
     color: var(--hs-muted);
     font-family: var(--hs-font-body);
@@ -581,11 +566,6 @@
     font-family: var(--hs-font-body);
     font-size: 0.69rem;
     line-height: 1.38;
-  }
-  .rr-obj-met {
-    flex: none;
-    margin-top: 0.1rem;
-    color: var(--hs-good);
   }
   .rr-obj-bad {
     flex: none;

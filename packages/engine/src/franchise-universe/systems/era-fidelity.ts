@@ -10,6 +10,7 @@ import {
   type UniverseState,
   type ShotZone,
 } from '@hoop-rush/data-contracts';
+import { offseasonEraSalaryScaleForYear } from '../../offseason/index.ts';
 import type { FranchiseEventSink } from './events.ts';
 import { clamp, compareIds, round1 } from './util.ts';
 
@@ -436,21 +437,28 @@ export function eraFairSalaryDollarsForPlayer(
   const ageFactor =
     player.age <= 21 ? 0.78 : player.age <= 24 ? 0.9 : player.age <= 31 ? 1.05 : player.age <= 34 ? 0.9 : player.age <= 37 ? 0.68 : 0.45;
   const durabilityFactor = clamp(0.86 + (player.durability.rating - 55) / 220, 0.78, 1.08);
+  // Steps track the same real slot shares as the estimated-contract
+  // curve (~27% of cap at 91+, ~19% at 85, ~12% at 79, ~5% at 70), so
+  // the one-time era reprice blends toward the opening model instead of
+  // inflating every roster roughly half a cap-share above it.
   const baseShare = (() => {
-    if (overall >= 91) return 0.35;
-    if (overall >= 88) return 0.31;
-    if (overall >= 85) return 0.26;
-    if (overall >= 82) return 0.21;
-    if (overall >= 79) return 0.16;
-    if (overall >= 76) return 0.12;
-    if (overall >= 73) return 0.085;
-    if (overall >= 70) return 0.058;
+    if (overall >= 91) return 0.27;
+    if (overall >= 88) return 0.23;
+    if (overall >= 85) return 0.19;
+    if (overall >= 82) return 0.155;
+    if (overall >= 79) return 0.125;
+    if (overall >= 76) return 0.1;
+    if (overall >= 73) return 0.075;
+    if (overall >= 70) return 0.055;
     if (overall >= 67) return 0.038;
-    return 0.022;
+    return 0.024;
   })();
   const share = clamp(baseShare * positionValue * ageFactor * durabilityFactor, 0.018, 0.35);
   const capSimulation = OFFSEASON_CAP_LINE_DOLLARS * eraCapGrowthFactor(input.seasonYear, input.baseSeasonYear);
-  return Math.round((share * capSimulation) / 100_000) * 100_000;
+  // Same older-era backtrack as opening contracts, so repricing keeps
+  // pre-2000s payrolls in the real band instead of dragging them down.
+  const eraScale = offseasonEraSalaryScaleForYear(input.seasonYear);
+  return Math.round((share * capSimulation * eraScale) / 100_000) * 100_000;
 }
 
 export function repriceContractsForEra(input: {

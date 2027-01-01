@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { UniverseState, FranchiseUniverseTeam, WireFeedPost, WirePersona } from '@hoop-rush/data-contracts';
+  import type { UniverseState, WireFeedPost, WirePersona } from '@hoop-rush/data-contracts';
   import { WIRE_PERSONAS } from '@hoop-rush/data-contracts';
   import {
     Activity,
@@ -268,6 +268,9 @@
           retryLabel="Try again"
         />
       {:else if showEmpty}
+        {#snippet clearWireFilters()}
+          <Button size="sm" tone="secondary" onclick={clearFilters}>Show everything</Button>
+        {/snippet}
         <EmptyState
           surface="none"
           class="hs-wire-empty"
@@ -281,13 +284,8 @@
             : filter === 'all'
               ? 'Sim a game or make a move to light up the Wire.'
               : 'Try another voice, or sim the next slate to get them talking.'}
-        >
-          {#if topic !== null || filter !== 'all'}
-            {#snippet actions()}
-              <Button size="sm" tone="secondary" onclick={clearFilters}>Show everything</Button>
-            {/snippet}
-          {/if}
-        </EmptyState>
+          actions={topic !== null || filter !== 'all' ? clearWireFilters : null}
+        />
       {:else}
         <div class="grid gap-3">
           {#each visibleLocalPosts as post, index (`${post.sparkId ?? 'local'}-${index}`)}

@@ -25,6 +25,7 @@ export {
   offseasonApronPenaltyFor,
   offseasonApronPenaltyForPayroll,
   offseasonCapRulesFor,
+  offseasonEraSalaryScaleForYear,
   offseasonLuxuryTaxFor,
   offseasonPayrollTierFor,
   rookieScaleDollarsFor,

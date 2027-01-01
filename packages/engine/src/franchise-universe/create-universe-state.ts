@@ -15,7 +15,7 @@ import { resolveUniverseSettingsForSetup } from './universe-settings.ts';
 import { createRebuildRushScenarioState } from './variants/rebuild-rush/initialize.ts';
 import { rebuildRushScenarioDefinitionOrNull } from './variants/rebuild-rush/catalog.ts';
 
-export interface CreateUniverseStateInput {
+interface CreateUniverseStateInput {
   readonly setup: UniverseSetup;
   readonly catalog: UniverseHistoricalCatalog;
   readonly runId: string;

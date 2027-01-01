@@ -5,7 +5,7 @@
  * or data-contract domain types.
  */
 
-import type { ProspectPortraitDescriptor } from '@hoop-rush/data-contracts';
+import type { PlayerAppearanceConfig } from '@hoop-rush/data-contracts';
 
 export interface PlayerNameParts {
   readonly firstName: string;
@@ -37,8 +37,8 @@ export interface RosterListRow {
   readonly name: string;
   /** Player id used to resolve artwork; defaults to `id`. */
   readonly portraitId?: string;
-  /** Dealt deck portrait for generated players; wins over `portraitId` artwork. */
-  readonly portrait?: ProspectPortraitDescriptor;
+  /** Permanent Faces.js appearance for generated players; wins over `portraitId` artwork. */
+  readonly appearance?: PlayerAppearanceConfig;
   /** Secondary line under the name (positions, age, contract notes…). */
   readonly meta?: string;
   readonly overall: number;
@@ -105,8 +105,8 @@ export interface SpotlightPlayer {
   readonly firstName?: string;
   readonly lastName?: string;
   readonly portraitId?: string;
-  /** Dealt deck portrait for generated players; wins over `portraitId` artwork. */
-  readonly portrait?: ProspectPortraitDescriptor;
+  /** Permanent Faces.js appearance for generated players; wins over `portraitId` artwork. */
+  readonly appearance?: PlayerAppearanceConfig;
   readonly positionLabel: string;
   readonly overall: number;
   readonly age?: number | string | null;
@@ -130,8 +130,8 @@ export interface MinutesBoardRow {
   readonly id: string;
   readonly name: string;
   readonly portraitId?: string;
-  /** Dealt deck portrait for generated players; wins over `portraitId` artwork. */
-  readonly portrait?: ProspectPortraitDescriptor;
+  /** Permanent Faces.js appearance for generated players; wins over `portraitId` artwork. */
+  readonly appearance?: PlayerAppearanceConfig;
   /** Position label under the name (e.g. "PG/SG"). */
   readonly meta?: string;
   /** Court slot tag for starters (e.g. "PG", "SG", "SF", "PF", "C"). */
@@ -167,8 +167,8 @@ export interface LineupSlotPlayer {
   readonly id: string;
   readonly name: string;
   readonly portraitId?: string;
-  /** Dealt deck portrait for generated players; wins over `portraitId` artwork. */
-  readonly portrait?: ProspectPortraitDescriptor;
+  /** Permanent Faces.js appearance for generated players; wins over `portraitId` artwork. */
+  readonly appearance?: PlayerAppearanceConfig;
   readonly overall: number;
   readonly positionLabel: string;
   readonly minutes?: number | null;
@@ -185,8 +185,8 @@ export interface RotationPreviewRow {
   readonly id: string;
   readonly name: string;
   readonly portraitId?: string;
-  /** Dealt deck portrait for generated players; wins over `portraitId` artwork. */
-  readonly portrait?: ProspectPortraitDescriptor;
+  /** Permanent Faces.js appearance for generated players; wins over `portraitId` artwork. */
+  readonly appearance?: PlayerAppearanceConfig;
   readonly slotLabel?: string;
   readonly positionLabel?: string;
   readonly overall: number;

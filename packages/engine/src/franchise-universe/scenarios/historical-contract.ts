@@ -3,6 +3,7 @@ import {
   contractYearlySalariesFor,
   maxSalaryDollarsForPlayer,
   offseasonCapRulesFor,
+  offseasonEraSalaryScaleForYear,
   rookieScaleDollarsFor,
   rookieScaleDollarsForPick,
   roundToHundredThousands,
@@ -40,7 +41,12 @@ function estimatedCapShare(input: {
   readonly isRookie: boolean;
 }): number {
   const curve = clamp((input.overall - 55) / 44, 0, 1);
-  let share = 0.015 + 0.38 * Math.pow(curve, 1.85);
+  // Real slot shares of the cap drive this curve (2024-25 averages):
+  // ~25% for a 90 overall, ~19% at 85, ~14% at 80, ~9% at 75, ~5% at
+  // 70, with bench players falling to the veteran-minimum floor (~2%).
+  // The old 1.5% floor paid the whole bench like rotation players and
+  // pushed a typical 15-man payroll to ~1.3x the cap before apron play.
+  let share = 0.004 + 0.38 * Math.pow(curve, 1.85);
 
   const age = input.age;
   let ageFactor: number;
@@ -69,7 +75,7 @@ function estimatedCapShare(input: {
   if (input.isRookie) share *= 0.55;
   else if (age <= 23 && input.draftPick !== null && input.draftPick <= 14) share *= 1.12;
 
-  return Math.max(0.012, Math.min(0.35, share));
+  return Math.max(0.01, Math.min(0.35, share));
 }
 
 function rookieScaleSalaryFor(input: { readonly player: UniverseHistoricalPlayer; readonly seasonYear: number }): number {
@@ -194,7 +200,10 @@ export function estimatedHistoricalContract(input: HistoricalEstimatedContractIn
     isRookie: false,
   });
   const playerMax = maxSalaryDollarsForPlayer({ age, ...(draftYear === null ? {} : { draftYear }) }, input.seasonYear, input.seasonYear);
-  const rawSalary = rules.salaryCapDollars * share;
+  // Older eras backtrack to the same real payroll band: their catalog
+  // rotations are shallower, so the era scale lifts the whole market
+  // (max-tier ceilings still bind) instead of only modern seasons.
+  const rawSalary = rules.salaryCapDollars * share * offseasonEraSalaryScaleForYear(input.seasonYear);
   const ceil = Math.min(rules.maxSalaryDollars, playerMax);
   const rounded = Math.round(clamp(rawSalary, rules.veteranMinimumDollars, ceil) / 100_000) * 100_000;
   const salary = Math.max(rules.veteranMinimumDollars, Math.min(ceil, rounded));

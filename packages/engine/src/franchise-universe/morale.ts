@@ -6,6 +6,7 @@ import type {
   UniverseState,
 } from '@hoop-rush/data-contracts';
 import { minutesBaselineOf } from '../league/rotation.ts';
+import { ROLE_PROMISE_TEMPLATES } from '../offseason/motivation.ts';
 import { resolveUniverseRotation } from './rotation.ts';
 import { mergeUniverseStatsRows } from './stats-rows.ts';
 import { clamp, compareIds, round1 } from './util.ts';
@@ -20,22 +21,6 @@ import { clamp, compareIds, round1 } from './util.ts';
  * persisted surfaces the sim already owns — star patience (offseason) and
  * progression growth — while health/fatigue stays owned by game-sim.
  */
-
-export const ROLE_EXPECTED_MINUTES: Readonly<Record<UniverseRoleExpectation, number>> = {
-  star: 34,
-  starter: 29,
-  'sixth-man': 24,
-  rotation: 16,
-  development: 14,
-};
-
-export const ROLE_EXPECTED_USAGE: Readonly<Record<UniverseRoleExpectation, number>> = {
-  star: 0.28,
-  starter: 0.2,
-  'sixth-man': 0.18,
-  rotation: 0.12,
-  development: 0.1,
-};
 
 const ROLE_RANK: Readonly<Record<UniverseRoleExpectation, number>> = { star: 4, starter: 3, 'sixth-man': 2, rotation: 1, development: 0 };
 
@@ -54,7 +39,7 @@ export function roleExpectationLabel(role: UniverseRoleExpectation): string {
   }
 }
 
-export interface RoleExpectation {
+interface RoleExpectation {
   readonly role: UniverseRoleExpectation;
   readonly expectedMinutes: number;
   readonly expectedUsage: number;
@@ -79,12 +64,12 @@ function expectedRoleForRankedPlayer(player: UniversePlayer, overallRank: number
   }
   return {
     role,
-    expectedMinutes: ROLE_EXPECTED_MINUTES[role],
-    expectedUsage: ROLE_EXPECTED_USAGE[role],
+    expectedMinutes: ROLE_PROMISE_TEMPLATES[role].projectedMinutes,
+    expectedUsage: ROLE_PROMISE_TEMPLATES[role].usageRate,
     overallRank: Math.max(1, overallRank),
   };
 }
-export type PromiseStatus = 'none' | 'pending' | 'kept' | 'broken' | 'void';
+type PromiseStatus = 'none' | 'pending' | 'kept' | 'broken' | 'void';
 
 /**
  * Team games a promised player must actually be available for before the
@@ -95,7 +80,7 @@ export type PromiseStatus = 'none' | 'pending' | 'kept' | 'broken' | 'void';
  */
 export const PROMISE_OPPORTUNITY_GAMES = 10;
 
-export type MinutesSource = 'actual' | 'projected';
+type MinutesSource = 'actual' | 'projected';
 
 export interface PlayerMoraleAssessment {
   readonly playerId: string;
@@ -141,7 +126,7 @@ export interface PlayerMoraleAssessment {
   readonly reasons: readonly string[];
 }
 
-export interface TeamMoraleBoard {
+interface TeamMoraleBoard {
   readonly teamId: string;
   readonly players: readonly PlayerMoraleAssessment[];
   readonly teamMorale: number;
@@ -237,7 +222,7 @@ function teamStrength(context: UniverseMoraleContext, teamId: string): number {
 }
 
 /** Best plausible destination for a public demand: winningest strong team that is not home. */
-export function demandDestinationFor(state: UniverseState, fromTeamId: string): { teamId: string; teamName: string } | null {
+function demandDestinationFor(state: UniverseState, fromTeamId: string): { teamId: string; teamName: string } | null {
   return demandDestinationWithContext(buildUniverseMoraleContext(state), fromTeamId);
 }
 
@@ -381,7 +366,7 @@ export function evaluateUniverseMoraleWithContext(context: UniverseMoraleContext
     const rawPromise = state.rolePromises?.[player.playerId] ?? null;
     const promise: UniverseRolePromise | null = rawPromise !== null && rawPromise.teamId === teamId ? rawPromise : null;
     const promiseStatusBase: PromiseStatus = rawPromise === null ? 'none' : rawPromise.teamId !== teamId ? 'void' : 'none'; // resolved below when a live promise exists
-    const promisedMinutes = promise === null ? null : (promise.minutes ?? ROLE_EXPECTED_MINUTES[promise.role]);
+    const promisedMinutes = promise === null ? null : (promise.minutes ?? ROLE_PROMISE_TEMPLATES[promise.role].projectedMinutes);
     const rank = minutesRank.get(player.playerId) ?? 99;
     const actualRole = actualRoleFor(actualMinutes, starterIds.has(player.playerId), rank, player.age, headroom);
     let promiseStatus: PromiseStatus = promiseStatusBase;

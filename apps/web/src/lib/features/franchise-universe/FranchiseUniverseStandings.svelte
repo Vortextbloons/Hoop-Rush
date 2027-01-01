@@ -4,19 +4,16 @@
   import type { UniverseStandingRowView, UniverseState, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
   import { NBA_CONFERENCE_PLAYOFF_TEAMS } from '@hoop-rush/data-contracts';
   import { ChevronRight } from '@lucide/svelte';
-  import { flip } from 'svelte/animate';
+  import ConferenceStandingsTable from '#lib/components/basketball/ConferenceStandingsTable.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
   import FranchiseUniversePowerBoard from './FranchiseUniversePowerBoard.svelte';
   import FranchiseUniverseSectionPanel from './FranchiseUniverseSectionPanel.svelte';
   import { cutoffContextOf, formatGamesBehind, formatStreak, formatWinPct, streakToneOf, type CutoffContext } from './universe-league.ts';
-  import { flipDurationMs } from './universe-motion.js';
   import { teamColorsOf, teamIdentityOf, userTeamOf } from './universe-presentation.js';
   import { standingsTellOf } from './universe-flavor.js';
   import { isRecord, readViewPrefs, viewPrefKey, writeViewPrefs } from './universe-view-prefs.js';
-
-  const flipDuration = flipDurationMs();
 
   let {
     run,
@@ -65,12 +62,17 @@
     writeViewPrefs(STANDINGS_PREFS_KEY, { mobileConference });
   });
 
-  function teamForRow(row: UniverseStandingRowView): FranchiseUniverseTeam {
+  function teamForRow(row: {
+    readonly teamId: string;
+    readonly displayName: string;
+    readonly abbreviation?: string;
+    readonly conference: 'east' | 'west';
+  }): FranchiseUniverseTeam {
     return (
       teamById.get(row.teamId) ?? {
-        teamId: row.teamId,
+        teamId: row.teamId as FranchiseUniverseTeam['teamId'],
         displayName: row.displayName,
-        abbreviation: row.abbreviation,
+        abbreviation: row.abbreviation ?? row.teamId,
         conference: row.conference,
         gmPersonality: 'balanced',
       }
@@ -93,91 +95,45 @@
   }
 </script>
 
+{#snippet teamLogoCell(row: { readonly teamId: string; readonly displayName: string; readonly conference: 'east' | 'west' })}
+  <TeamLogo team={teamIdentityOf(teamForRow(row))} seasonKey={run.seasonKey} size="xs" />
+{/snippet}
+
 {#snippet conferencePanel(label: string, rows: readonly UniverseStandingRowView[], panelClass: string)}
   <FranchiseUniverseSectionPanel padding="sm" class={['hs-glass hs-standings-panel', panelClass]} title={label}>
     {#snippet actions()}
-      <span class="text-xs text-[var(--hs-muted)]">
-        Top {NBA_CONFERENCE_PLAYOFF_TEAMS} qualify
-      </span>
+      <span class="text-xs text-[var(--hs-muted)]">Top {NBA_CONFERENCE_PLAYOFF_TEAMS} qualify</span>
     {/snippet}
-
-    <div class="hs-standings-head text-[var(--hs-dim)] font-bold uppercase" aria-hidden="true">
-      <span class="text-center">#</span>
-      <span>Team</span>
-      <span class="text-right">W–L</span>
-      <span class="text-right">Diff</span>
-      <span></span>
-    </div>
-
-    <div class="grid">
-      {#each rows as row (row.teamId)}
-        {@const team = teamForRow(row)}
-        {@const colors = teamColorsOf(row.teamId)}
-        {@const leader = rows[0]}
-        {@const gb =
-          leader !== undefined && row.seed !== 1 ? ((leader.wins - row.wins + (row.losses - leader.losses)) / 2).toFixed(1) : null}
-        <div animate:flip={{ duration: flipDuration }} class="min-w-0">
-          {#if row.seed === NBA_CONFERENCE_PLAYOFF_TEAMS + 1}
-            <div class="hs-cutoff" role="presentation">
-              <span class="hs-cutoff-line"></span>
-              <span class="hs-cutoff-label text-[var(--hs-muted)] font-bold uppercase whitespace-nowrap">Playoff cutoff</span>
-              <span class="hs-cutoff-line"></span>
-            </div>
-          {/if}
-          <Button
-            variant="surface"
-            class="hs-standing-row"
-            data-user={row.teamId === run.userTeamId ? 'true' : undefined}
-            data-qualified={row.qualified ? 'true' : undefined}
-            data-selected={selectedTeamId === row.teamId ? 'true' : undefined}
-            style={`--team-primary:${colors.primary}`}
-            aria-label={`View ${row.displayName} roster and stats`}
-            aria-haspopup="dialog"
-            onclick={() => onTeamSelect(row.teamId)}
-          >
-            <span
-              class="hs-seed-medallion grid place-items-center rounded-full text-[var(--hs-dim)] font-display hs-type-body font-extrabold tabular-nums"
-              data-qualified={row.qualified ? 'true' : undefined}
-            >
-              {row.seed}
-            </span>
-            <span class="hs-logo-plate shrink-0">
-              <TeamLogo team={teamIdentityOf(team)} seasonKey={run.seasonKey} size="xs" />
-            </span>
-            <span class="min-w-0 text-left">
-              <span class="flex min-w-0 items-center gap-1.5">
-                <strong class="hs-standing-name hs-type-body truncate">{row.displayName}</strong>
-                {#if row.teamId === run.userTeamId}
-                  <Badge tone="primary" class="shrink-0">You</Badge>
-                {/if}
-              </span>
-              <span class="hs-standing-meta text-[var(--hs-muted)] hs-type-label tabular-nums truncate">
-                {formatWinPct(row.winPct)}{#if gb !== null}
-                  · {gb} GB{/if}{#if row.streak !== 0}
-                  · <span class={row.streak > 0 ? 'text-[var(--hs-good)]' : 'text-[var(--hs-bad)]'}>
-                    {formatStreak(row.streak)}
-                  </span>{/if}
-              </span>
-            </span>
-            <span class="hs-standing-record font-display font-extrabold tabular-nums whitespace-nowrap">
-              <strong>{row.wins}</strong><span class="text-[var(--hs-dim)]">–</span><span class="text-[var(--hs-muted)]">
-                {row.losses}
-              </span>
-            </span>
-            <span
-              class="hs-standing-diff"
-              data-tone={row.pointDifferential > 0 ? 'positive' : row.pointDifferential < 0 ? 'negative' : 'muted'}
-            >
-              {row.pointDifferential > 0 ? '+' : row.pointDifferential < 0 ? '−' : ''}{Math.abs(row.pointDifferential)}
-            </span>
-            <ChevronRight size={16} class="hs-row-chevron" aria-hidden="true" />
-          </Button>
-        </div>
-      {/each}
-      {#if rows.length === 0}
-        <p class="m-0 py-3 text-sm text-[var(--hs-muted)]">No standings yet this season.</p>
-      {/if}
-    </div>
+    {#if rows.length === 0}
+      <p class="m-0 py-3 text-sm text-[var(--hs-muted)]">No standings yet this season.</p>
+    {:else}
+      {@const leader = rows[0]}
+      <ConferenceStandingsTable
+        conferenceLabel=""
+        caption={`${label} standings`}
+        rows={rows.map(({ abbreviation: _abbreviation, ...rest }) => rest)}
+        userTeamId={run.userTeamId}
+        {onTeamSelect}
+        viewportClass=""
+        extraColumns={[
+          { key: 'pct', label: 'Pct', hideBelow: 'md', value: (row) => formatWinPct(row.winPct) },
+          {
+            key: 'gb',
+            label: 'GB',
+            value: (row) =>
+              leader !== undefined && row.seed !== 1 ? ((leader.wins - row.wins + (row.losses - leader.losses)) / 2).toFixed(1) : '—',
+          },
+          {
+            key: 'streak',
+            label: 'Strk',
+            hideBelow: 'sm',
+            value: (row) => (row.streak === 0 ? '—' : formatStreak(row.streak)),
+            tone: (row) => (row.streak > 0 ? 'positive' : row.streak < 0 ? 'negative' : 'muted'),
+          },
+        ]}
+        teamLogo={teamLogoCell}
+      />
+    {/if}
   </FranchiseUniverseSectionPanel>
 {/snippet}
 
@@ -288,116 +244,6 @@
     min-width: 0;
   }
 
-  .hs-standings-head,
-  :global(.hs-standing-row) {
-    display: grid;
-    grid-template-columns: 1.8rem auto minmax(0, 1fr) auto 3rem 1rem;
-    align-items: center;
-    column-gap: 0.55rem;
-  }
-
-  .hs-standings-head {
-    padding: 0.55rem 0.4rem 0.3rem;
-    border-bottom: 1px solid var(--hs-line);
-    font-family: var(--hs-font-body);
-    font-size: var(--hs-text-micro);
-    letter-spacing: 0.06em;
-  }
-
-  :global(.hs-standing-row) {
-    min-height: 3.4rem;
-    width: 100%;
-    padding: 0.45rem 0.4rem;
-    border: 0;
-    border-bottom: 1px solid var(--hs-line-soft);
-    border-left: 3px solid transparent;
-    background: transparent;
-    color: var(--hs-ink);
-    cursor: pointer;
-    touch-action: manipulation;
-    transition:
-      background-color 160ms ease,
-      border-color 160ms ease;
-  }
-
-  :global(.hs-standing-row:last-child) {
-    border-bottom: 0;
-  }
-
-  :global(.hs-standing-row:hover) {
-    background: color-mix(in oklab, var(--team-primary) 10%, transparent);
-  }
-
-  :global(.hs-standing-row:focus-visible) {
-    outline: 2px solid var(--hs-rim);
-    outline-offset: -2px;
-  }
-
-  :global(.hs-standing-row[data-user='true']) {
-    border-left-color: var(--team-primary);
-    background: color-mix(in oklab, var(--team-primary) 12%, transparent);
-  }
-
-  :global(.hs-standing-row[data-selected='true']) {
-    background: color-mix(in oklab, var(--team-primary) 20%, transparent);
-  }
-
-  .hs-seed-medallion {
-    width: 1.8rem;
-    height: 1.8rem;
-    border: 1px solid var(--hs-line);
-    background: var(--hs-surface-well);
-    transition:
-      background-color 200ms ease,
-      border-color 200ms ease,
-      color 200ms ease;
-  }
-
-  .hs-seed-medallion[data-qualified='true'] {
-    border-color: color-mix(in oklab, var(--team-primary) 65%, transparent);
-    background: color-mix(in oklab, var(--team-primary) 28%, var(--hs-surface-1));
-    color: var(--hs-ink);
-  }
-
-  .hs-standing-name {
-    font-weight: 650;
-    line-height: 1.2;
-  }
-
-  :global(.hs-standing-row[data-user='true']) .hs-standing-name {
-    color: var(--hs-rim-text);
-    font-weight: 800;
-  }
-
-  .hs-standing-meta {
-    display: block;
-    line-height: 1.3;
-  }
-
-  .hs-standing-record {
-    font-size: 1.15rem;
-  }
-
-  .hs-standing-diff {
-    font-family: var(--hs-font-body);
-    font-size: 0.8125rem;
-    font-variant-numeric: tabular-nums;
-    text-align: right;
-    white-space: nowrap;
-  }
-
-  .hs-standing-diff[data-tone='positive'] {
-    color: var(--hs-good);
-  }
-
-  .hs-standing-diff[data-tone='negative'] {
-    color: var(--hs-bad);
-  }
-
-  .hs-standing-diff[data-tone='muted'] {
-    color: var(--hs-muted);
-  }
-
   :global(.hs-row-chevron) {
     color: var(--hs-dim);
     transition:
@@ -405,28 +251,9 @@
       color 120ms ease;
   }
 
-  :global(.hs-standing-row:hover) :global(.hs-row-chevron),
   :global(.hs-picture-strip:hover) :global(.hs-row-chevron) {
     color: var(--hs-ink);
     transform: translateX(2px);
-  }
-
-  .hs-cutoff {
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-    padding: 0.5rem 0.4rem 0.35rem;
-  }
-
-  .hs-cutoff-line {
-    height: 1px;
-    flex: 1;
-    background: repeating-linear-gradient(90deg, var(--hs-line-strong) 0 6px, transparent 6px 11px);
-  }
-
-  .hs-cutoff-label {
-    font-size: var(--hs-text-micro);
-    letter-spacing: 0.08em;
   }
 
   @media (max-width: 480px) {
@@ -440,64 +267,9 @@
     }
   }
 
-  @media (max-width: 400px) {
-    .hs-standings-head,
-    :global(.hs-standing-row) {
-      grid-template-columns: 1.6rem auto minmax(0, 1fr) auto 2.6rem 0.9rem;
-      column-gap: 0.4rem;
-    }
-
-    .hs-seed-medallion {
-      width: 1.6rem;
-      height: 1.6rem;
-      font-size: 0.85rem;
-    }
-  }
-
   @media (prefers-reduced-motion: reduce) {
-    :global(.hs-standing-row),
     :global(.hs-row-chevron) {
       transition: none;
-    }
-  }
-
-  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
-     and bigger player wells. Mobile keeps the compact sizes above. */
-  @media (min-width: 1024px) {
-    :global(.hs-picture-strip) {
-      gap: 0.976rem;
-      padding: 1.037rem 1.22rem;
-    }
-    .hs-standings-head,
-    :global(.hs-standing-row) {
-      column-gap: 0.671rem;
-    }
-    .hs-standings-head {
-      padding: 0.671rem 0.488rem 0.366rem;
-    }
-    :global(.hs-standing-row) {
-      padding: 0.549rem 0.488rem;
-    }
-    .hs-seed-medallion {
-      width: 2.232rem;
-      height: 2.232rem;
-      font-size: 1.121rem;
-    }
-    .hs-standing-name {
-      font-size: 1.1062rem;
-    }
-    .hs-standing-meta {
-      font-size: 0.915rem;
-    }
-    .hs-standing-record {
-      font-size: 1.288rem;
-    }
-    .hs-standing-diff {
-      font-size: 0.9912rem;
-    }
-    .hs-cutoff {
-      gap: 0.732rem;
-      padding: 0.61rem 0.488rem 0.427rem;
     }
   }
 </style>

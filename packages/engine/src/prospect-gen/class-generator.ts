@@ -1,7 +1,7 @@
 import {
   prospectDraftClassSchema,
   type BloodlineParent,
-  type PortraitDeckManifest,
+  type PlayerAppearanceConfig,
   type ProspectBloodlineRelation,
   type ProspectClassTheme,
   type ProspectDraftClass,
@@ -19,22 +19,18 @@ import {
   choosePosition,
   chooseRegion,
 } from './backgrounds.ts';
-import { createMockPortraitDeckManifest } from './mock-deck.ts';
+import { APPEARANCE_SIMILARITY_THRESHOLDS, generateUniquePlayerAppearance } from './appearance.ts';
 import { generateHypeNickname, normalizeNameKey } from './names.ts';
-import { createPortraitDeckState, dealClassPortraits, lotteryPickCountFor, type PortraitDeckState } from './portrait-deck.ts';
 import { generateProspectCore, retireAgeForArc, type ProspectCore } from './profiles.ts';
 import { clamp, seededRngSeed } from './util.ts';
-
-const DIVISION_COUNT = 6;
 
 export interface GenerateProspectDraftClassInput {
   readonly seed: string;
   readonly classYear: number;
   readonly classSize?: number;
   readonly theme?: ProspectClassTheme;
-  readonly cooldownYears?: number;
-  readonly deckManifest?: PortraitDeckManifest;
-  readonly deckState?: PortraitDeckState;
+  /** Faces already active in the league; new faces reroll past near-duplicates (95%). */
+  readonly existingAppearances?: readonly PlayerAppearanceConfig[];
   readonly bloodlineArchive?: readonly BloodlineParent[];
   readonly recentNames?: readonly string[];
   readonly recentNicknames?: readonly string[];
@@ -42,18 +38,11 @@ export interface GenerateProspectDraftClassInput {
 
 export interface GenerateProspectDraftClassResult {
   readonly draftClass: ProspectDraftClass;
-  readonly nextDeckState: PortraitDeckState;
   readonly retireAges: ReadonlyMap<string, number>;
-  readonly heroDeals: number;
-  readonly bloodlineLookalikeMatches: number;
-  readonly buildVibeFallbacks: number;
-  readonly regionBucketFallbacks: number;
-  readonly ageLookFallbacks: number;
-  readonly exhaustionFallbacks: number;
-  readonly cooldownRelaxedDeals: number;
-  readonly activeCollisionForcedDeals: number;
-  readonly fallbackCounts: ReturnType<typeof dealClassPortraits>['fallbackCounts'];
-  readonly fallbackEvents: ReturnType<typeof dealClassPortraits>['fallbackEvents'];
+  /** Extra appearance draws spent dodging lookalikes in this class. */
+  readonly appearanceRerolls: number;
+  /** Closest accepted face to another generated/known face (0 when none compared). */
+  readonly maxAppearanceSimilarity: number;
 }
 
 interface DraftedCore {
@@ -98,12 +87,6 @@ export function generateProspectDraftClass(input: GenerateProspectDraftClassInpu
   if (!Number.isInteger(classSize) || classSize < 1 || classSize > 80) {
     throw new Error(`prospect class size must be an integer in 1..80 (got ${String(classSize)})`);
   }
-  const cooldownYears = input.cooldownYears ?? input.deckState?.cooldownYears ?? 22;
-  if (!Number.isInteger(cooldownYears) || cooldownYears < 20 || cooldownYears > 25) {
-    throw new Error(`portrait dealer cooldownYears must be an integer in 20..25 (got ${String(cooldownYears)})`);
-  }
-  const manifest = input.deckManifest ?? createMockPortraitDeckManifest();
-  const state = input.deckState ?? createPortraitDeckState(cooldownYears);
   const archive = input.bloodlineArchive ?? MOCK_BLOODLINE_ARCHIVE;
 
   const themeRng = createRng(seededRngSeed(input.seed, 'class', input.classYear, 'theme'));
@@ -209,7 +192,7 @@ export function generateProspectDraftClass(input: GenerateProspectDraftClassInpu
       (left.core.displayName < right.core.displayName ? -1 : left.core.displayName > right.core.displayName ? 1 : 0),
   );
 
-  const profileDrafts: Array<{ readonly profile: Omit<ProspectProfile, 'portrait'>; readonly draftedCore: DraftedCore }> = [];
+  const profileDrafts: Array<{ readonly profile: Omit<ProspectProfile, 'appearance'>; readonly draftedCore: DraftedCore }> = [];
   drafted.forEach((draftedCore, sortedIndex) => {
     const rank = sortedIndex + 1;
     const { core } = draftedCore;
@@ -229,36 +212,32 @@ export function generateProspectDraftClass(input: GenerateProspectDraftClassInpu
     profileDrafts.push({ profile: { prospectId, ...core, nickname, hypeTag }, draftedCore });
   });
 
-  const lotteryPickCount = lotteryPickCountFor(classSize);
-  const candidates = profileDrafts.map(({ profile, draftedCore }, index) => {
-    const rank = index + 1;
-    return {
-      prospectId: profile.prospectId,
-      pickRank: rank,
-      classYear: input.classYear,
-      lotteryPick: rank <= lotteryPickCount,
-      age: profile.age,
-      primaryPosition: profile.primaryPosition,
-      heightInches: profile.heightInches,
-      heritageBucket: profile.heritageBucket,
-      isUnicorn: profile.isGenerationalUnicorn,
-      division: `div-${String((rank - 1) % DIVISION_COUNT)}`,
-      projectedStarter: rank <= Math.min(5, classSize),
-      retireAge: draftedCore.retireAge,
-      bloodlineParentFamily: draftedCore.bloodlineParentFamily,
-      compArchetype: profile.compArchetype,
-      tendencies: profile.tendencies,
-    };
-  });
-  const dealt = dealClassPortraits({ seed: input.seed, manifest, state, candidates, cooldownYears });
+  // Every prospect gets a permanent generated face. Faces are drawn in
+  // rank order against the class so far (85% similarity cap) and against
+  // the league faces the caller already knows (95% cap); bounded rerolls
+  // keep the draw deterministic from the class seed alone.
+  const classAppearances: PlayerAppearanceConfig[] = [];
+  const leagueAppearances = [...(input.existingAppearances ?? [])];
   const retireAges = new Map<string, number>();
+  let appearanceRerolls = 0;
+  let maxAppearanceSimilarity = 0;
   const profiles = profileDrafts.map(({ profile, draftedCore }) => {
     retireAges.set(profile.prospectId, draftedCore.retireAge);
-    const portrait = dealt.descriptors.get(profile.prospectId);
-    if (portrait === undefined) {
-      throw new Error(`portrait dealer did not return a descriptor for ${profile.prospectId}`);
-    }
-    return { ...profile, portrait };
+    const generated = generateUniquePlayerAppearance({
+      seed: seededRngSeed(input.seed, 'appearance', input.classYear, profile.prospectId),
+      age: profile.age,
+      heritageBucket: profile.heritageBucket,
+      heightInches: profile.heightInches,
+      primaryPosition: profile.primaryPosition,
+      existingGroups: [
+        { appearances: classAppearances, threshold: APPEARANCE_SIMILARITY_THRESHOLDS.draftClass },
+        { appearances: leagueAppearances, threshold: APPEARANCE_SIMILARITY_THRESHOLDS.league },
+      ],
+    });
+    appearanceRerolls += generated.rerolls;
+    if (generated.maxSimilarity > maxAppearanceSimilarity) maxAppearanceSimilarity = generated.maxSimilarity;
+    classAppearances.push(generated.appearance);
+    return { ...profile, appearance: generated.appearance };
   });
   const unicornCount = profiles.filter((profile) => profile.isGenerationalUnicorn).length;
   const strengthTier = unicornCount > 0 ? 'generational' : themeDef.strengthTier;
@@ -273,18 +252,9 @@ export function generateProspectDraftClass(input: GenerateProspectDraftClassInpu
 
   return {
     draftClass,
-    nextDeckState: dealt.nextState,
     retireAges,
-    heroDeals: dealt.heroDeals,
-    bloodlineLookalikeMatches: dealt.bloodlineLookalikeMatches,
-    buildVibeFallbacks: dealt.buildVibeFallbacks,
-    regionBucketFallbacks: dealt.regionBucketFallbacks,
-    ageLookFallbacks: dealt.ageLookFallbacks,
-    exhaustionFallbacks: dealt.exhaustionFallbacks,
-    cooldownRelaxedDeals: dealt.cooldownRelaxedDeals,
-    activeCollisionForcedDeals: dealt.activeCollisionForcedDeals,
-    fallbackCounts: dealt.fallbackCounts,
-    fallbackEvents: dealt.fallbackEvents,
+    appearanceRerolls,
+    maxAppearanceSimilarity,
   };
 }
 

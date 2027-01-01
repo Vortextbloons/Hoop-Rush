@@ -308,7 +308,7 @@
               <div class="row-portrait" aria-hidden="true">
                 <PlayerPortrait
                   playerId={row.portraitId ?? row.id}
-                  descriptor={row.portrait}
+                  appearance={row.appearance}
                   displayName={row.name}
                   variant="cutout"
                   frame="card"

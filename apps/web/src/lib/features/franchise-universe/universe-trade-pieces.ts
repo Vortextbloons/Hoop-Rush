@@ -5,11 +5,11 @@ import type {
   FranchiseUniverseTeam,
   UniverseTradeRumor,
   Position,
-  ProspectPortraitDescriptor,
+  PlayerAppearanceConfig,
 } from '@hoop-rush/data-contracts';
 import { universePendingIncomingOffers } from '@hoop-rush/engine';
 import type { TradePieceOptionView } from '#lib/components/basketball/trade/trade-view.ts';
-import { formatMoneyForScenario, formatSignedMoneyForScenario } from './universe-presentation.js';
+import { formatMoneyForScenario, formatSignedMoneyForScenario  appearanceWithTeamJersey, from './universe-presentation.js';
 
 export const TRADE_GOLD = '#ffda46';
 
@@ -29,7 +29,7 @@ export type TradeAssetLine =
       readonly label: string;
       readonly meta: string;
       readonly overall: number | null;
-      readonly descriptor?: ProspectPortraitDescriptor | undefined;
+      readonly appearance?: PlayerAppearanceConfig | undefined;
       /** Market/contract tags shown as pills, mirroring the builder rows. */
       readonly tags?: readonly string[];
       readonly statLine?: string | null;
@@ -182,7 +182,7 @@ export function playerTradePieceOf(
     meta: `${player.positions.primary}${archetype !== null ? ` · ${archetype}` : ''} · Age ${String(player.age ?? '—')} · ${String(player.contract.yearsRemaining)}y · ${formatMoneyForScenario(player.contract.salaryDollars, scenarioId)}`,
     overall: Math.round(player.summaryRatings.overallRating),
     playerId: player.playerId,
-    portrait: player.portrait,
+    appearance: appearanceWithTeamJersey(player),
     locked,
     lockLabel: locked ? 'No-trade' : null,
     tags: mergedTags,

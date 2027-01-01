@@ -40,7 +40,16 @@ export {
   type SimulateProspectDynastyResult,
   type WeirdBuildEntry,
 } from './dynasty.ts';
-export { MOCK_PORTRAIT_DECK_ID, MOCK_STANDARD_PORTRAIT_COUNTS, createMockPortraitDeckManifest } from './mock-deck.ts';
+export {
+  APPEARANCE_SIMILARITY_THRESHOLDS,
+  generatePlayerAppearance,
+  generateUniquePlayerAppearance,
+  type AppearanceExistingGroup,
+  type AppearanceHints,
+  type GeneratePlayerAppearanceInput,
+  type GenerateUniquePlayerAppearanceInput,
+  type GenerateUniquePlayerAppearanceResult,
+} from './appearance.ts';
 export {
   MONIKER_BIG_TEMPLATES,
   MONIKER_NOUNS,
@@ -61,27 +70,6 @@ export {
   type GenerateNameInput,
   type HypeNicknameInput,
 } from './names.ts';
-export {
-  REGION_BUCKET_FALLBACK_ORDER,
-  countPortraitDeckTags,
-  createPortraitDeckState,
-  dealClassPortraits,
-  lotteryPickCountFor,
-  retirePortraitDealsBeforeYear,
-  rollPortraitRecipe,
-  type DealClassPortraitsInput,
-  type DealClassPortraitsResult,
-  type PortraitDealCandidate,
-  type PortraitDealRecord,
-  type PortraitDeckState,
-  type PortraitFallbackEvent,
-} from './portrait-deck.ts';
-export {
-  DEFAULT_PORTRAIT_BLUEPRINT_HEADROOM_PCT,
-  buildPortraitGenerationBlueprint,
-  fillPortraitPromptTemplate,
-  type BuildPortraitGenerationBlueprintInput,
-} from './portrait-blueprint.ts';
 export { draftSkillsOf, generateProspectCore, retireAgeForArc, type GenerateProspectCoreInput, type ProspectCore } from './profiles.ts';
 export {
   ageLookForAge,

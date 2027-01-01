@@ -10,8 +10,16 @@
   import CeremonyControls from '#lib/components/screens/CeremonyControls.svelte';
   import { useCeremonyDeck } from '#lib/ui/ceremony.svelte.js';
   import { draftPickRevealHoldMs } from './universe-draft-flow.js';
-  import { SPARKS, ordinal, pickTierLabel } from './universe-draft-pick-theater.js';
-  import { portraitByPlayerIdOf } from './universe-presentation.js';
+  import { ordinal } from '#lib/format.js';
+  import { DRAFT_PICK_SPARKS as SPARKS } from './universe-awards-night-fx.js';
+
+  function pickTierLabel(pickNumber: number): string {
+    if (pickNumber === 1) return 'No. 1 overall';
+    if (pickNumber <= 4) return 'Top-four pick';
+    if (pickNumber <= 14) return 'Lottery pick';
+    return 'First-round pick';
+  }
+  import { appearanceByPlayerIdOf } from './universe-presentation.js';
   import { teamMetaFromMap } from './universe-presentation-teams.js';
 
   let { run }: { run: UniverseState } = $props();
@@ -21,7 +29,7 @@
   const reducedMotion = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const teamById = $derived(new Map(run.teams.map((team) => [team.teamId, team])));
-  const portraitByPlayerId = $derived(portraitByPlayerIdOf(run));
+  const appearanceByPlayerId = $derived(appearanceByPlayerIdOf(run));
   const draftYear = $derived(run.draft?.draftYear ?? run.seasonYear + 1);
 
   // Append-only first-round reveal queue; the shared ceremony deck owns the
@@ -234,7 +242,7 @@
               <PlayerPortrait
                 playerId={pick.historicalPlayerId ?? pick.prospectId}
                 displayName={pick.prospectName}
-                descriptor={portraitByPlayerId.get(pick.prospectId)}
+                appearance={appearanceByPlayerId.get(pick.prospectId)}
                 variant="cutout"
                 frame="card"
                 eager

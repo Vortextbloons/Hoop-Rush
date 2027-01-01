@@ -144,7 +144,7 @@
             <div class="hs-class-card-portrait">
               <PlayerPortrait
                 playerId={portraitIdOf(entry)}
-                descriptor={entry.portrait}
+                appearance={entry.appearance}
                 displayName={s.displayName}
                 variant="cutout"
                 frame="card"

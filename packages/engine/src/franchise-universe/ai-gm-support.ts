@@ -1,3 +1,4 @@
+import { teamNameOf } from './systems/util.ts';
 import type { FranchiseId, UniverseDraftAsset, UniverseState, UniverseTradeMarketWindow, TradeProposal } from '@hoop-rush/data-contracts';
 import { evaluateTeamTradeSide } from '../trade/gm.ts';
 import type { TeamTradeEvaluation } from '../trade/gm.ts';
@@ -114,10 +115,6 @@ export function _proposalKey(proposal: TradeProposal): string {
   return JSON.stringify(
     proposal.sides.map((side) => ({ teamId: side.teamId, players: [...side.playerIds].sort(), assets: [...side.assetIds].sort() })),
   );
-}
-
-export function _teamNameOf(state: UniverseState, teamId: string): string {
-  return state.teams.find((team) => team.teamId === teamId)?.displayName ?? teamId;
 }
 
 /**
@@ -323,9 +320,9 @@ export function _executeAiTrade(
     slot,
     kind: 'ai-trade' as const,
     teamAId: first.teamId,
-    teamAName: _teamNameOf(state, first.teamId),
+    teamAName: teamNameOf(state, first.teamId),
     teamBId: second.teamId,
-    teamBName: _teamNameOf(state, second.teamId),
+    teamBName: teamNameOf(state, second.teamId),
     teamAOutgoingPlayerNames: outgoing[0]?.playerNames.slice(0, 10) ?? [],
     teamAOutgoingAssetLabels: outgoing[0]?.assetLabels.slice(0, 10) ?? [],
     teamBOutgoingPlayerNames: outgoing[1]?.playerNames.slice(0, 10) ?? [],
@@ -333,7 +330,7 @@ export function _executeAiTrade(
     teamANetGain: round1(evaluations[0]?.netGain ?? 0),
     teamBNetGain: round1(evaluations[1]?.netGain ?? 0),
     teamCId: third?.teamId ?? null,
-    teamCName: third === undefined ? null : _teamNameOf(state, third.teamId),
+    teamCName: third === undefined ? null : teamNameOf(state, third.teamId),
     teamCOutgoingPlayerNames: outgoing[2]?.playerNames.slice(0, 10) ?? [],
     teamCOutgoingAssetLabels: outgoing[2]?.assetLabels.slice(0, 10) ?? [],
     teamCNetGain: third === undefined ? null : round1(evaluations[2]?.netGain ?? 0),

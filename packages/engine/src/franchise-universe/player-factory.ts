@@ -1,3 +1,4 @@
+import { skillsOf } from './systems/util.ts';
 import {
   CORE_RATING_KEYS,
   UNIVERSE_PLAYER_RATING_MODEL_VERSION,
@@ -457,16 +458,6 @@ function chooseLegacyHiddenArc(rng: ReturnType<typeof createRng>, path: Prospect
   return rng.weightedPick(HIDDEN_ARCS, weights);
 }
 
-function skillsOf(ratings: SimulationRatings) {
-  return {
-    shooting: clampRating(ratings.threePoint * 0.45 + ratings.midrange * 0.3 + ratings.freeThrow * 0.25),
-    creation: clampRating(ratings.ballHandling * 0.4 + ratings.passing * 0.35 + ratings.offensiveIq * 0.25),
-    defense: clampRating((ratings.perimeterDefense + ratings.interiorDefense + ratings.defensiveIq) / 3),
-    rebounding: clampRating((ratings.offensiveRebound + ratings.defensiveRebound) / 2),
-    athleticism: clampRating((ratings.speed + ratings.strength + ratings.vertical) / 3),
-  };
-}
-
 function buildHealthProfiles(input: { overall: number; primary: Position; seed: Seed }): {
   stamina: UniversePlayer['stamina'];
   durability: UniversePlayer['durability'];
@@ -482,7 +473,7 @@ function buildHealthProfiles(input: { overall: number; primary: Position; seed: 
   };
 }
 
-export interface SyntheticPlayerInput {
+interface SyntheticPlayerInput {
   readonly playerId: PlayerId;
   readonly playerVersionId: PlayerVersionId;
   readonly displayName: string;

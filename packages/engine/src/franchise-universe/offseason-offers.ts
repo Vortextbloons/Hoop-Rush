@@ -1,45 +1,34 @@
-import { UNIVERSE_MAX_ROSTER_SIZE, OFFSEASON_ROOKIE_SCALE_MAX_AGE, OFFSEASON_VETERAN_MINIMUM_MAX_YEARS } from '@hoop-rush/data-contracts';
+import { teamNameOf } from './systems/util.ts';
+import { UNIVERSE_MAX_ROSTER_SIZE } from '@hoop-rush/data-contracts';
 import type {
+  FranchiseId,
   UniverseOffseasonFreeAgent,
   UniverseOffseasonState,
   UniverseRolePromise,
   UniverseState,
   OffseasonContractOffer,
-  OffseasonContractOption,
-  OffseasonContractType,
   OffseasonWave,
   TradeGmPersonality,
   TradePlayer,
 } from '@hoop-rush/data-contracts';
-import { createRng, fnv1a32 } from '../sim/rng.ts';
+import { fnv1a32 } from '../sim/rng.ts';
 import {
   CONTENT_BIRD_INCUMBENT_POLICY,
   ROLE_PROMISE_TEMPLATES,
-  buildContractOffer,
-  evaluateOfferLegality,
-  isNoTradeClauseEligible,
-  maxRaisePercentForContractType,
-  maxSalaryDollarsForPlayer,
-  offseasonCapRulesFor,
   projectRoleForPlayer,
   roundToHundredThousands,
-  yearsOfServiceForPlayer,
 } from '../offseason/index.ts';
 import type { FreeAgentOfferCandidate, FreeAgentPitch, ProjectedRole } from '../offseason/index.ts';
-import { rosterNeedFor } from '../offseason/market.ts';
+import { generateOfferFromTeam } from '../offseason/market.ts';
 import { universeOffseasonSessionSeed } from './seeds.ts';
 import { universeHardCapViolationMessage } from './hard-cap.ts';
 import { clamp } from './util.ts';
 import {
-  _betterOffer,
   _freeAgentPlayerOf,
-  _offerIdFor,
   _payscaleForTeam,
   _rosterRolePlayers,
   _standardSlotCountFor,
   _standingsRecord,
-  _teamNameOf,
-  _teamOf,
   _toTradePlayer,
 } from './offseason-session-support.ts';
 
@@ -52,206 +41,55 @@ export function _generateOfferForTeam(input: {
   personality: TradeGmPersonality;
 }): OffseasonContractOffer | null {
   const { state, session, fa, wave, teamId, personality } = input;
-  const team = _teamOf(state, teamId);
-  const rules = offseasonCapRulesFor(state.seasonYear, state.header.startedSeasonYear);
   const { roster, payrollDollars, capSheet, usedTools } = _payscaleForTeam(state, session, teamId);
-  if (_standardSlotCountFor(state, teamId) >= UNIVERSE_MAX_ROSTER_SIZE) return null;
-  const tradePlayer = _toTradePlayer(_freeAgentPlayerOf(fa));
-  const roleRoster = _rosterRolePlayers(roster);
-  const need = rosterNeedFor({ overall: tradePlayer.overall, positions: tradePlayer.positions }, roleRoster);
-  const serviceYears = yearsOfServiceForPlayer({ age: tradePlayer.age, yearsOfService: tradePlayer.yearsOfService }, state.seasonYear);
-  const playerInfo = {
-    playerId: fa.player.playerId,
-    age: tradePlayer.age,
-    overall: tradePlayer.overall,
-    incumbentTeamId: fa.incumbentTeamId,
-    birdRights: fa.birdRights,
-    yearsOfService: serviceYears,
-    ...(fa.player.contract.rookieScalePick === undefined ? {} : { rookieScalePick: fa.player.contract.rookieScalePick }),
-  };
-  const playerMaxSalary = maxSalaryDollarsForPlayer(
-    { age: tradePlayer.age, yearsOfService: serviceYears },
-    state.seasonYear,
-    state.header.startedSeasonYear,
-  );
-  const seed = universeOffseasonSessionSeed(state.runSeed, state.seasonYear, `bid:${wave}:${teamId}:${fa.player.playerId}`);
-  const makeOffer = (
-    contractType: OffseasonContractType,
-    firstYearSalaryDollars: number,
-    years: number,
-    option: OffseasonContractOption,
-  ): OffseasonContractOffer | null => {
-    const maxYears = contractType === 'bird-rights' ? rules.birdMaxYears : rules.nonBirdMaxYears;
-    const safeYears = Math.max(1, Math.min(maxYears, Math.round(years)));
-    const safeOption = safeYears >= 2 && (option === 'team' || option === 'player' || option === 'early-termination') ? option : 'none';
-    const noTradeClause =
-      contractType === 'bird-rights' &&
-      isNoTradeClauseEligible({
-        yearsOfService: serviceYears,
-        birdRights: fa.birdRights,
-        incumbentTeamId: fa.incumbentTeamId,
-        teamId,
-        contractType,
-      });
-    const salaryDollars = roundToHundredThousands(firstYearSalaryDollars);
-    // Degenerate salaries (e.g. a rookie-scale offer against a few dollars of
-    // cap space) skip this offer instead of throwing and aborting the wave.
-    if (salaryDollars <= 0) return null;
-    const offer = buildContractOffer({
-      offerId: _offerIdFor(wave, teamId, fa.player.playerId, contractType),
-      teamId: team.teamId,
-      playerId: fa.player.playerId,
-      contractType,
-      firstYearSalaryDollars: salaryDollars,
-      years: safeYears,
-      option: safeOption,
-      raisePercent: maxRaisePercentForContractType(contractType),
-      ...(noTradeClause ? { noTradeClause: true } : {}),
-    });
-    const legality = evaluateOfferLegality({
-      capSheet,
-      offer,
-      player: playerInfo,
+  const record = _standingsRecord(state, teamId);
+  const signedIds = new Set(session.signings.map((signing) => signing.playerId));
+  return generateOfferFromTeam({
+    fa: {
+      player: _toTradePlayer(_freeAgentPlayerOf(fa)),
+      incumbentTeamId: fa.incumbentTeamId,
+      incumbentTeamName: fa.incumbentTeamName,
+      birdRights: fa.birdRights,
+      motivation: fa.motivation,
+      wave: fa.wave,
+      expectedSalaryDollars: fa.expectedSalaryDollars,
+      franchisePatience: fa.franchisePatience,
+    },
+    team: {
+      teamId: teamId as FranchiseId,
+      displayName: teamNameOf(state, teamId),
+      wins: record.wins,
+      losses: record.losses,
+      personality,
+      roster: roster.map(_toTradePlayer),
       seasonYear: state.seasonYear,
       baseSeasonYear: state.header.startedSeasonYear,
-      usedTools,
-      rosterSize: _standardSlotCountFor(state, teamId),
-      rosterMaxSize: UNIVERSE_MAX_ROSTER_SIZE,
-    });
-    if (!legality.legal) return null;
-    const hardCapMessage = universeHardCapViolationMessage(state, teamId, payrollDollars + offer.firstYearSalaryDollars);
-    return hardCapMessage === null ? offer : null;
-  };
-
-  if (wave === 'wave-3-roster-fill') {
-    if (fa.incumbentTeamId === teamId && fa.birdRights) {
-      const bird = makeOffer(
-        'bird-rights',
-        fa.expectedSalaryDollars,
-        tradePlayer.age <= 28 ? rules.birdMaxYears : tradePlayer.age <= 31 ? 4 : 2,
-        'none',
-      );
-      if (bird !== null) return bird;
-    }
-    if (
-      tradePlayer.age <= OFFSEASON_ROOKIE_SCALE_MAX_AGE &&
-      capSheet.tier === 'under-cap' &&
-      capSheet.tools.some((tool) => tool.tool === 'rookie-scale' && tool.available)
-    ) {
-      const tool = capSheet.tools.find((entry) => entry.tool === 'rookie-scale');
-      const scale = Math.min(tool?.maxSalaryDollars ?? 0, Math.round(fa.expectedSalaryDollars * 0.55));
-      const rookie = makeOffer('rookie-scale', scale, 4, 'team');
-      if (rookie !== null) return rookie;
-    }
-    return makeOffer('veteran-minimum', rules.veteranMinimumDollars, tradePlayer.age <= 25 ? 2 : 1, 'none');
-  }
-
-  const isIncumbentBirdRights = fa.incumbentTeamId === teamId && fa.birdRights;
-  if (!isIncumbentBirdRights) {
-    if (personality === 'tank-commander' && tradePlayer.age >= 29) return null;
-    if (personality === 'analytics-lab' && tradePlayer.age >= 34) return null;
-    if (personality === 'chaos-gm') {
-      const rng = createRng(`${seed}:interest`);
-      if (!rng.chance(0.82)) return null;
-    } else if (personality !== 'win-now-desperate' && need < 0.18) {
-      return null;
-    }
-  }
-
-  let salaryMultiplier = 1;
-  let targetYears = 4;
-  let targetOption: OffseasonContractOption = 'none';
-  if (personality === 'win-now-desperate') {
-    salaryMultiplier = tradePlayer.overall >= 78 ? 1.12 : 1.05;
-    targetYears = tradePlayer.age >= 35 ? 2 : tradePlayer.overall >= 82 ? 4 : 3;
-    if (tradePlayer.overall >= 88 && targetYears >= 3) targetOption = 'player';
-  } else if (personality === 'tank-commander') {
-    salaryMultiplier = tradePlayer.age <= 26 ? 0.95 : 0.82;
-    targetYears = tradePlayer.age <= 23 ? 4 : tradePlayer.age <= 26 ? 3 : 2;
-    if (tradePlayer.age <= 25 && targetYears >= 3) targetOption = 'team';
-  } else if (personality === 'analytics-lab') {
-    salaryMultiplier = 0.94;
-    targetYears = tradePlayer.age <= 27 ? 4 : tradePlayer.age <= 30 ? 3 : tradePlayer.age <= 32 ? 2 : 1;
-    if (tradePlayer.age <= 25 && targetYears >= 3) targetOption = 'team';
-  } else if (personality === 'chaos-gm') {
-    const rng = createRng(`${seed}:terms`);
-    salaryMultiplier = 0.78 + rng.next() * 0.62;
-    targetYears = rng.nextInt(1, 4);
-    targetOption = rng.chance(0.35) ? (rng.chance(0.5) ? 'team' : 'player') : 'none';
-  } else {
-    targetYears = tradePlayer.age <= 28 ? 4 : tradePlayer.age <= 31 ? 3 : tradePlayer.age <= 34 ? 2 : 1;
-  }
-  salaryMultiplier *= 0.92 + 0.16 * need;
-  const isContentIncumbent =
-    fa.incumbentTeamId === teamId && fa.birdRights && fa.franchisePatience >= 55 && personality !== 'tank-commander';
-  if (isContentIncumbent && tradePlayer.overall >= 78) {
-    salaryMultiplier = Math.max(salaryMultiplier, tradePlayer.overall >= 85 ? 1.16 : 1.06);
-  }
-  const birdPolicy = CONTENT_BIRD_INCUMBENT_POLICY;
-  const isContentBandIncumbent =
-    fa.incumbentTeamId === teamId &&
-    fa.birdRights &&
-    fa.franchisePatience >= birdPolicy.contentPatienceMin &&
-    personality !== 'tank-commander';
-  if (isContentBandIncumbent && tradePlayer.overall >= 78) {
-    salaryMultiplier = Math.max(
-      salaryMultiplier,
-      tradePlayer.overall >= 85 ? birdPolicy.starSalaryMultiplier : birdPolicy.starterSalaryMultiplier,
-    );
-    targetYears = Math.max(
-      targetYears,
-      tradePlayer.age <= 31 ? birdPolicy.minYearsYoung : tradePlayer.age <= 34 ? birdPolicy.minYearsPrime : birdPolicy.minYearsVeteran,
-    );
-  }
-  const targetSalary = roundToHundredThousands(
-    clamp(fa.expectedSalaryDollars * salaryMultiplier, rules.veteranMinimumDollars, Math.min(rules.maxSalaryDollars, playerMaxSalary)),
-  );
-  const candidates: OffseasonContractOffer[] = [];
-  for (const tool of capSheet.tools) {
-    if (!tool.available) continue;
-    if (tool.tool === 'bird-rights') {
-      if (fa.incumbentTeamId !== teamId || !fa.birdRights) continue;
-      const birdYears =
-        isContentBandIncumbent && tradePlayer.age <= 30 && tradePlayer.overall >= 84 && targetYears >= 4 ? rules.birdMaxYears : targetYears;
-      const offer = makeOffer(
-        'bird-rights',
-        clamp(targetSalary, rules.veteranMinimumDollars, rules.maxSalaryDollars),
-        Math.min(birdYears, rules.birdMaxYears),
-        targetOption,
-      );
-      if (offer !== null) candidates.push(offer);
-      continue;
-    }
-    if (tool.tool === 'veteran-minimum') {
-      const offer = makeOffer(
-        'veteran-minimum',
-        rules.veteranMinimumDollars,
-        Math.min(targetYears, OFFSEASON_VETERAN_MINIMUM_MAX_YEARS),
-        'none',
-      );
-      if (offer !== null) candidates.push(offer);
-      continue;
-    }
-    if (tool.tool === 'rookie-scale') {
-      if (tradePlayer.age > OFFSEASON_ROOKIE_SCALE_MAX_AGE) continue;
-      const salary = Math.min(tool.maxSalaryDollars, roundToHundredThousands(targetSalary));
-      const offer = makeOffer('rookie-scale', salary, 4, 'team');
-      if (offer !== null) candidates.push(offer);
-      continue;
-    }
-    if (tool.maxSalaryDollars < rules.veteranMinimumDollars) continue;
-    const salary = roundToHundredThousands(clamp(targetSalary, rules.veteranMinimumDollars, tool.maxSalaryDollars));
-    const years = Math.max(1, Math.min(targetYears, tool.maxYears, rules.nonBirdMaxYears));
-    const offer = makeOffer(tool.tool, salary, years, targetOption);
-    if (offer !== null) candidates.push(offer);
-  }
-  if (candidates.length === 0) return null;
-  let best = candidates[0];
-  if (best === undefined) return null;
-  for (const candidate of candidates) {
-    if (_betterOffer(candidate, best)) best = candidate;
-  }
-  return best;
+      payrollDollars,
+      birdRightsCapHoldDollars: 0,
+      birdRightsCapHoldByPlayer: new Map(),
+      lockedTier: capSheet.tier,
+      usedTools: new Set(usedTools),
+      birdRightsFreeAgentIds: session.freeAgents
+        .filter((entry) => entry.incumbentTeamId === teamId && entry.birdRights && !signedIds.has(entry.player.playerId))
+        .map((entry) => entry.player.playerId),
+      capSheet,
+    },
+    wave,
+    seasonYear: state.seasonYear,
+    baseSeasonYear: state.header.startedSeasonYear,
+    rosterMaxSize: UNIVERSE_MAX_ROSTER_SIZE,
+    rosterSize: _standardSlotCountFor(state, teamId),
+    seed: universeOffseasonSessionSeed(state.runSeed, state.seasonYear, `bid:${wave}:${teamId}:${fa.player.playerId}`),
+    birdIncumbentPolicy: CONTENT_BIRD_INCUMBENT_POLICY,
+    chaosInterestChance: 0.82,
+    needThreshold: 0.18,
+    ...(fa.player.contract.rookieScalePick === undefined ? {} : { rookieScalePick: fa.player.contract.rookieScalePick }),
+    rookieScaleDollars: ({ wave: offerWave, toolMaxSalaryDollars, targetSalaryDollars }) =>
+      offerWave === 'wave-3-roster-fill'
+        ? Math.min(toolMaxSalaryDollars, Math.round(fa.expectedSalaryDollars * 0.55))
+        : Math.min(toolMaxSalaryDollars, roundToHundredThousands(targetSalaryDollars)),
+    postLegalityCheck: (offer) => universeHardCapViolationMessage(state, teamId, payrollDollars + offer.firstYearSalaryDollars) === null,
+  });
 }
 
 export function _tradePlayerFromEntry(entry: UniverseOffseasonFreeAgent): TradePlayer {
@@ -345,7 +183,7 @@ export function _offerEvaluationCandidate(input: {
     offer,
     team: {
       teamId,
-      displayName: _teamNameOf(state, teamId),
+      displayName: teamNameOf(state, teamId),
       wins: record.wins,
       role,
       pitch: _pitchForTeam(state, fa, teamId, role, promise),

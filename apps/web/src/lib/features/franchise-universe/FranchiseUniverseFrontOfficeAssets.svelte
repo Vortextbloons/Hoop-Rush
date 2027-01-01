@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { appearanceWithTeamJersey } from './universe-presentation.js';
   import type { FranchiseId, UniverseState } from '@hoop-rush/data-contracts';
   import { universeContractLedger } from '@hoop-rush/engine';
   import { AlertTriangle, Lock } from '@lucide/svelte';
@@ -211,7 +212,7 @@
                 <PlayerPortrait
                   playerId={row.player.playerId}
                   displayName={row.player.displayName}
-                  descriptor={row.player.portrait}
+                  appearance={appearanceWithTeamJersey(row.player)}
                   variant="circle"
                 />
               </span>

@@ -10,9 +10,10 @@
   import PickIcon from '#lib/components/basketball/trade/PickIcon.svelte';
   import TradePieceOptionRow from '#lib/components/basketball/trade/TradePieceOptionRow.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
-  import FranchiseUniverseTradeOverallRing from './FranchiseUniverseTradeOverallRing.svelte';
-  import { assetShortLabel, formatMoneyForScenario, teamColorsOf } from './universe-presentation.js';
-  import { draftAssetTradePieceOf, playerTradePieceOf } from './universe-trade.js';
+  import RatingRing from '#lib/components/basketball/RatingRing.svelte';
+  import { assetShortLabel, formatMoneyForScenario, teamColorsOf  appearanceWithTeamJersey, from './universe-presentation.js';
+  import { draftAssetTradePieceOf } from './universe-trade-draft.ts';
+  import { playerTradePieceOf } from './universe-trade-pieces.ts';
   import type { UniversePlayerFlavor } from './universe-flavor.js';
 
   type PositionFilter = 'ALL' | Position;
@@ -191,7 +192,7 @@
                     <PlayerPortrait
                       playerId={player.playerId}
                       displayName={player.displayName}
-                      descriptor={player.portrait}
+                      appearance={appearanceWithTeamJersey(player)}
                       variant="circle"
                     />
                   {/snippet}
@@ -252,13 +253,7 @@
                 Age {player.age} · Pot {Math.round(player.potentialOverall)}
               </p>
             </div>
-            <FranchiseUniverseTradeOverallRing
-              overall={selectedPlayerOvr}
-              size="lg"
-              accent={teamColors.primary}
-              selected
-              class="shop-target-ring"
-            />
+            <RatingRing overall={selectedPlayerOvr} size="lg" selected class="shop-target-ring" />
           </header>
 
           <div class="shop-target-portrait">
@@ -266,7 +261,7 @@
               <PlayerPortrait
                 playerId={player.playerId}
                 displayName={player.displayName}
-                descriptor={player.portrait}
+                appearance={appearanceWithTeamJersey(player)}
                 variant="cutout"
                 frame="card"
                 eager
@@ -622,11 +617,11 @@
       margin-top: 0.15rem;
       font-size: 0.68rem;
     }
-    .shop-target-card :global(.shop-target-ring.trade-ring) {
+    .shop-target-card :global(.shop-target-ring.ui-rating-ring) {
       width: 3.4rem;
       height: 3.4rem;
     }
-    .shop-target-card :global(.shop-target-ring .trade-ring-copy strong) {
+    .shop-target-card :global(.shop-target-ring.ui-rating-ring strong) {
       font-size: 1.05rem;
     }
     .shop-target-portrait {
@@ -685,52 +680,6 @@
     .shop-target-empty-icon {
       width: 2rem;
       height: 2rem;
-    }
-  }
-
-  /* hs-desktop-scale: desktop scale-up (>=1024px) — bigger called-shot card. */
-  @media (min-width: 1024px) {
-    .shop-picker {
-      gap: 0.915rem;
-    }
-    .shop-card-scroll {
-      max-height: 36rem;
-    }
-    .shop-target-card {
-      gap: 0.85rem;
-      padding: 1.1rem;
-    }
-    .shop-target-watermark {
-      font-size: 6.5rem;
-    }
-    .shop-target-name {
-      font-size: 2.1rem;
-    }
-    .shop-target-sub {
-      font-size: 0.9rem;
-    }
-    .shop-target-portrait {
-      min-height: 13.5rem;
-    }
-    .shop-target-portrait-inner {
-      width: 10rem;
-      height: 13.5rem;
-    }
-    .shop-target-pick-hero {
-      min-height: 13.5rem;
-    }
-    .shop-target-pick-year {
-      font-size: 3.4rem;
-    }
-    .shop-target-facts dd {
-      font-size: 0.95rem;
-    }
-    :global(.shop-target-submit) {
-      min-height: 3.3rem;
-      font-size: 1.08rem;
-    }
-    .shop-target-note {
-      font-size: 0.8rem;
     }
   }
 </style>

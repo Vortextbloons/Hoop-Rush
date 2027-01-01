@@ -44,7 +44,7 @@ export interface UniverseInitialTeam {
   readonly conference: 'east' | 'west';
 }
 
-export interface CreateUniverseBaseStateInput {
+interface CreateUniverseBaseStateInput {
   readonly runId: string;
   readonly runSeed: Seed;
   readonly nowIso: string;
@@ -74,9 +74,6 @@ export interface CreateUniverseBaseStateInput {
  * Health settings seeded from a setup's optional injury-frequency preset;
  * league defaults when the player did not choose one.
  */
-export function universeHealthSettingsForSetup(injuryFrequency?: number): UniverseHealthSettings {
-  return { ...UNIVERSE_DEFAULT_HEALTH_SETTINGS, ...(injuryFrequency === undefined ? {} : { injuryFrequency }) };
-}
 
 function protectionForRoll(roll: number, round: 1 | 2): PickProtection {
   if (round === 2) return roll < 0.9 ? 'unprotected' : 'top-3';
@@ -85,7 +82,7 @@ function protectionForRoll(roll: number, round: 1 | 2): PickProtection {
   return 'lottery';
 }
 
-export function buildInitialDraftAssets(
+function buildInitialDraftAssets(
   teams: readonly { readonly teamId: FranchiseId }[],
   seasonYear: number,
   runSeed: Seed,
@@ -232,7 +229,7 @@ function assignGmPersonalities(
   return new Map(assignments.map((assignment) => [assignment.teamId, assignment.personality]));
 }
 
-export function chooseOwnerMandate(input: {
+function chooseOwnerMandate(input: {
   readonly teams: readonly UniverseInitialTeam[];
   readonly players: readonly UniversePlayer[];
   readonly userTeamId: string;
@@ -293,7 +290,7 @@ export function chooseOwnerMandate(input: {
   };
 }
 
-export function createDefaultCoaching(players: readonly UniversePlayer[], userTeamId: string): FranchiseUniverseCoaching {
+function createDefaultCoaching(players: readonly UniversePlayer[], userTeamId: string): FranchiseUniverseCoaching {
   const roster = players.filter((player) => player.teamId === userTeamId).sort((left, right) => compareIds(left.playerId, right.playerId));
   return { startingFive: defaultUniverseStartingFive(roster), trainingIntensity: 'standard', schemeId: recommendedUniverseScheme(roster) };
 }

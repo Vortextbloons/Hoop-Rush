@@ -3,13 +3,12 @@ import {
   franchiseIdSchema,
   UNIVERSE_MAX_ROSTER_SIZE,
   UNIVERSE_MIN_ROSTER_SIZE,
-  OFFSEASON_CAP_LINE_DOLLARS,
   seasonKeySchema,
   type UniversePlayer,
   type UniverseReportCard,
   type UniverseState,
 } from '@hoop-rush/data-contracts';
-import { offseasonPayrollTierFor, patienceBandFor } from '@hoop-rush/engine';
+import { offseasonCapRulesFor, offseasonPayrollTierFor, patienceBandFor } from '@hoop-rush/engine';
 import { mean, median, percentile, round1, round2, spread } from '../stats.ts';
 
 export const UNIVERSE_STAR_OVR_MIN = 80;
@@ -237,14 +236,17 @@ function teamDiagnostic(state: UniverseState, teamId: UniverseTeamDiagnostic['te
   const payroll = players.reduce((sum, player) => sum + player.contract.salaryDollars, 0);
   const payrollRounded = Math.max(0, Math.round(payroll));
   const stars = players.filter((player) => ovrOf(player) >= UNIVERSE_STAR_OVR_MIN);
+  // Scaling cap: tiers and cap ratios read this season's grown lines,
+  // not the static base-season constants.
+  const capLineDollars = offseasonCapRulesFor(state.seasonYear, state.header.startedSeasonYear).salaryCapDollars;
   return {
     teamId,
     rosterSize: players.length,
     ovrMean: round2(mean(players.map(ovrOf))),
     topFiveOvrMean: round2(mean(ovrsDesc.slice(0, 5))),
     payrollDollars: payrollRounded,
-    payrollToCapLine: round2(payrollRounded / OFFSEASON_CAP_LINE_DOLLARS),
-    payrollTier: offseasonPayrollTierFor(payrollRounded),
+    payrollToCapLine: round2(payrollRounded / capLineDollars),
+    payrollTier: offseasonPayrollTierFor(payrollRounded, state.seasonYear, state.header.startedSeasonYear),
     expiringCount: players.filter((player) => player.contract.yearsRemaining === 1).length,
     starCount: stars.length,
     starPatienceMean: stars.length === 0 ? null : round1(mean(stars.map((player) => player.starPatience))),
@@ -348,7 +350,7 @@ export function captureUniverseSeasonDiagnostic(
       meanTeamDollars: round2(mean(teams.map((team) => team.payrollDollars))),
       minTeamDollars: teams.reduce((min, team) => Math.min(min, team.payrollDollars), teams[0]?.payrollDollars ?? 0),
       maxTeamDollars: teams.reduce((m, t) => Math.max(m, t.payrollDollars), 0),
-      capLineDollars: OFFSEASON_CAP_LINE_DOLLARS,
+      capLineDollars: offseasonCapRulesFor(state.seasonYear, state.header.startedSeasonYear).salaryCapDollars,
       teamsUnderCap: countTier('under-cap'),
       teamsOverCapBelowFirstApron: countTier('over-cap-below-first-apron'),
       teamsBetweenAprons: countTier('between-aprons'),

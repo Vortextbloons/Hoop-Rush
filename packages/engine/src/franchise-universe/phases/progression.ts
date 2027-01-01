@@ -533,7 +533,7 @@ function controlledChaosRatingShift(input: {
  * the ceiling early can nudge it up. During the peak plateau potential
  * converges to overall; after peak end it reflects the historical peak.
  */
-export function dynamicPotentialAfterSeason(input: {
+function dynamicPotentialAfterSeason(input: {
   readonly runSeed: UniverseState['runSeed'];
   readonly seasonYear: number;
   readonly player: UniversePlayer;
@@ -568,7 +568,7 @@ export function dynamicPotentialAfterSeason(input: {
   return Math.round(clamp(potential, input.finalOverall, 99));
 }
 
-export interface LeagueTalentThermostat {
+interface LeagueTalentThermostat {
   readonly meanOverall: number;
   readonly elite85Share: number;
   readonly elite90Count: number;
@@ -581,7 +581,7 @@ export interface LeagueTalentThermostat {
  * offseason's young growth is gently tightened (and loosened when the
  * league runs thin), keeping 85+ genuinely rare over long saves.
  */
-export function leagueTalentThermostat(players: readonly UniversePlayer[]): LeagueTalentThermostat {
+function leagueTalentThermostat(players: readonly UniversePlayer[]): LeagueTalentThermostat {
   if (players.length === 0) {
     return { meanOverall: 0, elite85Share: 0, elite90Count: 0, growthScale: 1 };
   }

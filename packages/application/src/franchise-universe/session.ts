@@ -1,14 +1,9 @@
 import {
-  franchiseIdSchema,
   universeCommandResultSchema,
   universeCommandSchema,
-  universePhaseSchema,
   universeScenarioIdSchema,
-  universeStatusSchema,
   idSchema,
-  universeRunVariantSchema,
   universeSetupSchema,
-  seasonKeySchema,
   seedSchema,
   type UniverseCommand,
   type UniverseScenarioId,
@@ -317,57 +312,10 @@ export class UniverseSession {
     if (!Array.isArray(raw)) {
       throw new UniverseServiceError('storage', 'the saved games list was damaged');
     }
-    const summaries: UniverseSaveSummary[] = [];
-    for (const rawEntry of raw) {
-      const entry: unknown = rawEntry;
-      if (typeof entry !== 'object' || entry === null) {
-        continue;
-      }
-      const record = entry as Record<string, unknown>;
-      if (
-        typeof record.runId !== 'string' ||
-        record.runId.length === 0 ||
-        typeof record.name !== 'string' ||
-        record.name.length === 0 ||
-        typeof record.updatedAtIso !== 'string' ||
-        record.updatedAtIso.length === 0 ||
-        typeof record.isActive !== 'boolean'
-      ) {
-        continue;
-      }
-      const seasonKey = seasonKeySchema.safeParse(record.seasonKey);
-      const userTeamId = franchiseIdSchema.safeParse(record.userTeamId);
-      const kind = universeRunVariantSchema.safeParse(record.kind);
-      if (!seasonKey.success || !userTeamId.success || !kind.success) {
-        continue;
-      }
-      const phase = universePhaseSchema.safeParse(record.phase);
-      const status = universeStatusSchema.safeParse(record.status);
-      const wins = typeof record.wins === 'number' && Number.isInteger(record.wins) && record.wins >= 0 ? record.wins : undefined;
-      const losses = typeof record.losses === 'number' && Number.isInteger(record.losses) && record.losses >= 0 ? record.losses : undefined;
-      const seed =
-        typeof record.seed === 'number' && Number.isInteger(record.seed) && record.seed >= 1 && record.seed <= 30 ? record.seed : undefined;
-      const seasonIndex =
-        typeof record.seasonIndex === 'number' && Number.isInteger(record.seasonIndex) && record.seasonIndex >= 1
-          ? record.seasonIndex
-          : undefined;
-      summaries.push({
-        runId: record.runId,
-        name: record.name,
-        updatedAtIso: record.updatedAtIso,
-        seasonKey: seasonKey.data,
-        userTeamId: userTeamId.data,
-        ...(typeof record.scenarioId === 'string' && record.scenarioId.length > 0 ? { scenarioId: record.scenarioId } : {}),
-        kind: kind.data,
-        isActive: record.isActive,
-        ...(phase.success ? { phase: phase.data } : {}),
-        ...(status.success ? { status: status.data } : {}),
-        ...(wins === undefined ? {} : { wins }),
-        ...(losses === undefined ? {} : { losses }),
-        ...(seed === undefined ? {} : { seed }),
-        ...(seasonIndex === undefined ? {} : { seasonIndex }),
-      });
-    }
+    // The repository port returns already-validated summaries (persistence
+    // Zod-parses each stored row and skips corrupt ones); the session only
+    // guarantees recency order for its callers.
+    const summaries = [...raw];
     summaries.sort((left, right) => right.updatedAtIso.localeCompare(left.updatedAtIso));
     return summaries;
   }

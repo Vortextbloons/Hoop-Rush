@@ -13,7 +13,7 @@
   import HotSeatSeatGauge from './variants/hot-seat/HotSeatSeatGauge.svelte';
   import RebuildRushTracker from './variants/rebuild-rush/RebuildRushTracker.svelte';
   import { useUniverseController } from './universe-context.js';
-  import { liveUniverseIncomingOffers } from './universe-trade.js';
+  import { liveUniverseIncomingOffers } from './universe-trade-pieces.ts';
   import {
     brandOfRun,
     canOpenFrozenReport,

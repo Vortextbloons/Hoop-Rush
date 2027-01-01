@@ -10,7 +10,7 @@
   import FranchiseUniverseTradePackage from './FranchiseUniverseTradePackage.svelte';
   import { ownerAbbrOf } from './universe-presentation-teams.ts';
   import { teamPayrollDollarsOf } from './universe-presentation.js';
-  import { tradeCapLinesOf, tradeProposalLines, type TradeCapLineDisplay } from './universe-trade.js';
+  import { tradeCapLinesOf, tradeProposalLines, type TradeCapLineDisplay } from './universe-trade-verdict.ts';
 
   let {
     run,

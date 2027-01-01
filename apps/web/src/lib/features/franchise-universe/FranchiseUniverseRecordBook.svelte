@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import type { UniversePlayerGameRecordCategory, UniverseState } from '@hoop-rush/data-contracts';
   import { Flame, Trophy, TrendingDown, TrendingUp } from '@lucide/svelte';
@@ -15,13 +16,13 @@
     type RecordBookSeasonLeaderCategory,
     type RecordBookSeasonLeaderEntry,
   } from './universe-record-book.ts';
-  import { portraitByPlayerIdOf, teamColorsOf, teamIdentityOf } from './universe-presentation.js';
+  import { appearanceByPlayerIdOf, teamColorsOf, teamIdentityOf } from './universe-presentation.js';
   import type { FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
 
   let { run }: { run: UniverseState } = $props();
 
   const view = $derived(buildUniverseRecordBookView(run));
-  const portraitByPlayerId = $derived(portraitByPlayerIdOf(run));
+  const appearanceByPlayerId = $derived(appearanceByPlayerIdOf(run));
   const comeback = $derived(view.franchiseGames.biggestComeback);
   const blowout = $derived(view.franchiseGames.largestBlowout);
   const winStreak = $derived(view.franchiseStreaks.longestWinStreak);
@@ -86,7 +87,7 @@
       <PlayerPortrait
         playerId={entry.record.playerId}
         displayName={entry.record.displayName}
-        descriptor={portraitByPlayerId.get(entry.record.playerId)}
+        appearance={appearanceByPlayerId.get(entry.record.playerId)}
         variant="circle"
       />
     </Button>
@@ -95,7 +96,7 @@
       <PlayerPortrait
         playerId={entry.record.playerId}
         displayName={entry.record.displayName}
-        descriptor={portraitByPlayerId.get(entry.record.playerId)}
+        appearance={appearanceByPlayerId.get(entry.record.playerId)}
         variant="circle"
       />
     </span>
@@ -113,6 +114,38 @@
   </strong>
 {/snippet}
 
+{#snippet flameIcon()}
+  <Flame size={16} aria-hidden="true" />
+{/snippet}
+
+{#snippet blowoutIcon()}
+  <TrendingUp size={16} aria-hidden="true" />
+{/snippet}
+
+{#snippet trophyIcon()}
+  <Trophy size={16} aria-hidden="true" />
+{/snippet}
+
+{#snippet skidIcon()}
+  <TrendingDown size={16} aria-hidden="true" />
+{/snippet}
+
+{#snippet recordCard(tone: string, label: string, value: string, unit: string, detail: string, icon: Snippet)}
+  <article class="hs-record-card" data-empty={value === '—' ? 'true' : undefined}>
+    <div class="hs-record-card-top">
+      <span class="hs-record-icon inline-grid place-items-center rounded-full text-[var(--hs-muted)]" data-tone={tone}>
+        {@render icon()}
+      </span>
+      <span class="ui-label">{label}</span>
+    </div>
+    <strong class="hs-record-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums">
+      {value}
+    </strong>
+    <span class="hs-record-unit text-[var(--hs-muted)] hs-type-label font-bold uppercase">{unit}</span>
+    <p class="hs-record-detail text-[var(--hs-muted)] hs-type-ui">{detail}</p>
+  </article>
+{/snippet}
+
 <div class="hs-record-book grid min-w-0 gap-4">
   <FranchiseUniverseSectionPanel
     class="hs-glass hs-record-wall"
@@ -127,85 +160,44 @@
     {/snippet}
 
     <div class="hs-record-wall-grid">
-      <article class="hs-record-card" data-empty={comeback === null ? 'true' : undefined}>
-        <div class="hs-record-card-top">
-          <span class="hs-record-icon inline-grid place-items-center rounded-full text-[var(--hs-muted)]" data-tone="comeback">
-            <Flame size={16} aria-hidden="true" />
-          </span>
-          <span class="ui-label">Biggest comeback</span>
-        </div>
-        <strong class="hs-record-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums">
-          {comeback !== null ? `+${String(comeback.value)}` : '—'}
-        </strong>
-        <span class="hs-record-unit text-[var(--hs-muted)] hs-type-label font-bold uppercase">deficit overcome</span>
-        <p class="hs-record-detail text-[var(--hs-muted)] hs-type-ui">
-          {#if comeback !== null}
-            {recentGameLabel(comeback.game, comeback.seasonKey)}
-          {:else}
-            No comeback data yet — new games track the largest deficit overcome.
-          {/if}
-        </p>
-      </article>
-
-      <article class="hs-record-card" data-empty={blowout === null ? 'true' : undefined}>
-        <div class="hs-record-card-top">
-          <span class="hs-record-icon inline-grid place-items-center rounded-full text-[var(--hs-muted)]" data-tone="blowout">
-            <TrendingUp size={16} aria-hidden="true" />
-          </span>
-          <span class="ui-label">Largest blowout</span>
-        </div>
-        <strong class="hs-record-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums">
-          {blowout !== null ? `+${String(blowout.value)}` : '—'}
-        </strong>
-        <span class="hs-record-unit text-[var(--hs-muted)] hs-type-label font-bold uppercase">point margin</span>
-        <p class="hs-record-detail text-[var(--hs-muted)] hs-type-ui">
-          {#if blowout !== null}
-            {recentGameLabel(blowout.game, blowout.seasonKey)}
-          {:else}
-            Win a game to set the franchise blowout mark.
-          {/if}
-        </p>
-      </article>
-
-      <article class="hs-record-card" data-empty={winStreak === null ? 'true' : undefined}>
-        <div class="hs-record-card-top">
-          <span class="hs-record-icon inline-grid place-items-center rounded-full text-[var(--hs-muted)]" data-tone="streak">
-            <Trophy size={16} aria-hidden="true" />
-          </span>
-          <span class="ui-label">Longest win streak</span>
-        </div>
-        <strong class="hs-record-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums">
-          {winStreak !== null ? `${String(winStreak.value)}W` : '—'}
-        </strong>
-        <span class="hs-record-unit text-[var(--hs-muted)] hs-type-label font-bold uppercase">consecutive wins</span>
-        <p class="hs-record-detail text-[var(--hs-muted)] hs-type-ui">
-          {#if winStreak !== null}
-            {winStreak.seasonKey} · {winStreak.value === 1 ? '1 straight win' : 'unbeaten run'}
-          {:else}
-            No wins recorded yet this run.
-          {/if}
-        </p>
-      </article>
-
-      <article class="hs-record-card" data-empty={lossStreak === null ? 'true' : undefined}>
-        <div class="hs-record-card-top">
-          <span class="hs-record-icon inline-grid place-items-center rounded-full text-[var(--hs-muted)]" data-tone="skid">
-            <TrendingDown size={16} aria-hidden="true" />
-          </span>
-          <span class="ui-label">Longest losing skid</span>
-        </div>
-        <strong class="hs-record-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums">
-          {lossStreak !== null ? `${String(lossStreak.value)}L` : '—'}
-        </strong>
-        <span class="hs-record-unit text-[var(--hs-muted)] hs-type-label font-bold uppercase">consecutive losses</span>
-        <p class="hs-record-detail text-[var(--hs-muted)] hs-type-ui">
-          {#if lossStreak !== null}
-            {lossStreak.seasonKey} · {lossStreak.value === 1 ? '1 straight loss' : 'rough patch'}
-          {:else}
-            No losing skids recorded yet.
-          {/if}
-        </p>
-      </article>
+      {@render recordCard(
+        'comeback',
+        'Biggest comeback',
+        comeback !== null ? `+${String(comeback.value)}` : '—',
+        'deficit overcome',
+        comeback !== null
+          ? recentGameLabel(comeback.game, comeback.seasonKey)
+          : 'No comeback data yet — new games track the largest deficit overcome.',
+        flameIcon,
+      )}
+      {@render recordCard(
+        'blowout',
+        'Largest blowout',
+        blowout !== null ? `+${String(blowout.value)}` : '—',
+        'point margin',
+        blowout !== null ? recentGameLabel(blowout.game, blowout.seasonKey) : 'Win a game to set the franchise blowout mark.',
+        blowoutIcon,
+      )}
+      {@render recordCard(
+        'streak',
+        'Longest win streak',
+        winStreak !== null ? `${String(winStreak.value)}W` : '—',
+        'consecutive wins',
+        winStreak !== null
+          ? `${winStreak.seasonKey} · ${winStreak.value === 1 ? '1 straight win' : 'unbeaten run'}`
+          : 'No wins recorded yet this run.',
+        trophyIcon,
+      )}
+      {@render recordCard(
+        'skid',
+        'Longest losing skid',
+        lossStreak !== null ? `${String(lossStreak.value)}L` : '—',
+        'consecutive losses',
+        lossStreak !== null
+          ? `${lossStreak.seasonKey} · ${lossStreak.value === 1 ? '1 straight loss' : 'rough patch'}`
+          : 'No losing skids recorded yet.',
+        skidIcon,
+      )}
     </div>
   </FranchiseUniverseSectionPanel>
 

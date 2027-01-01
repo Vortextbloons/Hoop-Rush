@@ -2,7 +2,8 @@ import { z } from 'zod';
 import { offseasonMotivationSchema } from './offseason.ts';
 import { positionSchema } from './positions.ts';
 import { prospectSkillRatingsSchema } from './draft-lab.ts';
-import { portraitHeritageBucketSchema, prospectPortraitDescriptorSchema } from './prospect-portrait.ts';
+import { playerAppearanceConfigSchema } from './player-appearance.ts';
+import { portraitHeritageBucketSchema } from './prospect-portrait.ts';
 import { summaryRatingsSchema } from './player-season.ts';
 import { simulationRatingsSchema, simulationTendenciesSchema } from './simulation.ts';
 import { addIssue } from './validation-issue.ts';
@@ -143,7 +144,7 @@ export const prospectProfileSchema = z
     draftSkills: prospectSkillRatingsSchema,
     compArchetype: z.string().min(1).max(48),
     shadesOf: z.array(z.string().min(1).max(64)).min(1).max(2),
-    portrait: prospectPortraitDescriptorSchema,
+    appearance: playerAppearanceConfigSchema,
   })
   .strict()
   .superRefine((prospect, ctx) => {
@@ -161,9 +162,6 @@ export const prospectProfileSchema = z
     }
     if ((prospect.originPath === 'bloodline') !== (prospect.bloodline !== null)) {
       addIssue(ctx, ['bloodline'], 'bloodline must be set exactly for the bloodline origin path');
-    }
-    if (prospect.isGenerationalUnicorn && prospect.portrait.tier !== 'hero') {
-      addIssue(ctx, ['portrait'], 'generational unicorns must use a hero portrait slot');
     }
     if (prospect.displayName !== [prospect.firstName, prospect.lastName, prospect.suffix ?? ''].filter(Boolean).join(' ')) {
       addIssue(ctx, ['displayName'], 'displayName must be assembled from name parts');

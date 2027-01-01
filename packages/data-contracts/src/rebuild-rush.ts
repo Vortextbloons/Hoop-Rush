@@ -56,8 +56,6 @@ export const rebuildRushPlayerAppearanceSchema = z
     faceGear: z.enum(['none', 'terry-headband', 'ninja-headband', 'rec-spec-goggles', 'tinted-shades', 'nose-tape', 'earring']).optional(),
     build: z.enum(['guard', 'wing', 'big']).optional(),
     region: z.enum(['north-american', 'african', 'european', 'mediterranean', 'latino', 'east-asian', 'pacific-islander']).optional(),
-    /** Optional online portrait image; rendered as the player's face when present. */
-    photoUrl: z.string().url().max(512).optional(),
   })
   .strict();
 export type RebuildRushPlayerAppearance = z.infer<typeof rebuildRushPlayerAppearanceSchema>;

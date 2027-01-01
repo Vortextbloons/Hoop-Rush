@@ -1,5 +1,7 @@
 <script lang="ts">
+  import { appearanceWithTeamJersey } from './universe-presentation.js';
   import { untrack } from 'svelte';
+  import './styles/coaching.css';
   import type {
     UniverseOffseasonProgram,
     UniverseState,
@@ -651,7 +653,7 @@
                         <PlayerPortrait
                           playerId={devPlayer.playerId}
                           displayName={devPlayer.displayName}
-                          descriptor={devPlayer.portrait}
+                          appearance={appearanceWithTeamJersey(devPlayer)}
                           variant="circle"
                         />
                       </span>

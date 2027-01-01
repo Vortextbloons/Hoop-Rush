@@ -36,27 +36,6 @@ import { estimatedHistoricalContract } from './historical-contract.ts';
  * design; researched specs win first. Simulation contracts convert this
  * band to OFFSEASON_CAP_LINE_DOLLARS units in historicalContractFor.
  */
-export function historicalSalaryDollarsFor(overall: number, seasonYear: number): number {
-  const scale = historicalOpeningCapDollarsForYear(seasonYear) / 136_021_000;
-  const base2023 =
-    overall >= 90
-      ? 32_000_000
-      : overall >= 85
-        ? 24_000_000
-        : overall >= 82
-          ? 17_000_000
-          : overall >= 78
-            ? 12_000_000
-            : overall >= 74
-              ? 8_000_000
-              : overall >= 70
-                ? 5_000_000
-                : overall >= 65
-                  ? 3_000_000
-                  : 1_800_000;
-  const gradient = (overall - 70) * 120_000;
-  return Math.round(Math.max(800_000, (base2023 + gradient) * scale) / 100_000) * 100_000;
-}
 
 export function contractSpecFor(
   player: UniverseHistoricalPlayer,

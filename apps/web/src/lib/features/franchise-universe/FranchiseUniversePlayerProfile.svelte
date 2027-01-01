@@ -1,6 +1,7 @@
 <script lang="ts">
   import Button from '#lib/components/ui/Button.svelte';
-  import type { UniverseGameSummary, UniversePlayer, UniverseState, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
+  import './styles/player-profile.css';
+  import type { UniverseGameSummary, UniversePlayer, UniverseState } from '@hoop-rush/data-contracts';
   import { PROMISE_OPPORTUNITY_GAMES, evaluateUniverseMorale, universeRotationProjection } from '@hoop-rush/engine';
   import { leagueImpactOf } from './universe-league-impact.ts';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
@@ -39,7 +40,7 @@
   } from './universe-player-profile-presenter.ts';
   import FranchiseUniverseProfileLineChart from './FranchiseUniverseProfileLineChart.svelte';
   import FranchiseUniverseBoxScore from './FranchiseUniverseBoxScore.svelte';
-  import { moodDotColor, moraleTone, roleExpectationLabel, teamColorsOf, teamIdentityOf } from './universe-presentation.js';
+  import { moodDotColor, moraleTone, roleExpectationLabel, teamColorsOf, teamIdentityOf  appearanceWithTeamJersey, from './universe-presentation.js';
   import { playerNameParts } from './universe-roster-presenter.js';
   import { teamMapOf, teamOf } from './universe-presentation-teams.js';
   import { playerFlavorForState } from './universe-flavor.js';
@@ -171,7 +172,7 @@
         <PlayerPortrait
           playerId={player.playerId}
           displayName={player.displayName}
-          descriptor={player.portrait}
+          appearance={appearanceWithTeamJersey(player)}
           variant="cutout"
           frame="hero"
           eager

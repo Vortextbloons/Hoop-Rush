@@ -56,20 +56,24 @@ export function playerSalaryThousands(overall: number): number {
   return last.thousands;
 }
 
+/** Era discount baked into the raw anchor curve (100 = modern). */
+export function playerSalaryEraPercentForYear(year: number): number {
+  return year >= 1960 && year < 1970
+    ? 70
+    : year >= 1970 && year < 1980
+      ? 85
+      : year >= 1980 && year < 1990
+        ? 90
+        : year >= 1990 && year < 2000
+          ? 95
+          : year >= 2000 && year < 2010
+            ? 97
+            : 100;
+}
+
 export function playerSalaryDollars(overall: number, seasonKey: string): number {
   const year = Number(seasonKey.slice(0, 4));
-  const eraPercent =
-    year >= 1960 && year < 1970
-      ? 70
-      : year >= 1970 && year < 1980
-        ? 85
-        : year >= 1980 && year < 1990
-          ? 90
-          : year >= 1990 && year < 2000
-            ? 95
-            : year >= 2000 && year < 2010
-              ? 97
-              : 100;
+  const eraPercent = playerSalaryEraPercentForYear(year);
   return roundHalfUp(playerSalaryThousands(overall) * 115 * eraPercent, 10_000) * 1_000;
 }
 

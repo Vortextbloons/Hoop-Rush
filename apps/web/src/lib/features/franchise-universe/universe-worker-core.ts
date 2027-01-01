@@ -565,7 +565,7 @@ export class UniverseWorkerCore {
     const board = universeDraftBoard(state, catalog);
     if (board === null) return null;
     const historicalIdByProspectId = new Map(board.prospects.map((prospect) => [prospect.prospectId, prospect.historicalPlayerId]));
-    const portraitByProspectId = new Map(board.prospects.map((prospect) => [prospect.prospectId, prospect.portrait]));
+    const appearanceByProspectId = new Map(board.prospects.map((prospect) => [prospect.prospectId, prospect.appearance]));
     const prospectByProspectId = new Map(board.prospects.map((prospect) => [prospect.prospectId, prospect]));
     const pickByProspectId = new Map(draft.picks.map((pick) => [pick.prospectId, pick.pickNumber]));
     const reportByProspectId = new Map(board.reports.map((report) => [report.prospectId, report]));
@@ -599,7 +599,7 @@ export class UniverseWorkerCore {
       historicalProspectCount: board.prospects.filter((prospect) => prospect.historicalPlayerId !== undefined).length,
       entries: board.scouted.map((scouted) => {
         const historicalPlayerId = historicalIdByProspectId.get(scouted.prospectId);
-        const portrait = portraitByProspectId.get(scouted.prospectId);
+        const appearance = appearanceByProspectId.get(scouted.prospectId);
         const draftedPickNumber = pickByProspectId.get(scouted.prospectId) ?? null;
         const report = reportByProspectId.get(scouted.prospectId);
         const undrafted = draft.completed && draftedPickNumber === null && undraftedPoolIds.has(scouted.prospectId);
@@ -608,7 +608,7 @@ export class UniverseWorkerCore {
           scouted,
           ...(historicalPlayerId === undefined ? {} : { historicalPlayerId }),
           ...(prospect === undefined ? {} : { heightInches: prospect.heightInches, weightLbs: prospect.weightLbs }),
-          ...(portrait === undefined ? {} : { portrait }),
+          ...(appearance === undefined ? {} : { appearance }),
           ...(prospect?.nickname === undefined ? {} : { nickname: prospect.nickname }),
           ...(prospect?.hometown === undefined ? {} : { hometown: prospect.hometown }),
           ...(prospect?.country === undefined ? {} : { country: prospect.country }),

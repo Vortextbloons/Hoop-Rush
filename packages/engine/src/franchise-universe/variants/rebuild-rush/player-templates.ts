@@ -463,7 +463,3 @@ export function templateTendencies(
   }
   return raw as unknown as SimulationTendencies;
 }
-
-export function ratingKeysOf(): readonly RatingKey[] {
-  return Object.keys(POSITION_RATING_OFFSETS.PG) as RatingKey[];
-}

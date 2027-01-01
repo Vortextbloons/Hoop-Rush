@@ -1,7 +1,7 @@
 <script lang="ts">
   import Button from '#lib/components/ui/Button.svelte';
   import type { UniverseState, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
-  import { ChevronRight, Info, Trophy } from '@lucide/svelte';
+  import { ChevronRight, Info } from '@lucide/svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
@@ -20,7 +20,7 @@
     type LeaderScope,
     type LeaderValueMode,
   } from './universe-leaders.ts';
-  import { portraitByPlayerIdOf, teamColorsOf, teamIdentityOf } from './universe-presentation.js';
+  import { appearanceByPlayerIdOf, teamColorsOf, teamIdentityOf } from './universe-presentation.js';
   import { isRecord, pickEnum, readViewPrefs, viewPrefKey, writeViewPrefs } from './universe-view-prefs.js';
 
   let { run, onTeamSelect }: { run: UniverseState; onTeamSelect: (teamId: string) => void } = $props();
@@ -58,7 +58,7 @@
   const showValueToggle = $derived(scope !== 'games' && !activeMeta.percentage && activeMeta.totalsUnit !== null);
   const effectiveMode = $derived<LeaderValueMode>(showValueToggle ? valueMode : 'per-game');
   const board = $derived(buildLeaderBoard(run, scope, activeCategory, effectiveMode));
-  const portraitByPlayerId = $derived(portraitByPlayerIdOf(run));
+  const appearanceByPlayerId = $derived(appearanceByPlayerIdOf(run));
   const teamById = $derived(new Map<string, FranchiseUniverseTeam>(run.teams.map((team) => [team.teamId, team])));
   const leader = $derived(board.entries[0] ?? null);
   const chasers = $derived(board.entries.slice(1));
@@ -178,7 +178,7 @@
       <PlayerPortrait
         playerId={entry.primaryId}
         displayName={entry.displayName}
-        descriptor={portraitByPlayerId.get(entry.primaryId)}
+        appearance={appearanceByPlayerId.get(entry.primaryId)}
         variant="circle"
       />
     {/if}
@@ -255,7 +255,7 @@
         <PlayerPortrait
           playerId={entry.primaryId}
           displayName={entry.displayName}
-          descriptor={portraitByPlayerId.get(entry.primaryId)}
+          appearance={appearanceByPlayerId.get(entry.primaryId)}
           variant="cutout"
           eager
         />

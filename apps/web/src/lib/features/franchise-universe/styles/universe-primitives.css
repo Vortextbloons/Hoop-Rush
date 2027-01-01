@@ -353,45 +353,6 @@
 }
 
 /* Season loop chip trail inside Hub */
-.hs-phase-rail .ui-steps {
-  display: flex;
-  width: 100%;
-}
-
-.hs-phase-rail .ui-step {
-  flex: 1 1 0;
-  justify-content: center;
-  min-height: 2.4rem;
-  padding: 0.4rem 0.7rem;
-  font-family: var(--hs-font-body);
-  font-size: var(--hs-text-label);
-  font-weight: 700;
-  letter-spacing: 0.01em;
-  text-transform: none;
-  border-radius: var(--hs-radius-sm);
-  background: transparent;
-  border-color: var(--hs-line-soft);
-  white-space: nowrap;
-}
-
-.hs-phase-rail .ui-step[data-state='current'] {
-  border-color: var(--hs-rim-border);
-  background: var(--hs-rim-soft);
-  color: var(--hs-ink);
-}
-
-.hs-phase-rail .ui-step[data-state='current'] .ui-step-dot {
-  border-color: var(--hs-rim);
-  background: var(--hs-rim);
-  color: var(--hs-rim-ink);
-}
-
-.hs-phase-rail .ui-step-dot {
-  width: 1.45rem;
-  height: 1.45rem;
-  font-family: var(--hs-font-display);
-  font-size: 0.88rem;
-}
 
 /* Shared unsaved-plan / unsaved-gameplan sticky action bars */
 .hs-plan-savebar,

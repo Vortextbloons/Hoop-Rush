@@ -9,7 +9,7 @@ import type {
 import { UNIVERSE_MAX_PLAYER_MINUTES, UNIVERSE_STARTING_FIVE_SIZE } from '@hoop-rush/data-contracts';
 import { minutesBaselineOf } from '../league/rotation.ts';
 import { PROGRESSION_GROWTH_FAMILIES, growthFamilyScores, type GrowthFamily } from '../progression/families.ts';
-import { ROLE_EXPECTED_MINUTES } from './morale.ts';
+import { ROLE_PROMISE_TEMPLATES } from '../offseason/motivation.ts';
 import { universeLoadProfileFor, universeRestingForDay, universeTrainingIntensityOf } from './health.ts';
 import { recommendedUniverseSchemeForStaff } from './game-plan.ts';
 import { nextUserGameDayOffset } from './commands/roster.ts';
@@ -80,7 +80,7 @@ function rolePromiseFloorsOf(state: UniverseState, roster: readonly UniversePlay
   const floors: Record<string, number> = {};
   for (const [playerId, promise] of Object.entries(promises)) {
     if (String(promise.teamId) !== String(state.userTeamId) || !rosterIds.has(playerId)) continue;
-    floors[playerId] = promise.minutes ?? ROLE_EXPECTED_MINUTES[promise.role];
+    floors[playerId] = promise.minutes ?? ROLE_PROMISE_TEMPLATES[promise.role].projectedMinutes;
   }
   return Object.keys(floors).length > 0 ? floors : undefined;
 }

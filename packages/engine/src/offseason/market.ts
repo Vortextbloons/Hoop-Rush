@@ -275,7 +275,7 @@ function refreshTeamCapSheet(team: TeamState): void {
   });
 }
 
-function offerIdFor(wave: OffseasonWave, teamId: string, playerId: string, tool: OffseasonContractType): string {
+export function offerIdFor(wave: OffseasonWave, teamId: string, playerId: string, tool: OffseasonContractType): string {
   const key = `${wave}:${teamId}:${playerId}:${tool}`;
   return `off-${tool}-${hex32(fnv1a32(key))}`;
 }
@@ -306,7 +306,7 @@ function betterOffer(left: OffseasonContractOffer, right: OffseasonContractOffer
   return left.guaranteedDollars > right.guaranteedDollars;
 }
 
-function generateOfferFromTeam(input: {
+export function generateOfferFromTeam(input: {
   readonly fa: FreeAgentState;
   readonly team: TeamState;
   readonly wave: OffseasonWave;
@@ -315,10 +315,23 @@ function generateOfferFromTeam(input: {
   readonly rosterMaxSize: number;
   readonly seed: Seed;
   readonly birdIncumbentPolicy?: BirdIncumbentPolicy;
+  /** Chaos GMs roll interest instead of the need gate when set (franchise-universe). */
+  readonly chaosInterestChance?: number;
+  readonly needThreshold?: number;
+  /** Standard-slot roster count when it differs from team.roster.length (two-way exclusions). */
+  readonly rosterSize?: number;
+  readonly rookieScalePick?: number;
+  readonly rookieScaleDollars?: (ctx: {
+    readonly wave: OffseasonWave;
+    readonly toolMaxSalaryDollars: number;
+    readonly targetSalaryDollars: number;
+  }) => number;
+  readonly postLegalityCheck?: (offer: OffseasonContractOffer) => boolean;
 }): OffseasonContractOffer | null {
   const { fa, team, wave } = input;
   const rules = offseasonCapRulesFor(input.seasonYear, input.baseSeasonYear);
-  if (team.roster.length >= input.rosterMaxSize) return null;
+  const rosterSize = input.rosterSize ?? team.roster.length;
+  if (rosterSize >= input.rosterMaxSize) return null;
   const roleRoster: RoleRosterPlayer[] = team.roster.map((member) => ({ overall: member.overall, positions: member.positions }));
   const need = rosterNeedFor(fa.player, roleRoster);
   const personality = team.personality;
@@ -330,6 +343,7 @@ function generateOfferFromTeam(input: {
     incumbentTeamId: fa.incumbentTeamId,
     birdRights: fa.birdRights,
     yearsOfService: serviceYears,
+    ...(input.rookieScalePick === undefined ? {} : { rookieScalePick: input.rookieScalePick }),
   };
   const capSheet = team.capSheet;
   const usedTools = [...team.usedTools].sort(compareStrings);
@@ -342,7 +356,7 @@ function generateOfferFromTeam(input: {
   ): OffseasonContractOffer | null => {
     const maxYears = contractType === 'bird-rights' ? rules.birdMaxYears : rules.nonBirdMaxYears;
     const safeYears = Math.max(1, Math.min(maxYears, Math.round(years)));
-    const safeOption = safeYears >= 2 && (option === 'team' || option === 'player') ? option : 'none';
+    const safeOption = safeYears >= 2 && (option === 'team' || option === 'player' || option === 'early-termination') ? option : 'none';
     const raisePercent = maxRaisePercentForContractType(contractType);
     const noTradeClause =
       contractType === 'bird-rights' &&
@@ -353,13 +367,14 @@ function generateOfferFromTeam(input: {
         teamId: team.teamId,
         contractType,
       });
-    if (!Number.isInteger(firstYearSalaryDollars) || firstYearSalaryDollars <= 0) return null;
+    const salaryDollars = roundToHundredThousands(firstYearSalaryDollars);
+    if (!Number.isInteger(salaryDollars) || salaryDollars <= 0) return null;
     const offer = buildContractOffer({
       offerId: offerIdFor(wave, team.teamId, fa.player.playerId, contractType),
       teamId: team.teamId,
       playerId: fa.player.playerId,
       contractType,
-      firstYearSalaryDollars,
+      firstYearSalaryDollars: salaryDollars,
       years: safeYears,
       option: safeOption,
       raisePercent,
@@ -372,10 +387,11 @@ function generateOfferFromTeam(input: {
       seasonYear: input.seasonYear,
       baseSeasonYear: input.baseSeasonYear,
       usedTools,
-      rosterSize: team.roster.length,
+      rosterSize,
       rosterMaxSize: input.rosterMaxSize,
     });
-    return legality.legal ? offer : null;
+    if (!legality.legal) return null;
+    return input.postLegalityCheck?.(offer) === false ? null : offer;
   };
 
   if (wave === 'wave-3-roster-fill') {
@@ -388,7 +404,9 @@ function generateOfferFromTeam(input: {
       );
       if (birdOffer !== null) return birdOffer;
     }
-    const scale = rookieScaleDollarsFor(fa.player.overall, input.seasonYear, null, input.baseSeasonYear);
+    const scale =
+      input.rookieScaleDollars?.({ wave, toolMaxSalaryDollars: capSheet.capSpaceDollars, targetSalaryDollars: fa.expectedSalaryDollars }) ??
+      rookieScaleDollarsFor(fa.player.overall, input.seasonYear, null, input.baseSeasonYear);
     if (fa.player.age <= OFFSEASON_ROOKIE_SCALE_MAX_AGE && capSheet.tier === 'under-cap' && scale <= capSheet.capSpaceDollars) {
       const rookieOffer = makeOffer('rookie-scale', scale, 4, 'team');
       if (rookieOffer !== null) return rookieOffer;
@@ -401,7 +419,10 @@ function generateOfferFromTeam(input: {
   if (!isIncumbentBirdRights) {
     if (personality === 'tank-commander' && fa.player.age >= 29) return null;
     if (personality === 'analytics-lab' && fa.player.age >= 34) return null;
-    if (personality !== 'win-now-desperate' && need < 0.2) return null;
+    if (personality === 'chaos-gm' && input.chaosInterestChance !== undefined) {
+      const rng = createRng(`${input.seed}:interest`);
+      if (!rng.chance(input.chaosInterestChance)) return null;
+    } else if (personality !== 'win-now-desperate' && need < (input.needThreshold ?? 0.2)) return null;
   }
 
   let salaryMultiplier = 1;
@@ -496,7 +517,9 @@ function generateOfferFromTeam(input: {
       continue;
     }
     if (tool.tool === 'rookie-scale') {
-      const scale = rookieScaleDollarsFor(fa.player.overall, input.seasonYear, null, input.baseSeasonYear);
+      const scale =
+        input.rookieScaleDollars?.({ wave, toolMaxSalaryDollars: tool.maxSalaryDollars, targetSalaryDollars: targetSalary }) ??
+        rookieScaleDollarsFor(fa.player.overall, input.seasonYear, null, input.baseSeasonYear);
       const offer = makeOffer('rookie-scale', scale, 4, 'team');
       if (offer !== null) candidates.push(offer);
       continue;

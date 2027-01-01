@@ -2,8 +2,8 @@ import { UNIVERSE_MAX_ROSTER_SIZE, UNIVERSE_MIN_ROSTER_SIZE } from '@hoop-rush/d
 import type { UniverseState } from '@hoop-rush/data-contracts';
 import { interpolateUniverseSlider, resolveUniverseSettings } from './universe-settings.ts';
 
-export const UNIVERSE_TRADE_OFFSEASON_ROSTER_MIN = 5;
-export const UNIVERSE_TRADE_ROSTER_MAX = UNIVERSE_MAX_ROSTER_SIZE;
+const UNIVERSE_TRADE_OFFSEASON_ROSTER_MIN = 5;
+const UNIVERSE_TRADE_ROSTER_MAX = UNIVERSE_MAX_ROSTER_SIZE;
 
 /**
  * Post-trade roster bounds for the trade window in `phase`, counting
@@ -29,7 +29,7 @@ export const UNIVERSE_YOUNG_CORE_MIN_RETURN_RATIO = 0.9;
 export const UNIVERSE_AI_TRADE_NEUTRAL_MIN_RATIO = 0.85;
 export const UNIVERSE_AI_TRADE_NEUTRAL_MAX_RATIO = 1.18;
 
-export interface UniverseTradeStandards {
+interface UniverseTradeStandards {
   readonly gainRatioLimit: number;
   readonly neutralMinRatio: number;
   readonly neutralMaxRatio: number;

@@ -8,7 +8,9 @@
   import Meter from '#lib/components/ui/Meter.svelte';
   import StatGrid from '#lib/components/ui/StatGrid.svelte';
   import StatTile from '#lib/components/ui/StatTile.svelte';
-  import { earnedStarsFor, rebuildRushPresentationFor, rebuildRushTrackerFor } from './rebuild-rush-presentation.js';
+  import { rebuildRushPresentationFor, rebuildRushTrackerFor } from './rebuild-rush-presentation.js';
+  import RebuildRushStars from './RebuildRushStars.svelte';
+  import '../../styles/rebuild-tracker.css';
 
   let { run, variant = 'panel', class: className = '' }: { run: UniverseState; variant?: 'compact' | 'panel'; class?: string } = $props();
 
@@ -144,7 +146,7 @@
           {@const definition = presentation.objectives.find((entry) => entry.id === objective.id)}
           <li class="rr-objective-item" data-met={objective.met ? 'true' : undefined}>
             {#if objective.met}
-              <CheckCircle2 size={15} class="rr-obj-icon rr-obj-met" aria-hidden="true" />
+              <CheckCircle2 size={15} class="rr-obj-icon text-[var(--hs-good)]" aria-hidden="true" />
             {:else}
               <XCircle size={15} class="rr-obj-icon rr-obj-open" aria-hidden="true" />
             {/if}
@@ -164,11 +166,7 @@
       <div class="rr-bonus-block">
         <div class="rr-bonus-head">
           <span class="hs-label m-0">Bonus achievements</span>
-          <span class="rr-stars" aria-label={`${String(starsEarned)} of ${String(totalStars)} bonus stars earned`}>
-            {#each tracker.bonuses as bonus (bonus.id)}
-              <Star size={13} class={bonus.earned ? 'rr-star-lit' : 'rr-star-dim'} aria-hidden="true" />
-            {/each}
-          </span>
+          <RebuildRushStars earned={starsEarned} total={totalStars} size={13} />
         </div>
         <div class="rr-bonus-grid">
           {#each tracker.bonuses as bonus (bonus.id)}
@@ -228,7 +226,7 @@
             {@const definition = presentation.objectives.find((entry) => entry.id === objective.id)}
             <li class="rr-dialog-row" data-met={objective.met ? 'true' : undefined}>
               {#if objective.met}
-                <CheckCircle2 size={16} class="rr-obj-met" aria-hidden="true" />
+                <CheckCircle2 size={16} class="text-[var(--hs-good)]" aria-hidden="true" />
               {:else}
                 <span class="rr-dialog-dot" aria-hidden="true"></span>
               {/if}

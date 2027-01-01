@@ -228,31 +228,4 @@
       min-width: 0;
     }
   }
-
-  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
-     and bigger player wells. Mobile keeps the compact sizes above. */
-  @media (min-width: 1024px) {
-    .hs-overview {
-      gap: 0.732rem;
-    }
-    .hs-overview-grid {
-      gap: 0.732rem;
-    }
-    .hs-overview-main {
-      gap: 0.732rem;
-    }
-    .hs-seat-log {
-      gap: 0.915rem;
-      padding: 1.098rem 1.22rem 1.22rem;
-    }
-    .hs-seat-log-head {
-      gap: 0.671rem;
-    }
-    .hs-seat-log-grid {
-      gap: 0.671rem;
-    }
-    .hs-seat-log-card {
-      padding: 0.8296rem 0.915rem;
-    }
-  }
 </style>

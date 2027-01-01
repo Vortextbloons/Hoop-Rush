@@ -6,7 +6,7 @@
   import { useUniverseController } from './universe-context.js';
   import { assetShortLabel } from './universe-presentation.js';
   import { ownerAbbrOf } from './universe-presentation-teams.ts';
-  import { tradeProposalLines } from './universe-trade.js';
+  import { tradeProposalLines } from './universe-trade-verdict.ts';
   import { buildUniverseTradeRoomModel } from './universe-trade-room-model.js';
   import { confirmPendingTrade, type PendingTradeConfirmation } from './universe-trade-confirm.js';
 

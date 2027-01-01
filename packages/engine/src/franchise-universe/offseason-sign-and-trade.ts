@@ -1,3 +1,4 @@
+import { teamNameOf } from './systems/util.ts';
 import { UNIVERSE_MAX_ROSTER_SIZE, universeOffseasonOfferResultSchema, offseasonSigningSchema } from '@hoop-rush/data-contracts';
 import type {
   FranchiseId,
@@ -28,14 +29,13 @@ import { syncUniverseCoaching } from './state.ts';
 import { universeTeamPayrollDollars, signAndTradeHardCapLock, upsertHardCapLock } from './hard-cap.ts';
 import { compareIds } from './util.ts';
 import { _ensureSession, _nextSeasonKeyOf, universeOffseasonBoard } from './offseason-session.ts';
+import { offerIdFor } from '../offseason/market.ts';
 import {
   _freeAgencyDayOf,
   _negotiationOf,
-  _offerIdFor,
   _payscaleForTeam,
   _persistRolePromise,
   _promiseFromInput,
-  _teamNameOf,
   _upsertNegotiation,
 } from './offseason-session-support.ts';
 import type { UniverseFreeAgentOfferInput } from './offseason-session-support.ts';
@@ -135,7 +135,7 @@ export function evaluateUniverseSignAndTrade(state: UniverseState, input: Univer
     add('snt-tool', `${incumbentTeamName} cannot sign ${fa.player.displayName} first: no Bird Rights and not enough cap space.`);
   } else {
     incumbentOffer = buildContractOffer({
-      offerId: _offerIdFor(fa.wave, incumbentTeamId, fa.player.playerId, contractType),
+      offerId: offerIdFor(fa.wave, incumbentTeamId, fa.player.playerId, contractType),
       teamId: incumbentTeamId,
       playerId: fa.player.playerId,
       contractType,
@@ -203,7 +203,7 @@ export function evaluateUniverseSignAndTrade(state: UniverseState, input: Univer
   let consentIncumbentScore: number | null = null;
   if (!alreadySigned && contractType !== null && incumbentOffer !== null) {
     const consentOffer = buildContractOffer({
-      offerId: _offerIdFor(fa.wave, state.userTeamId, fa.player.playerId, contractType),
+      offerId: offerIdFor(fa.wave, state.userTeamId, fa.player.playerId, contractType),
       teamId: state.userTeamId,
       playerId: fa.player.playerId,
       contractType,
@@ -241,7 +241,7 @@ export function evaluateUniverseSignAndTrade(state: UniverseState, input: Univer
     if (consentUserScore === null || consentIncumbentScore === null || consentUserScore < consentIncumbentScore * 0.9) {
       add(
         'snt-consent',
-        `${fa.player.displayName} is not sold on ${_teamNameOf(state, state.userTeamId)} yet (fit ${consentUserScore?.toFixed(1) ?? '?'} vs ${consentIncumbentScore?.toFixed(1) ?? '?'} staying home) — sweeten the money or the role promise.`,
+        `${fa.player.displayName} is not sold on ${teamNameOf(state, state.userTeamId)} yet (fit ${consentUserScore?.toFixed(1) ?? '?'} vs ${consentIncumbentScore?.toFixed(1) ?? '?'} staying home) — sweeten the money or the role promise.`,
       );
     }
 
@@ -301,7 +301,7 @@ export function executeUniverseSignAndTrade(
   }
   const incumbentTeamId = evaluation.incumbentTeamId;
   const offer = buildContractOffer({
-    offerId: _offerIdFor(fa.wave, incumbentTeamId, fa.player.playerId, evaluation.contractType),
+    offerId: offerIdFor(fa.wave, incumbentTeamId, fa.player.playerId, evaluation.contractType),
     teamId: incumbentTeamId,
     playerId: fa.player.playerId,
     contractType: evaluation.contractType,
@@ -337,14 +337,14 @@ export function executeUniverseSignAndTrade(
     wave: fa.wave,
     incumbentTeamId: fa.incumbentTeamId,
     teamId: state.userTeamId,
-    teamName: _teamNameOf(state, state.userTeamId),
+    teamName: teamNameOf(state, state.userTeamId),
     contract: offer,
     runnerUpTeamId: incumbentTeamId,
     runnerUpTeamName: evaluation.incumbentTeamName,
     runnerUpContract: offer,
     playerScore: evaluation.consentUserScore ?? 0,
     runnerUpScore: evaluation.consentIncumbentScore,
-    reason: `Sign-and-trade: ${evaluation.incumbentTeamName} signed ${fa.player.displayName} to ${formatOffseasonMoneyCompact(offer.firstYearSalaryDollars)}/yr and traded him to ${_teamNameOf(state, state.userTeamId)}${outgoingNames === '' ? '' : ` for ${outgoingNames}`}.`,
+    reason: `Sign-and-trade: ${evaluation.incumbentTeamName} signed ${fa.player.displayName} to ${formatOffseasonMoneyCompact(offer.firstYearSalaryDollars)}/yr and traded him to ${teamNameOf(state, state.userTeamId)}${outgoingNames === '' ? '' : ` for ${outgoingNames}`}.`,
     offersConsidered: 2,
   });
   session.signings.push(signing);

@@ -1,5 +1,6 @@
 import { OFFSEASON_CAP_LINE_DOLLARS } from '@hoop-rush/data-contracts';
 import { roundToHundredThousands } from '../../offseason/index.ts';
+import { eraCapDollarsForYear } from '../systems/era-fidelity.ts';
 
 /**
  * Opening season-start year per scenario id, including the retired
@@ -13,27 +14,11 @@ const SCENARIO_OPENING_YEAR: Readonly<Record<string, number>> = {
   'det-2023': 2023,
 };
 
-// Keyed by season start year (2012 = the 2012-13 season). Figures are
-// the league-announced caps (NBA Communications releases per season).
-export const HISTORICAL_CAP_DOLLARS_BY_YEAR: Readonly<Record<number, number>> = {
-  2012: 58_044_000,
-  2013: 58_679_000,
-  2014: 63_065_000,
-  2015: 70_000_000,
-  2016: 94_143_000,
-  2023: 136_021_000,
-  2024: 140_588_000,
-};
-
+// One authoritative era cap table (systems/era-fidelity.ts): exact
+// league-announced caps per season start year, interpolated between
+// listed years and extrapolated outside them.
 export function historicalOpeningCapDollarsForYear(seasonYear: number): number {
-  const years = Object.keys(HISTORICAL_CAP_DOLLARS_BY_YEAR)
-    .map(Number)
-    .sort((a, b) => a - b);
-  let nearest = years[0] ?? 2023;
-  for (const year of years) {
-    if (Math.abs(year - seasonYear) < Math.abs(nearest - seasonYear)) nearest = year;
-  }
-  return HISTORICAL_CAP_DOLLARS_BY_YEAR[nearest] ?? OFFSEASON_CAP_LINE_DOLLARS;
+  return eraCapDollarsForYear(seasonYear);
 }
 
 export function historicalOpeningCapDollarsForScenario(scenarioId: string): number {

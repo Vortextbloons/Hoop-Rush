@@ -24,18 +24,20 @@ import { flavorMapOf } from './universe-flavor.js';
 import {
   incomingOfferExpiryLabel,
   liveUniverseIncomingOffers,
-  sortOffersByValue,
   sumTradeSalaries,
   teamRecordsMapOf,
   tradeMarketPulseOf,
+  tradeMarketWindowOf,
+  tradeSalaryImpact,
+} from './universe-trade-pieces.ts';
+import {
+  sortOffersByValue,
   tradeCapLinesOf,
   tradeEvaluationBlockersOf,
-  tradeMarketWindowOf,
   tradeProposalLines,
-  tradeSalaryImpact,
   tradeVerdictOf,
   type TradeCapLineDisplay,
-} from './universe-trade.js';
+} from './universe-trade-verdict.ts';
 
 export interface UniverseTradeRoomModelInput {
   readonly run: UniverseState;

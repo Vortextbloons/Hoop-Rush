@@ -22,7 +22,7 @@
   import { isRebuildRushScenario, rebuildRushPresentationFor } from './variants/rebuild-rush/rebuild-rush-presentation.js';
   import { UniverseController } from './universe-controller.svelte.js';
   import { provideUniverseController } from './universe-context.js';
-  import { portraitByPlayerIdOf, scenarioMetaForId, themeVarsForScenario } from './universe-presentation.js';
+  import { appearanceByPlayerIdOf, scenarioMetaForId, themeVarsForScenario } from './universe-presentation.js';
   import { FRANCHISE_UNIVERSE_NAME } from '#lib/branding.js';
   import FranchiseUniverseEntry from './entry/FranchiseUniverseEntry.svelte';
   import { validateUniverseSetup } from './entry/universe-setup.js';
@@ -89,7 +89,7 @@
       ? null
       : (activeRun.teams.find((team) => team.teamId === playback.game.result.away.teamId) ?? null),
   );
-  const playbackPortraitByPlayerId = $derived(activeRun === null ? undefined : portraitByPlayerIdOf(activeRun));
+  const playbackAppearanceByPlayerId = $derived(activeRun === null ? undefined : appearanceByPlayerIdOf(activeRun));
 </script>
 
 {#snippet shellFeedback()}
@@ -210,7 +210,7 @@
                 seasonKey={activeRun.seasonKey}
                 homeTeam={playbackHomeTeam}
                 awayTeam={playbackAwayTeam}
-                portraitByPlayerId={playbackPortraitByPlayerId}
+                appearanceByPlayerId={playbackAppearanceByPlayerId}
                 onclose={() => controller?.closePlayback()}
               />
             </DialogShell>

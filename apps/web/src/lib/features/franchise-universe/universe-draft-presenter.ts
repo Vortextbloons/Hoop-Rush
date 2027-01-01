@@ -61,8 +61,8 @@ export function portraitIdForPick(pick: UniverseDraftPickResult): string {
   return pick.historicalPlayerId ?? pick.prospectId;
 }
 
-export function portraitDescriptorForPick(entries: readonly UniverseDraftBoardEntry[], pick: UniverseDraftPickResult) {
-  return entries.find((entry) => entry.scouted.prospectId === pick.prospectId)?.portrait;
+export function appearanceForPick(entries: readonly UniverseDraftBoardEntry[], pick: UniverseDraftPickResult) {
+  return entries.find((entry) => entry.scouted.prospectId === pick.prospectId)?.appearance;
 }
 
 export function teamAbbrOf(teamById: ReadonlyMap<string, TeamIdentityLike>, teamId: FranchiseId): string {

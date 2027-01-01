@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { Dialog } from 'bits-ui';
+  import '../styles/universe-settings.css';
   import {
     UNIVERSE_DEFAULT_SETTINGS,
     UNIVERSE_SETTING_CATEGORIES,

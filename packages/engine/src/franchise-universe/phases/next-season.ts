@@ -44,7 +44,7 @@ function ageContract(player: UniversePlayer, nextSeasonKey: UniverseState['seaso
 }
 
 /** What the season roll moved under the hood, surfaced in the command receipt. */
-export interface UniverseRollSummary {
+interface UniverseRollSummary {
   readonly expiredContractCount: number;
   readonly expiredContractNames: readonly string[];
   readonly unsignedFreeAgentCount: number;

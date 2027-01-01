@@ -29,18 +29,4 @@ export const modeAuditCommands: CommandSpec[] = [
       return sandboxAudit(pickU(args, ['seed', 'samples', 'manifest']));
     },
   },
-  {
-    name: 'rewrite audit',
-    options: { ...auditOptions, slots: 'string' },
-    help: `  rewrite audit          Create a seeded run per scenario, advance slots,
-                          and check schedule accounting + determinism.
-                          --seed <hex>          Base seed (default derived per scenario)
-                          --slots N           Regular slots per scenario (default 1, max 10)
-                          --samples N         Scenarios to check (default all)
-                          --manifest <path>     Manifest path`,
-    run: async (args) => {
-      const { rewriteAudit } = await import('../commands/mode-audit.ts');
-      return rewriteAudit(pickU(args, ['seed', 'samples', 'slots', 'manifest']));
-    },
-  },
 ];

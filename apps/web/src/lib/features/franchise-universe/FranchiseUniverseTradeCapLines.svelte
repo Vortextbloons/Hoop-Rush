@@ -1,7 +1,9 @@
 <script lang="ts">
   import TradeSalaryTotals from '#lib/components/basketball/trade/TradeSalaryTotals.svelte';
   import { formatMoneyForScenario } from './universe-presentation.js';
-  import { formatSignedTradeMoney, salaryDeltaToneOf, type TradeCapLineDisplay } from './universe-trade.js';
+  import { formatSignedTradeMoney } from './universe-trade-pieces.ts';
+  import { salaryDeltaToneOf } from '#lib/components/basketball/trade/trade-view.ts';
+  import { type TradeCapLineDisplay } from './universe-trade-verdict.ts';
 
   /**
    * FU adapter over the shared TradeSalaryTotals multi-line mode: maps

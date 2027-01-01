@@ -1,21 +1,4 @@
 ﻿import { z } from 'zod';
-import { storySparkReportSchema, wireEraSchema, wireFeedSchema } from '@hoop-rush/data-contracts';
-export const labWireReportSchema = z.object({
-  schemaVersion: z.literal(1),
-  command: z.literal('lab wire'),
-  scenarioId: z.string().min(1).max(64),
-  seasonKey: z.string().min(1).max(16),
-  eraId: z.string().min(1).max(64),
-  mediaEra: wireEraSchema,
-  seed: z.string().min(1).max(64),
-  count: z.number().int().min(1).max(5),
-  slotsSimulated: z.number().int().nonnegative().max(82),
-  gamesScanned: z.number().int().nonnegative(),
-  sparksReport: storySparkReportSchema,
-  feed: wireFeedSchema,
-  feeds: z.array(wireFeedSchema).min(1).max(5),
-  timingMs: z.number().nonnegative(),
-});
 export const simGameReportSchema = z.object({
   schemaVersion: z.literal(1),
   command: z.literal('sim game'),
@@ -362,24 +345,6 @@ export const sandboxAuditReportSchema = z.object({
   playersChecked: z.number().int().nonnegative(),
   failures: z.number().int().nonnegative(),
   worstPools: z.array(z.object({ pool: z.string().min(1).max(128), failures: z.number().int().nonnegative() })),
-  pass: z.boolean(),
-});
-export const rewriteAuditReportSchema = z.object({
-  schemaVersion: z.literal(1),
-  command: z.literal('rewrite audit'),
-  dataVersion: z.string().min(1).max(64),
-  slotsPerScenario: z.number().int().nonnegative(),
-  scenarios: z.array(
-    z.object({
-      scenarioId: z.string().min(1).max(64),
-      eraId: z.string().min(1).max(64),
-      gamesSimulated: z.number().int().nonnegative(),
-      userGames: z.number().int().nonnegative(),
-      wins: z.number().int().nonnegative(),
-      losses: z.number().int().nonnegative(),
-      deterministic: z.boolean(),
-    }),
-  ),
   pass: z.boolean(),
 });
 const perfSectionSchema = z.object({

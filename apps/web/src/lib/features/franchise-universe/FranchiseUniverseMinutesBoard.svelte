@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { appearanceWithTeamJersey } from './universe-presentation.js';
   import {
     UNIVERSE_MAX_PLAYER_MINUTES,
     UNIVERSE_MINUTE_TOTAL,
@@ -68,7 +69,7 @@
       id: player.playerId,
       name: player.displayName,
       portraitId: player.playerId,
-      portrait: player.portrait,
+      appearance: appearanceWithTeamJersey(player),
       meta: formatPositions(player.positions.playable),
       slotLabel: isStarter ? (SLOT_LABELS[slotIndex] ?? 'S') : undefined,
       overall: Math.round(player.summaryRatings.overallRating),

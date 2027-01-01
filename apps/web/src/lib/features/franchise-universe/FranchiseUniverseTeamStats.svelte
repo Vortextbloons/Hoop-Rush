@@ -17,7 +17,7 @@
   import FranchiseUniverseSectionPanel from './FranchiseUniverseSectionPanel.svelte';
   import { buildUniverseTeamStats } from './universe-team-stats.ts';
   import FranchiseUniversePlayerProduction from './FranchiseUniversePlayerProduction.svelte';
-  import { teamColorsOf, teamIdentityOf, userRosterOf, userTeamOf } from './universe-presentation.js';
+  import { teamColorsOf, teamIdentityOf, userRosterOf, userTeamOf  appearanceWithTeamJersey, from './universe-presentation.js';
 
   let { run, onOpenProfile }: { run: UniverseState; onOpenProfile?: (playerId: string) => void } = $props();
 
@@ -195,7 +195,7 @@
                       <PlayerPortrait
                         playerId={player.playerId}
                         displayName={player.displayName}
-                        descriptor={player.portrait}
+                        appearance={appearanceWithTeamJersey(player)}
                         variant="circle"
                       />
                     </span>
@@ -311,7 +311,7 @@
         <PlayerPortrait
           playerId={selectedPlayer.playerId}
           displayName={selectedPlayer.displayName}
-          descriptor={selectedPlayer.portrait}
+          appearance={appearanceWithTeamJersey(selectedPlayer)}
           variant="circle"
         />
       </span>

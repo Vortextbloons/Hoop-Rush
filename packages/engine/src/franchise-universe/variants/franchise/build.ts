@@ -11,9 +11,9 @@ import { resolveUniverseSettingsForSetup } from '../../universe-settings.ts';
  * The header clock is dormant for Franchise (the run is endless and ungraded);
  * the legacy-compatible clock value keeps the shared header shape valid.
  */
-export const FRANCHISE_CLOCK_YEARS = 4 as const;
+const FRANCHISE_CLOCK_YEARS = 4 as const;
 
-export interface BuildFranchiseStateInput {
+interface BuildFranchiseStateInput {
   readonly setup: UniverseFranchiseSetup;
   readonly catalog: UniverseHistoricalCatalog;
   readonly runId: string;
@@ -62,7 +62,7 @@ export function buildFranchiseState(input: BuildFranchiseStateInput): UniverseSt
   });
 }
 
-export interface UniverseStartingTeamSummary {
+interface UniverseStartingTeamSummary {
   readonly teamId: string;
   readonly name: string;
   /** Highest-overall catalog player on the roster (the face of the pick). */
@@ -72,7 +72,7 @@ export interface UniverseStartingTeamSummary {
   readonly coreOverall: number | null;
 }
 
-export interface UniverseStartingSeasonSummary {
+interface UniverseStartingSeasonSummary {
   readonly seasonKey: string;
   readonly teams: readonly UniverseStartingTeamSummary[];
 }

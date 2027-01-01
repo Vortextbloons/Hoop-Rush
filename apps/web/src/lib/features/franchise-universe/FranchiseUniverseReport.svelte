@@ -27,7 +27,7 @@
     capTierLabel,
     formatMoneyForScenario,
     playoffFinishLabel,
-    portraitByPlayerIdOf,
+    appearanceByPlayerIdOf,
     seatStatusLabel,
     seatStatusTone,
     teamIdentityOf,
@@ -42,7 +42,7 @@
   }: { run: UniverseState; onBackToShelf: () => void; onReplay: () => void; onReturnToHub: () => void } = $props();
 
   const controller = useUniverseController();
-  const portraitByPlayerId = $derived(portraitByPlayerIdOf(run));
+  const appearanceByPlayerId = $derived(appearanceByPlayerIdOf(run));
 
   const outcome = $derived(controller.outcomeView);
   const {
@@ -276,7 +276,7 @@
                   <PlayerPortrait
                     playerId={fmvp.playerId ?? ''}
                     displayName={fmvp.displayName ?? 'Finals MVP'}
-                    descriptor={fmvp.playerId ? portraitByPlayerId.get(fmvp.playerId) : undefined}
+                    appearance={fmvp.playerId ? appearanceByPlayerId.get(fmvp.playerId) : undefined}
                     variant="circle"
                   />
                 {/snippet}
@@ -434,7 +434,7 @@
                         <PlayerPortrait
                           playerId={award.playerId ?? ''}
                           displayName={award.displayName ?? 'Player'}
-                          descriptor={award.playerId ? portraitByPlayerId.get(award.playerId) : undefined}
+                          appearance={award.playerId ? appearanceByPlayerId.get(award.playerId) : undefined}
                           variant="circle"
                         />
                       </div>
@@ -461,7 +461,7 @@
                 allLeagueTeams={[...archiveLeagueTeams, ...archiveTeams.filter((t) => !isAllStarTeam(t) && !isAllLeagueTeam(t))]}
                 showAllStars={archiveAllStars.length > 0}
                 showAllLeague={archiveLeagueTeams.length > 0}
-                {portraitByPlayerId}
+                {appearanceByPlayerId}
                 {teamById}
                 userTeamId={run.userTeamId}
                 seasonKey={archive.seasonKey}

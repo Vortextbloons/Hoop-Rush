@@ -1,4 +1,5 @@
 <script lang="ts">
+  import './styles/lottery-stage.css';
   import type {
     FranchiseId,
     UniverseLotteryRevealedPick,

@@ -27,6 +27,7 @@ import {
   maxRaisePercentForContractType,
   maxSalaryDollarsForPlayer,
   offseasonCapRulesFor,
+  offseasonEraSalaryScaleForYear,
   roundToHundredThousands,
 } from './cap.ts';
 import { isExtensionRefused, patienceBandFor, STAR_PATIENCE_BAND_LABELS } from './patience.ts';
@@ -56,14 +57,14 @@ export function expectedMarketSalaryDollars(
   const rules = offseasonCapRulesFor(seasonYear, baseSeasonYear);
   // Scaling cap: the flat overall salary anchors are expressed in
   // base-season dollars, so market value scales with the cap growth
-  // factor instead of shrinking relative to the cap every later season.
-  let fair = fairSalaryDollarsFor(player.overall, seasonYear) * rules.growthFactor;
+  // factor (and the older-era backtrack scale) instead of shrinking
+  // relative to the cap every later season.
+  const salaryScale = rules.growthFactor * offseasonEraSalaryScaleForYear(seasonYear);
+  let fair = fairSalaryDollarsFor(player.overall, seasonYear) * salaryScale;
   if (player.potentialOverall !== undefined && player.potentialOverall > player.overall) {
     const upsideWeight = player.age <= 23 ? 0.4 : player.age <= 26 ? 0.28 : player.age <= 29 ? 0.15 : player.age <= 31 ? 0.07 : 0;
     if (upsideWeight > 0) {
-      fair = Math.round(
-        fair * (1 - upsideWeight) + fairSalaryDollarsFor(player.potentialOverall, seasonYear) * rules.growthFactor * upsideWeight,
-      );
+      fair = Math.round(fair * (1 - upsideWeight) + fairSalaryDollarsFor(player.potentialOverall, seasonYear) * salaryScale * upsideWeight);
     }
   }
   const adjusted = fair * ageSalaryFactor(player.age);

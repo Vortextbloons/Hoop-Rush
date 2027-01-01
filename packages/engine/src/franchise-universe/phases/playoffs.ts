@@ -59,7 +59,7 @@ function matchupSeries(
   return { seriesId, ...playoffSeriesFields(round, seriesSlot, high, low), games: [] };
 }
 
-export function seedUniversePlayoffs(state: UniverseState): UniversePlayoffState {
+function seedUniversePlayoffs(state: UniverseState): UniversePlayoffState {
   const qualifiedPerConference = playoffTeamsPerConferenceFor(state.teams);
   const standings = computeUniverseStandings(state, qualifiedPerConference);
   const conferenceRounds = Math.max(1, Math.log2(qualifiedPerConference));

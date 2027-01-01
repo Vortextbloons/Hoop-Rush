@@ -13,7 +13,7 @@ import { computeUniverseStandings } from './projections.ts';
 import { isUngradedUniverseRun } from './run-variant.ts';
 import { round1 } from './util.ts';
 
-export interface UniverseWireOptions {
+interface UniverseWireOptions {
   readonly maxSparks?: number;
   readonly era?: WireEra;
 }
@@ -545,7 +545,7 @@ export function projectUniverseStorySparks(state: UniverseState, options: Univer
     .slice(0, maxSparks);
 }
 
-export function universeWireEra(state: UniverseState): WireEra {
+function universeWireEra(state: UniverseState): WireEra {
   return state.seasonYear >= 2016 ? 'modern' : 'classic';
 }
 

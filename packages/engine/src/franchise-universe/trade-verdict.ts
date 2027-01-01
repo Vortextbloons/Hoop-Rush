@@ -1,3 +1,4 @@
+import { teamNameOf } from './systems/util.ts';
 import { UNIVERSE_TWO_WAY_MAX } from '@hoop-rush/data-contracts';
 import type { UniverseCommandRejection, UniverseState, TradeProposal } from '@hoop-rush/data-contracts';
 import { tradeIncomingRefs, validateTrade } from '../trade/legality.ts';
@@ -155,8 +156,7 @@ export function _universeTradeVerdictWithIndex(
   const partnerSides = proposal.sides.filter((side) => side.teamId !== state.userTeamId);
   const partnerSide = partnerSides[0];
   const partnerTeamId = partnerSide?.teamId ?? null;
-  const nameOfTeam = (teamId: string): string => state.teams.find((team) => team.teamId === teamId)?.displayName ?? teamId;
-  const partnerName = partnerTeamId === null ? 'Partner' : nameOfTeam(partnerTeamId);
+  const partnerName = partnerTeamId === null ? 'Partner' : teamNameOf(state, partnerTeamId);
   const hardCapViolations = _hardCapViolationsForProposal(state, proposal);
   const protectedOutgoingViolations =
     userSide === undefined || partnerSides.length === 0
@@ -200,12 +200,12 @@ export function _universeTradeVerdictWithIndex(
   const fleecedAcceptance = partnerAcceptances.find((entry) => entry.fleeced) ?? null;
   const fleecedMessage =
     fleecedAcceptance !== null
-      ? `${nameOfTeam(fleecedAcceptance.teamId)} rejects the package: raw return is below 0.625x the outgoing raw value.`
+      ? `${teamNameOf(state, fleecedAcceptance.teamId)} rejects the package: raw return is below 0.625x the outgoing raw value.`
       : null;
   const youngCoreAcceptance = partnerAcceptances.find((entry) => entry.youngCoreBlocked) ?? null;
   const youngCoreMessage =
     youngCoreAcceptance !== null
-      ? `${nameOfTeam(youngCoreAcceptance.teamId)} will not move a young franchise cornerstone for under 90% of his raw value.`
+      ? `${teamNameOf(state, youngCoreAcceptance.teamId)} will not move a young franchise cornerstone for under 90% of his raw value.`
       : null;
   const userFleecingMessage =
     userAcceptance?.fleecing === true
@@ -214,7 +214,7 @@ export function _universeTradeVerdictWithIndex(
   const rejectingAcceptance = partnerAcceptances.find((entry) => !entry.accepted) ?? null;
   const partnerRejectionMessage =
     rejectingAcceptance !== null
-      ? (rejectingAcceptance.reasons[0] ?? `${nameOfTeam(rejectingAcceptance.teamId)} rejected the trade package.`)
+      ? (rejectingAcceptance.reasons[0] ?? `${teamNameOf(state, rejectingAcceptance.teamId)} rejected the trade package.`)
       : null;
 
   // Connect persisted Phase 2 player trade availability tiers to real trade verdicts.
@@ -230,7 +230,7 @@ export function _universeTradeVerdictWithIndex(
       if (avail.tier === 'cornerstone' && (acceptance === undefined || acceptance.netGain < 0)) {
         cornerstoneBlock = {
           teamId: side.teamId,
-          message: `${nameOfTeam(side.teamId)} considers ${playerName} a franchise cornerstone (${avail.reason}).`,
+          message: `${teamNameOf(state, side.teamId)} considers ${playerName} a franchise cornerstone (${avail.reason}).`,
         };
       } else if (avail.tier === 'must-move' || avail.tier === 'actively-shopping' || avail.tier === 'salary-dump') {
         availabilityNotes.push(`${playerName} (${avail.tier.replace('-', ' ')}): ${avail.reason}`);

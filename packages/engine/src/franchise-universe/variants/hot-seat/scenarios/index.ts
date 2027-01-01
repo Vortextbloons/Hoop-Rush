@@ -1,5 +1,5 @@
 export { HOT_SEAT_SCENARIOS, hotSeatScenarioDefinition } from './definitions.ts';
-export { applyScenarioPickObligations, createHotSeatScenarioState, withHeaderScenarioId } from './initialize.ts';
+export { createHotSeatScenarioState, withHeaderScenarioId } from './initialize.ts';
 export { BKN_2013_SCENARIO } from './bkn-2013.ts';
 export { DET_2023_SCENARIO } from './det-2023.ts';
 export { OKC_2012_SCENARIO } from './okc-2012.ts';

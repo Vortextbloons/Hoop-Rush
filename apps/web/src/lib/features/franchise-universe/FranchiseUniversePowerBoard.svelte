@@ -790,7 +790,6 @@
   @media (prefers-reduced-motion: reduce) {
     :global(.hs-power-row),
     :global(.hs-you-strip),
-    .hs-meter i,
     :global(.hs-row-chevron) {
       transition: none;
     }

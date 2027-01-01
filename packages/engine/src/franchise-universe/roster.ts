@@ -65,7 +65,7 @@ export function universeTenDaySalaryDollarsForState(state: UniverseState): numbe
   return universeTenDaySalaryDollarsForSeason(state.seasonYear, state.header.startedSeasonYear);
 }
 
-export interface UniverseRosterCounts {
+interface UniverseRosterCounts {
   readonly standard: number;
   readonly tenDay: number;
   /** Standard slots in use: standard contracts plus active 10-day deals. */
@@ -78,9 +78,6 @@ export function rosterSlotOf(player: UniversePlayer): UniverseRosterSlot {
   return player.rosterSlot ?? 'standard';
 }
 
-export function playersForTeam(state: UniverseState, teamId: string): UniversePlayer[] {
-  return state.players.filter((player) => player.teamId === teamId).sort((left, right) => compareIds(left.playerId, right.playerId));
-}
 export function rosterCountsForTeam(state: UniverseState, teamId: string): UniverseRosterCounts {
   let standard = 0;
   let tenDay = 0;
@@ -322,7 +319,7 @@ export function waivePlayerFromTeam(input: {
   return { playerName: player.displayName, buyout };
 }
 
-export type UniverseSigningKind = 'standard-minimum' | 'ten-day' | 'two-way';
+type UniverseSigningKind = 'standard-minimum' | 'ten-day' | 'two-way';
 
 export interface UniverseSigningOutcome {
   readonly playerName: string;

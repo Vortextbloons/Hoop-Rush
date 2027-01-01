@@ -156,9 +156,3 @@ export function createRebuildRushScenarioState(input: CreateRebuildRushStateInpu
   reconcileRebuildRushState(state, definition);
   return universeStateSchema.parse(state);
 }
-
-export function validateRebuildRushRosterDefinition(definition: RebuildRushScenarioDefinition): void {
-  if (definition.roster.players.length < UNIVERSE_MIN_ROSTER_SIZE) {
-    throw new Error(`Rebuild Rush scenario ${definition.id}: roster needs at least ${String(UNIVERSE_MIN_ROSTER_SIZE)} players`);
-  }
-}

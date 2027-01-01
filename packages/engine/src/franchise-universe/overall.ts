@@ -57,9 +57,6 @@ export function rawSkillSummaryFor(input: {
 }
 
 /** Convert a raw skill-score delta to displayed overall points (an approximation for display/calibration). */
-export function displayedOverallForRawSkill(rawSkill: number, positions: readonly string[]): number {
-  return clamp(Math.round(calibrateSkillScoreToOverall(rawSkill, positionGroupForPlayable(positions))), 0, 100);
-}
 
 /**
  * Performance evaluation: what overall would this box-score production
@@ -123,7 +120,7 @@ function interpolateAnchors(anchors: readonly (readonly [number, number])[], x: 
 }
 
 /** How much evidence a stat line carries (games × minutes, tilted toward rotation roles). */
-export function performanceReliabilityOf(stats: UniversePlayerSeasonStats | undefined): number {
+function performanceReliabilityOf(stats: UniversePlayerSeasonStats | undefined): number {
   if (stats === undefined || stats.gamesPlayed <= 0) return 0;
   const involvement = stats.fga + stats.fta + stats.assists + stats.rebounds + stats.steals + stats.blocks + stats.turnovers;
   if (involvement <= 0) return 0;
@@ -137,7 +134,7 @@ export function performanceReliabilityOf(stats: UniversePlayerSeasonStats | unde
 }
 
 /** Map a lineup-impact index onto the overall scale (league average ~75). */
-export function impactOverallOf(impactIndex: number | null | undefined): number | null {
+function impactOverallOf(impactIndex: number | null | undefined): number | null {
   if (impactIndex === null || impactIndex === undefined || !Number.isFinite(impactIndex)) return null;
   return Math.round(clamp(75 + clamp(impactIndex, -12, 12) * 1.8, 40, 99));
 }
@@ -151,7 +148,7 @@ export function priorQualifyingSeasonsOf(player: Pick<UniversePlayer, 'developme
   return seasons;
 }
 
-export interface OverallEvaluationInput {
+interface OverallEvaluationInput {
   readonly ratings: SimulationRatings;
   readonly tendencies: SimulationTendencies;
   readonly positions: readonly string[];
@@ -178,7 +175,7 @@ export interface OverallEvaluationInput {
   readonly defenseAbilityOverride?: number | undefined;
 }
 
-export interface OverallEvaluationResult {
+interface OverallEvaluationResult {
   readonly abilityOverall: number;
   readonly offenseAbility: number;
   readonly defenseAbility: number;

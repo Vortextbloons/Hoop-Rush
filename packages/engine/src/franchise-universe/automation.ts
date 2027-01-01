@@ -30,13 +30,13 @@ import { universePendingIncomingOffers } from './trade-offers.ts';
 import { compareIds } from './util.ts';
 import { counted } from './commands/command-support.ts';
 
-export interface UniverseStaffAutomationOutcome {
+interface UniverseStaffAutomationOutcome {
   readonly notes: readonly string[];
   readonly declinedOffers: number;
   readonly acceptedOffers: number;
 }
 
-export interface UniverseStaffAutomationOptions {
+interface UniverseStaffAutomationOptions {
   readonly historicalCatalog?: UniverseHistoricalCatalog;
 }
 
@@ -55,7 +55,7 @@ function hasLiveOffseasonOffer(state: UniverseState): boolean {
  * the options-and-extensions stage. Used so auto-complete stops instead of
  * silently skipping extensions the player chose to keep manual.
  */
-export function universeHasUndecidedExtensionCandidates(state: UniverseState, offseason: NonNullable<UniverseState['offseason']>): boolean {
+function universeHasUndecidedExtensionCandidates(state: UniverseState, offseason: NonNullable<UniverseState['offseason']>): boolean {
   if (offseason.stage !== 'options-and-extensions') return false;
   const decided = new Set(offseason.extensions.map((entry) => String(entry.playerId)));
   return state.players

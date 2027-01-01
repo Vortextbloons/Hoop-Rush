@@ -1,13 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { Dialog } from 'bits-ui';
-  import type {
-    UniverseGameBoxScoreLine,
-    UniverseGameSummary,
-    UniverseState,
-    FranchiseUniverseTeam,
-    LeaguePlayoffSeries,
-  } from '@hoop-rush/data-contracts';
+  import type { UniverseGameSummary, UniverseState, LeaguePlayoffSeries } from '@hoop-rush/data-contracts';
   import SeriesRecap from '#lib/components/screens/SeriesRecap.svelte';
   import type { BracketSeries } from '#lib/components/basketball/playoff-bracket.js';
   import DialogShell from '#lib/components/DialogShell.svelte';

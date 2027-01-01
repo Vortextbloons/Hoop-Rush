@@ -3,7 +3,6 @@ import { canPlay } from '../../domain/positions.ts';
 import { TRADE_GM_PERSONALITY_LABELS } from '../../trade/valuation.ts';
 import { compareIds, round1 } from '../util.ts';
 import { teamRoster } from '../systems/util.ts';
-import { playerDecisionValue } from './decision-value.ts';
 import type { UniverseExperimentPlayerSnapshot, UniversePlayerRole, UniverseTeamTimeline } from './types.ts';
 
 export { teamRoster };
@@ -12,10 +11,6 @@ export function sortedByOverall(players: readonly UniversePlayer[]): UniversePla
   return [...players].sort(
     (left, right) => right.summaryRatings.overallRating - left.summaryRatings.overallRating || compareIds(left.playerId, right.playerId),
   );
-}
-
-export function teamNameOf(state: UniverseState, teamId: string): string {
-  return state.teams.find((team) => team.teamId === teamId)?.displayName ?? teamId;
 }
 
 export function gmOf(state: UniverseState, teamId: string): TradeGmPersonality {
@@ -76,7 +71,7 @@ export function roleFitScoreFor(input: {
   readonly timeline: UniverseTeamTimeline;
   readonly gmPersonality: TradeGmPersonality;
 }): number {
-  const { player, need, timeline, gmPersonality } = input;
+  const { player, need, timeline } = input;
   const ratings = player.detailedRatings;
   let positional = 0.2;
   if (need === 'rim-protector' || need === 'glass-cleaner' || need === 'stretch-big') {
@@ -145,7 +140,20 @@ export function roleFitScoreFor(input: {
         0.35 * ratings.perimeterDefense + 0.2 * ratings.steal + 0.2 * ratings.defensiveIq + 0.15 * ratings.speed + 0.1 * ratings.threePoint;
       break;
   }
-  return round1(playerDecisionValue({ player, skillFit: skill, positionalFit: positional, timeline, gmPersonality }));
+  // One ranking score: role skill + current ability + positional fit, with a
+  // single timeline tilt (contenders buy prime years, rebuilders buy youth
+  // and upside). GM personality already shapes trade dollar values in
+  // trade/valuation.ts, so it is not re-applied here.
+  const overall = player.summaryRatings.overallRating;
+  let score = skill * 0.72 + overall * 0.18 + positional * 14;
+  if (timeline === 'soft-retool' || timeline === 'full-tank') {
+    score += Math.max(0, 27 - player.age) * 1.15 + Math.max(0, player.potentialOverall - overall) * 0.45;
+    score -= Math.max(0, player.age - 28) * 1.4;
+  } else if (timeline === 'all-in-contender' || timeline === 'playoff-hopeful') {
+    if (player.age >= 25 && player.age <= 33) score += 4;
+    if (player.age <= 20) score -= 3;
+  }
+  return round1(score);
 }
 
 export type SpecialistKind = 'shot-blocker' | 'microwave-scorer' | 'defensive-pest';

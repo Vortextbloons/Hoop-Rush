@@ -145,7 +145,7 @@ function graduateProspect(
     ...(prospect.hometown === undefined ? {} : { hometown: prospect.hometown }),
     ...(prospect.country === undefined ? {} : { country: prospect.country }),
     ...(prospect.nickname === undefined ? {} : { nickname: prospect.nickname }),
-    ...(prospect.portrait === undefined ? {} : { portrait: prospect.portrait }),
+    ...(prospect.appearance === undefined ? {} : { appearance: prospect.appearance }),
     rosterSlot: 'standard',
     contract: {
       salaryDollars: rookieScaleSalary,
