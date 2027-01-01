@@ -1,11 +1,10 @@
 <script lang="ts">
-  import type { FranchiseId, UniverseIncomingTradeOffer, UniverseState, PlayerId, TradeOffer } from '@hoop-rush/data-contracts';
+  import type { UniverseIncomingTradeOffer, UniverseState, PlayerId, TradeOffer } from '@hoop-rush/data-contracts';
   import FranchiseUniverseIncomingOffersDialog from './FranchiseUniverseIncomingOffersDialog.svelte';
   import FranchiseUniverseShopOffersDialog from './FranchiseUniverseShopOffersDialog.svelte';
   import FranchiseUniverseTradeConfirmDialog from './FranchiseUniverseTradeConfirmDialog.svelte';
   import { useUniverseController } from './universe-context.js';
-  import { assetShortLabel } from './universe-presentation.js';
-  import { ownerAbbrOf } from './universe-presentation-teams.ts';
+  import { abbrLookupOf, assetLabelLookupOf, playerNameLookupOf } from './universe-presentation-teams.ts';
   import { tradeProposalLines } from './universe-trade-verdict.ts';
   import { buildUniverseTradeRoomModel } from './universe-trade-room-model.js';
   import { confirmPendingTrade, type PendingTradeConfirmation } from './universe-trade-confirm.js';
@@ -27,19 +26,9 @@
   );
   const assetById = $derived(new Map(run.draftAssets.map((asset) => [asset.pickId, asset])));
 
-  function abbrOf(id: string): string {
-    return ownerAbbrOf(id, teamById.get(id as FranchiseId));
-  }
-
-  function nameOfPlayer(id: string): string {
-    return playerById.get(id as PlayerId)?.displayName ?? id;
-  }
-
-  function labelOfAsset(id: string): string {
-    const asset = assetById.get(id);
-    if (asset === undefined) return id;
-    return assetShortLabel(asset, abbrOf);
-  }
+  const abbrOf = abbrLookupOf(() => teamById);
+  const nameOfPlayer = playerNameLookupOf(() => playerById);
+  const labelOfAsset = assetLabelLookupOf(() => assetById, abbrOf);
 
   const { deadline, blockLoading, blockError, lockReason, incomingOfferViews, shopOfferViews, shopDeckKey, statLineByPlayerId } = $derived(
     buildUniverseTradeRoomModel({

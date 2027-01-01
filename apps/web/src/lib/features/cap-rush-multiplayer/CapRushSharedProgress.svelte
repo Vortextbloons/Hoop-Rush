@@ -7,7 +7,7 @@
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import type { CapRushArt } from '../cap-rush/cap-rush-art.js';
   import { capStatusLabel } from '../cap-rush/cap-rush-presentation.js';
-  import { seatLabelFor, teamNameOf } from './cap-rush-multiplayer-presentation.js';
+  import { seatLabelFor, seatOrder, teamNameOf } from './cap-rush-multiplayer-presentation.js';
   import Button from '#lib/components/ui/Button.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import StatGrid from '#lib/components/ui/StatGrid.svelte';
@@ -49,7 +49,7 @@
   const visibleGames = $derived(window?.games ?? []);
   const records = $derived(window?.records ?? null);
   const localRecord = $derived(records === null ? null : records[localSeat]);
-  const otherSeat = $derived(localSeat === 'p1' ? ('p2' as const) : ('p1' as const));
+  const otherSeat = $derived(seatOrder(localSeat)[1]);
   const otherRecord = $derived(records === null ? null : records[otherSeat]);
   const localName = $derived(locked === null ? null : locked.seats[localSeat].franchise.displayName);
   const otherName = $derived(locked === null ? null : locked.seats[otherSeat].franchise.displayName);
@@ -81,7 +81,7 @@
       won: pointsFor > pointsAgainst,
       teams: [
         { key: 'you', label: locked.seats[localSeat].franchise.displayName, score: pointsFor, winner: pointsFor > pointsAgainst },
-        { key: 'opponent', label: teamName(opponentId), score: pointsAgainst, winner: pointsFor < pointsAgainst },
+        { key: 'opponent', label: teamNameOf(locked, opponentId), score: pointsAgainst, winner: pointsFor < pointsAgainst },
       ] as const,
     };
   });
@@ -112,10 +112,6 @@
 
     return { title: 'Simulating the season', detail: '', action: null, actionLabel: '', mine: false };
   });
-
-  function teamName(teamId: string): string {
-    return teamNameOf(locked, teamId);
-  }
 </script>
 
 {#if season === null || locked === null || records === null || localRecord === null || otherRecord === null}
@@ -236,9 +232,9 @@
         />
         {#if h2hGame !== null && localH2HConfirmed}
           <p class="font-mono text-xs font-semibold tabular-nums">
-            {teamName(h2hGame.homeTeamId)}
+            {teamNameOf(locked, h2hGame.homeTeamId)}
             {h2hGame.homePoints}–{h2hGame.awayPoints}
-            {teamName(h2hGame.awayTeamId)}
+            {teamNameOf(locked, h2hGame.awayTeamId)}
           </p>
         {/if}
         {#if nextStep.detail}

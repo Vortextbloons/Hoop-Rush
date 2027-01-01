@@ -19,7 +19,7 @@ import type { HavocEvidence } from './havoc-runtime.ts';
 import { shotComponents, teamSpacing, twoPointAnchorFactor } from './shooting.ts';
 import { SHOT_ZONES } from '../domain/zones.ts';
 import { propagateShootingFatigue } from './shooting-fatigue.ts';
-import { gravityBonuses, receiverActionFit } from './interactions.ts';
+import { eraAdaptationScale, gravityBonuses, receiverActionFit } from './interactions.ts';
 import { creationScore, interiorScoringScore, spacingScore } from '../domain/archetypes.ts';
 import { clamp } from '../domain/math.ts';
 import { defenderPressure, stealerWeights } from './security.ts';
@@ -59,6 +59,12 @@ export interface TeamPrepOptions {
    * battle modes omit it so their pinned seeded behavior is untouched.
    */
   talentCompression?: number;
+  /**
+   * Scales defensive adaptation (kernel shooter-heat + team rhythm) and
+   * the matching league-mean make offset. 1 (default) is full strength;
+   * authored challenge states pass 0 to opt out entirely.
+   */
+  adaptationScale?: number;
 }
 
 /**
@@ -70,6 +76,9 @@ export interface TeamPrepOptions {
  * league targets, the targets themselves unchanged).
  */
 export const LEAGUE_TALENT_COMPRESSION = 0.45;
+
+/** League-mean make offset before the team-rhythm response (legacy value). */
+const LEGACY_LEAGUE_MAKE_OFFSET = 0.03;
 
 interface CompressedPlayerCacheEntry {
   readonly keep: number;
@@ -157,6 +166,10 @@ export interface TeamPrep {
   volumePenalty: ReadonlyMap<string, number>;
   /** Interaction pass is enabled for this prep (league-seeded). */
   interactionPass: boolean;
+  /** Defensive-adaptation scale for this prep (1 = full, 0 = opted out). */
+  adaptationScale: number;
+  /** Effective league-mean make offset (era/challenge-scaled; see prepareTeam). */
+  makeOffset: number;
   /** Per-shooter zone gravity bonuses replacing scalar spacing (null = legacy). */
   spacingBonusByShooter: readonly (readonly number[])[] | null;
   /** Excess-volume penalty for self-created shots (full volume penalty). */
@@ -727,7 +740,18 @@ export function prepareTeam(team: SimulationTeam, profile: EraSimulationProfile,
     zonePrep: zonePrepByPlayer,
     twoPointAnchor: twoPointAnchorByPlayer,
     volumePenalty,
+    profile,
     interactionPass: options.interactionPass === true,
+    adaptationScale: Math.min(1, Math.max(0, options.adaptationScale ?? 1)),
+    // The league-mean offset compensates the mean adaptation tax; scale
+    // the rhythm component (-0.105 vs the legacy +0.03 offset) by the same
+    // era/challenge factor that scales adaptation strength, so opted-out
+    // or low-3PAr-era games keep their legacy scoring mean.
+    makeOffset:
+      LEGACY_LEAGUE_MAKE_OFFSET +
+      (ENGINE_CONSTANTS.interaction.leagueMakeOffset - LEGACY_LEAGUE_MAKE_OFFSET) *
+        eraAdaptationScale(profile.targets.threePointRate.value) *
+        Math.min(1, Math.max(0, options.adaptationScale ?? 1)),
     spacingBonusByShooter: options.interactionPass === true ? gravityBonuses(players) : null,
     selfVolumePenalty: volumePenalty,
     assistedVolumePenalty: new Map(

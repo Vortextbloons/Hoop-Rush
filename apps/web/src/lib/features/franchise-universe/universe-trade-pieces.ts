@@ -11,8 +11,6 @@ import { universePendingIncomingOffers } from '@hoop-rush/engine';
 import type { TradePieceOptionView } from '#lib/components/basketball/trade/trade-view.ts';
 import { formatMoneyForScenario, formatSignedMoneyForScenario, appearanceWithTeamJersey } from './universe-presentation.js';
 
-export const TRADE_GOLD = '#ffda46';
-
 export type UniverseTradeRoomView = 'builder' | 'shop';
 
 export interface TradeSalaryImpact {

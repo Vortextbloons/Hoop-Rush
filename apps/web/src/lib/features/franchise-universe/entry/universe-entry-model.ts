@@ -35,12 +35,6 @@ export const VARIANT_CARDS: Record<UniverseKind, VariantCardMeta> = {
   },
 };
 
-export const STAGE_LABELS: Record<UniverseKind, string> = {
-  franchise: 'Franchise setup',
-  'hot-seat': 'Rebuild Rush setup',
-  'fantasy-draft': 'Fantasy Draft setup',
-};
-
 export interface UniverseVariantTeams {
   'fantasy-draft': UniverseSetupTeam | null;
 }

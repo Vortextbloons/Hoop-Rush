@@ -12,6 +12,7 @@ import {
 } from '@hoop-rush/data-contracts';
 import { UsageError, parseCount } from '../args.ts';
 import { makeReport, type CliReport } from '../report.ts';
+import { formatPercent } from '../stats.ts';
 import { createPackagedData, resolveEraProfile, type PackagedData } from './data-loader.ts';
 
 /**
@@ -1573,9 +1574,6 @@ export function runDynamicsLab(args: LabDynamicsArgs): { payload: LabDynamicsPay
   return { payload, failures };
 }
 
-function fmtPct(value: number): string {
-  return `${(value * 100).toFixed(1)}%`;
-}
 function fmtSigned(value: number, digits = 2): string {
   return `${value >= 0 ? '+' : ''}${value.toFixed(digits)}`;
 }
@@ -1598,11 +1596,11 @@ export function labDynamics(args: LabDynamicsArgs = {}): CliReport {
     for (const variant of test.variants) {
       const t = variant.team;
       details.push(
-        `  ${variant.id}: W ${String(t.wins)}-${String(t.games - t.wins)} (${fmtPct(t.winPct)}) · Net ${fmtSigned(t.netRtg, 1)} (ORtg ${t.ortg.toFixed(1)} / DRtg ${t.drtg.toFixed(1)}) · Pace ${t.pace.toFixed(1)} · eFG ${fmtPct(t.efgPct)} TS ${fmtPct(t.tsPct)} · 3PAr ${fmtPct(t.threePointRate)} @ ${fmtPct(t.threePointPct)} · AST% ${fmtPct(t.astPct)} (assisted ${fmtPct(t.assistedFgPct)}) · TOV% ${fmtPct(t.tovPct)} · ORB% ${fmtPct(t.orbPct)} · rim ${fmtPct(t.rimPct)} · oppRim ${fmtPct(t.oppRimPct)} · oppORB ${fmtPct(t.oppOrbPct)}`,
+        `  ${variant.id}: W ${String(t.wins)}-${String(t.games - t.wins)} (${formatPercent(t.winPct)}) · Net ${fmtSigned(t.netRtg, 1)} (ORtg ${t.ortg.toFixed(1)} / DRtg ${t.drtg.toFixed(1)}) · Pace ${t.pace.toFixed(1)} · eFG ${formatPercent(t.efgPct)} TS ${formatPercent(t.tsPct)} · 3PAr ${formatPercent(t.threePointRate)} @ ${formatPercent(t.threePointPct)} · AST% ${formatPercent(t.astPct)} (assisted ${formatPercent(t.assistedFgPct)}) · TOV% ${formatPercent(t.tovPct)} · ORB% ${formatPercent(t.orbPct)} · rim ${formatPercent(t.rimPct)} · oppRim ${formatPercent(t.oppRimPct)} · oppORB ${formatPercent(t.oppOrbPct)}`,
       );
       for (const player of variant.players) {
         details.push(
-          `    - ${player.displayName} (${player.seasonKey}, ${String(player.overall)} OVR): ${player.ptsPerGame.toFixed(1)} PPG · ${player.astPerGame.toFixed(1)} APG · ${player.tovPerGame.toFixed(1)} TOV · ${player.fgaPerGame.toFixed(1)} FGA · FG ${fmtPct(player.fgPct)} eFG ${fmtPct(player.efgPct)} TS ${fmtPct(player.tsPct)} · 3PA ${player.threePaPerGame.toFixed(1)} @ ${fmtPct(player.threePointPct)} · rim ${player.rimAttPerGame.toFixed(1)} att @ ${fmtPct(player.rimPct)} · USG ${fmtPct(player.usgPct)} · ${player.minutesPerGame.toFixed(1)} MPG`,
+          `    - ${player.displayName} (${player.seasonKey}, ${String(player.overall)} OVR): ${player.ptsPerGame.toFixed(1)} PPG · ${player.astPerGame.toFixed(1)} APG · ${player.tovPerGame.toFixed(1)} TOV · ${player.fgaPerGame.toFixed(1)} FGA · FG ${formatPercent(player.fgPct)} eFG ${formatPercent(player.efgPct)} TS ${formatPercent(player.tsPct)} · 3PA ${player.threePaPerGame.toFixed(1)} @ ${formatPercent(player.threePointPct)} · rim ${player.rimAttPerGame.toFixed(1)} att @ ${formatPercent(player.rimPct)} · USG ${formatPercent(player.usgPct)} · ${player.minutesPerGame.toFixed(1)} MPG`,
         );
       }
       const subs = variant.resolved.filter((info) => info.substituted);

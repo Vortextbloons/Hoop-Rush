@@ -2,7 +2,7 @@
   import Button from '#lib/components/ui/Button.svelte';
   import { page } from '$app/state';
   import { resolveDynamicPath } from '#lib/paths.js';
-  import { isNavItemActive, type NavItem } from '#lib/nav-items.js';
+  import { getNavItemLabel, isNavItemActive, type NavItem } from '#lib/nav-items.js';
   import { trackBottomChrome } from '#lib/actions/bottom-chrome.js';
   import { MoreHorizontal, X } from '@lucide/svelte';
   let {
@@ -43,7 +43,7 @@
           <span aria-hidden="true" class="contents">
             <item.icon class="h-5 w-5 shrink-0" />
           </span>
-          <span class="max-w-full truncate">{item.label}</span>
+          <span class="max-w-full truncate">{getNavItemLabel(item, true)}</span>
         </a>
       {/if}
     {/each}

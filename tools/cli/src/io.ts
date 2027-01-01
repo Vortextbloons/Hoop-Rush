@@ -1,9 +1,20 @@
-import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
-
-export function sha256Hex(data: string | Uint8Array): string {
-  return createHash('sha256').update(data).digest('hex');
+import { dirname, isAbsolute, resolve } from 'node:path';
+import { REPO_ROOT } from './paths.ts';
+export { sha256Hex } from '@hoop-rush/importer';
+export function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+export function resolveBaselinePath(value: string): string {
+  return isAbsolute(value) ? value : resolve(REPO_ROOT, value);
+}
+export function latestCatalogSeasonYear(candidates: readonly { seasonKey: string }[]): number {
+  let latest = 2002;
+  for (const candidate of candidates) {
+    const year = Number(candidate.seasonKey.slice(0, 4));
+    if (Number.isInteger(year) && year > latest) latest = year;
+  }
+  return latest;
 }
 export function readJson(path: string): unknown {
   try {

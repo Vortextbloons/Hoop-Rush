@@ -184,6 +184,16 @@
       min-width: 2.2rem;
       font-size: 0.95rem;
     }
+    /* Let long names wrap beside their badges instead of ellipsising
+       mid-name; the name line already wraps, badges hold their size. */
+    :global(.hs-root .roster-list .roster-name) {
+      overflow: visible;
+      white-space: normal;
+      text-overflow: clip;
+    }
+    :global(.hs-root .roster-list .roster-badge) {
+      flex: none;
+    }
     :global(.hs-root .roster-list .roster-meta) {
       display: -webkit-box;
       overflow: hidden;

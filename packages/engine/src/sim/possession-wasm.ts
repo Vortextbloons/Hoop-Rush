@@ -151,7 +151,7 @@ function buildTeamTables(
   const shotStart = length;
   const spacingBonus = (prep.spacing - 0.5) * C.spacingBonusScale;
   const gravity = prep.interactionPass ? prep.spacingBonusByShooter : null;
-  const leagueOffset = C.interaction.leagueMakeOffset;
+  const leagueOffset = prep.makeOffset ?? C.interaction.leagueMakeOffset;
   const rimExtra = C.interaction.leagueRimMakeOffsetExtra;
   for (let playerIndex = 0; playerIndex < count; playerIndex += 1) {
     const player = team.players[playerIndex];

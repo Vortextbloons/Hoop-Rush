@@ -16,6 +16,7 @@
   import CapRushStandings from '../cap-rush/CapRushStandings.svelte';
   import CapRushBracket from '../cap-rush/CapRushBracket.svelte';
   import { capRushPlaybackResolved, playoffSeriesSeat, seatLabelFor, seatOrder, teamNameOf } from './cap-rush-multiplayer-presentation.js';
+  import { championNameOf, championTeamOf, localTeamIdOf } from './cap-rush-multiplayer-presentation.js';
   import Panel from '#lib/components/ui/Panel.svelte';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
   import PlayoffSeriesWins from '#lib/components/screens/PlayoffSeriesWins.svelte';
@@ -48,16 +49,16 @@
   const showLeagueResults = $derived(!showingPlayoffs && !playoffsStarted);
   const locked = $derived(game.locked);
   const orderedSeats = $derived(seatOrder(localSeat));
-  const otherSeat = $derived(localSeat === 'p1' ? ('p2' as const) : ('p1' as const));
-  const localTeamId = $derived(locked === null ? null : locked.seats[localSeat].franchise.franchiseId);
+  const otherSeat = $derived(orderedSeats[1]);
+  const localTeamId = $derived(localTeamIdOf(locked, localSeat));
   const displayedSeriesSeat = $derived(postseason === null ? null : playoffSeriesSeat(postseason.outcomes, localSeat));
   const displayedSeriesTeamId = $derived(
     locked === null || displayedSeriesSeat === null ? null : locked.seats[displayedSeriesSeat].franchise.franchiseId,
   );
   const standings = $derived(postseason?.standings ?? null);
   const championTeamId = $derived(postseason?.championTeamId ?? null);
-  const championName = $derived(championTeamId === null ? null : teamName(championTeamId));
-  const championTeam = $derived(championTeamId === null || art === null ? null : art.teamFor(championTeamId));
+  const championName = $derived(championNameOf(locked, championTeamId));
+  const championTeam = $derived(championTeamOf(art, championTeamId));
   const currentRound = $derived(postseason === null ? 1 : capRushMultiplayerCurrentRound(postseason));
   const forcedFinals = $derived(locked !== null && postseason !== null && capRushMultiplayerHumanFinals(locked, postseason) !== null);
   const pendingFinalsGame = $derived.by(() => {
@@ -93,10 +94,6 @@
       };
     });
   });
-
-  function teamName(teamId: string): string {
-    return teamNameOf(locked, teamId);
-  }
 
   function seedOf(teamId: string): number | null {
     if (standings === null) return null;
@@ -235,7 +232,7 @@
                       </p>
                     {/if}
                     <p class="font-display text-lg leading-tight font-extrabold uppercase">
-                      {teamName(teamId)}
+                      {teamNameOf(locked, teamId)}
                     </p>
                     {#if wins >= 4}<p class="font-mono text-[11px] font-bold text-positive uppercase">Series won</p>{/if}
                   </div>

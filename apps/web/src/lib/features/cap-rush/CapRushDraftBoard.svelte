@@ -5,10 +5,8 @@
     CAP_RUSH_CONFERENCE_NAMES,
     POSITIONS,
     type CapRushSpinPurchaseId,
-    type CapRushSpinReceipt,
     type Position,
   } from '@hoop-rush/data-contracts';
-  import { mutationNameOf } from '#lib/features/havoc/havoc-presentation.js';
   import { Check, Lock, Shuffle } from '@lucide/svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import CapRushCard from './CapRushCard.svelte';
@@ -30,6 +28,7 @@
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
   import { useCapRushProfileReferences } from './cap-rush-profile-references.svelte.js';
   import CapRushReferencesAlert from './CapRushReferencesAlert.svelte';
+  import { mutationNamesOf } from './cap-rush-spin-workspace.js';
 
   let {
     view,
@@ -117,10 +116,6 @@
     return spin?.targets.find((entry) => entry.cardId === cardId) ?? null;
   }
 
-  function mutationNames(receipt: CapRushSpinReceipt): string {
-    return [receipt.entry, ...(receipt.additionalEntries ?? [])].map((entry) => mutationNameOf(entry.mutationId)).join(' / ');
-  }
-
   function purchaseCostSummary(): string {
     return (spin?.purchases ?? [])
       .map((option) => `${capRushSpinPurchaseLabel(option.purchase)} ${formatMillions(option.priceDollars)}`)
@@ -150,7 +145,7 @@
         name: target?.player.displayName ?? spinTargetName(receipt.target.cardId),
         facePlayer: target?.player ?? null,
         mutations: [receipt.entry, ...(receipt.additionalEntries ?? [])],
-        mutationNames: mutationNames(receipt),
+        mutationNames: mutationNamesOf(receipt),
       };
     }),
   );

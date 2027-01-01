@@ -49,6 +49,7 @@ import {
   type UniverseInitialTeam,
 } from '@hoop-rush/engine';
 import { parseCount, UsageError } from '../args.ts';
+import { latestCatalogSeasonYear } from '../io.ts';
 import { makeReport, type CliReport } from '../report.ts';
 import { createPackagedData, eraIdForSeasonYear, resolveEraProfile } from './data-loader.ts';
 import {
@@ -78,15 +79,6 @@ export function resolveUniverseSeed(raw: string | undefined): Seed {
   const direct = seedSchema.safeParse(trimmed);
   if (direct.success) return direct.data;
   return seedSchema.parse(seedFromString(`hoop-rush-hot-seat:${trimmed}`));
-}
-
-function latestCatalogSeasonYear(candidates: readonly { seasonKey: string }[]): number {
-  let latest = 2002;
-  for (const candidate of candidates) {
-    const year = Number(candidate.seasonKey.slice(0, 4));
-    if (Number.isInteger(year) && year > latest) latest = year;
-  }
-  return latest;
 }
 
 function candidatePositions(candidate: {

@@ -1,6 +1,5 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
-import { isAbsolute, resolve } from 'node:path';
 import {
   compactUniverseLineups,
   expandUniverseLineups,
@@ -19,9 +18,10 @@ import {
 } from '@hoop-rush/engine';
 import { parseCount, UsageError } from '../args.ts';
 import { compareTimedBaselines, timingStats, type TimedMetric } from '../benchmark-support.ts';
+import { errorMessage, resolveBaselinePath } from '../io.ts';
 import { EXIT_USAGE_OR_DATA_ERROR, makeReport, type CliReport } from '../report.ts';
 import { perfUniverseReportSchema, type PerfUniversePhases } from '../report-schemas.ts';
-import { REPO_ROOT, resolveEraProfile } from './data-loader.ts';
+import { resolveEraProfile } from './data-loader.ts';
 import { buildInitialUniverseLeague, resolveUniverseSeed } from './lab-franchise-universe.ts';
 
 const LAB_NOW_ISO = '2026-01-01T00:00:00.000Z';
@@ -63,14 +63,6 @@ const BASELINE_METRICS = [
   { id: 'seasonNextSeason', label: 'season next-season setup', noiseMs: 100 },
   { id: 'seasonTotal', label: 'full season lifecycle', noiseMs: 2000 },
 ] as const;
-
-function resolveBaselinePath(value: string): string {
-  return isAbsolute(value) ? value : resolve(REPO_ROOT, value);
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
 
 function byteStats(samples: readonly number[]) {
   const sorted = [...samples].sort((a, b) => a - b);

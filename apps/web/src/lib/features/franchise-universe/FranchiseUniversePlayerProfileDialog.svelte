@@ -125,7 +125,7 @@
             onclick={() => stepPlayer(-1)}
           >
             <ChevronLeft size={16} aria-hidden="true" />
-            <span>{prevPlayer?.displayName ?? 'Previous'}</span>
+            <span class="hs-profile-navname">{prevPlayer?.displayName ?? 'Previous'}</span>
           </button>
           <span class="hs-profile-navcount" aria-live="polite">
             {effectiveIndex + 1} / {pool.length}
@@ -136,7 +136,7 @@
             aria-label={`Next player: ${nextPlayer?.displayName ?? ''}`}
             onclick={() => stepPlayer(1)}
           >
-            <span>{nextPlayer?.displayName ?? 'Next'}</span>
+            <span class="hs-profile-navname">{nextPlayer?.displayName ?? 'Next'}</span>
             <ChevronRight size={16} aria-hidden="true" />
           </button>
         </div>
@@ -260,5 +260,12 @@
     font-family: var(--hs-font-mono, monospace);
     font-size: 0.78rem;
     font-variant-numeric: tabular-nums;
+  }
+  /* Phones: chevrons + count only (full names stay in aria-labels);
+     wider viewports keep the neighbouring player names. */
+  @media (max-width: 480px) {
+    .hs-profile-navname {
+      display: none;
+    }
   }
 </style>

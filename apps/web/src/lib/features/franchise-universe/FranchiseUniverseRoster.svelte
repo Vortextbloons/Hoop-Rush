@@ -158,6 +158,7 @@
               <div class="hs-roster-workspace">
                 <div class="grid min-w-0 max-w-full content-start gap-2">
                   <SegmentedControl
+                    class="hs-roster-columns"
                     label="Roster columns"
                     value={columnPreset}
                     onchange={(next) => (columnPreset = next)}
@@ -256,6 +257,21 @@
     .hs-roster-workspace {
       grid-template-columns: minmax(22rem, 27.5rem) minmax(0, 1fr);
       gap: 0.9rem;
+    }
+  }
+
+  /* Phones: five presets in one scrolling row hid Development/Health.
+     Wrap to 3+2 rows at full width instead (desktop stays one row). */
+  @media (max-width: 639px) {
+    :global(.hs-roster-columns) {
+      display: flex;
+      flex-wrap: wrap;
+      overflow: visible;
+      width: 100%;
+    }
+    :global(.hs-roster-columns button) {
+      flex: 1 1 30%;
+      min-width: 0;
     }
   }
 </style>

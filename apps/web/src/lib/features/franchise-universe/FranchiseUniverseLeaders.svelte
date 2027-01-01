@@ -8,6 +8,7 @@
   import Meter from '#lib/components/ui/Meter.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
+  import { trackScrollEdges } from '#lib/actions/scroll-edges.js';
   import FranchiseUniversePlayerProfileDialog from './FranchiseUniversePlayerProfileDialog.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import {
@@ -268,7 +269,7 @@
     </div>
 
     <div class="hs-leader-controls-row2">
-      <div class="ui-chip-strip hs-leader-cats" role="group" aria-label="Stat category">
+      <div use:trackScrollEdges class="ui-chip-strip scroll-fade-x hs-leader-cats" role="group" aria-label="Stat category">
         {#each categoryKeys as key (key)}
           <Button variant="chip" aria-pressed={activeCategory === key} onclick={() => selectCategory(key)}>
             {LEADER_CATEGORY_META[key].chipLabel}

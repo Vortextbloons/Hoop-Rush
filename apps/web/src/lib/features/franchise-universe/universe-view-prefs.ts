@@ -3,18 +3,12 @@
 // touches simulation state or saves — a corrupt or stale entry simply
 // falls back to the caller's defaults.
 
-export interface ViewPrefStorage {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
-}
+import { readStorageText, safeLocalStorage, writeStorageJson, type KeyValueStorage } from './universe-storage.ts';
+
+export type ViewPrefStorage = KeyValueStorage;
 
 export function viewPrefStorage(): ViewPrefStorage | null {
-  try {
-    if (typeof localStorage === 'undefined') return null;
-    return localStorage;
-  } catch {
-    return null;
-  }
+  return safeLocalStorage();
 }
 
 const KEY_PREFIX = 'hoop-rush.hot-seat.view:';
@@ -36,7 +30,7 @@ export function readViewPrefs<T>(
   storage: ViewPrefStorage | null = viewPrefStorage(),
 ): T {
   try {
-    const rawText = storage?.getItem(key) ?? null;
+    const rawText = readStorageText(key, storage);
     if (rawText === null) return fallback;
     return parse(JSON.parse(rawText) as unknown) ?? fallback;
   } catch {
@@ -45,11 +39,7 @@ export function readViewPrefs<T>(
 }
 
 export function writeViewPrefs(key: string, value: unknown, storage: ViewPrefStorage | null = viewPrefStorage()): void {
-  try {
-    storage?.setItem(key, JSON.stringify(value));
-  } catch {
-    // View prefs are a nicety; losing them must never break the screen.
-  }
+  writeStorageJson(key, value, storage);
 }
 
 export function isRecord(value: unknown): value is Record<string, unknown> {

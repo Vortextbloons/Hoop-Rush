@@ -21,6 +21,10 @@ export function franchiseIdentityOf(manifest: HoopRushManifest, franchiseId: str
   };
 }
 
+export function franchiseLabelOf(franchiseId: string | null): string {
+  return franchiseId ? franchiseAbbreviation(franchiseId) : 'Mixed';
+}
+
 export function initialsOf(displayName: string): string {
   const parts = displayName
     .trim()

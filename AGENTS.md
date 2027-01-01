@@ -35,12 +35,9 @@ Local-first basketball simulation. TypeScript, SvelteKit/Svelte 5, Zod, Dexie/In
   Consolidate callers and remove superseded paths together. Preserve saves. Avoid unrelated changes,
   unnecessary dependencies and obvious comments.
 - Use typed commands for consequential changes. Validate external data with runtime schemas in data-contracts.
-  Archive and version changed scenario rules, restrictions, bonuses and grading for existing saves.
 - Preserve exact accounting, seeded determinism and calibration. Inject RNG, clocks and IDs.
   Measure optimizations against matching workloads. Run long simulations in workers.
 - IndexedDB owns saves. Supabase is temporary multiplayer coordination only.
-- Season Run and Ultimate Run/Collection mode are retired. The collection schemas, loader and static catalog
-  still supply active player data. Treat old mode specs as historical.
 
 ## Verification
 

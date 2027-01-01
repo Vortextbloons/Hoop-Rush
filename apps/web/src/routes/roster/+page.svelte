@@ -38,6 +38,7 @@
   import ActionLink from '#lib/components/ui/ActionLink.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import FilterBar from '#lib/components/ui/FilterBar.svelte';
+  import { trackScrollEdges } from '#lib/actions/scroll-edges.js';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import PlayerProfileDialog from '#lib/components/PlayerProfileDialog.svelte';
   import type { ProfileTab } from '#lib/components/PlayerProfileSheet.svelte';
@@ -491,7 +492,7 @@
             optionsLabel="Filter by position"
             countLabel={`${filteredRows.length.toLocaleString()} players`}
           />
-          <div class="ui-chip-strip" role="group" aria-label="Sort players">
+          <div use:trackScrollEdges class="ui-chip-strip scroll-fade-x" role="group" aria-label="Sort players">
             <span class="ui-label shrink-0 pr-1" data-tone="muted">Sort</span>
             {#each SORT_OPTIONS as opt (opt.id)}
               <Button variant="chip" aria-pressed={sortId === opt.id} onclick={() => chooseSort(opt.id)}>

@@ -181,6 +181,6 @@ export function assetShortLabel(asset: UniverseState['draftAssets'][number], tea
 export function friendlyErrorMessage(error: unknown): string {
   const raw = error instanceof Error ? error.message : String(error);
   const colonIdx = raw.indexOf(': ');
-  if (colonIdx > 0 && colonIdx < 28 && !raw.includes(' ')) return raw.slice(colonIdx + 2);
+  if (colonIdx > 0 && colonIdx < 28 && !/\s/.test(raw.slice(0, colonIdx))) return raw.slice(colonIdx + 2);
   return raw;
 }

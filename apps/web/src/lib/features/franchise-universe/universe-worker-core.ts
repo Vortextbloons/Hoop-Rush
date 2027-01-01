@@ -1,3 +1,4 @@
+import { errorMessage } from '@hoop-rush/application';
 import {
   UNIVERSE_DRAFT_WORKOUT_LIMIT,
   UNIVERSE_WORKER_WIRE_SCHEMA_VERSION,
@@ -144,10 +145,6 @@ function cachedStateWeight(state: UniverseState): number {
     pairs += game.lineups?.pairs.length ?? 0;
   }
   return 1 + pairs / 5000;
-}
-
-function errorMessage(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback;
 }
 
 function seasonYearOfSeasonKey(seasonKey: string): number {

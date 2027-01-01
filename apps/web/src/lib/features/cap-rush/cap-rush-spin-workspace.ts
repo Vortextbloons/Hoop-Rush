@@ -1,4 +1,10 @@
 import type { CapRushSourcePlayer, CapRushSpinPurchaseId, HavocMutationEntry, HavocTier } from '@hoop-rush/data-contracts';
+import type { CapRushSpinReceipt } from '@hoop-rush/data-contracts';
+import { mutationNameOf } from '#lib/features/havoc/havoc-presentation.js';
+
+export function mutationNamesOf(receipt: CapRushSpinReceipt): string {
+  return [receipt.entry, ...(receipt.additionalEntries ?? [])].map((entry) => mutationNameOf(entry.mutationId)).join(' / ');
+}
 
 export interface CapRushSpinTargetView {
   readonly key: string;

@@ -1,4 +1,5 @@
 import type { WireFeedPost } from '@hoop-rush/data-contracts';
+import { readStorageJson, writeStorageJson } from './universe-storage.ts';
 
 /**
  * Persisted Wire interactions, per save (view preference storage): likes,
@@ -21,26 +22,8 @@ export function wirePostKey(post: Pick<WireFeedPost, 'sparkId' | 'headline' | 'p
   return post.sparkId ?? `${post.persona}:${post.headline.slice(0, 48)}`;
 }
 
-function readJson(runId: string, prefix: string): unknown {
-  try {
-    if (typeof localStorage === 'undefined') return null;
-    const raw = localStorage.getItem(`${prefix}${runId}`);
-    return raw === null ? null : (JSON.parse(raw) as unknown);
-  } catch {
-    return null;
-  }
-}
-
-function writeJson(runId: string, prefix: string, value: unknown): void {
-  try {
-    if (typeof localStorage !== 'undefined') localStorage.setItem(`${prefix}${runId}`, JSON.stringify(value));
-  } catch {
-    // Persistence is best-effort.
-  }
-}
-
 export function loadWirePostInteractions(runId: string, postKey: string): WirePostInteractions {
-  const parsed = readJson(runId, INTERACTIONS_KEY_PREFIX);
+  const parsed = readStorageJson(`${INTERACTIONS_KEY_PREFIX}${runId}`);
   if (parsed === null || typeof parsed !== 'object') return EMPTY;
   const entry = (parsed as Record<string, unknown>)[postKey];
   if (entry === null || typeof entry !== 'object') return EMPTY;
@@ -49,16 +32,16 @@ export function loadWirePostInteractions(runId: string, postKey: string): WirePo
 }
 
 export function saveWirePostInteractions(runId: string, postKey: string, interactions: WirePostInteractions): void {
-  const parsed = readJson(runId, INTERACTIONS_KEY_PREFIX);
+  const parsed = readStorageJson(`${INTERACTIONS_KEY_PREFIX}${runId}`);
   const existing =
     parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed) ? { ...(parsed as Record<string, unknown>) } : {};
   existing[postKey] = interactions;
-  writeJson(runId, INTERACTIONS_KEY_PREFIX, existing);
+  writeStorageJson(`${INTERACTIONS_KEY_PREFIX}${runId}`, existing);
 }
 
 /** The player's own composed Wire posts for a run (newest first, capped). */
 export function loadLocalWirePosts(runId: string): readonly WireFeedPost[] {
-  const parsed = readJson(runId, LOCAL_POSTS_KEY_PREFIX);
+  const parsed = readStorageJson(`${LOCAL_POSTS_KEY_PREFIX}${runId}`);
   if (!Array.isArray(parsed)) return [];
   return parsed
     .filter(
@@ -72,5 +55,5 @@ export function loadLocalWirePosts(runId: string): readonly WireFeedPost[] {
 }
 
 export function saveLocalWirePosts(runId: string, posts: readonly WireFeedPost[]): void {
-  writeJson(runId, LOCAL_POSTS_KEY_PREFIX, posts.slice(0, 20));
+  writeStorageJson(`${LOCAL_POSTS_KEY_PREFIX}${runId}`, posts.slice(0, 20));
 }

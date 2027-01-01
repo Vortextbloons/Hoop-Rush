@@ -285,17 +285,6 @@ export function rebuildRushPresentationFor(
   return REBUILD_RUSH_UI_LIST.find((entry) => entry.id === scenarioId) ?? null;
 }
 
-export function isRebuildRushRun(run: Pick<UniverseState, 'challenge'> | null | undefined): boolean {
-  return run?.challenge !== undefined;
-}
-
-export function isLegacyHotSeatRun(run: Pick<UniverseState, 'variant' | 'challenge' | 'header'> | null | undefined): boolean {
-  if (run == null) return false;
-  if (run.challenge !== undefined) return false;
-  const variant = run.variant ?? 'hot-seat';
-  return variant === 'hot-seat';
-}
-
 export function rebuildRushTrackerFor(run: UniverseState): RebuildRushTrackerSnapshot | null {
   const definition = rebuildRushDefinitionForState(run);
   if (definition === null) return null;

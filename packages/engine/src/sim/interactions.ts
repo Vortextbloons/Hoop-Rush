@@ -18,6 +18,17 @@ import { ACTION_TYPES, type ActionType } from './usage.ts';
  */
 
 const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value));
+/** Modern (2020s) 3PAr baseline; mirrors FULL_COURT_MODERN_3P_RATE in league-game. */
+const MODERN_3P_RATE = 0.4036;
+/**
+ * Era scaling for defensive adaptation strength: low-3PAr eras already
+ * produce smaller margins (fewer possessions, lower-variance twos), so the
+ * kernel's adaptation response scales down with 3PAr^0.75 instead of
+ * compressing those eras' blowout rates below their real band.
+ */
+export function eraAdaptationScale(threePointRate: number): number {
+  return clamp(Math.pow(Math.max(0, threePointRate) / MODERN_3P_RATE, 0.75), 0.5, 1);
+}
 const mean = (values: readonly number[]): number => values.reduce((sum, value) => sum + value, 0) / Math.max(1, values.length);
 
 export const INTERACTION_ZONE_COUNT = SHOT_ZONES.length;
@@ -660,7 +671,11 @@ export function buildInteractionBlock(input: {
     ...assistedVolumePenalty,
     paceFactor,
     ...INTERACTION_START_FACTORS,
-    count === 5 && defense.length === 5 ? tuner.adaptationStrength : 0,
+    count === 5 && defense.length === 5
+      ? tuner.adaptationStrength *
+        eraAdaptationScale(offensePrep.profile?.targets.threePointRate.value ?? MODERN_3P_RATE) *
+        (offensePrep.adaptationScale ?? 1)
+      : 0,
     ...defenderRim,
     ...foulScale,
     ...defenderAvailability,
@@ -1086,7 +1101,12 @@ export function writeInteractionBlockInto(
   }
   target[paceIndex] = teamPaceFactor(offense, pressure);
   for (let i = 0; i < 6; i += 1) target[startFactorsIndex + i] = INTERACTION_START_FACTORS[i]!;
-  target[adaptationIndex] = count === 5 && defenseCount === 5 ? tuner.adaptationStrength : 0;
+  target[adaptationIndex] =
+    count === 5 && defenseCount === 5
+      ? tuner.adaptationStrength *
+        eraAdaptationScale(offensePrep.profile?.targets.threePointRate.value ?? MODERN_3P_RATE) *
+        (offensePrep.adaptationScale ?? 1)
+      : 0;
   target[interactionActiveIndex] = 1;
   return { length: cursor - offset, securityScale };
 }

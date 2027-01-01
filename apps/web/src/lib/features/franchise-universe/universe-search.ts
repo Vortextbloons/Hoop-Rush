@@ -1,5 +1,6 @@
 import type { FranchiseUniverseTeam, UniversePlayer, UniverseRetiredPlayerRecord, UniverseState } from '@hoop-rush/data-contracts';
 import { perGameOf, seasonLineOf, type PlayerPerGame } from './universe-league.ts';
+import { readStorageJson, writeStorageJson } from './universe-storage.ts';
 
 /**
  * League-wide discovery over the run itself — active rosters, the free-agent
@@ -103,26 +104,15 @@ const RECENTS_KEY = 'hoop-rush.franchise-universe.search-recents';
 
 /** Recent quick-search terms (view preference, newest first, capped). */
 export function loadSearchRecents(): readonly string[] {
-  try {
-    if (typeof localStorage === 'undefined') return [];
-    const raw = localStorage.getItem(RECENTS_KEY);
-    if (raw === null) return [];
-    const parsed = JSON.parse(raw) as unknown;
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter((entry): entry is string => typeof entry === 'string' && entry.trim() !== '').slice(0, 5);
-  } catch {
-    return [];
-  }
+  const parsed = readStorageJson(RECENTS_KEY);
+  if (!Array.isArray(parsed)) return [];
+  return parsed.filter((entry): entry is string => typeof entry === 'string' && entry.trim() !== '').slice(0, 5);
 }
 
 export function saveSearchRecent(term: string): readonly string[] {
   const trimmed = term.trim();
   if (trimmed === '') return loadSearchRecents();
   const next = [trimmed, ...loadSearchRecents().filter((entry) => entry.toLowerCase() !== trimmed.toLowerCase())].slice(0, 5);
-  try {
-    if (typeof localStorage !== 'undefined') localStorage.setItem(RECENTS_KEY, JSON.stringify(next));
-  } catch {
-    // Recents are best-effort.
-  }
+  writeStorageJson(RECENTS_KEY, next);
   return next;
 }

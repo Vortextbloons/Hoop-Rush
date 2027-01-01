@@ -14,6 +14,7 @@ import {
   FULL_COURT_GARBAGE_TIME_LATE_MARGIN,
   FULL_COURT_GARBAGE_TIME_LATE_WINDOW_SECONDS,
   FULL_COURT_GARBAGE_TIME_MARGIN,
+  FULL_COURT_GARBAGE_TIME_Q3_MARGIN,
   FULL_COURT_GARBAGE_TIME_WINDOW_SECONDS,
   FULL_COURT_GARBAGE_WORKLOAD_FRACTION,
   FULL_COURT_HALFTIME_RECOVERY,
@@ -514,6 +515,13 @@ export type FullCourtSubstitutionDecision =
   | { readonly kind: 'emergency'; readonly playerIndex: number };
 
 export function isGarbageTimeWindow(context: FullCourtRotationContext): boolean {
+  if (context.period === 2) {
+    // Q3 blowout (30+) is already decided often enough that emptying the
+    // bench early mirrors real rotation and stops starters running the
+    // margin up further; the workload guard in the swap logic still
+    // protects players who have not done their planned share.
+    return context.scoreMargin >= FULL_COURT_GARBAGE_TIME_Q3_MARGIN * (context.garbageMarginScale ?? 1);
+  }
   if (context.period !== 3) return false;
   const { scoreMargin, periodSecondsRemaining } = context;
   const scale = context.garbageMarginScale ?? 1;

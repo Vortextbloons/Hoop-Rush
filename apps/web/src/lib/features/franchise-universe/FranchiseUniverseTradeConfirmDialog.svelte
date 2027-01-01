@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Dialog } from 'bits-ui';
-  import type { FranchiseId, UniverseState, UniverseTeamTradeEvaluationView, PlayerId, TradeProposal } from '@hoop-rush/data-contracts';
+  import type { UniverseState, UniverseTeamTradeEvaluationView, PlayerId, TradeProposal } from '@hoop-rush/data-contracts';
   import DialogShell from '#lib/components/DialogShell.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
@@ -9,7 +9,7 @@
   import FranchiseUniverseTradeCapLines from './FranchiseUniverseTradeCapLines.svelte';
   import FranchiseUniverseTradeClosenessBar from './FranchiseUniverseTradeClosenessBar.svelte';
   import FranchiseUniverseTradePackage from './FranchiseUniverseTradePackage.svelte';
-  import { ownerAbbrOf } from './universe-presentation-teams.ts';
+  import { abbrLookupOf } from './universe-presentation-teams.ts';
   import { teamPayrollDollarsOf } from './universe-presentation.js';
   import { ArrowRight, CircleAlert, Sparkles } from '@lucide/svelte';
   import {
@@ -66,9 +66,7 @@
   const playerById = $derived(new Map(run.players.map((player) => [player.playerId, player])));
   const assetById = $derived(new Map(run.draftAssets.map((asset) => [asset.pickId, asset])));
 
-  function abbrOf(id: string): string {
-    return ownerAbbrOf(id, teamById.get(id as FranchiseId));
-  }
+  const abbrOf = abbrLookupOf(() => teamById);
 
   const lines = $derived(
     proposal === null

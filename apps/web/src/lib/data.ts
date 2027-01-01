@@ -21,6 +21,7 @@ import { isLiteMode } from './device-capabilities';
 import { readCachedPool, writeCachedPool } from './pool-cache';
 import { clearDraftCatalogMergeCache } from './data-assets';
 import {
+  cacheBustedUrl,
   clearManifestAssetCaches,
   clearManifestCache,
   getManifest,
@@ -31,10 +32,6 @@ import {
 
 export { getManifest, reloadManifest };
 
-function cacheBustedUrl(url: string): string {
-  const separator = url.includes('?') ? '&' : '?';
-  return `${url}${separator}v=${String(Date.now())}`;
-}
 const poolCache = new Map<string, Promise<FranchiseEraPool>>();
 const POOL_MEMORY_MAX_DEFAULT = 8;
 const POOL_MEMORY_MAX_LITE = 3;

@@ -12,6 +12,7 @@ import {
   type UniverseHonorTeamView,
 } from '@hoop-rush/engine';
 import { teamMapOf } from './universe-presentation-teams.ts';
+import { readStorageText, safeLocalStorage, writeStorageText } from './universe-storage.ts';
 
 export type { UniverseAwardRaceView, UniverseAwardsView, UniverseHonorTeamView };
 
@@ -304,20 +305,12 @@ export function isAwardsNightSeen(
   storage: Pick<Storage, 'getItem'> | null = safeLocalStorage(),
 ): boolean {
   if (!storage || !runId || !seasonKey) return false;
-  try {
-    return storage.getItem(awardsNightStorageKey(runId, seasonKey)) === '1';
-  } catch {
-    return false;
-  }
+  return readStorageText(awardsNightStorageKey(runId, seasonKey), storage) === '1';
 }
 
 export function markAwardsNightSeen(runId: string, seasonKey: string, storage: Pick<Storage, 'setItem'> | null = safeLocalStorage()): void {
   if (!storage || !runId || !seasonKey) return;
-  try {
-    storage.setItem(awardsNightStorageKey(runId, seasonKey), '1');
-  } catch {
-    // Private browsing or quota errors must never block dismissal.
-  }
+  writeStorageText(awardsNightStorageKey(runId, seasonKey), '1', storage);
 }
 
 /** Cheap guards checked before building the full awards view. */
@@ -509,14 +502,5 @@ export function awardsNightSlideHoldMs(slide: AwardsNightSlide): number {
       return 5200;
     case 'finale':
       return 3200;
-  }
-}
-
-function safeLocalStorage(): Storage | null {
-  try {
-    if (typeof window === 'undefined') return null;
-    return window.localStorage;
-  } catch {
-    return null;
   }
 }

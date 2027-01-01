@@ -34,6 +34,7 @@ import {
   type UniverseInitialTeam,
 } from '@hoop-rush/engine';
 import { UsageError } from '../args.ts';
+import { latestCatalogSeasonYear } from '../io.ts';
 import { REPO_ROOT, createPackagedData, eraIdForSeasonYear, type PackagedData } from './data-loader.ts';
 
 /**
@@ -112,15 +113,6 @@ function slugForName(displayName: string): string {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
   return slug === '' ? 'player' : slug;
-}
-
-function latestCatalogSeasonYear(candidates: readonly { seasonKey: string }[]): number {
-  let latest = 2002;
-  for (const candidate of candidates) {
-    const year = Number(candidate.seasonKey.slice(0, 4));
-    if (Number.isInteger(year) && year > latest) latest = year;
-  }
-  return latest;
 }
 
 export function loadCustomRosterFile(path: string): CustomRosterFile {

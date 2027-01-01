@@ -86,10 +86,6 @@ export function minutesBudgetSegments(
   });
 }
 
-export function minutesScaleMarks(maxPerPlayer: number): number[] {
-  return [...new Set([0, 0.25, 0.5, 0.75, 1].map((fraction) => Math.round(fraction * maxPerPlayer)))];
-}
-
 export function clampMinutes(value: number, maxPerPlayer: number): number {
   if (!Number.isFinite(value)) return 0;
   return Math.max(0, Math.min(maxPerPlayer, Math.round(value)));

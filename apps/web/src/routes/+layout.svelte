@@ -14,7 +14,7 @@
   const navItems: NavItem[] = [
     { id: 'home', label: 'Home', href: '/', icon: Home },
     { id: 'roster', label: 'Roster', href: '/roster', icon: Users },
-    { id: 'multiplayer', label: 'Multiplayer', href: '/multiplayer', icon: Swords },
+    { id: 'multiplayer', label: 'Multiplayer', shortLabel: 'Rooms', href: '/multiplayer', icon: Swords },
     { id: 'profile', label: 'Profile', href: '/profile', icon: CircleUserRound },
     { id: 'creator', label: 'Creator', href: '/creator', icon: Camera },
   ];

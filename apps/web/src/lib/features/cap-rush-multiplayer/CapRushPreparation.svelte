@@ -8,12 +8,12 @@
   import { CAP_RUSH_CAP_LINE_DOLLARS, CAP_RUSH_SPIN_PURCHASES, REQUIRED_RATING_KEYS } from '@hoop-rush/data-contracts';
   import { capRushSpinEligibility } from '@hoop-rush/engine';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
-  import { havocFieldLabel, mutationNameOf } from '#lib/features/havoc/havoc-presentation.js';
+  import { havocFieldLabel } from '#lib/features/havoc/havoc-presentation.js';
   import type { CapRushArt } from '../cap-rush/cap-rush-art.js';
   import { capRushSpinPurchaseLabel, capStatusClass, capStatusLabel } from '../cap-rush/cap-rush-presentation.js';
   import CapRushSpinDecision from '../cap-rush/CapRushSpinDecision.svelte';
   import CapRushSpinReceipts from '../cap-rush/CapRushSpinReceipts.svelte';
-  import type { CapRushSpinReceiptView } from '../cap-rush/cap-rush-spin-workspace.js';
+  import { mutationNamesOf, type CapRushSpinReceiptView } from '../cap-rush/cap-rush-spin-workspace.js';
   import CapRushMultiplayerRoster from './CapRushMultiplayerRoster.svelte';
   import { exactMoney, money, positionLabel, seatLabelFor, seatOrder, seatPayrollSummary } from './cap-rush-multiplayer-presentation.js';
   import Panel from '#lib/components/ui/Panel.svelte';
@@ -85,10 +85,6 @@
     return playerName(pickForReceipt(receipt)?.playerId ?? null);
   }
 
-  function mutationNames(receipt: CapRushSpinReceipt): string {
-    return [receipt.entry, ...(receipt.additionalEntries ?? [])].map((entry) => mutationNameOf(entry.mutationId)).join(' / ');
-  }
-
   function purchaseCostSummary(): string {
     return PURCHASE_OPTIONS.map(
       (option) => `${capRushSpinPurchaseLabel(option)} ${exactMoney(CAP_RUSH_SPIN_PURCHASES[option].priceDollars)}`,
@@ -132,7 +128,7 @@
       name: receiptName(receipt),
       facePlayer: marketPlayer(pickForReceipt(receipt)?.playerId ?? null)?.source ?? null,
       mutations: [receipt.entry, ...(receipt.additionalEntries ?? [])],
-      mutationNames: mutationNames(receipt),
+      mutationNames: mutationNamesOf(receipt),
     })),
   );
   const spinClosedMessage = $derived(

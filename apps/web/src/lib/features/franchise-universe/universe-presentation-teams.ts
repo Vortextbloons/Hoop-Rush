@@ -1,4 +1,5 @@
-import type { FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
+import type { FranchiseUniverseTeam, UniverseState } from '@hoop-rush/data-contracts';
+import { assetShortLabel } from './universe-presentation-state.ts';
 import { teamColorsOf, teamIdentityOf } from './universe-presentation-theme.ts';
 
 type TeamLike = Pick<FranchiseUniverseTeam, 'teamId' | 'abbreviation' | 'displayName'>;
@@ -62,6 +63,27 @@ export function identityForTeam(teamId: string, team?: IdentityLike | null, fall
 
 export function ownerAbbrOf(teamId: string, team?: IdentityLike | null): string {
   return team?.abbreviation ?? teamId.slice(0, 3).toUpperCase();
+}
+
+export function abbrLookupOf<K extends string>(teamById: () => ReadonlyMap<K, IdentityLike>): (teamId: string) => string {
+  return (teamId) => ownerAbbrOf(teamId, teamById().get(teamId as K));
+}
+
+export function playerNameLookupOf<K extends string>(
+  playerById: () => ReadonlyMap<K, { readonly displayName: string }>,
+): (playerId: string) => string {
+  return (playerId) => playerById().get(playerId as K)?.displayName ?? playerId;
+}
+
+export function assetLabelLookupOf<K extends string>(
+  assetById: () => ReadonlyMap<K, UniverseState['draftAssets'][number]>,
+  abbrOf: (teamId: string) => string,
+): (assetId: string) => string {
+  return (assetId) => {
+    const asset = assetById().get(assetId as K);
+    if (asset === undefined) return assetId;
+    return assetShortLabel(asset, abbrOf);
+  };
 }
 
 export function movementDir(movement: number): 'up' | 'down' | 'flat' {

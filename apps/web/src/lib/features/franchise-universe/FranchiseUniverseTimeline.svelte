@@ -5,6 +5,7 @@
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
+  import { trackScrollEdges } from '#lib/actions/scroll-edges.js';
   import FranchiseUniversePlayerProfileDialog from './FranchiseUniversePlayerProfileDialog.svelte';
   import FranchiseUniverseSectionPanel from './FranchiseUniverseSectionPanel.svelte';
   import { buildUniverseTimeline, type TimelineEvent, type TimelineEventKind } from './universe-timeline.ts';
@@ -148,7 +149,7 @@
     <Badge tone="neutral">{events.length} total events</Badge>
   {/snippet}
 
-  <div class="ui-chip-strip" role="group" aria-label="Timeline filters">
+  <div use:trackScrollEdges class="ui-chip-strip scroll-fade-x" role="group" aria-label="Timeline filters">
     {#each filters as item (item.value)}
       <Button variant="chip" aria-pressed={filter === item.value} onclick={() => (filter = item.value)}>
         {item.label}

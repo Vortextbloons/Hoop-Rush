@@ -147,6 +147,7 @@ export function runFullCourtGame(input: FullCourtGameInput, context: EngineConte
 
 function runFullCourtGameInner(input: FullCourtGameInput, context: EngineContext, options: FullCourtGameOptions = {}): FullCourtGameRun {
   const interactionPass = options.interactionPass !== false;
+  const adaptationScale = options.adaptationScale ?? 1;
   const fatigueScale = options.fatigueScale ?? 1;
   if (input.home.teamId === input.away.teamId) {
     throw new FullCourtSetupError('invalid-lineup', 'full court requires distinct home and away team ids');
@@ -180,6 +181,7 @@ function runFullCourtGameInner(input: FullCourtGameInput, context: EngineContext
     awayTactics.defense,
     input.home.hierarchy,
     interactionPass,
+    adaptationScale,
   );
   const away = new RotationRuntime(
     awayPlan,
@@ -191,6 +193,7 @@ function runFullCourtGameInner(input: FullCourtGameInput, context: EngineContext
     homeTactics.defense,
     input.away.hierarchy,
     interactionPass,
+    adaptationScale,
   );
   const runtimes: readonly [RotationRuntime, RotationRuntime] = [home, away];
   refreshLineups(runtimes);

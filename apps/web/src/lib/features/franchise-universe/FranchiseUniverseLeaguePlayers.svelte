@@ -809,10 +809,17 @@
     }
   }
   @media (max-width: 520px) {
+    /* Five tracks for the five visible columns (player/team/pos/age/OVR):
+       with only four, OVR wrapped under the avatar. Salary stays hidden;
+       the row watch star hides too (watching stays in the spotlight) so
+       the name column keeps its width. */
     .hs-dir-row {
-      grid-template-columns: minmax(0, 1.7fr) 3rem 2.4rem 2.4rem;
+      grid-template-columns: minmax(0, 1.7fr) 2.8rem 2.4rem 2.2rem 2.6rem;
     }
     .hs-dir-col-salary {
+      display: none;
+    }
+    .hs-dir-watch {
       display: none;
     }
     .hs-dir-preset-label {

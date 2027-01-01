@@ -16,6 +16,7 @@
   import { ArrowRight } from '@lucide/svelte';
   import HistoryEntryCard from '#lib/components/basketball/HistoryEntryCard.svelte';
   import ActionLink from '#lib/components/ui/ActionLink.svelte';
+  import { trackScrollEdges } from '#lib/actions/scroll-edges.js';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import ModeCard from '#lib/components/ui/ModeCard.svelte';
@@ -179,7 +180,7 @@
   <section class="home-hero" data-tone={selectedTone} aria-label="Hoop Rush modes">
     <div class="home-hero-backdrop" aria-hidden="true"></div>
     <div class="home-hero-inner">
-      <div class="home-tabs ui-chip-strip" role="tablist" aria-label="Game modes">
+      <div use:trackScrollEdges class="home-tabs ui-chip-strip scroll-fade-x" role="tablist" aria-label="Game modes">
         {#each tabModes as mode (mode.id)}
           {@const saved = savedEntries[mode.id]}
           <Button

@@ -8,6 +8,7 @@
   import LoadingState from '#lib/components/ui/LoadingState.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import type { CeremonyDeck } from '#lib/ui/ceremony.svelte.js';
+  import { prefersReducedMotion } from '#lib/ui/motion.js';
   import FranchiseUniverseDraftBoard from './FranchiseUniverseDraftBoard.svelte';
   import FranchiseUniverseDraftClassShowcase from './FranchiseUniverseDraftClassShowcase.svelte';
   import FranchiseUniverseLotteryResultsDialog from './FranchiseUniverseLotteryResultsDialog.svelte';
@@ -336,10 +337,6 @@
       };
     });
   });
-
-  function prefersReducedMotion(): boolean {
-    return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  }
 
   function clearLotteryTimers(): void {
     if (revealTimer !== null) {

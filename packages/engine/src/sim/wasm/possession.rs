@@ -1286,7 +1286,29 @@ impl Trip<'_> {
                 1.0
             }
         } else if midgame {
-            if margin >= 20.0 {
+            if self.teams[self.offense].interaction_active {
+                // Broadened score-state pace for interaction-active league
+                // trips: leaders at 15+ milk the clock from Q2 on, big
+                // trailers hurry. Legacy trips keep the narrower table
+                // above/below so their seeded receipts are unchanged.
+                if margin >= 25.0 {
+                    1.5
+                } else if margin >= 20.0 {
+                    1.4
+                } else if margin >= 15.0 {
+                    1.25
+                } else if margin >= 12.0 {
+                    1.18
+                } else if margin <= -20.0 {
+                    0.8
+                } else if margin <= -15.0 {
+                    0.85
+                } else if margin <= -12.0 {
+                    0.9
+                } else {
+                    1.0
+                }
+            } else if margin >= 20.0 {
                 1.4
             } else if margin >= 12.0 {
                 1.18
@@ -1726,7 +1748,10 @@ impl Trip<'_> {
         // run off the line more often — fewer clean catch-and-shoot threes,
         // more drives and pull-ups instead. This runs before closing shot
         // selection so intentional late-game choices keep priority.
-        let adaptation_strength = self.teams[offense].adaptation_strength;
+        // The tuner's adaptation strength also scales the team rhythm
+        // response below; the per-shooter run-off keeps its own gentler
+        // cap so star shot diet stays near the calibrated shape.
+        let adaptation_strength = self.teams[offense].adaptation_strength.min(2.0);
         if zone >= 3 && adaptation_strength > 0.0 {
             let heat = self.shooter_heat[offense * 10 + shooter];
             let run_off = (heat * 0.04).min(0.28) * adaptation_strength;
@@ -2129,11 +2154,12 @@ impl Trip<'_> {
         // actual perimeter contest level) and the spillover opens cleaner
         // looks for teammates catching the rotation.
         let strength = self.teams[offense].adaptation_strength;
+        let shooter_strength = strength.min(2.0);
         let mut adaptation = 0.0;
         if strength > 0.0 && zone >= 3 {
             let heat = self.shooter_heat[offense * 10 + shooter];
             let defender_scale = (penalty / 0.07).min(1.4).max(0.6);
-            adaptation -= (heat * 0.005).min(0.035) * strength * defender_scale;
+            adaptation -= (heat * 0.005).min(0.035) * shooter_strength * defender_scale;
             if passed {
                 let mut max_heat = 0.0_f64;
                 for mate in 0..self.teams[offense].count {
@@ -2144,7 +2170,7 @@ impl Trip<'_> {
                         }
                     }
                 }
-                adaptation += (max_heat * 0.005).min(0.035) * 0.3 * strength;
+                adaptation += (max_heat * 0.005).min(0.035) * 0.3 * shooter_strength;
             }
         }
         // Team rhythm adaptation: an offense that has been making shots
@@ -2153,6 +2179,8 @@ impl Trip<'_> {
         // the next good look scarcer until the defense cools.
         if strength > 0.0 && self.teams[offense].interaction_active {
             let rhythm = self.shooter_heat[offense * 10 + 5];
+            // Era scaling is applied host-side to adaptation_strength
+            // itself (see eraAdaptationScale in interactions.ts).
             adaptation -= (rhythm * 0.012).min(0.06) * strength;
         }
         let raw = base

@@ -16,6 +16,8 @@ import type {
 import { CAP_RUSH_MULTIPLAYER_BID_INCREMENT_DOLLARS, CAP_RUSH_MULTIPLAYER_HARD_LIMIT_DOLLARS, POSITIONS } from '@hoop-rush/data-contracts';
 import { capRushPayrollStatus } from '@hoop-rush/engine';
 import { formatMillions } from '#lib/format.js';
+import type { FranchiseIdentity } from '#lib/branding.js';
+import type { CapRushArt } from '../cap-rush/cap-rush-art.js';
 
 export function seatLabel(seat: CapRushMultiplayerSeatId): string {
   return seat === 'p1' ? 'Host' : 'Guest';
@@ -142,6 +144,18 @@ export function teamNameOf(locked: CapRushMultiplayerLockedInputs | null, teamId
   if (locked.seats.p1.franchise.franchiseId === teamId) return locked.seats.p1.franchise.displayName;
   if (locked.seats.p2.franchise.franchiseId === teamId) return locked.seats.p2.franchise.displayName;
   return locked.opponents.find((entry) => entry.team.teamId === teamId)?.team.displayName ?? teamId;
+}
+
+export function localTeamIdOf(locked: CapRushMultiplayerLockedInputs | null, localSeat: CapRushMultiplayerSeatId): string | null {
+  return locked === null ? null : locked.seats[localSeat].franchise.franchiseId;
+}
+
+export function championNameOf(locked: CapRushMultiplayerLockedInputs | null, championTeamId: string | null): string | null {
+  return championTeamId === null ? null : teamNameOf(locked, championTeamId);
+}
+
+export function championTeamOf(art: CapRushArt | null, championTeamId: string | null): FranchiseIdentity | null {
+  return championTeamId === null || art === null ? null : art.teamFor(championTeamId);
 }
 
 export function seatOrder(localSeat: CapRushMultiplayerSeatId): readonly [CapRushMultiplayerSeatId, CapRushMultiplayerSeatId] {

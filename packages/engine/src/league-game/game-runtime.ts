@@ -150,6 +150,8 @@ export interface FullCourtGameOptions {
   readonly fatigueScale?: number;
   /** Disables the league interaction pass when false (default true). */
   readonly interactionPass?: boolean;
+  /** Scales defensive adaptation strength (default 1; authored challenge states pass 0). */
+  readonly adaptationScale?: number;
 }
 
 export interface FullCourtRecordedGameOutput {
@@ -250,6 +252,7 @@ export class RotationRuntime {
   private readonly opponentDefense: FullCourtTactics['defense'];
   private readonly hierarchy: FullCourtOffensiveHierarchy | undefined;
   private readonly interactionPass: boolean;
+  private readonly adaptationScale: number;
   private readonly tacticsCacheKey: string;
   private readonly playerCache: Array<Map<number, SimulationPlayer>>;
   private readonly prepCache = new Map<number | string, LineupState>();
@@ -266,6 +269,7 @@ export class RotationRuntime {
     opponentDefense: FullCourtTactics['defense'],
     hierarchy: FullCourtOffensiveHierarchy | undefined,
     interactionPass = true,
+    adaptationScale = 1,
   ) {
     this.plan = plan;
     this.side = side;
@@ -277,6 +281,7 @@ export class RotationRuntime {
     this.opponentDefense = opponentDefense;
     this.hierarchy = hierarchy;
     this.interactionPass = interactionPass;
+    this.adaptationScale = adaptationScale;
     this.tacticsCacheKey = fullCourtTacticsCacheKey(tactics, opponentDefense, hierarchy);
     this.slots = [...plan.startingSlots];
     this.energy = [...plan.startingEnergy];
@@ -371,7 +376,7 @@ export class RotationRuntime {
     const players = indices.map((index) => fatiguedPlayer(this.playerAt(index), this.levelOf(index), this.playerCache[index]));
     const team: SimulationTeam = { teamId: this.teamId, displayName: this.displayName, players };
     const tacticsKey = this.tacticsCacheKey;
-    let sharedKey = `${String(eraProfileContentId(this.profile))}|${tacticsKey}|${this.interactionPass ? 'i1' : 'i0'}|`;
+    let sharedKey = `${String(eraProfileContentId(this.profile))}|${tacticsKey}|${this.interactionPass ? 'i1' : 'i0'}|a${String(this.adaptationScale)}|`;
     for (let i = 0; i < players.length; i += 1) {
       const player = players[i];
       if (i > 0) sharedKey += ',';
@@ -386,6 +391,7 @@ export class RotationRuntime {
       const rawPrep = prepareTeam(team, this.profile, {
         talentCompression: LEAGUE_TALENT_COMPRESSION,
         interactionPass: this.interactionPass,
+        adaptationScale: this.adaptationScale,
       });
       prep = applyFullCourtTacticsToPrep(rawPrep, players, this.profile, this.tactics, this.opponentDefense, this.hierarchy);
       markTeamPrepContentStable(prep, prep === rawPrep ? '' : tacticsKey);

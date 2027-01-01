@@ -28,7 +28,7 @@ function manifestUrl(): string {
   return resolveAssetUrl('manifest.json');
 }
 
-function cacheBustedUrl(url: string): string {
+export function cacheBustedUrl(url: string): string {
   const separator = url.includes('?') ? '&' : '?';
   return `${url}${separator}v=${String(Date.now())}`;
 }

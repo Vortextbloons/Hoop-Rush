@@ -1,22 +1,16 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
-import { isAbsolute, resolve } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { createChallenge, createEngineContext, simulateChallenge } from '@hoop-rush/engine';
 import { eraIdSchema, franchiseIdSchema, idSchema } from '@hoop-rush/data-contracts';
 import { EXIT_USAGE_OR_DATA_ERROR, makeReport, type CliReport } from '../report.ts';
 import { benchmarkReportSchema } from '../report-schemas.ts';
 import { compareTimedBaselines, timingStats, type TimedMetric } from '../benchmark-support.ts';
-import { createPackagedData, PackagedData, REPO_ROOT } from './data-loader.ts';
+import { errorMessage, resolveBaselinePath } from '../io.ts';
+import { createPackagedData, PackagedData } from './data-loader.ts';
 import { lineupForTeam, resolveUserTeam } from './challenge.ts';
 import { buildInput, chunkRange, fixtureSeed, loadFixture, runSingleGame } from './sim.ts';
 import { parseCount, UsageError } from '../args.ts';
-function resolveBaselinePath(value: string): string {
-  return isAbsolute(value) ? value : resolve(REPO_ROOT, value);
-}
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
 
 export interface DeviceProfileSpec {
   name: string;

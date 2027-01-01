@@ -25,6 +25,7 @@ import {
 } from '@hoop-rush/data-contracts';
 import { UsageError } from '../args.ts';
 import { makeReport, type CliReport } from '../report.ts';
+import { formatPercent } from '../stats.ts';
 import { createPackagedData, eraIdForSeasonYear, resolveEraProfile, type PackagedData } from './data-loader.ts';
 import { resolveCatalogPlayer } from './lab-dynamics.ts';
 import { resolveUniverseSeed } from './lab-franchise-universe.ts';
@@ -1001,10 +1002,6 @@ function toPlayerPayload(player: StressPlayerLine) {
   };
 }
 
-function fmtPct(value: number): string {
-  return `${(value * 100).toFixed(1)}%`;
-}
-
 interface RunArtifacts {
   readonly mode: 'historical' | 'custom' | 'wild';
   readonly label: string;
@@ -1045,13 +1042,13 @@ function renderRun(run: RunArtifacts): { payloadRun: UniverseStressPayload['runs
     `${run.label} [${run.mode} · season ${run.seasonKey} · era ${run.driven.eraId} · profile ${run.driven.profileVersion}]`,
     `  Source: ${run.source}`,
     `  Games: ${String(summary.games)} regular-season games in ${run.driven.durationMs.toFixed(0)} ms (${String(run.driven.commands)} advance commands, no trades) · accounting drift ${String(summary.accountingDriftPoints)} pts`,
-    `  League: ${summary.pointsPerTeamGame.toFixed(1)} PPG/team · pace(est) ${summary.paceEst.toFixed(1)} · 3PAr ${fmtPct(summary.threePointRate)} @ ${fmtPct(summary.threePointPct)} · eFG ${fmtPct(summary.efgPct)} · TOV ${fmtPct(summary.tovPct)} · ORB ${fmtPct(summary.orbPct)} · 20+ PPG: ${String(summary.count20Ppg)} · 30+ PPG: ${String(summary.count30Ppg)}`,
+    `  League: ${summary.pointsPerTeamGame.toFixed(1)} PPG/team · pace(est) ${summary.paceEst.toFixed(1)} · 3PAr ${formatPercent(summary.threePointRate)} @ ${formatPercent(summary.threePointPct)} · eFG ${formatPercent(summary.efgPct)} · TOV ${formatPercent(summary.tovPct)} · ORB ${formatPercent(summary.orbPct)} · 20+ PPG: ${String(summary.count20Ppg)} · 30+ PPG: ${String(summary.count30Ppg)}`,
     `  Benchmark: ${run.benchmark}`,
     '  Top-10 PPG (20+ GP):',
   ];
   summary.topScorers.slice(0, 10).forEach((player, i) => {
     details.push(
-      `    ${String(i + 1)}. ${player.displayName} (${player.teamId}${player.overall === null ? '' : `, ${String(player.overall)} OVR`}): ${player.pointsPerGame.toFixed(1)} PPG · ${player.reboundsPerGame.toFixed(1)} RPG · ${player.assistsPerGame.toFixed(1)} APG · ${player.minutesPerGame.toFixed(1)} MPG · GP ${String(player.gamesPlayed)} · FG ${fmtPct(player.fgPct)} TS ${fmtPct(player.tsPct)} · USG ${fmtPct(player.usagePct)}`,
+      `    ${String(i + 1)}. ${player.displayName} (${player.teamId}${player.overall === null ? '' : `, ${String(player.overall)} OVR`}): ${player.pointsPerGame.toFixed(1)} PPG · ${player.reboundsPerGame.toFixed(1)} RPG · ${player.assistsPerGame.toFixed(1)} APG · ${player.minutesPerGame.toFixed(1)} MPG · GP ${String(player.gamesPlayed)} · FG ${formatPercent(player.fgPct)} TS ${formatPercent(player.tsPct)} · USG ${formatPercent(player.usagePct)}`,
     );
   });
   const best = summary.standings[0];
@@ -1080,7 +1077,7 @@ function renderRun(run: RunArtifacts): { payloadRun: UniverseStressPayload['runs
         `  ${team.displayName}: ${String(team.wins)}-${String(team.losses)} · ${team.pointsPerGame.toFixed(1)} PF / ${team.oppPointsPerGame.toFixed(1)} PA · 3PA ${team.threePaPerGame.toFixed(1)} · reb ${team.rebPerGame.toFixed(1)} · TOV ${team.tovPerGame.toFixed(1)} · STL ${team.stlPerGame.toFixed(1)}`,
       );
       details.push(
-        `    core: ${top.map((p) => `${p.displayName} ${p.pointsPerGame.toFixed(1)}/${p.assistsPerGame.toFixed(1)} (${fmtPct(p.usagePct)} USG, ${p.fgaPerGame.toFixed(1)} FGA)`).join(' · ')}`,
+        `    core: ${top.map((p) => `${p.displayName} ${p.pointsPerGame.toFixed(1)}/${p.assistsPerGame.toFixed(1)} (${formatPercent(p.usagePct)} USG, ${p.fgaPerGame.toFixed(1)} FGA)`).join(' · ')}`,
       );
     }
     if (h2h !== undefined && h2h.length > 0) {

@@ -171,6 +171,7 @@
     .hs-schedule-body :global(.cal-jump) {
       flex-wrap: nowrap;
       overflow-x: auto;
+      gap: 0.3rem;
       padding-bottom: 0.35rem;
       scrollbar-width: none;
     }
@@ -179,6 +180,7 @@
     }
     .hs-schedule-body :global(.cal-jump-btn) {
       flex: none;
+      padding-inline: 0.55rem;
     }
     /* Game / Record / Deadline as three equal cells instead of ragged
        wrapped pills under the title. */

@@ -11,7 +11,7 @@
     PlayersIndexEntry,
     RunAggregates,
   } from '@hoop-rush/data-contracts';
-  import { franchiseAbbreviation, playerIdSchema } from '@hoop-rush/data-contracts';
+  import { playerIdSchema } from '@hoop-rush/data-contracts';
   import PlayerStatsSection from '#lib/components/basketball/PlayerStatsSection.svelte';
   import type { PlayerStatColumn } from '#lib/components/player-stats-table.js';
   import { seasonStatColumns } from '#lib/components/season-stat-columns.js';
@@ -34,7 +34,7 @@
   import Panel from '#lib/components/ui/Panel.svelte';
   import ResultHero from '#lib/components/screens/ResultHero.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
-  import { franchiseIdentityOf } from '#lib/branding.js';
+  import { franchiseIdentityOf, franchiseLabelOf } from '#lib/branding.js';
   import ResultScreen from '#lib/components/screens/ResultScreen.svelte';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
   import StatGrid from '#lib/components/ui/StatGrid.svelte';
@@ -63,9 +63,6 @@
     editTeamHref?: QuickPlayHref | null;
   } = $props();
   let tab = $state<'overview' | 'games' | 'players' | 'team'>('overview');
-  function franchiseLabel(franchiseId: string | null): string {
-    return franchiseId ? franchiseAbbreviation(franchiseId) : 'Mixed';
-  }
   const era = $derived(manifest?.eras.find((e) => e.eraId === run.eraId) ?? null);
   const aggregates = $derived(run.aggregates ?? null);
   const record = $derived(aggregates?.team ?? null);
@@ -266,7 +263,7 @@
       score={`${record.wins}–${record.losses}`}
       scoreLabel={`Final record ${record.wins} wins and ${record.losses} losses`}
       caption={heroNote}
-      meta={`${franchiseLabel(run.franchiseId)} · ${era?.label ?? run.eraId}`}
+      meta={`${franchiseLabelOf(run.franchiseId)} · ${era?.label ?? run.eraId}`}
       tone={run.outcome === 'perfect' ? 'champion' : 'default'}
     >
       {#snippet logo()}
@@ -470,7 +467,7 @@
                 </span>
                 <span>
                   <span class="block font-mono text-[11px] text-muted-foreground uppercase"> Season </span><span class="font-semibold">
-                    {franchiseLabel(run.franchiseId)} · {era?.label ?? run.eraId}
+                    {franchiseLabelOf(run.franchiseId)} · {era?.label ?? run.eraId}
                   </span>
                 </span>
               </li>

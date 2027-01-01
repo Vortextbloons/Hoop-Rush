@@ -1,8 +1,8 @@
 ﻿<script lang="ts">
   import { resolveDynamicPath } from '#lib/paths.js';
   import type { ChallengeRun, HoopRushManifest } from '@hoop-rush/data-contracts';
-  import { franchiseAbbreviation } from '@hoop-rush/data-contracts';
   import type { ChallengePhase } from '@hoop-rush/application/challenge';
+  import { franchiseLabelOf } from '#lib/branding.js';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import ActionLink from '#lib/components/ui/ActionLink.svelte';
@@ -29,9 +29,6 @@
     onCancel: () => void;
     onResume: () => void;
   } = $props();
-  function franchiseLabel(franchiseId: string | null): string {
-    return franchiseId ? franchiseAbbreviation(franchiseId) : 'Mixed';
-  }
   const record = $derived(run.aggregates.team);
   const latest = $derived(run.games.at(-1) ?? null);
   const calendar = $derived(buildChallengeCalendar(run));
@@ -69,7 +66,7 @@
     style="padding-top: max(1.5rem, env(safe-area-inset-top)); padding-left: max(0.75rem, env(safe-area-inset-left)); padding-right: max(0.75rem, env(safe-area-inset-right));"
   >
     <p class="ui-label">
-      {modeLabel} · {franchiseLabel(run.franchiseId)}
+      {modeLabel} · {franchiseLabelOf(run.franchiseId)}
     </p>
     <h1 class="font-display mt-2 text-2xl font-extrabold tracking-tight uppercase sm:text-3xl">
       {#if phase === 'paused'}
@@ -103,7 +100,7 @@
             {run.homeDisplayName}
           </p>
           <p class="font-mono text-xs text-muted-foreground">
-            {franchiseLabel(run.franchiseId)}
+            {franchiseLabelOf(run.franchiseId)}
           </p>
         </div>
       </div>

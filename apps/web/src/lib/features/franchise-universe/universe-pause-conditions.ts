@@ -1,5 +1,6 @@
 import type { PlayerId, UniverseState } from '@hoop-rush/data-contracts';
 import { universePauseHitBetween, type UniversePauseHit, type UniversePausePolicy } from '@hoop-rush/engine';
+import { readStorageJson, writeStorageJson } from './universe-storage.ts';
 
 /**
  * Simulation pause settings (view preference). Evaluation lives in the
@@ -125,31 +126,21 @@ export function universePausePolicyOf(
 const PAUSE_STORAGE_KEY = 'hoop-rush.franchise-universe.pause-settings';
 
 export function loadUniversePauseSettings(): UniversePauseSettings {
-  try {
-    if (typeof localStorage === 'undefined') return defaultUniversePauseSettings();
-    const raw = localStorage.getItem(PAUSE_STORAGE_KEY);
-    if (raw === null) return defaultUniversePauseSettings();
-    const parsed = JSON.parse(raw) as { preset?: unknown; conditions?: Record<string, unknown> };
-    const conditions = {} as Record<UniversePauseConditionId, boolean>;
-    for (const meta of UNIVERSE_PAUSE_CONDITION_META) {
-      conditions[meta.id] = parsed.conditions?.[meta.id] === true;
-    }
-    const preset = parsed.preset;
-    return {
-      preset: preset === 'hands-on' || preset === 'balanced' || preset === 'fly-through' || preset === 'custom' ? preset : 'custom',
-      conditions,
-    };
-  } catch {
-    return defaultUniversePauseSettings();
+  const parsed = readStorageJson(PAUSE_STORAGE_KEY) as { preset?: unknown; conditions?: Record<string, unknown> } | null;
+  if (parsed === null) return defaultUniversePauseSettings();
+  const conditions = {} as Record<UniversePauseConditionId, boolean>;
+  for (const meta of UNIVERSE_PAUSE_CONDITION_META) {
+    conditions[meta.id] = parsed.conditions?.[meta.id] === true;
   }
+  const preset = parsed.preset;
+  return {
+    preset: preset === 'hands-on' || preset === 'balanced' || preset === 'fly-through' || preset === 'custom' ? preset : 'custom',
+    conditions,
+  };
 }
 
 export function saveUniversePauseSettings(settings: UniversePauseSettings): void {
-  try {
-    if (typeof localStorage !== 'undefined') localStorage.setItem(PAUSE_STORAGE_KEY, JSON.stringify(settings));
-  } catch {
-    // Preference persistence is best-effort.
-  }
+  writeStorageJson(PAUSE_STORAGE_KEY, settings);
 }
 
 export type { UniversePauseHit } from '@hoop-rush/engine';

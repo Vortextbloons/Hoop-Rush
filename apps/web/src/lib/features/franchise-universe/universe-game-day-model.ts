@@ -303,27 +303,32 @@ export function buildUniverseGameDayModel(input: UniverseGameDayModelInput): Uni
     }
     return streak;
   };
-  const pointsPerGameOf = (teamId: string, scored: boolean): number => {
-    let total = 0;
-    let games = 0;
-    for (const game of run.season.games) {
-      if (game.phase !== 'regular') continue;
-      if (game.homeTeamId === teamId) {
-        total += scored ? game.homePoints : game.awayPoints;
-        games += 1;
-      } else if (game.awayTeamId === teamId) {
-        total += scored ? game.awayPoints : game.homePoints;
-        games += 1;
-      }
-    }
-    return games === 0 ? 0 : total / games;
+  const pointsForByTeam = new Map<string, number>();
+  const pointsAgainstByTeam = new Map<string, number>();
+  const gamesByTeam = new Map<string, number>();
+  for (const game of run.season.games) {
+    if (game.phase !== 'regular') continue;
+    pointsForByTeam.set(game.homeTeamId, (pointsForByTeam.get(game.homeTeamId) ?? 0) + game.homePoints);
+    pointsAgainstByTeam.set(game.homeTeamId, (pointsAgainstByTeam.get(game.homeTeamId) ?? 0) + game.awayPoints);
+    gamesByTeam.set(game.homeTeamId, (gamesByTeam.get(game.homeTeamId) ?? 0) + 1);
+    if (game.awayTeamId === game.homeTeamId) continue;
+    pointsForByTeam.set(game.awayTeamId, (pointsForByTeam.get(game.awayTeamId) ?? 0) + game.awayPoints);
+    pointsAgainstByTeam.set(game.awayTeamId, (pointsAgainstByTeam.get(game.awayTeamId) ?? 0) + game.homePoints);
+    gamesByTeam.set(game.awayTeamId, (gamesByTeam.get(game.awayTeamId) ?? 0) + 1);
+  }
+  const pointsPerGameOf = (totals: ReadonlyMap<string, number>, teamId: string): number => {
+    const games = gamesByTeam.get(teamId) ?? 0;
+    return games === 0 ? 0 : (totals.get(teamId) ?? 0) / games;
   };
-  const teamRankBy = (teamId: string, scored: boolean, ascending: boolean): number => {
-    const values = run.teams
-      .map((team) => ({ teamId: team.teamId, value: pointsPerGameOf(team.teamId, scored) }))
-      .sort((a, b) => (ascending ? a.value - b.value : b.value - a.value) || a.teamId.localeCompare(b.teamId));
-    return values.findIndex((entry) => entry.teamId === teamId) + 1;
-  };
+  const rankedTeamIds = (totals: ReadonlyMap<string, number>, ascending: boolean): readonly string[] =>
+    run.teams
+      .map((team) => ({ teamId: team.teamId, value: pointsPerGameOf(totals, team.teamId) }))
+      .sort((a, b) => (ascending ? a.value - b.value : b.value - a.value) || a.teamId.localeCompare(b.teamId))
+      .map((entry) => entry.teamId);
+  const offensiveRankOrder = rankedTeamIds(pointsForByTeam, false);
+  const defensiveRankOrder = rankedTeamIds(pointsAgainstByTeam, true);
+  const teamRankBy = (teamId: string, scored: boolean): number =>
+    (scored ? offensiveRankOrder : defensiveRankOrder).findIndex((entry) => entry === teamId) + 1;
 
   const storylinesFor = (opponent: FranchiseUniverseTeam | null, includeRematch: boolean): string[] => {
     if (opponent === null) return [];
@@ -447,10 +452,10 @@ export function buildUniverseGameDayModel(input: UniverseGameDayModelInput): Uni
       lines.push(`Scoring-title duel: ${mine.name} (${mine.ppg.toFixed(1)}) vs ${theirs.name} (${theirs.ppg.toFixed(1)}).`);
     }
 
-    const userOffRank = teamRankBy(run.userTeamId, true, false);
-    const oppDefRank = teamRankBy(opponent.teamId, false, true);
-    const oppOffRank = teamRankBy(opponent.teamId, true, false);
-    const userDefRank = teamRankBy(run.userTeamId, false, true);
+    const userOffRank = teamRankBy(run.userTeamId, true);
+    const oppDefRank = teamRankBy(opponent.teamId, false);
+    const oppOffRank = teamRankBy(opponent.teamId, true);
+    const userDefRank = teamRankBy(run.userTeamId, false);
     if (userOffRank >= 1 && userOffRank <= 3 && oppDefRank >= 1 && oppDefRank <= 3) {
       lines.push(`Elite offense vs elite defense: your attack draws ${opponentName}'s wall.`);
     } else if (oppOffRank >= 1 && oppOffRank <= 3 && userDefRank >= 1 && userDefRank <= 3) {

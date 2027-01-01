@@ -2,7 +2,7 @@
   import Button from '#lib/components/ui/Button.svelte';
   import type { CapRushMultiplayerSeatId, CapRushMultiplayerState } from '@hoop-rush/data-contracts';
   import type { CapRushArt } from '../cap-rush/cap-rush-art.js';
-  import { seatScheduleCells, teamNameOf } from './cap-rush-multiplayer-presentation.js';
+  import { localTeamIdOf, seatOrder, seatScheduleCells, teamNameOf } from './cap-rush-multiplayer-presentation.js';
   import Panel from '#lib/components/ui/Panel.svelte';
   import SeasonCalendar from '#lib/components/basketball/SeasonCalendar.svelte';
   import { buildCapRushMultiplayerCalendar } from './cap-rush-multiplayer-calendar.js';
@@ -23,8 +23,8 @@
 
   const season = $derived(roomState.season);
   const locked = $derived(roomState.locked);
-  const teamId = $derived(locked === null ? null : locked.seats[localSeat].franchise.franchiseId);
-  const opponentTeamId = $derived(locked === null ? null : locked.seats[localSeat === 'p1' ? 'p2' : 'p1'].franchise.franchiseId);
+  const teamId = $derived(localTeamIdOf(locked, localSeat));
+  const opponentTeamId = $derived(localTeamIdOf(locked, seatOrder(localSeat)[1]));
   const cells = $derived(
     season === null || locked === null || teamId === null || opponentTeamId === null
       ? []
@@ -39,11 +39,7 @@
       .slice(0, 5),
   );
 
-  function teamName(teamId: string): string {
-    return teamNameOf(locked, teamId);
-  }
-
-  const calendar = $derived(buildCapRushMultiplayerCalendar({ cells, opponentNameOf: (opponentId) => teamName(opponentId) }));
+  const calendar = $derived(buildCapRushMultiplayerCalendar({ cells, opponentNameOf: (id) => teamNameOf(locked, id) }));
   const calendarGames = $derived(calendar.games.map((game) => ({ ...game, disabled: !game.result || busy })));
 </script>
 
@@ -84,7 +80,7 @@
               <span class="min-w-0 truncate text-xs">
                 <span class="font-mono text-xs text-muted-foreground">G{cell.slot}</span>
                 <span class="text-muted-foreground"> {cell.humanHome ? 'vs' : '@'} </span>
-                <span class="font-semibold">{teamName(cell.opponentId)}</span>
+                <span class="font-semibold">{teamNameOf(locked, cell.opponentId)}</span>
                 {#if cell.h2h}
                   <span class="ml-1 font-mono text-xs font-bold text-accent uppercase">H2H</span>
                 {/if}
@@ -99,7 +95,7 @@
                   size="sm"
                   class="min-h-11 px-2.5 text-xs"
                   disabled={busy}
-                  aria-label={`Review game ${cell.slot} against ${teamName(cell.opponentId)}`}
+                  aria-label={`Review game ${cell.slot} against ${teamNameOf(locked, cell.opponentId)}`}
                   onclick={() => onreviewgame(cell.gameId)}
                 >
                   Review

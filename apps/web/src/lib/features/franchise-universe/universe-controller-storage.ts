@@ -1,5 +1,6 @@
 import type { UniverseGamePlayback, UniverseIncomingTradeOffer, UniverseState } from '@hoop-rush/data-contracts';
 import { canOpenFrozenReport } from './universe-presentation.js';
+import { readStorageJson, readStorageText, writeStorageJson, writeStorageText } from './universe-storage.ts';
 
 export interface _RevisionCache<T> {
   readonly revision: number;
@@ -26,44 +27,24 @@ export type SaveIndicator = 'idle' | 'saving' | 'saved' | 'error';
 const SIM_PREFERENCE_KEY = 'hoop-rush.franchise-universe.sim-preference';
 
 export function _loadSimPreference(): 'stepped' | 'quick' {
-  try {
-    if (typeof localStorage === 'undefined') return 'stepped';
-    return localStorage.getItem(SIM_PREFERENCE_KEY) === 'quick' ? 'quick' : 'stepped';
-  } catch {
-    return 'stepped';
-  }
+  return readStorageText(SIM_PREFERENCE_KEY) === 'quick' ? 'quick' : 'stepped';
 }
 
 export function _saveSimPreference(value: 'stepped' | 'quick'): void {
-  try {
-    if (typeof localStorage !== 'undefined') localStorage.setItem(SIM_PREFERENCE_KEY, value);
-  } catch {
-    // Preference persistence is best-effort.
-  }
+  writeStorageText(SIM_PREFERENCE_KEY, value);
 }
 
 const WIRE_SEEN_KEY_PREFIX = 'hoop-rush.franchise-universe.wire-seen:';
 
 /** Ledger+patience total the player has already seen in the Wire drawer, per run. */
 export function _loadWireSeenCount(runId: string): number {
-  try {
-    if (typeof localStorage === 'undefined') return 0;
-    const raw = localStorage.getItem(`${WIRE_SEEN_KEY_PREFIX}${runId}`);
-    const parsed = raw === null ? 0 : Number(raw);
-    return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 0;
-  } catch {
-    return 0;
-  }
+  const raw = readStorageText(`${WIRE_SEEN_KEY_PREFIX}${runId}`);
+  const parsed = raw === null ? 0 : Number(raw);
+  return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 0;
 }
 
 export function _saveWireSeenCount(runId: string, count: number): void {
-  try {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(`${WIRE_SEEN_KEY_PREFIX}${runId}`, String(count));
-    }
-  } catch {
-    // Seen-tracking is best-effort; the in-memory count still applies.
-  }
+  writeStorageText(`${WIRE_SEEN_KEY_PREFIX}${runId}`, String(count));
 }
 
 const WIRE_SEEN_POSTS_KEY_PREFIX = 'hoop-rush.franchise-universe.wire-seen-posts:';
@@ -74,52 +55,26 @@ const WIRE_SEEN_POSTS_KEY_PREFIX = 'hoop-rush.franchise-universe.wire-seen-posts
  * unread until it has actually been displayed, whatever generated it.
  */
 export function _loadWireSeenPostIds(runId: string): ReadonlySet<string> {
-  try {
-    if (typeof localStorage === 'undefined') return new Set();
-    const raw = localStorage.getItem(`${WIRE_SEEN_POSTS_KEY_PREFIX}${runId}`);
-    if (raw === null) return new Set();
-    const parsed = JSON.parse(raw) as unknown;
-    if (!Array.isArray(parsed)) return new Set();
-    return new Set(parsed.filter((entry): entry is string => typeof entry === 'string' && entry.trim() !== '').slice(0, 300));
-  } catch {
-    return new Set();
-  }
+  const parsed = readStorageJson(`${WIRE_SEEN_POSTS_KEY_PREFIX}${runId}`);
+  if (!Array.isArray(parsed)) return new Set();
+  return new Set(parsed.filter((entry): entry is string => typeof entry === 'string' && entry.trim() !== '').slice(0, 300));
 }
 
 export function _saveWireSeenPostIds(runId: string, sparkIds: ReadonlySet<string>): void {
-  try {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(`${WIRE_SEEN_POSTS_KEY_PREFIX}${runId}`, JSON.stringify([...sparkIds].slice(-300)));
-    }
-  } catch {
-    // Seen-tracking is best-effort.
-  }
+  writeStorageJson(`${WIRE_SEEN_POSTS_KEY_PREFIX}${runId}`, [...sparkIds].slice(-300));
 }
 
 const WATCHLIST_KEY_PREFIX = 'hoop-rush.franchise-universe.watchlist:';
 
 /** League-wide player watchlist for a run, stored as view preference only. */
 export function _loadWatchlist(runId: string): readonly string[] {
-  try {
-    if (typeof localStorage === 'undefined') return [];
-    const raw = localStorage.getItem(`${WATCHLIST_KEY_PREFIX}${runId}`);
-    if (raw === null) return [];
-    const parsed = JSON.parse(raw) as unknown;
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter((entry): entry is string => typeof entry === 'string' && entry.trim() !== '').slice(0, 24);
-  } catch {
-    return [];
-  }
+  const parsed = readStorageJson(`${WATCHLIST_KEY_PREFIX}${runId}`);
+  if (!Array.isArray(parsed)) return [];
+  return parsed.filter((entry): entry is string => typeof entry === 'string' && entry.trim() !== '').slice(0, 24);
 }
 
 export function _saveWatchlist(runId: string, playerIds: readonly string[]): void {
-  try {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(`${WATCHLIST_KEY_PREFIX}${runId}`, JSON.stringify(playerIds.slice(0, 24)));
-    }
-  } catch {
-    // Watchlist persistence is best-effort.
-  }
+  writeStorageJson(`${WATCHLIST_KEY_PREFIX}${runId}`, playerIds.slice(0, 24));
 }
 
 export interface NamedRotationPreset {
@@ -133,52 +88,39 @@ const ROTATION_PRESETS_KEY_PREFIX = 'hoop-rush.franchise-universe.rotation-prese
 
 /** User-named rotation presets for a run (view preference), capped at 12. */
 export function _loadNamedRotationPresets(runId: string): readonly NamedRotationPreset[] {
-  try {
-    if (typeof localStorage === 'undefined') return [];
-    const raw = localStorage.getItem(`${ROTATION_PRESETS_KEY_PREFIX}${runId}`);
-    if (raw === null) return [];
-    const parsed = JSON.parse(raw) as unknown;
-    if (!Array.isArray(parsed)) return [];
-    const presets: NamedRotationPreset[] = [];
-    for (const entry of parsed) {
-      if (typeof entry !== 'object' || entry === null) continue;
-      const candidate = entry as { name?: unknown; startingFive?: unknown; minuteTargets?: unknown; lockedIds?: unknown };
-      if (typeof candidate.name !== 'string' || candidate.name.trim() === '') continue;
-      if (!Array.isArray(candidate.startingFive) || !candidate.startingFive.every((id) => typeof id === 'string')) continue;
-      if (!Array.isArray(candidate.lockedIds) || !candidate.lockedIds.every((id) => typeof id === 'string')) continue;
-      if (typeof candidate.minuteTargets !== 'object' || candidate.minuteTargets === null) continue;
-      const minuteTargets: Record<string, number> = {};
-      let valid = true;
-      for (const [playerId, minutes] of Object.entries(candidate.minuteTargets)) {
-        if (typeof minutes !== 'number' || !Number.isFinite(minutes)) {
-          valid = false;
-          break;
-        }
-        minuteTargets[playerId] = minutes;
+  const parsed = readStorageJson(`${ROTATION_PRESETS_KEY_PREFIX}${runId}`);
+  if (!Array.isArray(parsed)) return [];
+  const presets: NamedRotationPreset[] = [];
+  for (const entry of parsed) {
+    if (typeof entry !== 'object' || entry === null) continue;
+    const candidate = entry as { name?: unknown; startingFive?: unknown; minuteTargets?: unknown; lockedIds?: unknown };
+    if (typeof candidate.name !== 'string' || candidate.name.trim() === '') continue;
+    if (!Array.isArray(candidate.startingFive) || !candidate.startingFive.every((id) => typeof id === 'string')) continue;
+    if (!Array.isArray(candidate.lockedIds) || !candidate.lockedIds.every((id) => typeof id === 'string')) continue;
+    if (typeof candidate.minuteTargets !== 'object' || candidate.minuteTargets === null) continue;
+    const minuteTargets: Record<string, number> = {};
+    let valid = true;
+    for (const [playerId, minutes] of Object.entries(candidate.minuteTargets)) {
+      if (typeof minutes !== 'number' || !Number.isFinite(minutes)) {
+        valid = false;
+        break;
       }
-      if (!valid) continue;
-      presets.push({
-        name: candidate.name.slice(0, 40),
-        startingFive: candidate.startingFive,
-        minuteTargets,
-        lockedIds: candidate.lockedIds,
-      });
-      if (presets.length >= 12) break;
+      minuteTargets[playerId] = minutes;
     }
-    return presets;
-  } catch {
-    return [];
+    if (!valid) continue;
+    presets.push({
+      name: candidate.name.slice(0, 40),
+      startingFive: candidate.startingFive,
+      minuteTargets,
+      lockedIds: candidate.lockedIds,
+    });
+    if (presets.length >= 12) break;
   }
+  return presets;
 }
 
 export function _saveNamedRotationPresets(runId: string, presets: readonly NamedRotationPreset[]): void {
-  try {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(`${ROTATION_PRESETS_KEY_PREFIX}${runId}`, JSON.stringify(presets.slice(0, 12)));
-    }
-  } catch {
-    // Seen-tracking is best-effort.
-  }
+  writeStorageJson(`${ROTATION_PRESETS_KEY_PREFIX}${runId}`, presets.slice(0, 12));
 }
 
 /**

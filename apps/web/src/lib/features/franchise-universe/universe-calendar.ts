@@ -87,7 +87,19 @@ function overtimeLabel(overtimePeriods: number): string | null {
   return overtimePeriods === 1 ? 'OT' : `${String(overtimePeriods)}OT`;
 }
 
+// Commands replace the save state object rather than mutating it in place, so
+// repeated hub renders of the same state can share one read-only model.
+const calendarCache = new WeakMap<UniverseState, UniverseCalendarModel>();
+
 export function buildUniverseCalendar(state: UniverseState): UniverseCalendarModel {
+  const cached = calendarCache.get(state);
+  if (cached !== undefined) return cached;
+  const model = computeUniverseCalendar(state);
+  calendarCache.set(state, model);
+  return model;
+}
+
+function computeUniverseCalendar(state: UniverseState): UniverseCalendarModel {
   const fixtures = cachedUserFixturesOf(state);
   const teamById = new Map<string, FranchiseUniverseTeam>(state.teams.map((team) => [team.teamId, team]));
   const rivalryTeamId =

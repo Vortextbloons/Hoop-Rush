@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
-import { isAbsolute, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import {
   ENGINE_VERSION,
   adaptCapRushCatalog,
@@ -41,9 +41,10 @@ import {
 } from '@hoop-rush/data-contracts';
 import { parseCount } from '../args.ts';
 import { compareTimedBaselines, timingStats, type BaselineMetric, type TimedMetric } from '../benchmark-support.ts';
+import { errorMessage, resolveBaselinePath } from '../io.ts';
 import { EXIT_USAGE_OR_DATA_ERROR, makeReport, type CliReport } from '../report.ts';
 import { capRushBenchmarkReportSchema, type CapRushBenchmarkReport } from '../report-schemas.ts';
-import { createPackagedData, REPO_ROOT } from './data-loader.ts';
+import { createPackagedData } from './data-loader.ts';
 
 type Policy = 'balanced' | 'premium';
 const POLICIES: readonly Policy[] = ['balanced', 'premium'];
@@ -79,14 +80,6 @@ interface RunResult {
   payrollDollars: number;
   payrollStatus: 'under-cap' | 'first-apron' | 'second-apron';
   auditFailures: number;
-}
-
-function resolvePath(value: string): string {
-  return isAbsolute(value) ? value : resolve(REPO_ROOT, value);
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 function bootstrap() {
@@ -469,7 +462,7 @@ export function capRushBenchmark(args: { samples?: string; policy?: string; base
   });
 
   if (args['write-baseline']) {
-    const path = resolvePath(args['write-baseline']);
+    const path = resolveBaselinePath(args['write-baseline']);
     try {
       writeFileSync(path, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
       details.push(`baseline written to ${path}`);
@@ -478,7 +471,7 @@ export function capRushBenchmark(args: { samples?: string; policy?: string; base
     }
   }
   if (args.baseline) {
-    const path = resolvePath(args.baseline);
+    const path = resolveBaselinePath(args.baseline);
     try {
       const baseline = capRushBenchmarkReportSchema.parse(JSON.parse(readFileSync(path, 'utf8')) as unknown);
       const baselineMetrics: Record<string, TimedMetric> = {};

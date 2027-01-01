@@ -3,7 +3,6 @@
   import { onDestroy, onMount } from 'svelte';
   import './styles/trade-room.css';
   import type {
-    FranchiseId,
     UniversePlayer,
     UniverseState,
     UniverseTradeCounter,
@@ -49,15 +48,8 @@
   import FranchiseUniversePlayerProfileDialog from './FranchiseUniversePlayerProfileDialog.svelte';
   import { useUniverseController } from './universe-context.js';
   import { buildUniverseTradeRoomModel } from './universe-trade-room-model.js';
-  import {
-    assetShortLabel,
-    capTierLabel,
-    capTierTone,
-    formatMoneyForScenario,
-    teamColorsOf,
-    teamIdentityOf,
-  } from './universe-presentation.js';
-  import { ownerAbbrOf } from './universe-presentation-teams.ts';
+  import { capTierLabel, capTierTone, formatMoneyForScenario, teamColorsOf, teamIdentityOf } from './universe-presentation.js';
+  import { abbrLookupOf, assetLabelLookupOf, playerNameLookupOf } from './universe-presentation-teams.ts';
   import { rivalIntelByTeamId } from './universe-rival-intel.ts';
   import { toggleTradePieceId, type UniverseTradeRoomView } from './universe-trade-pieces.ts';
   import { type TradeBlockerView } from './universe-trade-verdict.ts';
@@ -260,19 +252,9 @@
     }
   });
 
-  function abbrOf(id: string): string {
-    return ownerAbbrOf(id, teamById.get(id as FranchiseId));
-  }
-
-  function nameOfPlayer(id: string): string {
-    return playerById.get(id as PlayerId)?.displayName ?? id;
-  }
-
-  function labelOfAsset(id: string): string {
-    const asset = assetById.get(id);
-    if (asset === undefined) return id;
-    return assetShortLabel(asset, abbrOf);
-  }
+  const abbrOf = abbrLookupOf(() => teamById);
+  const nameOfPlayer = playerNameLookupOf(() => playerById);
+  const labelOfAsset = assetLabelLookupOf(() => assetById, abbrOf);
 
   function openShopDialog(target: UniverseTradeShopTarget): void {
     void controller.openShopOffersFor(target);

@@ -9,7 +9,7 @@
   import FranchiseUniversePlayerProfileDialog from './FranchiseUniversePlayerProfileDialog.svelte';
   import FranchiseUniverseTradeCapLines from './FranchiseUniverseTradeCapLines.svelte';
   import FranchiseUniverseTradePackage from './FranchiseUniverseTradePackage.svelte';
-  import { ownerAbbrOf } from './universe-presentation-teams.ts';
+  import { abbrLookupOf } from './universe-presentation-teams.ts';
   import { teamPayrollDollarsOf } from './universe-presentation.js';
   import { tradeCapLinesOf, tradeProposalLines, type TradeCapLineDisplay } from './universe-trade-verdict.ts';
 
@@ -41,9 +41,7 @@
   const playerById = $derived(new Map(run.players.map((player) => [player.playerId, player])));
   const assetById = $derived(new Map(run.draftAssets.map((asset) => [asset.pickId, asset])));
 
-  function abbrOf(id: string): string {
-    return ownerAbbrOf(id, teamById.get(id as FranchiseId));
-  }
+  const abbrOf = abbrLookupOf(() => teamById);
 
   function capLinesOf(proposal: TradeProposal): TradeCapLineDisplay[] {
     return tradeCapLinesOf(

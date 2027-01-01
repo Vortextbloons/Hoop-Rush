@@ -27,6 +27,7 @@
   import CapRushMultiplayerStats from './CapRushMultiplayerStats.svelte';
   import CapRushMultiplayerRoster from './CapRushMultiplayerRoster.svelte';
   import { money, seatLabelFor, seatOrder, teamNameOf } from './cap-rush-multiplayer-presentation.js';
+  import { championNameOf, championTeamOf, localTeamIdOf } from './cap-rush-multiplayer-presentation.js';
 
   let {
     state,
@@ -56,8 +57,8 @@
   const season = $derived(state.season);
   const postseason = $derived(state.postseason);
   const championTeamId = $derived(report?.championTeamId ?? postseason?.championTeamId ?? state.completion?.championTeamId ?? null);
-  const championName = $derived(championTeamId === null ? null : teamName(championTeamId));
-  const championTeam = $derived(championTeamId === null || art === null ? null : art.teamFor(championTeamId));
+  const championName = $derived(championNameOf(locked, championTeamId));
+  const championTeam = $derived(championTeamOf(art, championTeamId));
   const seatViews = $derived.by(() =>
     seatOrder(localSeat).map((seat) => {
       const seatReport = report?.seats[seat] ?? null;
@@ -123,7 +124,7 @@
     return rows;
   });
   const h2hRecap = $derived.by((): SeriesRecapGame[] => {
-    const localTeamId = locked?.seats[localSeat].franchise.franchiseId ?? null;
+    const localTeamId = localTeamIdOf(locked, localSeat);
     return h2hGames.map((game) => {
       const localHome = game.homeTeamId === localTeamId;
       const pointsFor = localHome ? game.homePoints : game.awayPoints;
@@ -132,14 +133,10 @@
         gameNumber: game.slot,
         won: pointsFor > pointsAgainst,
         score: `${game.homePoints}\u2013${game.awayPoints}`,
-        standout: `${teamName(game.homeTeamId)} vs ${teamName(game.awayTeamId)}`,
+        standout: `${teamNameOf(locked, game.homeTeamId)} vs ${teamNameOf(locked, game.awayTeamId)}`,
       };
     });
   });
-
-  function teamName(teamId: string): string {
-    return teamNameOf(locked, teamId);
-  }
 
   function recordText(wins: number | null, losses: number | null): string {
     return wins === null || losses === null ? '\u2014' : `${wins}\u2013${losses}`;
@@ -374,7 +371,7 @@
           label={award.label}
           tone={isFinals ? 'accent' : 'primary'}
           name={award.winner?.displayName ?? null}
-          team={award.winner === null ? null : teamName(award.winner.teamId)}
+          team={award.winner === null ? null : teamNameOf(locked, award.winner.teamId)}
           position={award.winner?.slot ?? null}
           stats={award.winner === null
             ? []

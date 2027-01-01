@@ -1,14 +1,11 @@
+import { prefersReducedMotion } from '../device-capabilities.ts';
+
+export { prefersReducedMotion };
+
 /**
  * Shared motion helpers for list reordering (Svelte `animate:flip`) and tab
  * panel reveals. Reduced-motion aware and SSR-safe.
  */
-export function prefersReducedMotion(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  );
-}
 
 export function flipDurationMs(duration = 240): number {
   if (typeof window === 'undefined') return duration;

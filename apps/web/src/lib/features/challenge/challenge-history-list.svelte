@@ -8,9 +8,8 @@
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
   import type { ActiveRunCheckpoint, CompletedRunIndex } from '@hoop-rush/persistence';
   import type { HoopRushManifest } from '@hoop-rush/data-contracts';
-  import { franchiseAbbreviation } from '@hoop-rush/data-contracts';
   import { variantLabel } from '#lib/draft-presentation.js';
-  import { eraName } from '#lib/branding.js';
+  import { eraName, franchiseLabelOf } from '#lib/branding.js';
   let {
     manifest,
     rows,
@@ -33,9 +32,6 @@
   function franchiseName(franchiseId: string | null): string {
     if (!franchiseId) return 'Mixed lineup';
     return manifest?.modernFranchiseSlots.find((e) => e.franchiseId === franchiseId)?.displayName ?? franchiseId;
-  }
-  function franchiseLabel(franchiseId: string | null): string {
-    return franchiseId ? franchiseAbbreviation(franchiseId) : 'Mixed';
   }
   function formatTime(iso: string): string {
     const date = new Date(iso);
@@ -94,7 +90,7 @@
             {#if isClassic}
               five drafted players
             {:else}
-              {row.playerIds.length} players · {franchiseLabel(row.franchiseId)}
+              {row.playerIds.length} players · {franchiseLabelOf(row.franchiseId)}
             {/if}
           </span>
           <span class="block">{formatTime(row.completedAtIso)}</span>

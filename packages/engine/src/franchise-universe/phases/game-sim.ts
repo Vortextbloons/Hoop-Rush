@@ -1232,6 +1232,9 @@ export function simulateUniverseGame(
     // challenge states opt out (authored scenario balance).
     ...(state.challenge === undefined && descriptor.phase === 'playoff' ? { playoffFoulTolerance: true } : {}),
     ...(state.challenge === undefined ? { maxPlayerSeconds: 42 * 60 } : {}),
+    // Defensive adaptation (shooter heat + team rhythm) and its mean
+    // make offset opt out in challenge states (authored scenario balance).
+    ...(state.challenge === undefined ? {} : { adaptationScale: 0 }),
     ...(record ? { record: true } : {}),
     ...(collectLineups ? { lineupFacts: true } : {}),
     ...(labGame?.effects === undefined ? {} : { effects: labGame.effects }),

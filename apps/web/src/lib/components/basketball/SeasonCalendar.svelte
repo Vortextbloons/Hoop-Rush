@@ -1,5 +1,7 @@
 <script lang="ts">
+  import { trackScrollEdges } from '#lib/actions/scroll-edges.js';
   import Button from '#lib/components/ui/Button.svelte';
+  import { prefersReducedMotion } from '#lib/ui/motion.js';
   import type { Snippet } from 'svelte';
   import TeamLogo from '../TeamLogo.svelte';
   import {
@@ -45,10 +47,6 @@
   let activeMonthKey = $state('');
   let didInitialScroll = false;
   let previousNextKey: string | null = null;
-
-  function prefersReducedMotion(): boolean {
-    return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  }
 
   function queryGame(container: HTMLElement, key: string): HTMLElement | null {
     return [...container.querySelectorAll<HTMLElement>('[data-game-key]')].find((element) => element.dataset.gameKey === key) ?? null;
@@ -192,7 +190,7 @@
 
 <div class="cal" data-has-offday={offDay !== null ? 'true' : 'false'} aria-label={label}>
   {#if months.length > 1}
-    <div class="cal-jump" role="group" aria-label="Jump to month">
+    <div use:trackScrollEdges class="cal-jump scroll-fade-x" role="group" aria-label="Jump to month">
       {#each months as month (month.key)}
         {@const active = month.key === activeMonthKey}
         <Button
