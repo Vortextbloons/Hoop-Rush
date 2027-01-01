@@ -16,7 +16,7 @@
   import Tabs from '#lib/components/ui/Tabs.svelte';
   import { useUniverseController } from './universe-context.js';
   import { userTeamOf } from './universe-presentation.js';
-  import { gradeToneOf, upsideLabelOf } from './universe-presentation-teams.ts';
+  import { gradeToneOf, pairedRoleLabelOf, upsideLabelOf } from './universe-presentation-teams.ts';
   import {
     draftSlotForPick,
     filterDraftProspects,
@@ -290,7 +290,7 @@
                 <span class="hs-udfa-copy grid min-w-0 text-[var(--hs-muted)] hs-type-micro">
                   <strong>{s.displayName}</strong>
                   <span>
-                    {s.primaryPosition} · {s.age} · {entry.report?.originLabel ?? s.compArchetype}
+                    {s.primaryPosition} · {s.age} · {entry.report?.originLabel ?? pairedRoleLabelOf(s)}
                   </span>
                   <span>
                     Work ethic {scoreLabel(entry.report?.workEthicScore)} ·
@@ -537,7 +537,7 @@
                           <span class="hs-prospect-nickname">“{selectedProspect.nickname}”</span>{/if}
                       </h3>
                       <p class="hs-prospect-archetype">
-                        {s.compArchetype}{#if selectedProspect.hometown}
+                        {pairedRoleLabelOf(s)}{#if selectedProspect.hometown}
                           · {selectedProspect.hometown}{/if}
                       </p>
                       {#if selectedProspect.hypeTag}

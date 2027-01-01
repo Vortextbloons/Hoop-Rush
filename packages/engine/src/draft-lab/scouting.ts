@@ -1,4 +1,12 @@
-import type { DraftProspect, Position, ProspectSkillRatings, ScoutedProspect, ScoutingLevel, SkillGrade } from '@hoop-rush/data-contracts';
+import type {
+  DraftProspect,
+  Position,
+  ProspectSkillRatings,
+  ScoutedProspect,
+  ScoutingLevel,
+  SimulationTendencies,
+  SkillGrade,
+} from '@hoop-rush/data-contracts';
 import { createRng, type Rng } from '../sim/rng.ts';
 
 const SKILL_KEYS = ['shooting', 'creation', 'defense', 'rebounding', 'athleticism'] as const;
@@ -181,17 +189,24 @@ function scoutedNbaCompFor(primaryPosition: Position, scoutedSkills: ProspectSki
   return `${qualifier}${comp}`;
 }
 
-export function archetypeLabelFor(primaryPosition: Position, skills: ProspectSkillRatings): string {
-  // Relative-shape classification: thresholds scale down for low-mean
-  // profiles (rookies whose skills sit in the 50s/60s) and every label
-  // requires a genuine spike over the player's own average, so a
-  // 63-OVR rookie with real perimeter/3PT shape reads as a 3-and-D Wing
-  // instead of defaulting to Rotation Swingman. Veteran stars with
-  // 75+ means keep the absolute thresholds exactly.
+/**
+ * Relative-shape helpers shared by every role classifier: thresholds scale
+ * down for low-mean profiles (rookies whose skills sit in the 50s/60s) and
+ * every label requires a genuine spike over the player's own average, so a
+ * 63-OVR rookie with real perimeter/3PT shape reads by shape instead of
+ * defaulting to a generic bucket. Veteran stars with 75+ means keep the
+ * absolute thresholds exactly.
+ */
+function shapeOf(skills: ProspectSkillRatings) {
   const values = [skills.shooting, skills.creation, skills.defense, skills.rebounding, skills.athleticism];
   const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
   const adjusted = (threshold: number): number => threshold - Math.max(0, 70 - mean) * 0.75;
   const spikes = (skill: number, threshold: number, minSpike = 4): boolean => skill >= adjusted(threshold) && skill - mean >= minSpike;
+  return { mean, adjusted, spikes };
+}
+
+export function archetypeLabelFor(primaryPosition: Position, skills: ProspectSkillRatings): string {
+  const { spikes } = shapeOf(skills);
   if (primaryPosition === 'C') {
     // Order matters: check the rarer specializations before the default
     // big-man buckets, or Post Anchor/Interior Big swallow nearly every C.
@@ -210,6 +225,60 @@ export function archetypeLabelFor(primaryPosition: Position, skills: ProspectSki
   if (spikes(skills.creation, 68)) return 'Secondary Creator';
   if (spikes(skills.rebounding, 74)) return 'Glass Cleaner';
   return 'Rotation Swingman';
+}
+
+/**
+ * Paired offensive identity: what the player does with the ball, classified
+ * from relative skill shape plus shot-diet tendencies when available. Same
+ * overall, completely different roster-construction puzzle (a Movement
+ * Shooter who defends forces different lineup math than one who doesn't).
+ */
+export function offensiveRoleFor(
+  primaryPosition: Position,
+  skills: ProspectSkillRatings,
+  tendencies?: Partial<SimulationTendencies>,
+): string {
+  const { mean, spikes } = shapeOf(skills);
+  const big = primaryPosition === 'C' || primaryPosition === 'PF';
+  if (big && spikes(skills.creation, 72, 6)) return 'High-Post Hub';
+  if (big && spikes(skills.shooting, 70)) return 'Stretch Big';
+  if (spikes(skills.creation, 76)) return 'Offensive Engine';
+  if (spikes(skills.shooting, 74, 4) && (tendencies?.threePointRate ?? 30) >= 24) return 'Movement Shooter';
+  if (spikes(skills.athleticism, 74) && skills.creation >= mean) return 'Downhill Slasher';
+  if (big && spikes(skills.rebounding, 72) && skills.athleticism >= mean - 2) return 'Play-Finishing Rim Runner';
+  if (big && spikes(skills.rebounding, 74)) return 'Post Scorer';
+  if (skills.creation >= mean + 2) return 'Secondary Connector';
+  return big ? 'Play-Finishing Rim Runner' : 'Secondary Connector';
+}
+
+/** Paired defensive identity: how the player survives on that end. */
+export function defensiveRoleFor(primaryPosition: Position, skills: ProspectSkillRatings): string {
+  const { mean, spikes } = shapeOf(skills);
+  const big = primaryPosition === 'C' || primaryPosition === 'PF';
+  const defenseSpike = skills.defense - mean;
+  if (big && (spikes(skills.defense, 74) || spikes(skills.rebounding, 76)) && skills.athleticism <= mean + 4) {
+    return 'Drop Rim Anchor';
+  }
+  if (
+    spikes(skills.defense, 74) &&
+    (primaryPosition === 'PG' || primaryPosition === 'SG' || primaryPosition === 'SF' || skills.athleticism >= mean)
+  ) {
+    return 'Point-of-Attack Stopper';
+  }
+  if (defenseSpike <= -8) return 'Weak-Link Target';
+  if (skills.defense >= mean + 2 && skills.athleticism >= mean + 2) return 'Switchable Wing';
+  if (defenseSpike >= 4) return 'Roaming Help Defender';
+  if (big) return 'Drop Rim Anchor';
+  return defenseSpike <= -3 ? 'Weak-Link Target' : 'Roaming Help Defender';
+}
+
+/** "Movement Shooter · Switchable Wing" — the paired read front offices actually use. */
+export function pairedRoleLabelFor(
+  primaryPosition: Position,
+  skills: ProspectSkillRatings,
+  tendencies?: Partial<SimulationTendencies>,
+): string {
+  return `${offensiveRoleFor(primaryPosition, skills, tendencies)} · ${defensiveRoleFor(primaryPosition, skills)}`;
 }
 
 const STRENGTH_CLAUSES: Record<SkillKey, string> = {
@@ -325,6 +394,8 @@ export function scoutProspect(
       athleticism: skillGradeFor(scoutedSkills.athleticism),
     },
     compArchetype,
+    offensiveRole: offensiveRoleFor(prospect.primaryPosition, scoutedSkills),
+    defensiveRole: defensiveRoleFor(prospect.primaryPosition, scoutedSkills),
     blurb: blurbFor(prospect.primaryPosition, compArchetype, scoutedSkills),
   };
 }

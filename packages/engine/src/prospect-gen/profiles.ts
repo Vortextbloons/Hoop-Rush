@@ -18,7 +18,7 @@ import {
   type SimulationRatings,
   type SimulationTendencies,
 } from '@hoop-rush/data-contracts';
-import { archetypeLabelFor, shadesOfCompsFor } from '../draft-lab/scouting.ts';
+import { archetypeLabelFor, defensiveRoleFor, offensiveRoleFor, shadesOfCompsFor } from '../draft-lab/scouting.ts';
 import { createRng } from '../sim/rng.ts';
 import {
   applyWeaknessesToCoreRatings,
@@ -727,6 +727,8 @@ export function generateProspectCore(input: GenerateProspectCoreInput): Prospect
     trueCeilingOverall,
     draftSkills,
     compArchetype,
+    offensiveRole: offensiveRoleFor(input.primaryPosition, draftSkills, tendencies),
+    defensiveRole: defensiveRoleFor(input.primaryPosition, draftSkills),
     shadesOf,
   };
 }

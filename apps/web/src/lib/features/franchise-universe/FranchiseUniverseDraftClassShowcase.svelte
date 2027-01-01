@@ -9,7 +9,7 @@
   import { topDraftProspects } from './universe-draft-flow.js';
   import { prospectTraitLabel } from './universe-flavor.js';
   import { formatHeightInches, formatWeightLbs } from './universe-draft-presenter.ts';
-  import { gradeToneOf, upsideLabelOf } from './universe-presentation-teams.ts';
+  import { gradeToneOf, pairedRoleLabelOf, upsideLabelOf } from './universe-presentation-teams.ts';
   import { ownerAbbrOf } from './universe-presentation-teams.ts';
 
   const SKILL_ROWS = [
@@ -50,7 +50,7 @@
   }
 
   function archetypeOf(entry: UniverseDraftBoardEntry): string {
-    return entry.report?.archetypeDetail ?? entry.scouted.compArchetype;
+    return entry.report?.archetypeDetail ?? pairedRoleLabelOf(entry.scouted);
   }
 
   function hometownOf(entry: UniverseDraftBoardEntry): string {

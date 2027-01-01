@@ -186,7 +186,31 @@ export interface ProspectIdentityInput {
   readonly originLabel?: string;
   /** Comp archetype label (archetypeLabelFor) used to word the archetype detail. */
   readonly compArchetype?: string;
+  /** Paired offensive/defensive roles; when both present they word the detail line. */
+  readonly offensiveRole?: string;
+  readonly defensiveRole?: string;
 }
+
+const OFFENSIVE_ROLE_WORDS: Readonly<Record<string, string>> = {
+  'Offensive Engine': 'offensive engine',
+  'Secondary Connector': 'connector',
+  'Movement Shooter': 'movement shooter',
+  'Downhill Slasher': 'downhill slasher',
+  'Play-Finishing Rim Runner': 'rim runner',
+  'Post Scorer': 'post scorer',
+  'Stretch Big': 'stretch big',
+  'High-Post Hub': 'high-post hub',
+};
+
+// Short forms keep `${body} ${offense} · ${defense}` inside the 64-char
+// archetypeDetail cap for every pairing.
+const DEFENSIVE_ROLE_WORDS: Readonly<Record<string, string>> = {
+  'Point-of-Attack Stopper': 'point stopper',
+  'Switchable Wing': 'switchable wing',
+  'Drop Rim Anchor': 'rim anchor',
+  'Roaming Help Defender': 'help defender',
+  'Weak-Link Target': 'weak-link',
+};
 
 const ARCHETYPE_WORDS: Readonly<Record<string, string>> = {
   'Primary Creator': 'creator',
@@ -320,7 +344,14 @@ export function buildProspectIdentity(input: ProspectIdentityInput): UniversePla
   // the detail line can never call a 7-foot center a "wing" or a "creator".
   // The legacy threshold path stays position-aware for centers/big forwards.
   const compWord = input.compArchetype === undefined ? undefined : ARCHETYPE_WORDS[input.compArchetype];
+  const pairedWord =
+    input.offensiveRole !== undefined && input.defensiveRole !== undefined
+      ? `${OFFENSIVE_ROLE_WORDS[input.offensiveRole] ?? input.offensiveRole.toLowerCase()} · ${
+          DEFENSIVE_ROLE_WORDS[input.defensiveRole] ?? input.defensiveRole.toLowerCase()
+        }`
+      : undefined;
   const archetypeWord =
+    pairedWord ??
     compWord ??
     (input.primaryPosition === 'C'
       ? input.skills.shooting >= 72

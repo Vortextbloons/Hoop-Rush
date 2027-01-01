@@ -76,6 +76,17 @@ export function movementLabel(movement: number): string {
   return 'Held its slot';
 }
 
+/** Paired offensive/defensive role read when the prospect carries one, else the legacy comp label. */
+export function pairedRoleLabelOf(prospect: {
+  readonly offensiveRole?: string;
+  readonly defensiveRole?: string;
+  readonly compArchetype: string;
+}): string {
+  return prospect.offensiveRole !== undefined && prospect.defensiveRole !== undefined
+    ? `${prospect.offensiveRole} · ${prospect.defensiveRole}`
+    : prospect.compArchetype;
+}
+
 export function upsideLabelOf(prospect: { readonly floorOverall: number; readonly ceilingOverall: number }): string {
   const spread = prospect.ceilingOverall - prospect.floorOverall;
   if (spread >= 14) return 'Boom-or-bust';

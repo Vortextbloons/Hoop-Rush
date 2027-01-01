@@ -148,6 +148,10 @@ function graduateProspect(
     ...(prospect.country === undefined ? {} : { country: prospect.country }),
     ...(prospect.nickname === undefined ? {} : { nickname: prospect.nickname }),
     ...(prospect.appearance === undefined ? {} : { appearance: prospect.appearance }),
+    ...(prospect.offensiveRole === undefined ? {} : { offensiveRole: prospect.offensiveRole }),
+    ...(prospect.defensiveRole === undefined ? {} : { defensiveRole: prospect.defensiveRole }),
+    ...(prospect.ruleBreaker === undefined ? {} : { ruleBreaker: prospect.ruleBreaker }),
+    ...(prospect.flaw === undefined ? {} : { flaw: prospect.flaw }),
     rosterSlot: 'standard',
     contract: {
       salaryDollars: rookieScaleSalary,

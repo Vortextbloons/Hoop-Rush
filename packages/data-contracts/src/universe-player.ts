@@ -425,6 +425,13 @@ const universePlayerBaseSchema = z.object({
   isRookie: z.boolean(),
   draftYear: z.number().int().min(1900).max(2100).nullable(),
   trajectory: progressionTrajectorySchema,
+  /** Paired offensive/defensive role identity from generation (display + identity wording). */
+  offensiveRole: z.string().min(1).max(32).optional(),
+  defensiveRole: z.string().min(1).max(32).optional(),
+  /** Rare rule-breaker generation variant key, when this player rolled one. */
+  ruleBreaker: z.string().min(1).max(32).optional(),
+  /** Memorable generation flaw key (hack-a-shaq, non-shooter, foul-magnet, ball-stopper). */
+  flaw: z.string().min(1).max(32).optional(),
   /** Destiny-seeded Boom-or-Bust outcome; absent = legacy seeded coin flip. */
   boomOrBustOutcome: boomOrBustOutcomeSchema.optional(),
   peakOverall: z.number().min(0).max(100),

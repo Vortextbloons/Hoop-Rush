@@ -143,6 +143,8 @@ export const prospectProfileSchema = z
     trueCeilingOverall: z.number().int().min(40).max(99),
     draftSkills: prospectSkillRatingsSchema,
     compArchetype: z.string().min(1).max(48),
+    offensiveRole: z.string().min(1).max(32).optional(),
+    defensiveRole: z.string().min(1).max(32).optional(),
     shadesOf: z.array(z.string().min(1).max(64)).min(1).max(2),
     appearance: playerAppearanceConfigSchema,
   })

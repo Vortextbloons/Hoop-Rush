@@ -36,7 +36,7 @@ import {
   ratingPositionGroupFor,
 } from '../skill-splits.ts';
 import { abilitySummaryFor } from './overall.ts';
-import { archetypeLabelFor, shadesOfCompsFor } from '../draft-lab/scouting.ts';
+import { archetypeLabelFor, defensiveRoleFor, offensiveRoleFor, shadesOfCompsFor } from '../draft-lab/scouting.ts';
 import { clamp, round1, round2 } from '../domain/math.ts';
 import { createRng } from '../sim/rng.ts';
 import { progressionTrajectoryForArc } from '../prospect-gen/adapters.ts';
@@ -186,6 +186,44 @@ function clampRating(value: number): number {
   return Math.round(clamp(value, 20, 99));
 }
 
+/** Rare generation variants that break positional templates (~6% of a class). */
+export const RULE_BREAKER_VARIANTS = ['hub-big', 'jumbo-creator', 'switch-five', 'microwave', 'connector'] as const;
+export type RuleBreakerVariant = (typeof RULE_BREAKER_VARIANTS)[number];
+
+/** Memorable generation flaws (~10% of prospects): real weaknesses to build around. */
+export const PROSPECT_FLAWS = ['hack-a-shaq', 'non-shooter', 'foul-magnet', 'ball-stopper'] as const;
+export type ProspectFlaw = (typeof PROSPECT_FLAWS)[number];
+
+const RULE_BREAKER_RATING_DELTA: Readonly<Record<RuleBreakerVariant, Readonly<Partial<Record<CoreRatingKey, number>>>>> = {
+  'hub-big': { passing: 12, ballHandling: 7, offensiveIq: 6, threePoint: -3 },
+  'jumbo-creator': { passing: 10, ballHandling: 9, offensiveIq: 6, speed: 3 },
+  'switch-five': { perimeterDefense: 9, defensiveIq: 7, speed: 6, passing: 4 },
+  microwave: { threePoint: 8, midrange: 9, ballHandling: 4, perimeterDefense: -6, defensiveIq: -4 },
+  connector: { perimeterDefense: 7, defensiveIq: 6, passing: 6, offensiveIq: 5 },
+};
+
+const RULE_BREAKER_TENDENCY_DELTA: Readonly<Record<RuleBreakerVariant, Readonly<Partial<Record<TendencyKey, number>>>>> = {
+  'hub-big': { passRate: 8, usageRate: 3, postUpRate: 3 },
+  'jumbo-creator': { passRate: 7, usageRate: 4, isolationRate: 3 },
+  'switch-five': { stealAttemptRate: 4, transitionRate: 3 },
+  microwave: { usageRate: 8, isolationRate: 5, threePointRate: 6 },
+  connector: { usageRate: -6, passRate: 4, turnoverRate: -3, spotUpRate: 3 },
+};
+
+const FLAW_RATING_DELTA: Readonly<Record<ProspectFlaw, Readonly<Partial<Record<CoreRatingKey, number>>>>> = {
+  'hack-a-shaq': { freeThrow: -18 },
+  'non-shooter': { threePoint: -14 },
+  'foul-magnet': { defensiveIq: -4 },
+  'ball-stopper': { passing: -5, offensiveIq: -4 },
+};
+
+const FLAW_TENDENCY_DELTA: Readonly<Record<ProspectFlaw, Readonly<Partial<Record<TendencyKey, number>>>>> = {
+  'hack-a-shaq': { freeThrowRate: 6 },
+  'non-shooter': { threePointRate: -10 },
+  'foul-magnet': { foulRate: 9, blockAttemptRate: 5 },
+  'ball-stopper': { isolationRate: 10, passRate: -10, usageRate: 4 },
+};
+
 interface RatingBuildExtras {
   readonly emphasis?: EmphasisPackage;
   readonly originPath?: ProspectOriginPath;
@@ -195,6 +233,8 @@ interface RatingBuildExtras {
   readonly isUnicorn?: boolean;
   /** Modern-era stretch center: bypass the paint-big 3PT penalty (drafts 2013+). */
   readonly modernStretchBig?: boolean;
+  readonly ruleBreaker?: RuleBreakerVariant;
+  readonly flaw?: ProspectFlaw;
 }
 
 function buildCoreRatings(input: {
@@ -227,7 +267,9 @@ function buildCoreRatings(input: {
       (pathDef?.ratingDelta[key] ?? 0) +
       (themeDef?.ratingDelta[key] ?? 0) +
       (extras.bloodlineRatingDelta?.[key] ?? 0) +
-      (extras.isUnicorn === true ? (UNICORN_RATING_DELTA[key] ?? 0) : 0);
+      (extras.isUnicorn === true ? (UNICORN_RATING_DELTA[key] ?? 0) : 0) +
+      (extras.ruleBreaker === undefined ? 0 : (RULE_BREAKER_RATING_DELTA[extras.ruleBreaker][key] ?? 0)) +
+      (extras.flaw === undefined ? 0 : (FLAW_RATING_DELTA[extras.flaw][key] ?? 0));
     // SF spikes amplify: wings separate into real identities instead of
     // averaging into generic hybrids (secondary weaknesses already come
     // from applyWeaknessesToCoreRatings).
@@ -300,6 +342,8 @@ function buildTendencies(input: {
       if (key === 'threePointRate') adjusted += 2;
     }
     if (extras.modernStretchBig === true && key === 'threePointRate') adjusted += 18;
+    if (extras.ruleBreaker !== undefined) adjusted += RULE_BREAKER_TENDENCY_DELTA[extras.ruleBreaker][key] ?? 0;
+    if (extras.flaw !== undefined) adjusted += FLAW_TENDENCY_DELTA[extras.flaw][key] ?? 0;
     if (key === 'passRate') adjusted += (ratings.passing - 62) * 0.2;
     if (key === 'threePointRate') adjusted += (ratings.threePoint - 62) * 0.3;
     if (key === 'driveRate') adjusted += (ratings.speed + ratings.ballHandling - 124) * 0.1;
@@ -533,6 +577,8 @@ export function createSyntheticUniversePlayer(input: SyntheticPlayerInput): Univ
   const bodyRng = createRng(`${input.seed}:body`);
   const body = bodyForPosition(input.primaryPosition, bodyRng);
   const identitySkills = skillsOf(detailedRatings);
+  const syntheticOffensiveRole = offensiveRoleFor(input.primaryPosition, identitySkills, tendencies);
+  const syntheticDefensiveRole = defensiveRoleFor(input.primaryPosition, identitySkills);
   const identity =
     input.draftYear === null && input.originDetail === undefined
       ? undefined
@@ -549,6 +595,8 @@ export function createSyntheticUniversePlayer(input: SyntheticPlayerInput): Univ
           seed: input.seed,
           ...(input.originDetail === undefined ? {} : { originLabel: input.originDetail }),
           compArchetype: archetypeLabelFor(input.primaryPosition, identitySkills),
+          offensiveRole: syntheticOffensiveRole,
+          defensiveRole: syntheticDefensiveRole,
         });
   return {
     playerId: input.playerId,
@@ -563,6 +611,8 @@ export function createSyntheticUniversePlayer(input: SyntheticPlayerInput): Univ
     },
     heightInches: body.heightInches,
     weightLbs: body.weightLbs,
+    offensiveRole: syntheticOffensiveRole,
+    defensiveRole: syntheticDefensiveRole,
     ...(identity === undefined ? {} : { identity }),
     ...(input.hometown === undefined ? {} : { hometown: input.hometown }),
     ...(input.country === undefined ? {} : { country: input.country }),
@@ -802,6 +852,41 @@ export function createUniverseProspect(input: {
   const bodyRng = createRng(seededRngSeed(input.profileSeed, 'body', input.draftYear, input.index));
   const body = buildProspectBody({ rng: bodyRng, primaryPosition, originPath, theme, isUnicorn });
   const playable = body.playablePositions;
+  // Rare rule-breaker variant (~6%) + memorable flaw (~10%): separate
+  // seeded streams, rev2+ only, unicorns excluded from rule-breakers.
+  let ruleBreaker: RuleBreakerVariant | undefined;
+  let flaw: ProspectFlaw | undefined;
+  if (qualityRevision > 0) {
+    const rbRng = createRng(seededRngSeed(input.profileSeed, 'rule-breaker', input.draftYear, input.index));
+    if (!isUnicorn && rbRng.next() < 0.06) {
+      const eligible: { id: RuleBreakerVariant; weight: number }[] = [];
+      if (primaryPosition === 'C' || primaryPosition === 'PF') eligible.push({ id: 'hub-big', weight: 3 });
+      if ((primaryPosition === 'SF' || primaryPosition === 'PF') && body.heightInches >= 78)
+        eligible.push({ id: 'jumbo-creator', weight: 2 });
+      if ((primaryPosition === 'C' || primaryPosition === 'PF') && body.heightInches <= 81) eligible.push({ id: 'switch-five', weight: 2 });
+      if (primaryPosition === 'PG' || primaryPosition === 'SG' || primaryPosition === 'SF') eligible.push({ id: 'microwave', weight: 2 });
+      eligible.push({ id: 'connector', weight: 3 });
+      ruleBreaker = rbRng.weightedPick(
+        eligible.map((entry) => entry.id),
+        eligible.map((entry) => entry.weight),
+      );
+    }
+    const flawRng = createRng(seededRngSeed(input.profileSeed, 'flaw', input.draftYear, input.index));
+    if (flawRng.next() < 0.1) {
+      const eligibleFlaws: ProspectFlaw[] =
+        primaryPosition === 'C' || primaryPosition === 'PF'
+          ? ['hack-a-shaq', 'foul-magnet']
+          : primaryPosition === 'SF'
+            ? ['hack-a-shaq', 'non-shooter', 'ball-stopper']
+            : ['non-shooter', 'ball-stopper'];
+      flaw = flawRng.pick(eligibleFlaws);
+    }
+  }
+  const prospectExtras: RatingBuildExtras = {
+    ...ratingExtras,
+    ...(ruleBreaker === undefined ? {} : { ruleBreaker }),
+    ...(flaw === undefined ? {} : { flaw }),
+  };
   // Revision 0 (pre-audit drafts already underway) builds and anchors the
   // profile with the exact pre-audit formulas; current revisions build on
   // the calibrated scale and anchor to the displayed target.
@@ -817,7 +902,13 @@ export function createUniverseProspect(input: {
       : null;
   const builtRatings =
     legacyBuild?.detailedRatings ??
-    buildRatings({ overall: targetOverall, positions: playable, primary: primaryPosition, seed: input.profileSeed, extras: ratingExtras });
+    buildRatings({
+      overall: targetOverall,
+      positions: playable,
+      primary: primaryPosition,
+      seed: input.profileSeed,
+      extras: prospectExtras,
+    });
   const tendencies =
     legacyBuild?.tendencies ??
     buildTendencies({
@@ -825,7 +916,7 @@ export function createUniverseProspect(input: {
       primary: primaryPosition,
       ratings: builtRatings,
       seed: input.profileSeed,
-      extras: ratingExtras,
+      extras: prospectExtras,
     });
   // Anchor the generated profile to its class-position target on the
   // displayed overall scale while keeping the real skill spread/weaknesses.
@@ -835,6 +926,8 @@ export function createUniverseProspect(input: {
   const trueOverall = clamp(summary.overall, 40, 99);
   const skills = skillsOf(detailedRatings);
   const compArchetype = archetypeLabelFor(primaryPosition, skills);
+  const offensiveRole = offensiveRoleFor(primaryPosition, skills, tendencies);
+  const defensiveRole = defensiveRoleFor(primaryPosition, skills);
   const { stamina, durability } = buildHealthProfiles({ overall: trueOverall, primary: primaryPosition, seed: input.profileSeed });
 
   // Name (region-coherent pools; threaded state keeps class names unique).
@@ -986,6 +1079,8 @@ export function createUniverseProspect(input: {
     seed: input.profileSeed,
     originLabel: originDetail,
     compArchetype,
+    offensiveRole,
+    defensiveRole,
   });
   return {
     prospectId,
@@ -998,6 +1093,10 @@ export function createUniverseProspect(input: {
     trueCeilingOverall,
     skills,
     compArchetype: archetypeLabelFor(primaryPosition, skills),
+    offensiveRole,
+    defensiveRole,
+    ...(ruleBreaker === undefined ? {} : { ruleBreaker }),
+    ...(flaw === undefined ? {} : { flaw }),
     detailedRatings,
     tendencies,
     summaryRatings: { overallRating: trueOverall, offenseRating: summary.offense, defenseRating: summary.defense },

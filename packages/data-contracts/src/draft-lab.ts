@@ -43,6 +43,8 @@ export const draftProspectSchema = z
     trueCeilingOverall: z.number().int().min(40).max(99),
     skills: prospectSkillRatingsSchema,
     compArchetype: z.string().min(1).max(48),
+    offensiveRole: z.string().min(1).max(32).optional(),
+    defensiveRole: z.string().min(1).max(32).optional(),
   })
   .superRefine((prospect, ctx) => {
     if (prospect.trueFloorOverall > prospect.trueOverall) {
@@ -74,6 +76,8 @@ export const scoutedProspectSchema = z
       athleticism: skillGradeSchema,
     }),
     compArchetype: z.string().min(1).max(48),
+    offensiveRole: z.string().min(1).max(32).optional(),
+    defensiveRole: z.string().min(1).max(32).optional(),
     blurb: z.string().min(1).max(280),
   })
   .superRefine((prospect, ctx) => {
