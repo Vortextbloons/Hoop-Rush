@@ -1144,8 +1144,16 @@ export class UniverseController {
    * ticks one game at a time; Pause stops either between dispatches and
    * the batch never crosses the trade deadline.
    */
-  private async simRegularTo(targetSlot: number, quickLabelFor: (remaining: number, effectiveTarget: number) => string): Promise<boolean> {
-    if (this.simPreference === 'quick') {
+  private async simRegularTo(
+    targetSlot: number,
+    quickLabelFor: (remaining: number, effectiveTarget: number) => string,
+    options: { readonly forceQuick?: boolean } = {},
+  ): Promise<boolean> {
+    // Jump actions (finish the season, sim to the deadline) always take the
+    // quick path: stepped preference means one worker dispatch + one save
+    // per game, which turns an 82-game finish into 82 round-trips. Stepped
+    // pacing still governs the step buttons, where per-game playback matters.
+    if (options.forceQuick === true || this.simPreference === 'quick') {
       return this.runRegularBatch(targetSlot, { quick: true, pauseForNewOffers: true, labelFor: quickLabelFor });
     }
     return this.runRegularBatch(targetSlot, { quick: false });
@@ -1163,7 +1171,9 @@ export class UniverseController {
     if (state === null) return false;
     const pacing = regularSeasonPacingOf(state);
     if (pacing.gamesLeftToLastChance <= 0) return false;
-    return this.simRegularTo(pacing.lastOpenTradeGame, (remaining) => `Quick simming to deadline (${String(remaining)} left)…`);
+    return this.simRegularTo(pacing.lastOpenTradeGame, (remaining) => `Quick simming to deadline (${String(remaining)} left)…`, {
+      forceQuick: true,
+    });
   }
 
   async closeDeadlineAndSim(): Promise<boolean> {
@@ -1193,7 +1203,7 @@ export class UniverseController {
   }
 
   async finishRegularSeason(): Promise<void> {
-    await this.simRegularTo(82, (remaining) => `Quick finishing season (${String(remaining)} left)…`);
+    await this.simRegularTo(82, (remaining) => `Quick finishing season (${String(remaining)} left)…`, { forceQuick: true });
   }
 
   async simPlayoffGame(): Promise<boolean> {
