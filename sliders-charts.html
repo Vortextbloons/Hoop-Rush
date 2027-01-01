@@ -1,0 +1,400 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Universe sliders effectiveness</title>
+  </head>
+  <body style="margin: 0; background: #0b0d12; color: #e8ecf4; font-family: system-ui, sans-serif">
+    <div style="max-width: 800px; margin: 0 auto; padding: 24px 16px 48px">
+      <h1 style="font-size: 24px; margin: 0 0 4px">Universe settings sliders — how much do they actually move?</h1>
+      <p style="color: #8b93a5; margin: 0">
+        Seeded sweeps from <code>sliders-stress-test.ts</code> + <code>late-breakout-probe.ts</code>. Draft quality is creation-only and
+        shifts generated classes by −6…+6 target OVR (unicorns and historical classes unaffected).
+      </p>
+      <div style="background: #12141b; border: 1px solid #232838; border-radius: 12px; padding: 14px 16px; margin: 14px 0">
+        <svg viewBox="0 0 720 310" width="100%" role="img" aria-label="Draft quality slider → star pipeline per 60-man class">
+          <text x="0" y="18" font-size="15" font-weight="700" fill="#f2f4f8">Draft quality slider → star pipeline per 60-man class</text>
+          <line x1="48" y1="270" x2="710" y2="270" stroke="#2a2f3d" />
+          <text x="42" y="274" font-size="10" fill="#8b93a5" text-anchor="end">0.0</text>
+          <line x1="48" y1="211.5" x2="710" y2="211.5" stroke="#2a2f3d" />
+          <text x="42" y="215.5" font-size="10" fill="#8b93a5" text-anchor="end">1.8</text>
+          <line x1="48" y1="153" x2="710" y2="153" stroke="#2a2f3d" />
+          <text x="42" y="157" font-size="10" fill="#8b93a5" text-anchor="end">3.5</text>
+          <line x1="48" y1="94.5" x2="710" y2="94.5" stroke="#2a2f3d" />
+          <text x="42" y="98.5" font-size="10" fill="#8b93a5" text-anchor="end">5.3</text>
+          <line x1="48" y1="36" x2="710" y2="36" stroke="#2a2f3d" />
+          <text x="42" y="40" font-size="10" fill="#8b93a5" text-anchor="end">7.0</text>
+          <rect x="64.8" y="257.63142857142856" width="30" height="12.368571428571428" rx="2" fill="#4ea1f2">
+            <title>Ceilings ≥90 / class (draft day) 0: 0.4</title>
+          </rect>
+          <text x="79.8" y="252.63142857142856" font-size="10" fill="#e8ecf4" text-anchor="middle">0.4</text>
+          <rect x="98.8" y="256.62857142857143" width="30" height="13.371428571428572" rx="2" fill="#ff6a3d">
+            <title>Developed peaks ≥90 / class 0: 0.4</title>
+          </rect>
+          <text x="113.8" y="251.62857142857143" font-size="10" fill="#e8ecf4" text-anchor="middle">0.4</text>
+          <rect x="132.8" y="270" width="30" height="0" rx="2" fill="#f5b82e"><title>Developed peaks ≥95 / class 0: 0.0</title></rect>
+          <text x="147.8" y="265" font-size="10" fill="#e8ecf4" text-anchor="middle">0</text>
+          <text x="113.8" y="296" font-size="11" fill="#8b93a5" text-anchor="middle">0</text>
+          <rect x="196.39999999999998" y="245.26285714285714" width="30" height="24.737142857142857" rx="2" fill="#4ea1f2">
+            <title>Ceilings ≥90 / class (draft day) 25: 0.7</title>
+          </rect>
+          <text x="211.39999999999998" y="240.26285714285714" font-size="10" fill="#e8ecf4" text-anchor="middle">0.7</text>
+          <rect x="230.39999999999998" y="239.9142857142857" width="30" height="30.08571428571429" rx="2" fill="#ff6a3d">
+            <title>Developed peaks ≥90 / class 25: 0.9</title>
+          </rect>
+          <text x="245.39999999999998" y="234.9142857142857" font-size="10" fill="#e8ecf4" text-anchor="middle">0.9</text>
+          <rect x="264.4" y="270" width="30" height="0" rx="2" fill="#f5b82e"><title>Developed peaks ≥95 / class 25: 0.0</title></rect>
+          <text x="279.4" y="265" font-size="10" fill="#e8ecf4" text-anchor="middle">0</text>
+          <text x="245.39999999999998" y="296" font-size="11" fill="#8b93a5" text-anchor="middle">25</text>
+          <rect x="328" y="216.01285714285714" width="30" height="53.98714285714286" rx="2" fill="#4ea1f2">
+            <title>Ceilings ≥90 / class (draft day) 50: 1.6</title>
+          </rect>
+          <text x="343" y="211.01285714285714" font-size="10" fill="#e8ecf4" text-anchor="middle">1.6</text>
+          <rect x="362" y="229.8857142857143" width="30" height="40.114285714285714" rx="2" fill="#ff6a3d">
+            <title>Developed peaks ≥90 / class 50: 1.2</title>
+          </rect>
+          <text x="377" y="224.8857142857143" font-size="10" fill="#e8ecf4" text-anchor="middle">1.2</text>
+          <rect x="396" y="249.94285714285715" width="30" height="20.057142857142857" rx="2" fill="#f5b82e">
+            <title>Developed peaks ≥95 / class 50: 0.6</title>
+          </rect>
+          <text x="411" y="244.94285714285715" font-size="10" fill="#e8ecf4" text-anchor="middle">0.6</text>
+          <text x="377" y="296" font-size="11" fill="#8b93a5" text-anchor="middle">50</text>
+          <rect x="459.59999999999997" y="153.8357142857143" width="30" height="116.16428571428571" rx="2" fill="#4ea1f2">
+            <title>Ceilings ≥90 / class (draft day) 75: 3.5</title>
+          </rect>
+          <text x="474.59999999999997" y="148.8357142857143" font-size="10" fill="#e8ecf4" text-anchor="middle">3.5</text>
+          <rect x="493.59999999999997" y="206.4857142857143" width="30" height="63.51428571428571" rx="2" fill="#ff6a3d">
+            <title>Developed peaks ≥90 / class 75: 1.9</title>
+          </rect>
+          <text x="508.59999999999997" y="201.4857142857143" font-size="10" fill="#e8ecf4" text-anchor="middle">1.9</text>
+          <rect x="527.5999999999999" y="239.9142857142857" width="30" height="30.08571428571429" rx="2" fill="#f5b82e">
+            <title>Developed peaks ≥95 / class 75: 0.9</title>
+          </rect>
+          <text x="542.5999999999999" y="234.9142857142857" font-size="10" fill="#e8ecf4" text-anchor="middle">0.9</text>
+          <text x="508.59999999999997" y="296" font-size="11" fill="#8b93a5" text-anchor="middle">75</text>
+          <rect x="591.1999999999999" y="60.57000000000002" width="30" height="209.42999999999998" rx="2" fill="#4ea1f2">
+            <title>Ceilings ≥90 / class (draft day) 100: 6.3</title>
+          </rect>
+          <text x="606.1999999999999" y="55.57000000000002" font-size="10" fill="#e8ecf4" text-anchor="middle">6.3</text>
+          <rect x="625.1999999999999" y="142.9714285714286" width="30" height="127.02857142857142" rx="2" fill="#ff6a3d">
+            <title>Developed peaks ≥90 / class 100: 3.8</title>
+          </rect>
+          <text x="640.1999999999999" y="137.9714285714286" font-size="10" fill="#e8ecf4" text-anchor="middle">3.8</text>
+          <rect x="659.1999999999999" y="226.54285714285714" width="30" height="43.457142857142856" rx="2" fill="#f5b82e">
+            <title>Developed peaks ≥95 / class 100: 1.3</title>
+          </rect>
+          <text x="674.1999999999999" y="221.54285714285714" font-size="10" fill="#e8ecf4" text-anchor="middle">1.3</text>
+          <text x="640.1999999999999" y="296" font-size="11" fill="#8b93a5" text-anchor="middle">100</text>
+          <text x="360" y="309" font-size="11" fill="#8b93a5" text-anchor="middle">
+            Draft class quality slider (0 = −6 OVR … 50 = normal … 100 = +6 OVR)
+          </text>
+        </svg>
+        <div style="font-size: 12px; color: #c8cede">
+          <span style="color: #4ea1f2">■</span> Ceilings ≥90 / class (draft day) &nbsp; <span style="color: #ff6a3d">■</span> Developed
+          peaks ≥90 / class &nbsp; <span style="color: #f5b82e">■</span> Developed peaks ≥95 / class
+        </div>
+        <p style="font-size: 12px; color: #8b93a5; margin: 6px 0 0">
+          Default (50) mints ~1.2 developed 90+ players per class. Max quality roughly triples that (3.8/class) and quadruples 90+ ceilings
+          (6.3/class). Universe-layer check (120 graduates, 10 seasons, chaos + Fix-4 tail): 90+ stock 3 at default vs 11 at max.
+        </p>
+      </div>
+      <div style="background: #12141b; border: 1px solid #232838; border-radius: 12px; padding: 14px 16px; margin: 14px 0">
+        <svg viewBox="0 0 720 310" width="100%" role="img" aria-label="Jokic zone: ever-90+ peak rate by draft slot">
+          <text x="0" y="18" font-size="15" font-weight="700" fill="#f2f4f8">Jokic zone: ever-90+ peak rate by draft slot</text>
+          <line x1="48" y1="270" x2="710" y2="270" stroke="#2a2f3d" />
+          <text x="42" y="274" font-size="10" fill="#8b93a5" text-anchor="end">0</text>
+          <line x1="48" y1="211.5" x2="710" y2="211.5" stroke="#2a2f3d" />
+          <text x="42" y="215.5" font-size="10" fill="#8b93a5" text-anchor="end">10.5%</text>
+          <line x1="48" y1="153" x2="710" y2="153" stroke="#2a2f3d" />
+          <text x="42" y="157" font-size="10" fill="#8b93a5" text-anchor="end">21.0%</text>
+          <line x1="48" y1="94.5" x2="710" y2="94.5" stroke="#2a2f3d" />
+          <text x="42" y="98.5" font-size="10" fill="#8b93a5" text-anchor="end">31.5%</text>
+          <line x1="48" y1="36" x2="710" y2="36" stroke="#2a2f3d" />
+          <text x="42" y="40" font-size="10" fill="#8b93a5" text-anchor="end">42.0%</text>
+          <rect x="81.8" y="197.57142857142856" width="30" height="72.42857142857143" rx="2" fill="#4ade80">
+            <title>Default quality (50) Picks 1–5: 13.0%</title>
+          </rect>
+          <text x="96.8" y="192.57142857142856" font-size="10" fill="#e8ecf4" text-anchor="middle">13.0%</text>
+          <rect x="115.8" y="53.2714285714286" width="30" height="216.7285714285714" rx="2" fill="#b78cff">
+            <title>Max quality (100) Picks 1–5: 38.9%</title>
+          </rect>
+          <text x="130.8" y="48.2714285714286" font-size="10" fill="#e8ecf4" text-anchor="middle">38.9%</text>
+          <text x="113.8" y="296" font-size="11" fill="#8b93a5" text-anchor="middle">Picks 1–5</text>
+          <rect x="213.39999999999998" y="265.97742857142856" width="30" height="4.022571428571428" rx="2" fill="#4ade80">
+            <title>Default quality (50) Picks 6–14: 0.72%</title>
+          </rect>
+          <text x="228.39999999999998" y="260.97742857142856" font-size="10" fill="#e8ecf4" text-anchor="middle">0.72%</text>
+          <rect x="247.39999999999998" y="199.12028571428573" width="30" height="70.87971428571429" rx="2" fill="#b78cff">
+            <title>Max quality (100) Picks 6–14: 12.7%</title>
+          </rect>
+          <text x="262.4" y="194.12028571428573" font-size="10" fill="#e8ecf4" text-anchor="middle">12.7%</text>
+          <text x="245.39999999999998" y="296" font-size="11" fill="#8b93a5" text-anchor="middle">Picks 6–14</text>
+          <rect x="345" y="268.8857142857143" width="30" height="2" rx="2" fill="#4ade80">
+            <title>Default quality (50) Picks 15–29: 0.20%</title>
+          </rect>
+          <text x="360" y="263.8857142857143" font-size="10" fill="#e8ecf4" text-anchor="middle">0.20%</text>
+          <rect x="379" y="257.3695714285714" width="30" height="12.630428571428572" rx="2" fill="#b78cff">
+            <title>Max quality (100) Picks 15–29: 2.3%</title>
+          </rect>
+          <text x="394" y="252.36957142857142" font-size="10" fill="#e8ecf4" text-anchor="middle">2.3%</text>
+          <text x="377" y="296" font-size="11" fill="#8b93a5" text-anchor="middle">Picks 15–29</text>
+          <rect x="476.59999999999997" y="270" width="30" height="0" rx="2" fill="#4ade80">
+            <title>Default quality (50) Picks 30–44: 0</title>
+          </rect>
+          <text x="491.59999999999997" y="265" font-size="10" fill="#e8ecf4" text-anchor="middle">0</text>
+          <rect x="510.59999999999997" y="266.28385714285713" width="30" height="3.716142857142857" rx="2" fill="#b78cff">
+            <title>Max quality (100) Picks 30–44: 0.67%</title>
+          </rect>
+          <text x="525.5999999999999" y="261.28385714285713" font-size="10" fill="#e8ecf4" text-anchor="middle">0.67%</text>
+          <text x="508.59999999999997" y="296" font-size="11" fill="#8b93a5" text-anchor="middle">Picks 30–44</text>
+          <rect x="608.1999999999999" y="270" width="30" height="0" rx="2" fill="#4ade80">
+            <title>Default quality (50) Picks 45–60: 0</title>
+          </rect>
+          <text x="623.1999999999999" y="265" font-size="10" fill="#e8ecf4" text-anchor="middle">0</text>
+          <rect x="642.1999999999999" y="269.649" width="30" height="2" rx="2" fill="#b78cff">
+            <title>Max quality (100) Picks 45–60: 0.06%</title>
+          </rect>
+          <text x="657.1999999999999" y="264.649" font-size="10" fill="#e8ecf4" text-anchor="middle">0.06%</text>
+          <text x="640.1999999999999" y="296" font-size="11" fill="#8b93a5" text-anchor="middle">Picks 45–60</text>
+          <text x="360" y="309" font-size="11" fill="#8b93a5" text-anchor="middle">% of players in slot ever reaching 90+ peak</text>
+        </svg>
+        <div style="font-size: 12px; color: #c8cede">
+          <span style="color: #4ade80">■</span> Default quality (50) &nbsp; <span style="color: #b78cff">■</span> Max quality (100)
+        </div>
+        <p style="font-size: 12px; color: #8b93a5; margin: 6px 0 0">
+          At default quality, picks 30+ NEVER became 90+ stars in 1,500 sampled (Jokic zone) — their ceilings cap near 80. Even at max
+          quality a Jokic-zone pick reaches 90+ only 0.67% of the time (~1 per decade), and 95+ never occurred from pick 30+. Stars are
+          minted at the top of the draft.
+        </p>
+      </div>
+      <div style="background: #12141b; border: 1px solid #232838; border-radius: 12px; padding: 14px 16px; margin: 14px 0">
+        <svg viewBox="0 0 720 310" width="100%" role="img" aria-label="History drift: destiny follows the real arc vs formula freedom">
+          <text x="0" y="18" font-size="15" font-weight="700" fill="#f2f4f8">
+            History drift: destiny follows the real arc vs formula freedom
+          </text>
+          <line x1="48" y1="270" x2="710" y2="270" stroke="#2a2f3d" />
+          <text x="42" y="274" font-size="10" fill="#8b93a5" text-anchor="end">0</text>
+          <line x1="48" y1="211.5" x2="710" y2="211.5" stroke="#2a2f3d" />
+          <text x="42" y="215.5" font-size="10" fill="#8b93a5" text-anchor="end">25</text>
+          <line x1="48" y1="153" x2="710" y2="153" stroke="#2a2f3d" />
+          <text x="42" y="157" font-size="10" fill="#8b93a5" text-anchor="end">50</text>
+          <line x1="48" y1="94.5" x2="710" y2="94.5" stroke="#2a2f3d" />
+          <text x="42" y="98.5" font-size="10" fill="#8b93a5" text-anchor="end">75</text>
+          <line x1="48" y1="36" x2="710" y2="36" stroke="#2a2f3d" />
+          <text x="42" y="40" font-size="10" fill="#8b93a5" text-anchor="end">100</text>
+          <rect x="81.8" y="54.72" width="30" height="215.28" rx="2" fill="#4ea1f2">
+            <title>% anchored to real career arc 0 True Hist.: 92</title>
+          </rect>
+          <text x="96.8" y="49.72" font-size="10" fill="#e8ecf4" text-anchor="middle">92</text>
+          <rect x="115.8" y="268.7832" width="30" height="2" rx="2" fill="#ff6a3d">
+            <title>Mean ceiling headroom (OVR pts) 0 True Hist.: 0.52</title>
+          </rect>
+          <text x="130.8" y="263.7832" font-size="10" fill="#e8ecf4" text-anchor="middle">0.52</text>
+          <text x="113.8" y="296" font-size="11" fill="#8b93a5" text-anchor="middle">0 True Hist.</text>
+          <rect x="213.39999999999998" y="98.40780000000001" width="30" height="171.5922" rx="2" fill="#4ea1f2">
+            <title>% anchored to real career arc 25: 73.33</title>
+          </rect>
+          <text x="228.39999999999998" y="93.40780000000001" font-size="10" fill="#e8ecf4" text-anchor="middle">73.33</text>
+          <rect x="247.39999999999998" y="266.0922" width="30" height="3.9078" rx="2" fill="#ff6a3d">
+            <title>Mean ceiling headroom (OVR pts) 25: 1.67</title>
+          </rect>
+          <text x="262.4" y="261.0922" font-size="10" fill="#e8ecf4" text-anchor="middle">1.67</text>
+          <text x="245.39999999999998" y="296" font-size="11" fill="#8b93a5" text-anchor="middle">25</text>
+          <rect x="345" y="142.0722" width="30" height="127.92779999999999" rx="2" fill="#4ea1f2">
+            <title>% anchored to real career arc 50 Alternate: 54.67</title>
+          </rect>
+          <text x="360" y="137.0722" font-size="10" fill="#e8ecf4" text-anchor="middle">54.67</text>
+          <rect x="379" y="264.4776" width="30" height="5.5224" rx="2" fill="#ff6a3d">
+            <title>Mean ceiling headroom (OVR pts) 50 Alternate: 2.36</title>
+          </rect>
+          <text x="394" y="259.4776" font-size="10" fill="#e8ecf4" text-anchor="middle">2.36</text>
+          <text x="377" y="296" font-size="11" fill="#8b93a5" text-anchor="middle">50 Alternate</text>
+          <rect x="476.59999999999997" y="210.7278" width="30" height="59.27219999999999" rx="2" fill="#4ea1f2">
+            <title>% anchored to real career arc 75: 25.33</title>
+          </rect>
+          <text x="491.59999999999997" y="205.7278" font-size="10" fill="#e8ecf4" text-anchor="middle">25.33</text>
+          <rect x="510.59999999999997" y="259.7976" width="30" height="10.2024" rx="2" fill="#ff6a3d">
+            <title>Mean ceiling headroom (OVR pts) 75: 4.36</title>
+          </rect>
+          <text x="525.5999999999999" y="254.7976" font-size="10" fill="#e8ecf4" text-anchor="middle">4.36</text>
+          <text x="508.59999999999997" y="296" font-size="11" fill="#8b93a5" text-anchor="middle">75</text>
+          <rect x="608.1999999999999" y="270" width="30" height="0" rx="2" fill="#4ea1f2">
+            <title>% anchored to real career arc 100 Wild Card: 0</title>
+          </rect>
+          <text x="623.1999999999999" y="265" font-size="10" fill="#e8ecf4" text-anchor="middle">0</text>
+          <rect x="642.1999999999999" y="253.8306" width="30" height="16.1694" rx="2" fill="#ff6a3d">
+            <title>Mean ceiling headroom (OVR pts) 100 Wild Card: 6.91</title>
+          </rect>
+          <text x="657.1999999999999" y="248.8306" font-size="10" fill="#e8ecf4" text-anchor="middle">6.91</text>
+          <text x="640.1999999999999" y="296" font-size="11" fill="#8b93a5" text-anchor="middle">100 Wild Card</text>
+          <text x="360" y="309" font-size="11" fill="#8b93a5" text-anchor="middle">History drift slider</text>
+        </svg>
+        <div style="font-size: 12px; color: #c8cede">
+          <span style="color: #4ea1f2">■</span> % anchored to real career arc &nbsp; <span style="color: #ff6a3d">■</span> Mean ceiling
+          headroom (OVR pts)
+        </div>
+        <p style="font-size: 12px; color: #8b93a5; margin: 6px 0 0">
+          True History: 92% of players follow their real arc (ceiling ≈ real peak; +0.5 mean headroom). Wild Card: 0% anchored, legacy
+          formula headroom mean +6.9. Alternate Timeline blends both and adds rare leaps (10 leaps / 300 in trials). Arc-less players:
+          headroom 9.7 → 6.0 → 9.7 (mid-stop tempering).
+        </p>
+      </div>
+      <div style="display: flex; gap: 14px; flex-wrap: wrap; margin: 14px 0">
+        <div style="flex: 1; min-width: 280px; background: #12141b; border: 1px solid #232838; border-radius: 12px; padding: 12px 14px">
+          <h3 style="margin: 0 0 8px; font-size: 14px">Player growth: young cohort ΔOVR (6 yrs)</h3>
+          <div style="display: flex; align-items: center; gap: 8px; margin: 5px 0">
+            <span style="width: 118px; font-size: 12px; color: #c8cede; text-align: right">Slider 0 (0.5×)</span>
+            <div style="flex: 1; background: #1a1e2a; border-radius: 4px; height: 16px">
+              <div style="width: 34.68018563357546%; height: 16px; background: #4ade80; border-radius: 4px"></div>
+            </div>
+            <span style="width: 74px; font-size: 12px; color: #e8ecf4">2.75</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 8px; margin: 5px 0">
+            <span style="width: 118px; font-size: 12px; color: #c8cede; text-align: right">Slider 25 (0.75×)</span>
+            <div style="flex: 1; background: #1a1e2a; border-radius: 4px; height: 16px">
+              <div style="width: 48.3000403551251%; height: 16px; background: #4ade80; border-radius: 4px"></div>
+            </div>
+            <span style="width: 74px; font-size: 12px; color: #e8ecf4">3.83</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 8px; margin: 5px 0">
+            <span style="width: 118px; font-size: 12px; color: #c8cede; text-align: right">Slider 50 (1×)</span>
+            <div style="flex: 1; background: #1a1e2a; border-radius: 4px; height: 16px">
+              <div style="width: 63.05488297013721%; height: 16px; background: #4ade80; border-radius: 4px"></div>
+            </div>
+            <span style="width: 74px; font-size: 12px; color: #e8ecf4">5</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 8px; margin: 5px 0">
+            <span style="width: 118px; font-size: 12px; color: #c8cede; text-align: right">Slider 75 (1.5×)</span>
+            <div style="flex: 1; background: #1a1e2a; border-radius: 4px; height: 16px">
+              <div style="width: 75.66585956416463%; height: 16px; background: #4ade80; border-radius: 4px"></div>
+            </div>
+            <span style="width: 74px; font-size: 12px; color: #e8ecf4">6</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 8px; margin: 5px 0">
+            <span style="width: 118px; font-size: 12px; color: #c8cede; text-align: right">Slider 100 (2×)</span>
+            <div style="flex: 1; background: #1a1e2a; border-radius: 4px; height: 16px">
+              <div style="width: 89.28571428571428%; height: 16px; background: #4ade80; border-radius: 4px"></div>
+            </div>
+            <span style="width: 74px; font-size: 12px; color: #e8ecf4">7.08</span>
+          </div>
+        </div>
+        <div style="flex: 1; min-width: 280px; background: #12141b; border: 1px solid #232838; border-radius: 12px; padding: 12px 14px">
+          <h3 style="margin: 0 0 8px; font-size: 14px">Injury severity: % season-ending</h3>
+          <div style="display: flex; align-items: center; gap: 8px; margin: 5px 0">
+            <span style="width: 118px; font-size: 12px; color: #c8cede; text-align: right">Slider 0 (0.35×)</span>
+            <div style="flex: 1; background: #1a1e2a; border-radius: 4px; height: 16px">
+              <div style="width: 4.114145658263305%; height: 16px; background: #ff6a3d; border-radius: 4px"></div>
+            </div>
+            <span style="width: 74px; font-size: 12px; color: #e8ecf4">0.47%</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 8px; margin: 5px 0">
+            <span style="width: 118px; font-size: 12px; color: #c8cede; text-align: right">Slider 50 (1×)</span>
+            <div style="flex: 1; background: #1a1e2a; border-radius: 4px; height: 16px">
+              <div style="width: 34.13865546218487%; height: 16px; background: #ff6a3d; border-radius: 4px"></div>
+            </div>
+            <span style="width: 74px; font-size: 12px; color: #e8ecf4">3.9%</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 8px; margin: 5px 0">
+            <span style="width: 118px; font-size: 12px; color: #c8cede; text-align: right">Slider 100 (2.5×)</span>
+            <div style="flex: 1; background: #1a1e2a; border-radius: 4px; height: 16px">
+              <div style="width: 89.28571428571428%; height: 16px; background: #ff6a3d; border-radius: 4px"></div>
+            </div>
+            <span style="width: 74px; font-size: 12px; color: #e8ecf4">10.2%</span>
+          </div>
+        </div>
+        <div style="flex: 1; min-width: 280px; background: #12141b; border: 1px solid #232838; border-radius: 12px; padding: 12px 14px">
+          <h3 style="margin: 0 0 8px; font-size: 14px">Fatigue: mean fatigue after 12 slots</h3>
+          <div style="display: flex; align-items: center; gap: 8px; margin: 5px 0">
+            <span style="width: 118px; font-size: 12px; color: #c8cede; text-align: right">Slider 0 (0×)</span>
+            <div style="flex: 1; background: #1a1e2a; border-radius: 4px; height: 16px">
+              <div style="width: 0%; height: 16px; background: #f5b82e; border-radius: 4px"></div>
+            </div>
+            <span style="width: 74px; font-size: 12px; color: #e8ecf4">0</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 8px; margin: 5px 0">
+            <span style="width: 118px; font-size: 12px; color: #c8cede; text-align: right">Slider 50 (1×)</span>
+            <div style="flex: 1; background: #1a1e2a; border-radius: 4px; height: 16px">
+              <div style="width: 42.77470980886256%; height: 16px; background: #f5b82e; border-radius: 4px"></div>
+            </div>
+            <span style="width: 74px; font-size: 12px; color: #e8ecf4">25.53</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 8px; margin: 5px 0">
+            <span style="width: 118px; font-size: 12px; color: #c8cede; text-align: right">Slider 100 (2×)</span>
+            <div style="flex: 1; background: #1a1e2a; border-radius: 4px; height: 16px">
+              <div style="width: 89.28571428571428%; height: 16px; background: #f5b82e; border-radius: 4px"></div>
+            </div>
+            <span style="width: 74px; font-size: 12px; color: #e8ecf4">53.29</span>
+          </div>
+        </div>
+        <div style="flex: 1; min-width: 280px; background: #12141b; border: 1px solid #232838; border-radius: 12px; padding: 12px 14px">
+          <h3 style="margin: 0 0 8px; font-size: 14px">Injury frequency: prob / game (30 MPG)</h3>
+          <div style="display: flex; align-items: center; gap: 8px; margin: 5px 0">
+            <span style="width: 118px; font-size: 12px; color: #c8cede; text-align: right">Slider 0</span>
+            <div style="flex: 1; background: #1a1e2a; border-radius: 4px; height: 16px">
+              <div style="width: 0%; height: 16px; background: #b78cff; border-radius: 4px"></div>
+            </div>
+            <span style="width: 74px; font-size: 12px; color: #e8ecf4">0%</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 8px; margin: 5px 0">
+            <span style="width: 118px; font-size: 12px; color: #c8cede; text-align: right">Slider 50</span>
+            <div style="flex: 1; background: #1a1e2a; border-radius: 4px; height: 16px">
+              <div style="width: 30.04005340453938%; height: 16px; background: #b78cff; border-radius: 4px"></div>
+            </div>
+            <span style="width: 74px; font-size: 12px; color: #e8ecf4">0.36%</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 8px; margin: 5px 0">
+            <span style="width: 118px; font-size: 12px; color: #c8cede; text-align: right">Slider 100</span>
+            <div style="flex: 1; background: #1a1e2a; border-radius: 4px; height: 16px">
+              <div style="width: 60.08010680907876%; height: 16px; background: #b78cff; border-radius: 4px"></div>
+            </div>
+            <span style="width: 74px; font-size: 12px; color: #e8ecf4">0.72%</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 8px; margin: 5px 0">
+            <span style="width: 118px; font-size: 12px; color: #c8cede; text-align: right">Slider 150</span>
+            <div style="flex: 1; background: #1a1e2a; border-radius: 4px; height: 16px">
+              <div style="width: 89.28571428571428%; height: 16px; background: #b78cff; border-radius: 4px"></div>
+            </div>
+            <span style="width: 74px; font-size: 12px; color: #e8ecf4">1.07%</span>
+          </div>
+        </div>
+      </div>
+      <div style="background: #12141b; border: 1px solid #232838; border-radius: 12px; padding: 14px 16px; margin: 14px 0">
+        <h3 style="margin: 0 0 8px; font-size: 15px">Trade sliders (exact mappings)</h3>
+        <table style="border-collapse: collapse; font-size: 13px; width: 100%">
+          <tr style="color: #8b93a5; text-align: left">
+            <th style="padding: 4px 8px">Slider</th>
+            <th style="padding: 4px 8px">Loose / Min</th>
+            <th style="padding: 4px 8px">Default (50)</th>
+            <th style="padding: 4px 8px">Strict / Max</th>
+            <th style="padding: 4px 8px">Empirical</th>
+          </tr>
+          <tr style="border-top: 1px solid #232838">
+            <td style="padding: 5px 8px">Incoming offers</td>
+            <td style="padding: 5px 8px">0× attempts</td>
+            <td style="padding: 5px 8px">1×</td>
+            <td style="padding: 5px 8px">4× attempts</td>
+            <td style="padding: 5px 8px">Delivered in 30 slots (6-team): 0 / 2 / 4</td>
+          </tr>
+          <tr style="border-top: 1px solid #232838">
+            <td style="padding: 5px 8px">Rival standards</td>
+            <td style="padding: 5px 8px">Band 0.65–1.45, rail 2.5×</td>
+            <td style="padding: 5px 8px">Band 0.85–1.18, rail 1.6×</td>
+            <td style="padding: 5px 8px">Band 0.93–1.10, rail 1.25×</td>
+            <td style="padding: 5px 8px">Band exact; random-offer acceptance ~2–3% at all stops (other gates dominate spam)</td>
+          </tr>
+          <tr style="border-top: 1px solid #232838">
+            <td style="padding: 5px 8px">Injury duration</td>
+            <td style="padding: 5px 8px">Band minimum (long-term: 8g)</td>
+            <td style="padding: 5px 8px">Sampled (15g)</td>
+            <td style="padding: 5px 8px">Band maximum (24g)</td>
+            <td style="padding: 5px 8px">Season-ending never shortened (60g at all stops)</td>
+          </tr>
+        </table>
+        <p style="font-size: 12px; color: #8b93a5; margin: 8px 0 0">
+          Mean draft ceiling by quality slider: 67.85 → 70.26 → 73.11 → 76.09 → 79.07. Growth slider also speeds decline (vets −14.8 → −17.4
+          over 6 yrs) and retirements (2 → 6 at max).
+        </p>
+      </div>
+    </div>
+  </body>
+</html>
