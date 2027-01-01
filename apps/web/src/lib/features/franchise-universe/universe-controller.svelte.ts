@@ -30,7 +30,7 @@ import {
   regularSeasonPacingOf,
   seriesWinnerOf,
 } from '@hoop-rush/engine';
-import { buildUniverseSimRecap, type UniverseSimRecap } from './universe-sim-recap.js';
+import { buildUniverseSimRecap, simRecapShouldAutoShow, type UniverseSimRecap } from './universe-sim-recap.js';
 import {
   loadUniversePauseSettings,
   pauseSettingsForPreset,
@@ -113,8 +113,14 @@ export class UniverseController {
   simPreference = $state<'stepped' | 'quick'>(_loadSimPreference());
   /** Configurable simulation pause conditions (view preference, per browser). */
   pauseSettings = $state<UniversePauseSettings>(loadUniversePauseSettings());
-  /** Factual diff of the last sim batch, shown as a dismissible Overview card. */
+  /**
+   * Factual diff of the last sim batch. Non-null opens the recap dialog;
+   * deep sims only surface it when urgent (see `simRecapShouldAutoShow`),
+   * otherwise the recap waits quietly in `unseenSimRecap` for manual reopen.
+   */
   simRecap = $state.raw<UniverseSimRecap | null>(null);
+  /** Latest recap that was built but not auto-shown; reopenable from the marquee. */
+  unseenSimRecap = $state.raw<UniverseSimRecap | null>(null);
   /** League-wide watched players for the active run (view preference). */
   watchlistIds = $state.raw<readonly string[]>([]);
   selectedScenarioId = $state<UniverseScenarioId>('start-with-nothing');
@@ -204,6 +210,7 @@ export class UniverseController {
     this.wireSeenSparkIds = runId === null ? new Set() : _loadWireSeenPostIds(runId);
     this.watchlistIds = runId === null ? [] : _loadWatchlist(runId);
     this.simRecap = null;
+    this.unseenSimRecap = null;
     this.inspectedPlayerId = null;
     this.inspectedRetiredPlayerId = null;
     this.searchOpen = false;
@@ -346,6 +353,13 @@ export class UniverseController {
 
   dismissSimRecap(): void {
     this.simRecap = null;
+  }
+
+  /** Reopens a recap that a deep sim deliberately did not surface. */
+  showUnseenSimRecap(): void {
+    if (this.unseenSimRecap === null) return;
+    this.simRecap = this.unseenSimRecap;
+    this.unseenSimRecap = null;
   }
 
   toggleWatchedPlayer(playerId: string): void {
@@ -1024,6 +1038,7 @@ export class UniverseController {
     this.batchSimulating = true;
     this.simStopRequested = false;
     this.simRecap = null;
+    this.unseenSimRecap = null;
     const batchStartState = this.currentRegularState();
     let pausedByCondition = false;
     let advancedAny = false;
@@ -1105,7 +1120,12 @@ export class UniverseController {
         const endState = this.run;
         const slotsAdvanced = endState === null ? 0 : endState.season.completedRegularSlots - batchStartState.season.completedRegularSlots;
         if (endState !== null && (slotsAdvanced >= 2 || pausedByCondition)) {
-          this.simRecap = buildUniverseSimRecap(batchStartState, endState, { watchedPlayerIds: new Set(this.watchlistIds) });
+          const builtRecap = buildUniverseSimRecap(batchStartState, endState, { watchedPlayerIds: new Set(this.watchlistIds) });
+          const shouldShow =
+            builtRecap !== null &&
+            simRecapShouldAutoShow(builtRecap, { pausedByCondition, phaseChanged: endState.phase !== batchStartState.phase });
+          this.simRecap = shouldShow ? builtRecap : null;
+          this.unseenSimRecap = builtRecap !== null && !shouldShow ? builtRecap : null;
         }
       }
       this.refreshAfterBatch(advancedAny);

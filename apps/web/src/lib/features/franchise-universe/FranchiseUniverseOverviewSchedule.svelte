@@ -1,57 +1,41 @@
 <script lang="ts">
   import type { UniverseState } from '@hoop-rush/data-contracts';
-  import { ArrowRight } from '@lucide/svelte';
-  import Button from '#lib/components/ui/Button.svelte';
-  import TeamLogo from '#lib/components/TeamLogo.svelte';
   import FranchiseUniverseGameDay from './FranchiseUniverseGameDay.svelte';
-  import { buildUniverseCalendar } from './universe-calendar.js';
-  import { useUniverseController } from './universe-context.js';
-  import { seasonGameOpponentPrefix } from '#lib/components/basketball/season-calendar.ts';
+  import { deadlineStatusOf, regularSeasonPacingOf, userRecordOf } from './universe-presentation.js';
 
   let { run }: { run: UniverseState } = $props();
 
-  const controller = useUniverseController();
-  const calendar = $derived(buildUniverseCalendar(run));
-  const nextFive = $derived.by(() => {
-    const next = calendar.nextGame;
-    if (next === null) return [];
-    return calendar.games.filter((game) => game.slot >= next.slot).slice(0, 5);
-  });
-
-  function openFullSchedule(): void {
-    controller.setTab('league');
-    controller.requestLeagueSection('schedule');
-  }
+  const record = $derived(userRecordOf(run));
+  const pacing = $derived(regularSeasonPacingOf(run));
+  const deadline = $derived(deadlineStatusOf(run));
 </script>
 
-<section class="hs-schedule hs-deck" aria-label="Upcoming games">
-  <div class="hs-schedule-body">
-    <FranchiseUniverseGameDay {run} showCalendar={false} />
-  </div>
-
-  {#if nextFive.length > 0}
-    <div class="hs-next-five">
-      <div class="hs-next-five-head">
-        <span class="hs-label m-0 text-[var(--hs-rim-text)]">Next five</span>
-        <Button size="sm" tone="ghost" onclick={openFullSchedule}>
-          Full schedule <ArrowRight size={13} aria-hidden="true" />
-        </Button>
-      </div>
-      <ul class="hs-next-five-list">
-        {#each nextFive as game (game.key)}
-          <li class="hs-next-five-item">
-            {#if game.opponentTeam}
-              <TeamLogo team={game.opponentTeam} seasonKey={game.seasonKey ?? undefined} size="sm" />
-            {/if}
-            <span class="hs-next-five-opp">
-              <strong>{seasonGameOpponentPrefix(game)} {game.opponentDisplayName}</strong>
-              <small>{game.dateLabel}</small>
-            </span>
-          </li>
-        {/each}
-      </ul>
+<section class="hs-schedule hs-deck" aria-label="Regular season schedule">
+  <header class="hs-schedule-head">
+    <div class="hs-schedule-title">
+      <p class="hs-label text-[var(--hs-rim-text)]">Regular season · {run.seasonKey}</p>
+      <h2 class="hs-heading">Season schedule</h2>
     </div>
-  {/if}
+    <div class="hs-schedule-meta">
+      <span class="hs-schedule-meta-item">
+        Game <strong>{pacing.gamesPlayed}</strong> / {pacing.totalGames}
+      </span>
+      <span class="hs-schedule-meta-item">
+        Record <strong>{record.wins}–{record.losses}</strong>
+      </span>
+      <span
+        class="hs-schedule-deadline inline-flex items-baseline rounded-full text-[var(--hs-muted)] hs-type-ui font-semibold"
+        data-urgent={deadline.urgent ? 'true' : undefined}
+        data-open={deadline.open ? 'true' : undefined}
+      >
+        {deadline.label}: {deadline.value}
+      </span>
+    </div>
+  </header>
+
+  <div class="hs-schedule-body">
+    <FranchiseUniverseGameDay {run} />
+  </div>
 </section>
 
 <style>
@@ -61,11 +45,91 @@
     min-width: 0;
     padding: 0.7rem 0.85rem;
   }
+  .hs-schedule-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.55rem;
+  }
+  .hs-schedule-title {
+    display: grid;
+    gap: 0.12rem;
+  }
+  .hs-schedule-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+  }
+  .hs-schedule-meta-item,
+  .hs-schedule-deadline {
+    gap: 0.3rem;
+    min-height: 2rem;
+    padding: 0.3rem 0.65rem;
+    border: 1px solid var(--hs-line);
+  }
+  .hs-schedule-meta-item strong {
+    color: var(--hs-ink);
+    font-family: var(--hs-font-mono);
+  }
+  .hs-schedule-deadline[data-urgent='true'] {
+    border-color: rgb(239 77 77 / 0.45);
+    color: var(--hs-bad-ink);
+  }
+  .hs-schedule-deadline[data-open='false'] {
+    color: var(--hs-dim);
+  }
   .hs-schedule-body {
     min-width: 0;
   }
   .hs-schedule-body :global(.season-sim-surface) {
     min-width: 0;
+  }
+  /* SeasonCalendar owns the calendar grid (list on mobile, 7-column board on
+     desktop). This wrapper only scales its chrome up — forcing a second
+     grid/min-width here fought the owner and clipped cells at ~34rem. */
+  .hs-schedule-body :global(.cal) {
+    display: grid;
+    gap: 0.65rem;
+    min-width: 0;
+  }
+  .hs-schedule-body :global(.cal-jump) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+  .hs-schedule-body :global(.cal-jump-btn) {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.4rem;
+    min-height: 2.75rem;
+    padding: 0.45rem 0.75rem;
+    border: 1px solid var(--hs-line-soft);
+    border-radius: var(--hs-radius-sm);
+    background: transparent;
+    color: var(--hs-muted);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .hs-schedule-body :global(.cal-jump-btn:hover) {
+    border-color: var(--hs-line-strong);
+    color: var(--hs-ink);
+  }
+  .hs-schedule-body :global(.cal-jump-btn[data-active='true']) {
+    border-color: var(--hs-select);
+    background: color-mix(in oklab, var(--hs-select) 10%, transparent);
+    color: var(--hs-ink);
+  }
+  .hs-schedule-body :global(.cal-jump-name) {
+    font-size: 0.82rem;
+    font-weight: 800;
+  }
+  .hs-schedule-body :global(.cal-jump-meta) {
+    color: var(--hs-dim);
+    font-family: var(--hs-font-mono);
+    font-size: 0.68rem;
   }
   .hs-schedule-body :global(.sim-title) {
     font-size: clamp(1.05rem, 1.6vw, 1.3rem);
@@ -89,55 +153,48 @@
     background: transparent;
     color: var(--hs-muted);
   }
-
-  .hs-next-five {
-    display: grid;
-    gap: 0.45rem;
-    border-top: 1px solid var(--hs-line-soft);
-    padding-top: 0.6rem;
-  }
-  .hs-next-five-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-  }
-  .hs-next-five-list {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
-    gap: 0.45rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .hs-next-five-item {
-    display: flex;
+  .hs-schedule-body :global(.game) {
     min-width: 0;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.45rem 0.55rem;
-    border: 1px solid var(--hs-line-soft);
-    border-radius: var(--hs-radius-sm);
-    background: rgb(8 10 14 / 0.45);
   }
-  .hs-next-five-opp {
-    display: grid;
-    min-width: 0;
-    line-height: 1.2;
-  }
-  .hs-next-five-opp strong {
+  .hs-schedule-body :global(.g-opp .name) {
     overflow: hidden;
-    font-family: var(--hs-font-display);
-    font-size: 0.92rem;
-    font-weight: 800;
-    letter-spacing: 0.02em;
     text-overflow: ellipsis;
-    text-transform: uppercase;
     white-space: nowrap;
   }
-  .hs-next-five-opp small {
-    color: var(--hs-muted);
-    font-size: 0.72rem;
-    font-variant-numeric: tabular-nums;
+  @media (max-width: 639px) {
+    .hs-schedule {
+      padding: 0.75rem 0.8rem;
+      gap: 0.6rem;
+    }
+    /* Month jump becomes one swipeable rail instead of two ragged rows;
+       the partly-visible next chip hints that it scrolls. */
+    .hs-schedule-body :global(.cal-jump) {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      padding-bottom: 0.35rem;
+      scrollbar-width: none;
+    }
+    .hs-schedule-body :global(.cal-jump::-webkit-scrollbar) {
+      display: none;
+    }
+    .hs-schedule-body :global(.cal-jump-btn) {
+      flex: none;
+    }
+    /* Game / Record / Deadline as three equal cells instead of ragged
+       wrapped pills under the title. */
+    .hs-schedule-meta {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      width: 100%;
+    }
+    .hs-schedule-meta-item,
+    .hs-schedule-deadline {
+      justify-content: center;
+      min-width: 0;
+      padding-inline: 0.35rem;
+      text-align: center;
+      white-space: normal;
+      line-height: 1.25;
+    }
   }
 </style>

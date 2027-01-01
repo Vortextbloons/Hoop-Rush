@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { UniverseState } from '@hoop-rush/data-contracts';
 import { buildTestLeague } from './universe-test-league.ts';
-import { buildUniverseSimRecap } from './universe-sim-recap.ts';
+import { buildUniverseSimRecap, simRecapShouldAutoShow, type UniverseSimRecap } from './universe-sim-recap.ts';
 import {
   defaultUniversePauseSettings,
   pausePresetLiveOfferValue,
@@ -90,9 +90,80 @@ describe('audit §5.1 post-simulation recap', () => {
 
     const recap = buildUniverseSimRecap(before, after);
     expect(recap).not.toBeNull();
-    expect(recap?.medical.some((line) => line.includes(userStar.displayName))).toBe(true);
-    expect(recap?.aroundLeague.some((line) => line.includes('Team 1 Player 0'))).toBe(true);
+    expect(recap?.medical.some((note) => note.line.includes(userStar.displayName))).toBe(true);
+    expect(recap?.aroundLeague.some((note) => note.line.includes('Team 1 Player 0'))).toBe(true);
     expect(recap?.gamesSimulated).toBe(0);
+    // A 14-game injury is exactly the kind of thing a deep sim should stop for.
+    expect(recap?.urgent).toBe(true);
+  });
+
+  test('minor injuries and quiet batches stay non-urgent; fresh pending offers are urgent', () => {
+    const before = buildTestLeague();
+    const quiet = clone(before);
+    quiet.season.completedRegularSlots = before.season.completedRegularSlots + 5;
+    const hurt = quiet.players.find((player) => player.teamId === quiet.userTeamId)!;
+    quiet.injuryEvents.push({
+      eventId: 'inj-minor',
+      seasonKey: quiet.seasonKey,
+      seasonYear: quiet.seasonYear,
+      dayOffset: 100,
+      slot: quiet.season.completedRegularSlots,
+      phase: 'regular',
+      teamId: quiet.userTeamId,
+      playerId: hurt.playerId,
+      displayName: hurt.displayName,
+      injuryLabel: 'sore knee',
+      gamesOut: 3,
+    } as never);
+    const quietRecap = buildUniverseSimRecap(before, quiet);
+    expect(quietRecap?.medical.some((note) => note.line.includes(hurt.displayName))).toBe(true);
+    expect(quietRecap?.urgent).toBe(false);
+
+    const offered = clone(quiet);
+    offered.incomingTradeOffers.push({
+      offerId: 'offer-urgent',
+      seasonKey: offered.seasonKey,
+      partnerTeamId: 'team-01',
+      partnerTeamName: 'Team 1',
+      proposal: { sides: [] },
+      status: 'pending',
+      marketWindow: 'quiet-early',
+      createdSlot: offered.season.completedRegularSlots,
+      expiresSlot: null,
+      resolvedSlot: null,
+      edited: false,
+      userNetGain: 0,
+      partnerNetGain: 0,
+    } as never);
+    expect(buildUniverseSimRecap(before, offered)?.urgent).toBe(true);
+  });
+
+  test('auto-show policy: small batches always surface, deep sims only when something matters', () => {
+    const stub = (gamesSimulated: number, urgent: boolean): UniverseSimRecap => ({
+      kind: 'sim-recap',
+      gamesSimulated,
+      urgent,
+      recordLine: '',
+      seedLine: null,
+      results: [],
+      playerOfStretch: null,
+      biggestWinLine: null,
+      nextGameLine: null,
+      trending: [],
+      rotation: [],
+      medical: [],
+      aroundLeague: [],
+      offers: [],
+      attention: [],
+    });
+    const quiet = { pausedByCondition: false, phaseChanged: false };
+    expect(simRecapShouldAutoShow(stub(1, false), quiet)).toBe(true);
+    expect(simRecapShouldAutoShow(stub(2, false), quiet)).toBe(true);
+    expect(simRecapShouldAutoShow(stub(3, false), quiet)).toBe(false);
+    expect(simRecapShouldAutoShow(stub(12, false), quiet)).toBe(false);
+    expect(simRecapShouldAutoShow(stub(12, true), quiet)).toBe(true);
+    expect(simRecapShouldAutoShow(stub(12, false), { pausedByCondition: true, phaseChanged: false })).toBe(true);
+    expect(simRecapShouldAutoShow(stub(12, false), { pausedByCondition: false, phaseChanged: true })).toBe(true);
   });
 });
 

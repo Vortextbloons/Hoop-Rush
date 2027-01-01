@@ -20,6 +20,13 @@ export interface SimRecapResult {
   readonly gameId: string;
 }
 
+/** One recap note with optional player/team identity for headshot or logo rendering. */
+export interface SimRecapNote {
+  readonly playerId: string | null;
+  readonly teamId: string | null;
+  readonly line: string;
+}
+
 export interface SimRecapPlayerOfStretch {
   readonly playerId: string;
   readonly displayName: string;
@@ -31,18 +38,25 @@ export interface SimRecapPlayerOfStretch {
 export interface UniverseSimRecap {
   readonly kind: 'sim-recap';
   readonly gamesSimulated: number;
+  /**
+   * The batch contained something worth stopping a deep sim for: a fresh
+   * pending trade offer, a 10+ game injury, a promise falling behind, a
+   * watched player in rumors, or the trade deadline within five slots.
+   * The "No fires" filler never sets this. See `simRecapShouldAutoShow`.
+   */
+  readonly urgent: boolean;
   readonly recordLine: string;
   readonly seedLine: string | null;
   readonly results: readonly SimRecapResult[];
   readonly playerOfStretch: SimRecapPlayerOfStretch | null;
   readonly biggestWinLine: string | null;
   readonly nextGameLine: string | null;
-  readonly trending: readonly string[];
+  readonly trending: readonly SimRecapNote[];
   readonly rotation: readonly string[];
-  readonly medical: readonly string[];
-  readonly aroundLeague: readonly string[];
-  readonly offers: readonly string[];
-  readonly attention: readonly string[];
+  readonly medical: readonly SimRecapNote[];
+  readonly aroundLeague: readonly SimRecapNote[];
+  readonly offers: readonly SimRecapNote[];
+  readonly attention: readonly SimRecapNote[];
 }
 
 function standingsRowOf(state: UniverseState): { seed: number; wins: number; losses: number; conference: 'east' | 'west' } | null {
@@ -108,8 +122,8 @@ export function buildUniverseSimRecap(
   // Trending: segment scoring vs prior scoring for your players.
   const beforeStats = statsByPlayer(before);
   const afterStats = statsByPlayer(after);
-  const trending: string[] = [];
-  const climbers: Array<{ text: string; delta: number }> = [];
+  const trending: SimRecapNote[] = [];
+  const climbers: Array<{ playerId: string; text: string; delta: number }> = [];
   for (const player of after.players.filter((entry) => entry.teamId === after.userTeamId)) {
     const b = beforeStats.get(player.playerId) ?? { games: 0, points: 0, seconds: 0 };
     const a = afterStats.get(player.playerId) ?? { games: 0, points: 0, seconds: 0 };
@@ -120,13 +134,14 @@ export function buildUniverseSimRecap(
     const delta = segPpg - beforePpg;
     if (delta >= 2.5) {
       climbers.push({
+        playerId: String(player.playerId),
         text: `${player.displayName} averaged ${segPpg.toFixed(1)} PPG in the stretch (was ${beforePpg.toFixed(1)})`,
         delta,
       });
     }
   }
   climbers.sort((left, right) => right.delta - left.delta);
-  trending.push(...climbers.slice(0, 2).map((entry) => entry.text));
+  trending.push(...climbers.slice(0, 2).map((entry) => ({ playerId: entry.playerId, teamId: null, line: entry.text })));
 
   // Rotation feel: bench scoring in your window games (top-5 seconds = starters).
   const rotation: string[] = [];
@@ -159,33 +174,39 @@ export function buildUniverseSimRecap(
   }
 
   // Medical: new injury events + returns + imminent returns.
-  const medical: string[] = [];
+  const medical: SimRecapNote[] = [];
+  let urgent = false;
   const beforeInjuryIds = new Set(before.injuryEvents.map((event) => event.eventId));
   for (const event of after.injuryEvents) {
     if (event.teamId !== after.userTeamId || beforeInjuryIds.has(event.eventId)) continue;
-    medical.push(
-      event.gamesOut >= 10
-        ? `${event.displayName} is out ~${String(event.gamesOut)} games (${event.injuryLabel}).`
-        : `${event.displayName} picked up a ${event.injuryLabel} — ~${String(event.gamesOut)} games out.`,
-    );
+    if (event.gamesOut >= 10) urgent = true;
+    medical.push({
+      playerId: String(event.playerId),
+      teamId: null,
+      line:
+        event.gamesOut >= 10
+          ? `${event.displayName} is out ~${String(event.gamesOut)} games (${event.injuryLabel}).`
+          : `${event.displayName} picked up a ${event.injuryLabel} — ~${String(event.gamesOut)} games out.`,
+    });
   }
   const beforeHealth = before.season.health[after.userTeamId]?.players ?? {};
   const afterHealth = after.season.health[after.userTeamId]?.players ?? {};
   for (const player of after.players.filter((entry) => entry.teamId === after.userTeamId)) {
     const wasOut = (beforeHealth[player.playerId]?.injuryGamesRemaining ?? 0) > 0;
     const nowOut = afterHealth[player.playerId]?.injuryGamesRemaining ?? 0;
-    if (wasOut && nowOut === 0) medical.push(`${player.displayName} is back and available.`);
+    if (wasOut && nowOut === 0)
+      medical.push({ playerId: String(player.playerId), teamId: null, line: `${player.displayName} is back and available.` });
     else if (nowOut > 0 && nowOut <= 2 && !wasOut) {
       // newly near return tracked loosely; skip noise
     }
   }
 
   // Around the league: every AI deal in the window.
-  const aroundLeague: string[] = [];
+  const aroundLeague: SimRecapNote[] = [];
   const beforeTxIds = new Set(before.leagueTransactions.map((tx) => tx.transactionId));
   for (const tx of after.leagueTransactions.slice().reverse()) {
     if (beforeTxIds.has(tx.transactionId)) continue;
-    aroundLeague.push(tx.summary);
+    aroundLeague.push({ playerId: null, teamId: String(tx.teamAId), line: tx.summary });
     if (aroundLeague.length >= 3) break;
   }
   // Notebook novelty: executed rumors landing in the window.
@@ -193,31 +214,43 @@ export function buildUniverseSimRecap(
   for (const rumor of after.tradeRumors) {
     if (rumor.status !== 'executed' || beforeRumorStatus.get(rumor.rumorId) !== 'open') continue;
     const line = `The Wire called it: ${rumor.headline}`;
-    if (!aroundLeague.includes(line)) aroundLeague.unshift(line);
+    if (!aroundLeague.some((note) => note.line === line)) {
+      aroundLeague.unshift({ playerId: rumor.playerId === null ? null : String(rumor.playerId), teamId: null, line });
+    }
     break;
   }
 
   // Offers: fresh pending ones, plus any that were created and expired inside the batch.
-  const offers: string[] = [];
+  const offers: SimRecapNote[] = [];
   const beforeOfferIds = new Set(before.incomingTradeOffers.map((offer) => offer.offerId));
   for (const offer of after.incomingTradeOffers) {
     if (beforeOfferIds.has(offer.offerId)) continue;
     if (offer.status === 'pending') {
-      offers.push(
-        `New offer from ${offer.partnerTeamName}${offer.expiresSlot !== null ? ` — expires after G${String(offer.expiresSlot)}` : ''}.`,
-      );
+      urgent = true;
+      offers.push({
+        playerId: null,
+        teamId: String(offer.partnerTeamId),
+        line: `New offer from ${offer.partnerTeamName}${offer.expiresSlot !== null ? ` — expires after G${String(offer.expiresSlot)}` : ''}.`,
+      });
     } else if (offer.status === 'expired' && offer.createdSlot !== null && offer.createdSlot > before.season.completedRegularSlots) {
-      offers.push(`A ${offer.partnerTeamName} offer came and went during the sim (expired untouched).`);
+      offers.push({
+        playerId: null,
+        teamId: String(offer.partnerTeamId),
+        line: `A ${offer.partnerTeamName} offer came and went during the sim (expired untouched).`,
+      });
     }
   }
 
   // Needs attention: promise risk, watched players in fresh rumors, deadline.
-  const attention: string[] = [];
+  const attention: SimRecapNote[] = [];
   for (const row of promiseTrackerForRun(after)) {
     if (row.status === 'falling-behind' || row.status === 'at-risk') {
-      attention.push(
-        `${row.playerName}'s role promise is ${row.status === 'falling-behind' ? 'falling behind' : 'at risk'}: ${row.actualMinutes?.toFixed(1) ?? '—'} MPG vs ${String(row.promisedMinutes)} promised.`,
-      );
+      urgent = true;
+      attention.push({
+        playerId: row.playerId,
+        teamId: null,
+        line: `${row.playerName}'s role promise is ${row.status === 'falling-behind' ? 'falling behind' : 'at risk'}: ${row.actualMinutes?.toFixed(1) ?? '—'} MPG vs ${String(row.promisedMinutes)} promised.`,
+      });
     }
   }
   const watched = options.watchedPlayerIds ?? new Set<string>();
@@ -225,15 +258,25 @@ export function buildUniverseSimRecap(
     const beforeRumorIds = new Set(before.tradeRumors.map((rumor) => rumor.rumorId));
     for (const rumor of after.tradeRumors) {
       if (rumor.status !== 'open' || beforeRumorIds.has(rumor.rumorId) || rumor.playerId === null || !watched.has(rumor.playerId)) continue;
-      attention.push(`Watched player in the rumor mill: ${rumor.playerName ?? 'your watchlist player'} — ${rumor.headline}`);
+      urgent = true;
+      attention.push({
+        playerId: String(rumor.playerId),
+        teamId: null,
+        line: `Watched player in the rumor mill: ${rumor.playerName ?? 'your watchlist player'} — ${rumor.headline}`,
+      });
     }
   }
   const deadlineIn = after.header.tradeDeadlineSlot - after.season.completedRegularSlots;
   if (deadlineIn > 0 && deadlineIn <= 5) {
-    attention.push(`Trade deadline in ${String(deadlineIn)} slot${deadlineIn === 1 ? '' : 's'} — the market is about to lock.`);
+    urgent = true;
+    attention.push({
+      playerId: null,
+      teamId: null,
+      line: `Trade deadline in ${String(deadlineIn)} slot${deadlineIn === 1 ? '' : 's'} — the market is about to lock.`,
+    });
   }
   if (slots >= 5 && attention.length === 0 && offers.length === 0) {
-    attention.push('No fires. The league held its shape while you simmed.');
+    attention.push({ playerId: null, teamId: null, line: 'No fires. The league held its shape while you simmed.' });
   }
 
   // Structured highlights for the visual recap: per-game results, the
@@ -306,6 +349,7 @@ export function buildUniverseSimRecap(
   return {
     kind: 'sim-recap',
     gamesSimulated: userGames.length,
+    urgent,
     recordLine,
     seedLine,
     results,
@@ -319,4 +363,20 @@ export function buildUniverseSimRecap(
     offers: offers.slice(0, 3),
     attention: attention.slice(0, 3),
   };
+}
+
+/**
+ * Whether a finished sim batch should interrupt with the recap dialog.
+ * Step-by-step simming (two or fewer user games) always surfaces — the
+ * recap is the point of the click. Deep sims stay quiet unless the batch
+ * was urgent, was itself stopped by a pause condition, or crossed a phase
+ * boundary (regular season into playoffs). Suppressed recaps are retained
+ * by the controller and remain reopenable from the hub marquee.
+ */
+export function simRecapShouldAutoShow(
+  recap: UniverseSimRecap,
+  context: { readonly pausedByCondition: boolean; readonly phaseChanged: boolean },
+): boolean {
+  if (recap.urgent || context.pausedByCondition || context.phaseChanged) return true;
+  return recap.gamesSimulated <= 2;
 }

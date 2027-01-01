@@ -28,7 +28,9 @@
   const ownerPressure = $derived(showsOwnerPressure(variantOfRun(run)) && run.challenge === undefined);
   // Home carries only the sim decision and essential context: wire and
   // record watches live on their own destinations, development watch in
-  // Coaching, and the front-office outlook in Front Office.
+  // Coaching, and the front-office outlook in Front Office. The post-sim
+  // recap pops up over Home as a dialog (see FranchiseUniverseSimRecap)
+  // instead of taking a slot in the hub flow.
 </script>
 
 <div class="hs-overview" data-phase={run.phase}>
@@ -40,11 +42,7 @@
             <div class="hs-ov-slot hs-ov-slot-marquee">
               <FranchiseUniverseOverviewMarquee {run} />
             </div>
-            {#if controller.simRecap !== null}
-              <div class="hs-ov-slot hs-ov-slot-recap">
-                <FranchiseUniverseSimRecap {run} recap={controller.simRecap} />
-              </div>
-            {/if}
+            <FranchiseUniverseSimRecap {run} recap={controller.simRecap} />
             <div class="hs-ov-slot hs-ov-slot-schedule">
               <FranchiseUniverseOverviewSchedule {run} />
             </div>
@@ -167,11 +165,10 @@
   }
 
   /* Phones/tablets: one deliberate reading order — next matchup and the
-     sim decision first, then the last-results recap, the upcoming
-     schedule, development watch, and finally the stakes/context rail.
-     Every slot carries an explicit order so nothing unordered can jump
-     ahead of the matchup; secondary rail extras (record watch, wire
-     highlights) stay on wide screens only, where the rail has room. */
+     sim decision first, then the season schedule, and finally the
+     stakes/context rail. (The post-sim recap is a dialog overlay, not a
+     flow slot.) Every slot carries an explicit order so nothing unordered
+     can jump ahead of the matchup. */
   @media (max-width: 1099px) {
     .hs-overview-grid {
       display: flex;
@@ -187,14 +184,11 @@
     .hs-overview-playoffs {
       order: 1;
     }
-    .hs-ov-slot-recap {
+    .hs-ov-slot-schedule {
       order: 2;
     }
-    .hs-ov-slot-schedule {
-      order: 3;
-    }
     .hs-ov-slot-stakes {
-      order: 4;
+      order: 3;
     }
     .hs-ov-slot {
       min-width: 0;

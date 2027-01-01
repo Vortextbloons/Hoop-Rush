@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { UniverseState, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
-  import { ArrowRight } from '@lucide/svelte';
+  import { ArrowRight, Newspaper } from '@lucide/svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import { buildUniverseCalendar } from './universe-calendar.js';
@@ -70,6 +70,10 @@
       ? `--hs-away:${awayColors.primary};--hs-away-2:${awayColors.secondary};--hs-home:${homeColors.primary};--hs-home-2:${homeColors.secondary};`
       : '',
   );
+
+  const unseenRecap = $derived(controller.unseenSimRecap);
+  const unseenRecapWins = $derived(unseenRecap?.results.filter((result) => result.won).length ?? 0);
+  const unseenRecapLosses = $derived((unseenRecap?.results.length ?? 0) - unseenRecapWins);
 
   const liveStatus = $derived.by(() => {
     if (!controller.busy && !controller.batchSimulating) return null;
@@ -141,6 +145,17 @@
           <span class="hs-marquee-rivalry rounded-full font-extrabold uppercase">Rivalry game · {rivalry.teamName}</span>
         {/if}
       </p>
+      {#if unseenRecap !== null}
+        <Button
+          size="sm"
+          tone="ghost"
+          class="hs-marquee-recap-btn"
+          aria-label={`Show recap from the last ${unseenRecap.gamesSimulated} simulated games, ${unseenRecapWins} wins and ${unseenRecapLosses} losses`}
+          onclick={() => controller.showUnseenSimRecap()}
+        >
+          <Newspaper size={14} aria-hidden="true" /> Recap · {unseenRecapWins}–{unseenRecapLosses}
+        </Button>
+      {/if}
     </div>
 
     {#key `${awayTeam.teamId}@${homeTeam.teamId}:${String(nextGame.slot)}`}
@@ -201,6 +216,10 @@
   .hs-marquee-kicker {
     gap: 0.4rem;
     letter-spacing: 0.06em;
+  }
+  .hs-marquee-recap-btn {
+    margin-left: auto;
+    min-height: 2.25rem;
   }
   .hs-marquee-live-dot {
     width: 0.4rem;
