@@ -21,6 +21,14 @@ export interface UniverseRotationDraft {
   readonly startingFive: readonly PlayerId[];
   readonly minuteTargets: Readonly<Record<string, number>>;
   readonly lockedIds: readonly string[];
+  /**
+   * Players whose minutes the user set by hand in this draft session.
+   * Live auto-balance protects them (like locks) so an edit rebalances
+   * only around untouched, unlocked players; cleared by presets, reset,
+   * the explicit Auto-balance button, and by unlocking that player.
+   * Session-only — never persisted.
+   */
+  readonly editedIds: readonly string[];
 }
 
 export interface UniverseRotationValidation {
@@ -45,7 +53,12 @@ export function createUniverseRotationDraft(
   options?: UniverseRotationOptions,
 ): UniverseRotationDraft {
   const resolution = resolveUniverseRotation(roster, coaching, null, options);
-  return { startingFive: [...resolution.starters], minuteTargets: fullMinuteMap(roster, resolution.minuteTargets), lockedIds: [] };
+  return {
+    startingFive: [...resolution.starters],
+    minuteTargets: fullMinuteMap(roster, resolution.minuteTargets),
+    lockedIds: [],
+    editedIds: [],
+  };
 }
 
 export function createAutoRotationDraft(
@@ -59,7 +72,12 @@ export function createAutoRotationDraft(
     null,
     options,
   );
-  return { startingFive: [...resolution.starters], minuteTargets: fullMinuteMap(roster, resolution.minuteTargets), lockedIds: [] };
+  return {
+    startingFive: [...resolution.starters],
+    minuteTargets: fullMinuteMap(roster, resolution.minuteTargets),
+    lockedIds: [],
+    editedIds: [],
+  };
 }
 
 export function rotationDraftSignature(draft: UniverseRotationDraft): string {
@@ -96,10 +114,117 @@ export function setDraftMinutes(
   return { ...draft, minuteTargets: { ...draft.minuteTargets, [playerId]: clampUniverseMinuteInput(minutes) } };
 }
 
+/**
+ * Live auto-balance for a manual minutes edit: set the edited player's
+ * minutes, mark him touched, then spread the 240-minute difference over
+ * the untouched, unlocked (and healthy) pool only. Locked, previously
+ * edited, and injured players never move; starters keep their 1-minute
+ * floor and nobody passes the per-player cap. Distribution is
+ * proportional — players with more current minutes (plus a historical
+ * workload echo, and a development-focus nudge) absorb/give back more —
+ * with deterministic largest-remainder rounding. When the pool cannot
+ * absorb the whole delta the edited value still stands and validation
+ * reports the remaining gap.
+ */
+export function applyDraftMinutesEdit(
+  draft: UniverseRotationDraft,
+  roster: readonly UniversePlayer[],
+  playerId: string,
+  minutes: number,
+  options: { readonly developmentPlayerId?: string | null; readonly injuredIds?: ReadonlySet<string> } = {},
+): UniverseRotationDraft {
+  if (!roster.some((player) => String(player.playerId) === playerId)) return draft;
+  const targets = fullMinuteMap(roster, draft.minuteTargets);
+  targets[playerId] = clampUniverseMinuteInput(minutes);
+  const editedIds = draft.editedIds.includes(playerId) ? [...draft.editedIds] : [...draft.editedIds, playerId];
+  const starterSet = new Set<string>(draft.startingFive.map((id) => String(id)));
+  const floorOf = (id: string): number => (starterSet.has(id) ? 1 : 0);
+  const total = roster.reduce((sum, player) => sum + (targets[String(player.playerId)] ?? 0), 0);
+  let remaining = UNIVERSE_MINUTE_TOTAL - total;
+  if (remaining !== 0) {
+    const lockedSet = new Set(draft.lockedIds);
+    const editedSet = new Set(editedIds);
+    const injuredSet = options.injuredIds ?? new Set<string>();
+    const devId = options.developmentPlayerId ?? null;
+    const pool = roster.filter((player) => {
+      const id = String(player.playerId);
+      return !editedSet.has(id) && !lockedSet.has(id) && !injuredSet.has(id);
+    });
+    const byId = new Map(roster.map((player) => [String(player.playerId), player] as const));
+    const weightOf = (id: string, step: number): number => {
+      const player = byId.get(id);
+      const current = targets[id] ?? 0;
+      if (step < 0) return Math.max(0, current - floorOf(id));
+      const historical = player?.anchors?.minutesPerGame ?? player?.stamina.historicalMpg ?? 0;
+      return current + historical * 0.3 + (devId === id ? 3 : 0);
+    };
+    const compareIds = (left: string, right: string): number => (left < right ? -1 : left > right ? 1 : 0);
+    let guard = 0;
+    while (remaining !== 0 && guard < 64) {
+      guard += 1;
+      const step = Math.sign(remaining);
+      const active = pool.filter((player) => {
+        const id = String(player.playerId);
+        const current = targets[id] ?? 0;
+        return step > 0 ? current < UNIVERSE_MAX_PLAYER_MINUTES : current > floorOf(id);
+      });
+      if (active.length === 0) break;
+      const need = Math.abs(remaining);
+      const totalWeight = active.reduce((sum, entry) => sum + Math.max(0.0001, weightOf(String(entry.playerId), step)), 0);
+      const entries = active.map((player) => {
+        const id = String(player.playerId);
+        const current = targets[id] ?? 0;
+        const capacity = step > 0 ? UNIVERSE_MAX_PLAYER_MINUTES - current : current - floorOf(id);
+        const weight = Math.max(0.0001, weightOf(id, step));
+        const ideal = (need * weight) / totalWeight;
+        return { id, weight, capacity, base: Math.min(Math.floor(ideal), capacity), fraction: ideal - Math.floor(ideal) };
+      });
+      let applied = 0;
+      for (const entry of entries) {
+        if (entry.base <= 0) continue;
+        targets[entry.id] = (targets[entry.id] ?? 0) + step * entry.base;
+        entry.capacity -= entry.base;
+        applied += entry.base;
+      }
+      let leftover = need - applied;
+      if (leftover > 0) {
+        const order = [...entries].sort(
+          (left, right) =>
+            right.fraction - left.fraction ||
+            right.weight - left.weight ||
+            (byId.get(right.id)?.summaryRatings.overallRating ?? 0) - (byId.get(left.id)?.summaryRatings.overallRating ?? 0) ||
+            compareIds(left.id, right.id),
+        );
+        let progressed = true;
+        while (leftover > 0 && progressed) {
+          progressed = false;
+          for (const entry of order) {
+            if (leftover <= 0) break;
+            if (entry.capacity <= 0) continue;
+            targets[entry.id] = (targets[entry.id] ?? 0) + step;
+            entry.capacity -= 1;
+            leftover -= 1;
+            applied += 1;
+            progressed = true;
+          }
+        }
+      }
+      if (applied === 0) break;
+      remaining -= step * applied;
+    }
+  }
+  return { ...draft, minuteTargets: targets, editedIds };
+}
+
 export function toggleDraftLock(draft: UniverseRotationDraft, playerId: string): UniverseRotationDraft {
+  const unlocking = draft.lockedIds.includes(playerId);
   return {
     ...draft,
-    lockedIds: draft.lockedIds.includes(playerId) ? draft.lockedIds.filter((id) => id !== playerId) : [...draft.lockedIds, playerId],
+    lockedIds: unlocking ? draft.lockedIds.filter((id) => id !== playerId) : [...draft.lockedIds, playerId],
+    // Unlocking is the explicit "you may change me now" signal: the player
+    // leaves the touched set too, so live auto-balance can absorb into him
+    // again. Locking protects immediately, touched or not.
+    ...(unlocking ? { editedIds: draft.editedIds.filter((id) => id !== playerId) } : {}),
   };
 }
 
@@ -113,7 +238,9 @@ export function rebalanceDraftMinutes(
     lastEditedId: options.lastEditedId ?? null,
     developmentPlayerId: options.developmentPlayerId ?? null,
   });
-  return { ...draft, minuteTargets: fullMinuteMap(roster, balanced) };
+  // The explicit button rebalances from locks alone; afterwards every
+  // value is system-set, so the touched set resets.
+  return { ...draft, minuteTargets: fullMinuteMap(roster, balanced), editedIds: [] };
 }
 
 export type UniverseRotationPresetId = 'tight-8' | 'balanced-9' | 'deep-10';
@@ -215,7 +342,7 @@ export function applyRotationPreset(
     balanced = rebalanceUniverseMinuteTargets(roster, balanced, lockedSet, { starterIds: draft.startingFive, developmentPlayerId: devId });
   }
 
-  return { ...draft, minuteTargets: fullMinuteMap(roster, balanced) };
+  return { ...draft, minuteTargets: fullMinuteMap(roster, balanced), editedIds: [] };
 }
 
 export function resetDraftToAuto(

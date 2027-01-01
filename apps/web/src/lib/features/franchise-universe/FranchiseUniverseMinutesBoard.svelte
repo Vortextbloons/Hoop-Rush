@@ -122,5 +122,5 @@
   {onMinutes}
   {onToggleLock}
   {onAutoBalance}
-  note="Drag any bar or hold − / + · Lock players to protect minutes when using presets or auto-balance"
+  note="Drag any bar or hold − / + · Untouched players auto-balance around your changes · Lock players to protect their minutes"
 />

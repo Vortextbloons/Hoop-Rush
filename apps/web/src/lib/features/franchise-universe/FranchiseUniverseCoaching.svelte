@@ -69,13 +69,13 @@
   import { developmentSpotlightForRun } from './universe-development-spotlight.ts';
   import { _loadNamedRotationPresets, _saveNamedRotationPresets, type NamedRotationPreset } from './universe-controller-storage.ts';
   import {
+    applyDraftMinutesEdit,
     applyRotationPreset,
     createUniverseRotationDraft,
     rebalanceDraftMinutes,
     resetDraftToAuto,
     rotationDraftPayload,
     rotationDraftSignature,
-    setDraftMinutes,
     setDraftStartingFiveSlot,
     toggleDraftLock,
     validateRotationDraft,
@@ -295,9 +295,8 @@
     clearRotationFeedback();
     let next = setDraftStartingFiveSlot(draft, roster, slot, playerId);
     if ((next.minuteTargets[playerId] ?? 0) < 1) {
-      next = setDraftMinutes(next, roster, playerId, 1);
-      next = rebalanceDraftMinutes(next, roster, { lastEditedId: playerId, developmentPlayerId: devPlayerId === '' ? null : devPlayerId });
-      announcement = `${playerName(playerId)} moved into the starting five at 1 minute; unlocked minutes were auto-balanced.`;
+      next = applyDraftMinutesEdit(next, roster, playerId, 1, { developmentPlayerId: devPlayerId === '' ? null : devPlayerId, injuredIds });
+      announcement = `${playerName(playerId)} moved into the starting five at 1 minute; untouched minutes were auto-balanced.`;
     } else {
       announcement = `${playerName(playerId)} moved into the starting five.`;
     }
@@ -308,7 +307,13 @@
   function editMinutes(playerId: string, minutes: number): void {
     if (controller.busy) return;
     clearRotationFeedback();
-    draft = setDraftMinutes(draft, roster, playerId, minutes);
+    // Live auto-balance: the edited player keeps his new number, players
+    // already touched or locked this session keep theirs, and the
+    // untouched pool absorbs the difference so the board holds 240.
+    draft = applyDraftMinutesEdit(draft, roster, playerId, minutes, {
+      developmentPlayerId: devPlayerId === '' ? null : devPlayerId,
+      injuredIds,
+    });
     lastEditedId = playerId;
   }
 
@@ -373,6 +378,7 @@
       startingFive: preset.startingFive.filter((id) => rosterIds.has(id)) as unknown as typeof draft.startingFive,
       minuteTargets,
       lockedIds: preset.lockedIds.filter((id) => rosterIds.has(id)),
+      editedIds: [],
     };
     lastEditedId = null;
     announcement = `Applied rotation preset “${preset.name}”. Review minutes, then save rotation.`;
