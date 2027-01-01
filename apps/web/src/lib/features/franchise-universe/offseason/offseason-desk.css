@@ -1393,6 +1393,28 @@
   line-height: 1.4;
 }
 
+.hs-od-bid-note {
+  margin: 0;
+  color: var(--hs-dim);
+  font-size: var(--hs-text-label);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.hs-od-bid-note[data-tone='good'] {
+  color: var(--hs-good);
+}
+
+.hs-od-bid-note[data-tone='bad'] {
+  color: var(--hs-bad);
+}
+
+.hs-od-bid-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
 .hs-od-terms {
   display: flex;
   flex-wrap: wrap;

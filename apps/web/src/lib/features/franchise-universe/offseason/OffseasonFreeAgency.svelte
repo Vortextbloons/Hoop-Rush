@@ -3,6 +3,7 @@
     FranchiseId,
     OffseasonContractOption,
     OffseasonContractType,
+    OffseasonSigningTool,
     PlayerId,
     UniverseOffseasonBoard,
     UniverseOffseasonFreeAgentView,
@@ -32,7 +33,6 @@
     capPresentationForState,
     contractTypeLabel,
     displayDollarYearLabelForRun,
-    displayDollarsOf,
     displayMillionsInputOf,
     formatMoneyForScenario,
     motivationLabel,
@@ -49,6 +49,12 @@
   } from '../universe-presentation.js';
   import { ownerAbbrOf } from '../universe-presentation-teams.ts';
   import { salaryFromMillions } from '../universe-presentation-money.js';
+  import {
+    bidFormForFreeAgent,
+    bidSalaryInputForAsk,
+    maxedSalaryInputForTool,
+    salaryAfterToolChange,
+  } from './free-agency-offer-defaults.js';
 
   let { run, offseason }: { run: UniverseState; offseason: UniverseOffseasonBoard } = $props();
 
@@ -62,6 +68,18 @@
     run.draftAssets.filter((asset) => asset.ownerTeamId === run.userTeamId).sort((a, b) => a.draftYear - b.draftYear || a.round - b.round),
   );
   const capPresentation = $derived(capPresentationForState(run, controller.capSummary));
+
+  // The form opens pre-filled for the first unsigned free agent (current
+  // wave first), so the salary shows his ask — or his filed bid — from the
+  // first paint instead of a placeholder the effect corrects later.
+  const initialFreeAgent =
+    offseason.freeAgents.find((fa) => !fa.signed && fa.wave === offseason.currentWave) ??
+    offseason.freeAgents.find((fa) => !fa.signed) ??
+    null;
+  const initialBidForm =
+    initialFreeAgent === null
+      ? null
+      : bidFormForFreeAgent(initialFreeAgent, offseason.capSheet.tools, run.userTeamId, run.header.scenarioId);
 
   function moneyOf(simulationDollars: number | null | undefined): string {
     return simulationDollars === null || simulationDollars === undefined ? '—' : formatMoneyForScenario(simulationDollars, scenarioId);
@@ -79,10 +97,13 @@
   let faSearch = $state('');
   let faWaveFilter = $state<'current' | 'all'>('current');
   let activeFaId = $state<string | null>(null);
-  let bidTool = $state<OffseasonContractType>('full-mle');
-  let bidSalaryM = $state('6.0');
-  let bidYears = $state('2');
-  let bidOption = $state<OffseasonContractOption>('none');
+  let bidTool = $state<OffseasonContractType>(initialBidForm?.contractType ?? 'full-mle');
+  let bidSalaryM = $state(initialBidForm?.salaryM ?? '6.0');
+  // A manually typed salary is never auto-refilled; only selection, a tool
+  // pick on an untouched form, or the shortcuts below may reset it.
+  let salaryEdited = $state(initialBidForm?.salaryEdited ?? false);
+  let bidYears = $state(initialBidForm?.years ?? '2');
+  let bidOption = $state<OffseasonContractOption>(initialBidForm?.option ?? 'none');
   let promiseRole = $state<'none' | UniverseRoleExpectation>('none');
   let promiseMinutes = $state('');
   let bidRaisePct = $state('');
@@ -158,8 +179,6 @@
     offerPreview = null;
     previewError = null;
   });
-  const availableTools = $derived(offseason?.capSheet.tools.filter((tool) => tool.available) ?? []);
-
   // Open the room on the top free agent so the meeting panel is populated;
   // the derived fallback above covers the first render before this runs.
   // Selection only resets deliberately: when the selected player leaves the
@@ -178,6 +197,39 @@
     }
   });
   const selectedTool = $derived(offseason?.capSheet.tools.find((tool) => tool.tool === bidTool) ?? null);
+  const askBidInput = $derived(
+    activeFa === null || selectedTool === null ? null : bidSalaryInputForAsk(activeFa.expectedSalaryDollars, selectedTool, scenarioId),
+  );
+  const maxedBidInput = $derived(selectedTool === null ? null : maxedSalaryInputForTool(selectedTool, scenarioId));
+  const bidSalaryNote = $derived.by(() => {
+    if (activeFa === null || selectedTool === null) return null;
+    const toolLabel = contractTypeLabel(selectedTool.tool);
+    const bidSim = salaryFromMillions(bidSalaryM, scenarioId);
+    if (bidSim === null) return { tone: 'bad', text: 'Enter a salary of at least $0.1M/yr.' };
+    if (selectedTool.tool === 'veteran-minimum') {
+      return { tone: 'muted', text: `Veteran Minimum pays exactly ${money(selectedTool.maxSalaryDollars)}/yr.` };
+    }
+    if (bidSim > selectedTool.maxSalaryDollars) {
+      return {
+        tone: 'bad',
+        text: `Above the ${toolLabel} max of ${money(selectedTool.maxSalaryDollars)} — lower the salary or pick a bigger tool.`,
+      };
+    }
+    if (bidSalaryM === askBidInput && activeFa.expectedSalaryDollars > selectedTool.maxSalaryDollars) {
+      return { tone: 'good', text: `Filled to the ${toolLabel} max — his ask is ${money(activeFa.expectedSalaryDollars)}/yr.` };
+    }
+    if (bidSalaryM === askBidInput) {
+      return { tone: 'good', text: `At his ask of ${money(activeFa.expectedSalaryDollars)}/yr — adjust the number freely.` };
+    }
+    if (bidSalaryM === maxedBidInput) {
+      return { tone: 'good', text: `Maxed the ${toolLabel} at ${money(selectedTool.maxSalaryDollars)}/yr.` };
+    }
+    const askSim = salaryFromMillions(displayMillionsInputOf(activeFa.expectedSalaryDollars, scenarioId), scenarioId);
+    if (askSim !== null && bidSim > askSim) {
+      return { tone: 'muted', text: `Above his ask of ${money(activeFa.expectedSalaryDollars)}/yr — that should sharpen his interest.` };
+    }
+    return { tone: 'muted', text: `Below his ask of ${money(activeFa.expectedSalaryDollars)}/yr.` };
+  });
   const bidYearOptions = $derived.by(() => {
     // Reads the tool's own max length so a future Bird-rights extension
     // (cap agent) widens the form without another UI change.
@@ -207,6 +259,7 @@
     const ask = activeFa?.negotiation?.counterAsk;
     if (ask === undefined) return;
     bidSalaryM = displayMillionsInputOf(ask.salaryDollars, scenarioId);
+    salaryEdited = true;
     bidYears = String(ask.years);
     bidOption = ask.option;
     if (ask.role !== undefined) promiseRole = ask.role;
@@ -265,32 +318,14 @@
     sntOpen = false;
     offerPreview = null;
     previewError = null;
-    const preferredTool =
-      availableTools.find((tool) => tool.tool === 'bird-rights' && fa.birdRights && fa.incumbentTeamId === run.userTeamId) ??
-      availableTools.find((tool) => tool.tool === 'cap-space') ??
-      availableTools.find((tool) => tool.tool === 'full-mle') ??
-      availableTools.find((tool) => tool.tool === 'taxpayer-mle') ??
-      availableTools.find((tool) => tool.tool === 'room-exception') ??
-      availableTools[0];
-    if (preferredTool !== undefined) {
-      bidTool = preferredTool.tool;
-      // Guard before the era conversion (the engine rejects non-finite
-      // amounts); non-finite inputs fall through to the $0.5M floor below.
-      const targetDisplayM = Number.isFinite(fa.expectedSalaryDollars)
-        ? displayDollarsOf(fa.expectedSalaryDollars, scenarioId) / 1_000_000
-        : Number.NaN;
-      const capDisplayM = Number.isFinite(preferredTool.maxSalaryDollars)
-        ? displayDollarsOf(preferredTool.maxSalaryDollars, scenarioId) / 1_000_000
-        : Number.NaN;
-      const clampedM = Math.max(0.5, Math.min(targetDisplayM, capDisplayM || targetDisplayM));
-      bidSalaryM = displayMillionsInputOf(Number.isFinite(clampedM) ? clampedM : 0.5, scenarioId);
-      bidYears = String(Math.min(preferredTool.maxYears, fa.age >= 32 ? 2 : 3));
-    } else {
-      bidTool = 'veteran-minimum';
-      bidSalaryM = displayMillionsInputOf(2_500_000, scenarioId);
-      bidYears = '1';
-    }
-    bidOption = 'none';
+    // Opens at the camp's ask clamped to the preferred tool's max (a filed
+    // bid restores its own terms instead); the salary stays freely editable.
+    const form = bidFormForFreeAgent(fa, offseason.capSheet.tools, run.userTeamId, scenarioId);
+    bidTool = form.contractType;
+    bidSalaryM = form.salaryM;
+    salaryEdited = form.salaryEdited;
+    bidYears = form.years;
+    bidOption = form.option;
     bidRaisePct = fa.userOffer?.raisePercent !== undefined ? String(fa.userOffer.raisePercent) : '';
     bidNoTrade = fa.userOffer?.noTradeClause === true;
     promiseRole = fa.rolePromise?.role ?? fa.negotiation?.role ?? 'none';
@@ -304,6 +339,35 @@
     sntYears = String(Math.min(4, fa.age >= 32 ? 2 : 3));
     sntOutPlayerIds = [];
     sntOutAssetIds = [];
+  }
+
+  function selectTool(tool: OffseasonSigningTool): void {
+    bidTool = tool.tool;
+    offerPreview = null;
+    if (activeFa !== null) {
+      bidSalaryM = salaryAfterToolChange(bidSalaryM, salaryEdited, activeFa, tool, scenarioId);
+    }
+    const years = Number(bidYears);
+    if (Number.isFinite(years) && years > tool.maxYears) {
+      bidYears = String(tool.maxYears);
+      if (tool.maxYears < 2) bidOption = 'none';
+    }
+  }
+
+  function useAskSalary(): void {
+    if (askBidInput === null) return;
+    bidSalaryM = askBidInput;
+    salaryEdited = false;
+    offerPreview = null;
+    previewError = null;
+  }
+
+  function useMaxSalary(): void {
+    if (maxedBidInput === null) return;
+    bidSalaryM = maxedBidInput;
+    salaryEdited = true;
+    offerPreview = null;
+    previewError = null;
   }
 
   function currentBidSimInput(): {
@@ -659,10 +723,7 @@
                       aria-pressed={bidTool === tool.tool}
                       disabled={!tool.available || !waveOpen || controller.busy}
                       title={tool.reason}
-                      onclick={() => {
-                        bidTool = tool.tool;
-                        offerPreview = null;
-                      }}
+                      onclick={() => selectTool(tool)}
                     >
                       <strong>{contractTypeLabel(tool.tool)}</strong>
                       <span>{tool.available ? `Max ${money(tool.maxSalaryDollars)}` : 'Unavailable'}</span>
@@ -691,6 +752,7 @@
                         disabled={!waveOpen}
                         oninput={(event) => {
                           bidSalaryM = (event.currentTarget as HTMLInputElement).value;
+                          salaryEdited = true;
                         }}
                       />
                       <span class="hs-od-affix" aria-hidden="true">M</span>
@@ -716,6 +778,32 @@
                     </div>
                   </div>
                 </div>
+
+                {#if bidSalaryNote !== null}
+                  {@const note = bidSalaryNote}
+                  <p class="hs-od-bid-note" data-tone={note.tone}>{note.text}</p>
+                {/if}
+                {#if selectedTool !== null && selectedTool.tool !== 'veteran-minimum'}
+                  {@const tool = selectedTool}
+                  <div class="hs-od-bid-quick" role="group" aria-label="Salary shortcuts">
+                    <Button
+                      variant="chip"
+                      disabled={!waveOpen || controller.busy || bidSalaryM === askBidInput}
+                      onclick={() => useAskSalary()}
+                    >
+                      Use ask{activeFa !== null && activeFa.expectedSalaryDollars > tool.maxSalaryDollars
+                        ? ` · ${contractTypeLabel(tool.tool)} max`
+                        : ''}
+                    </Button>
+                    <Button
+                      variant="chip"
+                      disabled={!waveOpen || controller.busy || bidSalaryM === maxedBidInput}
+                      onclick={() => useMaxSalary()}
+                    >
+                      Max {contractTypeLabel(tool.tool)}
+                    </Button>
+                  </div>
+                {/if}
 
                 <details class="hs-od-fine">
                   <summary>
@@ -956,8 +1044,9 @@
         <Dialog.Description class="hs-od-snt-desc">
           {activeFa.incumbentTeamName} signs {activeFa.displayName} first ({activeFa.birdRights
             ? 'Bird rights'
-            : 'cap space if they are under the cap'}), fully guaranteed for 1–4 years, then trades him to you. You are hard-capped at the
-          first apron, the package must clear league trade review, and the player must want the move.
+            : 'cap space if they are under the cap'}), fully guaranteed for 1–4 years, then trades him to you. His ask is
+          {money(activeFa.expectedSalaryDollars)}/yr and the deal box opens on it — adjust it to fit. You are hard-capped at the first
+          apron, the package must clear league trade review, and the player must want the move.
         </Dialog.Description>
       </div>
     {/snippet}
