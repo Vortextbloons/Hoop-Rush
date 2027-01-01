@@ -22,6 +22,7 @@ import type { FreeAgentOfferCandidate, FreeAgentPitch, ProjectedRole } from '../
 import { generateOfferFromTeam } from '../offseason/market.ts';
 import { universeOffseasonSessionSeed } from './seeds.ts';
 import { universeHardCapViolationMessage } from './hard-cap.ts';
+import { universeAutomationSettingsOf } from './automation-settings.ts';
 import { clamp } from './util.ts';
 import {
   _freeAgentPlayerOf,
@@ -44,6 +45,22 @@ export function _generateOfferForTeam(input: {
   const { roster, payrollDollars, capSheet, usedTools } = _payscaleForTeam(state, session, teamId);
   const record = _standingsRecord(state, teamId);
   const signedIds = new Set(session.signings.map((signing) => signing.playerId));
+  // Delegated (staff) bids on primary targets compete at market: floor the
+  // salary multiplier at 95-100% of expected salary for starters/stars so
+  // the staff GM doesn't get shut out of every Wave 1-2 negotiation with
+  // bargain bids. Depth waves keep the bargain hunt, and CPU teams are
+  // untouched. Staff aggressiveness shifts the floor ±3 points
+  // (conservative = bargain hunter, aggressive = pay to get your guy).
+  const isDelegatedUserBid = teamId === String(state.userTeamId) && wave !== 'wave-3-roster-fill';
+  const salaryMultiplierFloor = isDelegatedUserBid
+    ? (() => {
+        const overall = fa.player.summaryRatings.overallRating;
+        const base = overall >= 82 ? 1.0 : overall >= 78 ? 0.97 : 0.95;
+        const aggressiveness = universeAutomationSettingsOf(state).aggressiveness;
+        const shift = aggressiveness === 'conservative' ? -0.03 : aggressiveness === 'aggressive' ? 0.03 : 0;
+        return Math.max(0.9, Math.min(1.05, base + shift));
+      })()
+    : undefined;
   return generateOfferFromTeam({
     fa: {
       player: _toTradePlayer(_freeAgentPlayerOf(fa)),
@@ -89,6 +106,7 @@ export function _generateOfferForTeam(input: {
         ? Math.min(toolMaxSalaryDollars, Math.round(fa.expectedSalaryDollars * 0.55))
         : Math.min(toolMaxSalaryDollars, roundToHundredThousands(targetSalaryDollars)),
     postLegalityCheck: (offer) => universeHardCapViolationMessage(state, teamId, payrollDollars + offer.firstYearSalaryDollars) === null,
+    ...(salaryMultiplierFloor === undefined ? {} : { salaryMultiplierFloor }),
   });
 }
 

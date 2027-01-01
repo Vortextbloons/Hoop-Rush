@@ -561,6 +561,22 @@ describe('staff intelligence upgrades', () => {
     expect(Object.values(targets).reduce((sum, minutes) => sum + minutes, 0)).toBe(240);
   });
 
+  test('auto-rotation promotes a buried star whose historical baseline lags his talent', () => {
+    const state = buildLeague();
+    const star = userPlayer(state, 0);
+    expect(star.summaryRatings.overallRating).toBe(88);
+    forceBaseline(star, 6);
+    const outcome = setSettings(state, { autoRotation: true });
+    expect(outcome.result.status).toBe('accepted');
+    const targets = outcome.state.coaching.minuteTargets ?? {};
+    // OVR minute floor: 88 OVR projects to ~34 MPG, floored at 75% (~26)
+    // before the star-tier multiplier — he starts at starter minutes
+    // instead of rotting at his 6-MPG historical baseline.
+    expect((outcome.state.coaching.startingFive ?? []).map(String)).toContain(String(star.playerId));
+    expect(targets[star.playerId] ?? 0).toBeGreaterThanOrEqual(24);
+    expect(Object.values(targets).reduce((sum, minutes) => sum + minutes, 0)).toBe(240);
+  });
+
   test('staff scheme pick follows the head coach system when the roster fit is close', () => {
     const state = buildLeague();
     const roster = state.players.filter((player) => player.teamId === state.userTeamId);
@@ -629,6 +645,34 @@ describe('staff intelligence upgrades', () => {
     expect(offer).toBeDefined();
     const target = session.freeAgents.find((fa) => fa.player.playerId === offer?.playerId);
     expect(target?.player.positions.primary).toBe('C');
+  });
+
+  test('delegated wave-1 bids compete at market instead of bargain rates', () => {
+    const build = (aggressiveness: 'conservative' | 'balanced' | 'aggressive') => {
+      const state = buildLeague();
+      state.phase = 'options-extensions-fa';
+      state.automation = settings({ offseasonFreeAgency: true, aggressiveness });
+      const needCenter = partnerPlayer(state, 1, 4);
+      needCenter.summaryRatings.overallRating = 84;
+      needCenter.age = 26;
+      needCenter.contract.yearsRemaining = 1;
+      startUniverseOffseason(state);
+      const session = state.offseason;
+      if (session === null) throw new Error('missing offseason session');
+      _autoUserBidsForWave(state, session, 'wave-1-star');
+      const offer = session.userOffers.find((entry) => entry.teamId === state.userTeamId);
+      const target = session.freeAgents.find((fa) => fa.player.playerId === offer?.playerId);
+      return { offer, expected: target?.expectedSalaryDollars ?? 0 };
+    };
+    const balanced = build('balanced');
+    expect(balanced.offer).toBeDefined();
+    // 84 OVR wave-1 target: floor is 100% of expected salary at balanced
+    // (the floor lifts bargain multipliers; personality/need bidding above
+    // it is untouched, so this asserts the floor, not a cap).
+    expect(balanced.offer!.firstYearSalaryDollars).toBeGreaterThanOrEqual(balanced.expected * 0.99);
+    const conservative = build('conservative');
+    expect(conservative.offer!.firstYearSalaryDollars).toBeGreaterThanOrEqual(conservative.expected * 0.94);
+    expect(balanced.offer!.firstYearSalaryDollars).toBeGreaterThanOrEqual(conservative.offer!.firstYearSalaryDollars);
   });
 
   test('auto-accept executes a clear bargain through the trade path and logs it', () => {

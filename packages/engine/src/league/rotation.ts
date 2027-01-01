@@ -240,16 +240,30 @@ export function cpuRotationFor<T extends LeagueRotationPlayer>(eligible: readonl
   return { selected: rotation.map(({ player }) => player), allocation };
 }
 
+/**
+ * Talent-implied minute floor: what a player's current overall projects
+ * to at full workload, discounted to 75% so history still governs
+ * between similarly-rated players but can no longer bury a breakout
+ * (88 OVR on a 6-MPG history floors at ~26 baseline minutes instead of 6).
+ */
+export function ovrMinuteFloorOf(overall: number): number {
+  return clamp(12 + (overall - 60) * 0.8, 8, 38) * 0.75;
+}
+
 function minuteWeight(player: LeagueRotationPlayer, options: RotationPlanOptions): number {
   const tier = options.tiers[player.playerId] ?? 'bench';
   const developmentBoost = options.developmentPlayerId === player.playerId ? 1.18 : 1;
-  return minutesBaselineOf(player) * TIER_FACTOR[tier] * developmentBoost;
+  const baseline = minutesBaselineOf(player);
+  const effective = options.overallMinuteFloor === true ? Math.max(baseline, ovrMinuteFloorOf(overallOfPlayer(player))) : baseline;
+  return effective * TIER_FACTOR[tier] * developmentBoost;
 }
 
 export interface RotationPlanOptions {
   readonly tiers: Readonly<Record<string, RotationTier>>;
   readonly minuteTargets?: Readonly<Record<string, number>> | undefined;
   readonly developmentPlayerId?: string | null | undefined;
+  /** Raise each player's minute weight to at least 75% of his OVR-implied workload. */
+  readonly overallMinuteFloor?: boolean | undefined;
 }
 
 export function rotationForPlayers(players: readonly LeagueRotationPlayer[], options: RotationPlanOptions): LeagueRotationSelection {

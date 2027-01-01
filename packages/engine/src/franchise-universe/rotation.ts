@@ -130,7 +130,11 @@ function normalisedFullPlan(
   let values = roster.map((player) => clampUniversePlayerMinutes(source[player.playerId] ?? 0));
   let sum = values.reduce((total, minutes) => total + minutes, 0);
   if (sum === 0) {
-    const selection = rotationForPlayers(roster, { tiers: {}, ...(developmentPlayerId ? { developmentPlayerId } : {}) });
+    const selection = rotationForPlayers(roster, {
+      tiers: {},
+      overallMinuteFloor: true,
+      ...(developmentPlayerId ? { developmentPlayerId } : {}),
+    });
     values = roster.map((player) => clampUniversePlayerMinutes(selection.minuteTargets[player.playerId] ?? 0));
     sum = values.reduce((total, minutes) => total + minutes, 0);
   }
@@ -147,6 +151,7 @@ function automaticMinutes(
 ): Map<string, number> {
   const selection = rotationForPlayers(roster, {
     tiers: autoTiersFor(roster, phase),
+    overallMinuteFloor: true,
     ...(developmentPlayerId ? { developmentPlayerId } : {}),
   });
   const values = roster.map((player) => clampUniversePlayerMinutes(selection.minuteTargets[player.playerId] ?? 0));
@@ -207,6 +212,7 @@ function legacyPinnedMinutes(
   const selection = rotationForPlayers(roster, {
     tiers: autoTiersFor(roster, phase),
     minuteTargets: stored,
+    overallMinuteFloor: true,
     ...(developmentPlayerId ? { developmentPlayerId } : {}),
   });
   const values = roster.map((player) => clampUniversePlayerMinutes(selection.minuteTargets[player.playerId] ?? 0));

@@ -327,6 +327,8 @@ export function generateOfferFromTeam(input: {
     readonly targetSalaryDollars: number;
   }) => number;
   readonly postLegalityCheck?: (offer: OffseasonContractOffer) => boolean;
+  /** Floor for the salary multiplier vs expected salary (delegated user bids on primary targets). */
+  readonly salaryMultiplierFloor?: number | undefined;
 }): OffseasonContractOffer | null {
   const { fa, team, wave } = input;
   const rules = offseasonCapRulesFor(input.seasonYear, input.baseSeasonYear);
@@ -473,6 +475,9 @@ export function generateOfferFromTeam(input: {
       targetYears,
       fa.player.age <= 31 ? birdPolicy.minYearsYoung : fa.player.age <= 34 ? birdPolicy.minYearsPrime : birdPolicy.minYearsVeteran,
     );
+  }
+  if (input.salaryMultiplierFloor !== undefined) {
+    salaryMultiplier = Math.max(salaryMultiplier, input.salaryMultiplierFloor);
   }
   const targetSalary = roundToHundredThousands(
     clampDollars(
