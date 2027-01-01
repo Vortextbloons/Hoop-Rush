@@ -1,8 +1,8 @@
 <script lang="ts">
   import type { UniverseDraftAsset, UniversePlayer, FranchiseUniverseTeam, Position } from '@hoop-rush/data-contracts';
-  import { Lock, Search } from '@lucide/svelte';
-  import Badge from '#lib/components/ui/Badge.svelte';
+  import { Lock, Search, X } from '@lucide/svelte';
   import Button from '#lib/components/ui/Button.svelte';
+  import IconButton from '#lib/components/ui/IconButton.svelte';
   import FilterBar from '#lib/components/ui/FilterBar.svelte';
   import StatGrid from '#lib/components/ui/StatGrid.svelte';
   import StatTile from '#lib/components/ui/StatTile.svelte';
@@ -10,7 +10,6 @@
   import PickIcon from '#lib/components/basketball/trade/PickIcon.svelte';
   import TradePieceOptionRow from '#lib/components/basketball/trade/TradePieceOptionRow.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
-  import RatingRing from '#lib/components/basketball/RatingRing.svelte';
   import { assetShortLabel, formatMoneyForScenario, teamColorsOf, appearanceWithTeamJersey } from './universe-presentation.js';
   import { draftAssetTradePieceOf } from './universe-trade-draft.ts';
   import { playerTradePieceOf } from './universe-trade-pieces.ts';
@@ -32,8 +31,8 @@
     flavorByPlayerId = undefined,
     players,
     assets,
-    selectedPlayerId,
-    selectedAssetId,
+    selectedPlayerIds,
+    selectedAssetIds,
     scenarioId,
     team,
     teamColors,
@@ -42,16 +41,19 @@
     disabled,
     disabledReason = null,
     onChangeKind,
-    onSelectPlayer,
-    onSelectAsset,
+    onTogglePlayer,
+    onToggleAsset,
+    onClearSelection,
+    onViewPlayer = null,
     onShop,
   }: {
     kind: 'player' | 'draft-asset';
     flavorByPlayerId?: ReadonlyMap<string, UniversePlayerFlavor>;
     players: readonly UniversePlayer[];
     assets: readonly UniverseDraftAsset[];
-    selectedPlayerId: string;
-    selectedAssetId: string;
+    /** The package being built: selections accumulate across both tabs. */
+    selectedPlayerIds: readonly string[];
+    selectedAssetIds: readonly string[];
     scenarioId: string | undefined;
     team: FranchiseUniverseTeam;
     teamColors: { readonly primary: string; readonly secondary: string };
@@ -60,8 +62,11 @@
     disabled: boolean;
     disabledReason?: string | null;
     onChangeKind: (kind: 'player' | 'draft-asset') => void;
-    onSelectPlayer: (playerId: string) => void;
-    onSelectAsset: (assetId: string) => void;
+    onTogglePlayer: (playerId: string) => void;
+    onToggleAsset: (assetId: string) => void;
+    onClearSelection: () => void;
+    /** Opens a player's profile from their portrait; omit to keep rows toggle-only. */
+    onViewPlayer?: ((player: UniversePlayer) => void) | null;
     onShop: () => void;
   } = $props();
 
@@ -91,22 +96,13 @@
     });
   });
 
-  const selectedPlayer = $derived(players.find((player) => player.playerId === selectedPlayerId) ?? null);
-  const selectedAsset = $derived(assets.find((asset) => asset.pickId === selectedAssetId) ?? null);
-
-  const selectedPlayerOvr = $derived(selectedPlayer === null ? null : Math.round(selectedPlayer.summaryRatings.overallRating));
-  const selectedPlayerOption = $derived(
-    selectedPlayer === null || selectedPlayer.contract.optionType === 'none'
-      ? null
-      : selectedPlayer.contract.optionType === 'team'
-        ? 'Team option'
-        : 'Player option',
+  const packagePlayers = $derived(players.filter((player) => selectedPlayerIds.includes(player.playerId)));
+  const packageAssets = $derived(assets.filter((asset) => selectedAssetIds.includes(asset.pickId)));
+  const packageCount = $derived(packagePlayers.length + packageAssets.length);
+  const packageSalaryDollars = $derived(packagePlayers.reduce((sum, player) => sum + player.contract.salaryDollars, 0));
+  const packageTopOverall = $derived(
+    packagePlayers.length === 0 ? null : Math.round(Math.max(...packagePlayers.map((player) => player.summaryRatings.overallRating))),
   );
-  const selectedAssetClub = $derived.by(() => {
-    if (selectedAsset === null) return '';
-    if (selectedAsset.kind === 'swap') return `vs ${abbrOf(selectedAsset.counterpartyTeamId)}`;
-    return abbrOf(selectedAsset.originalTeamId);
-  });
 
   function changeKind(next: 'player' | 'draft-asset'): void {
     search = '';
@@ -141,8 +137,8 @@
       variant="pill"
       idPrefix="hs-shop-kind"
       options={[
-        { value: 'player', label: 'Player' },
-        { value: 'draft-asset', label: 'Pick' },
+        { value: 'player', label: 'Players', badge: selectedPlayerIds.length > 0 ? selectedPlayerIds.length : undefined },
+        { value: 'draft-asset', label: 'Picks', badge: selectedAssetIds.length > 0 ? selectedAssetIds.length : undefined },
       ]}
     />
     {#if kind === 'player'}
@@ -165,6 +161,26 @@
     {/if}
   </div>
 
+  {#snippet packagePlayerIdentity(player: UniversePlayer)}
+    <span class="shop-package-avatar" aria-hidden="true">
+      <PlayerPortrait
+        playerId={player.playerId}
+        displayName={player.displayName}
+        appearance={appearanceWithTeamJersey(player)}
+        variant="circle"
+      />
+    </span>
+    <span class="shop-package-copy">
+      <strong>{player.displayName}</strong>
+      <span>
+        {player.positions.primary} · {String(Math.round(player.summaryRatings.overallRating))} OVR · {formatMoneyForScenario(
+          player.contract.salaryDollars,
+          scenarioId,
+        )}
+      </span>
+    </span>
+  {/snippet}
+
   <div class="shop-workspace" role="tabpanel" id={`hs-shop-kind-panel-${kind}`} aria-labelledby={`hs-shop-kind-tab-${kind}`}>
     <section class="shop-browser" aria-label={kind === 'player' ? 'Players available to shop' : 'Draft assets available to shop'}>
       {#if kind === 'player'}
@@ -180,13 +196,14 @@
           <div class="shop-card-scroll">
             <div class="shop-player-grid">
               {#each filteredPlayers as player (player.playerId)}
-                {@const active = player.playerId === selectedPlayerId}
+                {@const active = selectedPlayerIds.includes(player.playerId)}
                 {@const salary = formatMoneyForScenario(player.contract.salaryDollars, scenarioId)}
                 <TradePieceOptionRow
                   piece={shopPlayerPiece(player)}
                   selected={active}
-                  ariaLabel={`Select ${player.displayName}, ${player.positions.primary}, ${String(Math.round(player.summaryRatings.overallRating))} overall, ${salary} salary`}
-                  onToggle={() => onSelectPlayer(player.playerId)}
+                  ariaLabel={`${active ? 'Remove' : 'Add'} ${player.displayName} ${active ? 'from' : 'to'} package, ${player.positions.primary}, ${String(Math.round(player.summaryRatings.overallRating))} overall, ${salary} salary`}
+                  onToggle={() => onTogglePlayer(player.playerId)}
+                  onViewPlayer={onViewPlayer === null ? undefined : () => onViewPlayer?.(player)}
                 >
                   {#snippet avatar()}
                     <PlayerPortrait
@@ -213,13 +230,13 @@
         <div class="shop-card-scroll">
           <div class="shop-pick-grid">
             {#each filteredAssets as asset (asset.pickId)}
-              {@const active = asset.pickId === selectedAssetId}
+              {@const active = selectedAssetIds.includes(asset.pickId)}
               {@const clubColors = teamColorsOf(asset.kind === 'swap' ? asset.counterpartyTeamId : asset.originalTeamId)}
               <TradePieceOptionRow
                 piece={shopPickPiece(asset)}
                 selected={active}
-                ariaLabel={`Select ${assetShortLabel(asset, abbrOf)}, ${asset.kind === 'swap' ? 'pick swap' : 'draft pick'}, ${asset.protection}`}
-                onToggle={() => onSelectAsset(asset.pickId)}
+                ariaLabel={`${active ? 'Remove' : 'Add'} ${assetShortLabel(asset, abbrOf)} ${active ? 'from' : 'to'} package, ${asset.kind === 'swap' ? 'pick swap' : 'draft pick'}, ${asset.protection}`}
+                onToggle={() => onToggleAsset(asset.pickId)}
               >
                 {#snippet avatar()}
                   <PickIcon
@@ -238,149 +255,131 @@
       {/if}
     </section>
 
-    <aside class="shop-target-aside" aria-label="Selected shop target">
-      {#if kind === 'player' && selectedPlayer !== null && selectedPlayerOvr !== null}
-        {@const player = selectedPlayer}
-        <article class="shop-target-card">
-          <span class="shop-target-watermark font-display font-extrabold" aria-hidden="true">{team.abbreviation}</span>
-          <header class="shop-target-head">
-            <div class="min-w-0">
-              <p class="hs-kicker">Selected target</p>
-              <h4 class="shop-target-name text-[var(--hs-ink)] font-display font-extrabold uppercase">
-                {player.displayName}
-              </h4>
-              <p class="shop-target-sub">
-                Age {player.age} · Pot {Math.round(player.potentialOverall)}
-              </p>
-            </div>
-            <RatingRing overall={selectedPlayerOvr} size="lg" selected class="shop-target-ring" />
-          </header>
-
-          <div class="shop-target-portrait">
-            <div class="shop-target-portrait-inner">
-              <PlayerPortrait
-                playerId={player.playerId}
-                displayName={player.displayName}
-                appearance={appearanceWithTeamJersey(player)}
-                variant="cutout"
-                frame="card"
-                eager
-              />
-            </div>
+    <aside class="shop-target-aside" aria-label="Package to shop">
+      <article class="shop-target-card shop-package-card">
+        <span class="shop-target-watermark font-display font-extrabold" aria-hidden="true">{team.abbreviation}</span>
+        <header class="shop-package-head">
+          <div class="min-w-0">
+            <p class="hs-kicker">Package to shop</p>
+            <h4 class="shop-target-name text-[var(--hs-ink)] font-display font-extrabold uppercase">
+              {#if packageCount === 0}
+                Nothing picked yet
+              {:else}
+                {packageCount} piece{packageCount === 1 ? '' : 's'}
+              {/if}
+            </h4>
+            <p class="shop-target-sub">
+              {packagePlayers.length} player{packagePlayers.length === 1 ? '' : 's'} · {packageAssets.length} pick{packageAssets.length ===
+              1
+                ? ''
+                : 's'}
+              · rivals bid on the whole bundle
+            </p>
           </div>
+          {#if packageCount > 0}
+            <Button size="sm" tone="ghost" onclick={onClearSelection}>Clear</Button>
+          {/if}
+        </header>
 
-          <div class="shop-target-tags flex flex-wrap gap-1">
-            <Badge tone="neutral">{player.positions.primary}</Badge>
-            {#if selectedPlayerOption !== null}
-              <Badge tone="neutral">{selectedPlayerOption}</Badge>
-            {/if}
-            {#if player.contract.birdRights}
-              <Badge tone="neutral">Bird rights</Badge>
-            {/if}
-            {#if player.isRookie}
-              <Badge tone="accent">Rookie</Badge>
-            {/if}
-          </div>
+        {#if packageCount === 0}
+          <p class="shop-package-empty m-0">
+            Tap players and picks — mix both tabs freely. The Trade Finder then asks rival GMs for offers on exactly this bundle: nothing
+            added, nothing dropped.
+          </p>
+        {:else}
+          <ul class="shop-package-list">
+            {#each packagePlayers as player (player.playerId)}
+              <li class="shop-package-item">
+                {#if onViewPlayer !== null}
+                  <button
+                    type="button"
+                    class="shop-package-profile"
+                    aria-label={`View ${player.displayName} profile`}
+                    title={`View ${player.displayName} profile`}
+                    onclick={() => onViewPlayer?.(player)}
+                  >
+                    {@render packagePlayerIdentity(player)}
+                  </button>
+                {:else}
+                  <span class="shop-package-static">
+                    {@render packagePlayerIdentity(player)}
+                  </span>
+                {/if}
+                <IconButton label={`Remove ${player.displayName} from package`} size="sm" onclick={() => onTogglePlayer(player.playerId)}>
+                  <X size={13} aria-hidden="true" />
+                </IconButton>
+              </li>
+            {/each}
+            {#each packageAssets as asset (asset.pickId)}
+              {@const clubColors = teamColorsOf(asset.kind === 'swap' ? asset.counterpartyTeamId : asset.originalTeamId)}
+              <li class="shop-package-item">
+                <span class="shop-package-static">
+                  <PickIcon
+                    kind={asset.kind === 'swap' ? 'swap' : 'pick'}
+                    round={asset.round}
+                    draftYear={asset.draftYear}
+                    accent={clubColors.primary}
+                    size="md"
+                  />
+                  <span class="shop-package-copy">
+                    <strong>{assetShortLabel(asset, abbrOf)}</strong>
+                    <span>
+                      {asset.round === 1 ? '1st' : '2nd'} · {asset.kind === 'swap' ? 'Swap' : 'Pick'} · {asset.protection}
+                    </span>
+                  </span>
+                </span>
+                <IconButton
+                  label={`Remove ${assetShortLabel(asset, abbrOf)} from package`}
+                  size="sm"
+                  onclick={() => onToggleAsset(asset.pickId)}
+                >
+                  <X size={13} aria-hidden="true" />
+                </IconButton>
+              </li>
+            {/each}
+          </ul>
 
           <StatGrid class="shop-target-facts" columns={2} mobile={2} gap="sm">
+            <StatTile label="Players" value={String(packagePlayers.length)} size="sm" variant="compact" surface="tile" />
+            <StatTile label="Picks" value={String(packageAssets.length)} size="sm" variant="compact" surface="tile" />
             <StatTile
-              label="Salary"
-              value={formatMoneyForScenario(player.contract.salaryDollars, scenarioId)}
+              label="Salary out"
+              value={formatMoneyForScenario(packageSalaryDollars, scenarioId)}
               size="sm"
               variant="compact"
               surface="tile"
             />
-            <StatTile label="Contract" value={`${player.contract.yearsRemaining} yr`} size="sm" variant="compact" surface="tile" />
-            <StatTile label="Offense" value={Math.round(player.summaryRatings.offenseRating)} size="sm" variant="compact" surface="tile" />
-            <StatTile label="Defense" value={Math.round(player.summaryRatings.defenseRating)} size="sm" variant="compact" surface="tile" />
-          </StatGrid>
-
-          <div class="shop-target-action">
-            <Button
-              tone="primary"
-              class="shop-target-submit"
-              loading={busy}
-              {disabled}
-              title={disabledReason ?? undefined}
-              onclick={onShop}
-            >
-              {#if disabledReason !== null}
-                <Lock size={14} aria-hidden="true" />
-              {:else}
-                <Search size={15} aria-hidden="true" />
-              {/if}
-              Shop target
-            </Button>
-            <p class="shop-target-note" class:shop-target-note-generic={disabledReason === null}>
-              {disabledReason ?? 'Rival GMs respond with their best legal offers. Tweak any package in the Builder.'}
-            </p>
-          </div>
-        </article>
-      {:else if kind === 'draft-asset' && selectedAsset !== null}
-        {@const asset = selectedAsset}
-        <article class="shop-target-card shop-target-card-pick">
-          <span class="shop-target-watermark font-display font-extrabold" aria-hidden="true">{team.abbreviation}</span>
-          <header class="shop-target-head">
-            <div class="min-w-0">
-              <p class="hs-kicker">Selected target</p>
-              <h4 class="shop-target-name text-[var(--hs-ink)] font-display font-extrabold uppercase">
-                {assetShortLabel(asset, abbrOf)}
-              </h4>
-              <p class="shop-target-sub">
-                {asset.kind === 'swap' ? 'Pick swap' : 'Draft pick'} · {team.abbreviation} owns
-              </p>
-            </div>
-            <PickIcon
-              kind={asset.kind === 'swap' ? 'swap' : 'pick'}
-              round={asset.round}
-              draftYear={asset.draftYear}
-              accent={teamColorsOf(asset.kind === 'swap' ? asset.counterpartyTeamId : asset.originalTeamId).primary}
-              size="lg"
+            <StatTile
+              label="Top OVR"
+              value={packageTopOverall === null ? '—' : String(packageTopOverall)}
+              size="sm"
+              variant="compact"
+              surface="tile"
             />
-          </header>
-
-          <div class="shop-target-pick-hero" aria-hidden="true">
-            <span class="shop-target-pick-year font-display font-extrabold leading-none">{asset.draftYear}</span>
-            <span class="shop-target-pick-round text-[var(--hs-muted)] hs-type-ui">
-              {asset.round === 1 ? '1st' : '2nd'} round
-            </span>
-          </div>
-
-          <StatGrid class="shop-target-facts" columns={2} mobile={2} gap="sm">
-            <StatTile label="Club" value={selectedAssetClub} size="sm" variant="compact" surface="tile" />
-            <StatTile label="Round" value={asset.round === 1 ? '1st' : '2nd'} size="sm" variant="compact" surface="tile" />
-            <StatTile label="Type" value={asset.kind === 'swap' ? 'Swap' : 'Pick'} size="sm" variant="compact" surface="tile" />
-            <StatTile label="Protection" value={asset.protection} size="sm" variant="compact" surface="tile" />
           </StatGrid>
+        {/if}
 
-          <div class="shop-target-action">
-            <Button
-              tone="primary"
-              class="shop-target-submit"
-              loading={busy}
-              {disabled}
-              title={disabledReason ?? undefined}
-              onclick={onShop}
-            >
-              {#if disabledReason !== null}
-                <Lock size={14} aria-hidden="true" />
-              {:else}
-                <Search size={15} aria-hidden="true" />
-              {/if}
+        <div class="shop-target-action">
+          <Button tone="primary" class="shop-target-submit" loading={busy} {disabled} title={disabledReason ?? undefined} onclick={onShop}>
+            {#if disabledReason !== null}
+              <Lock size={14} aria-hidden="true" />
+            {:else}
+              <Search size={15} aria-hidden="true" />
+            {/if}
+            {#if packageCount === 1}
               Shop target
-            </Button>
-            <p class="shop-target-note" class:shop-target-note-generic={disabledReason === null}>
-              {disabledReason ?? 'Draft picks carry no salary and cleanly match most packages. Tweak any offer in the Builder.'}
-            </p>
-          </div>
-        </article>
-      {:else}
-        <div class="shop-target-card shop-target-empty">
-          <span class="shop-target-empty-icon" aria-hidden="true"><Search size={22} /></span>
-          <strong>Pick a piece to shop</strong>
-          <span>Rival GMs will return legal offers that fit their timeline and cap sheet.</span>
+            {:else}
+              Shop {packageCount} pieces
+            {/if}
+          </Button>
+          <p class="shop-target-note" class:shop-target-note-generic={disabledReason === null}>
+            {disabledReason ??
+              (packageCount > 1
+                ? 'Rival GMs respond with offers for exactly this package. Tweak any offer in the Builder.'
+                : 'Rival GMs respond with their best legal offers. Tweak any package in the Builder.')}
+          </p>
         </div>
-      {/if}
+      </article>
     </aside>
   </div>
 </div>
@@ -575,6 +574,105 @@
     border-radius: 999px;
     background: rgb(243 241 235 / 0.06);
   }
+  /* Package card: the picked bundle, its pieces, and the shop action. */
+  .shop-package-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    min-width: 0;
+  }
+  .shop-package-empty {
+    color: var(--hs-muted);
+    font-size: 0.78rem;
+    line-height: 1.5;
+  }
+  .shop-package-list {
+    display: grid;
+    gap: 0.35rem;
+    max-height: 17rem;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    list-style: none;
+  }
+  .shop-package-item {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-width: 0;
+    padding: 0.35rem 0.45rem;
+    border: 1px solid var(--hs-line-soft);
+    border-radius: 0.4rem;
+    background: rgb(243 241 235 / 0.03);
+  }
+  .shop-package-profile {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 0.55rem;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0.3rem;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .shop-package-profile:hover .shop-package-copy strong {
+    text-decoration: underline dotted var(--hs-gold-bright, #ffda46) 1.5px;
+    text-underline-offset: 3px;
+  }
+  .shop-package-profile:focus-visible {
+    outline: 2px solid var(--hs-gold, #ffda46);
+    outline-offset: 2px;
+  }
+  .shop-package-static {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 0.55rem;
+    min-width: 0;
+  }
+  .shop-package-avatar {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 2.2rem;
+    height: 2.2rem;
+    overflow: hidden;
+    border: 1px solid rgb(243 241 235 / 0.16);
+    border-radius: 999px;
+    background: #141922;
+  }
+  .shop-package-copy {
+    display: grid;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .shop-package-copy strong {
+    overflow: hidden;
+    font-size: 0.82rem;
+    font-weight: 700;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .shop-package-copy span {
+    overflow: hidden;
+    color: var(--hs-muted);
+    font-size: 0.66rem;
+    line-height: 1.3;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .shop-package-item :global(.ui-icon-btn) {
+    flex: none;
+    color: var(--hs-dim, #8b95a7);
+  }
   /* Mobile / tablet: selected target becomes a compact sticky bar above the
      list (thumb + name + ring, facts in one row, full-width Shop action) so
      picking a player never requires scrolling back up to shop them. The
@@ -599,6 +697,14 @@
       box-shadow:
         inset 0 1px 0 rgb(243 241 235 / 0.07),
         0 18px 36px -20px rgb(0 0 0 / 0.92);
+    }
+    /* The package card stacks vertically instead of the 3-column bar. */
+    .shop-package-card {
+      grid-template-columns: minmax(0, 1fr);
+      align-items: stretch;
+    }
+    .shop-package-list {
+      max-height: 12rem;
     }
     .shop-target-watermark {
       display: none;

@@ -54,6 +54,7 @@ export {
   TRADE_FINDER_MIN_REALISM_RETURN_RATIO,
   findTradeOffers,
   shopTradeDraftAsset,
+  shopTradePackage,
   shopTradePlayer,
   type TradeCandidateFilterInput,
   type TradeFinderOptions,

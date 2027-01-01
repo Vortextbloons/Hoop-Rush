@@ -18,7 +18,7 @@ import { allocateMinutes, ensurePositiveMinutes, minutesBaselineOf, pickStarters
 import { concentrateAutoMinutes } from '../rotation.ts';
 import type { SeasonScheduleGame } from '../../league/schedule.ts';
 import { createRng } from '../../sim/rng.ts';
-import { shopTradePlayer } from '../../trade/finder.ts';
+import { shopTradePlayer, type TradeShopTarget } from '../../trade/finder.ts';
 import { runProactiveAiTrades } from '../ai-gm.ts';
 import { _proposalPassesSafeguards } from '../ai-gm-market.ts';
 import {
@@ -1558,7 +1558,7 @@ export function createUniverseFranchiseAiDriver(initialState: UniverseState): Un
         const filterCandidate = (input: {
           readonly proposal: TradeProposal;
           readonly partnerTeamId: string;
-          readonly target: { readonly kind: 'player' | 'draft-asset'; readonly teamId: string; readonly playerId?: string };
+          readonly target: TradeShopTarget;
         }): boolean => {
           if (input.target.kind !== 'player') return false;
           const buyerId = input.partnerTeamId;
@@ -1862,6 +1862,11 @@ export function createUniverseFranchiseAiDriver(initialState: UniverseState): Un
         } else {
           const headroom = Math.max(0, player.potentialOverall - overall);
           weight *= isYoung && overall >= 55 ? 1.85 + headroom * 0.03 : isYoung ? 1.08 : player.age >= 29 ? 0.35 : 0.78;
+        }
+        // Lottery-rookie runway on rebuilding timelines: top-pick rookies
+        // get real minutes over replacement vets (ROY lines need runway).
+        if (player.isRookie && overall >= 68 && (plan.timeline === 'full-tank' || plan.timeline === 'soft-retool')) {
+          weight *= 1.3;
         }
         if (plan.developmentPlayerId === player.playerId) weight *= 1.25;
         if (replacementIds.has(player.playerId)) weight *= 1.35;

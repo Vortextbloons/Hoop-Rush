@@ -56,8 +56,8 @@ export interface UniverseTradeRoomModelInput {
   readonly thirdEnabled: boolean;
   readonly thirdPlayerIds: readonly string[];
   readonly thirdAssetIds: readonly string[];
-  readonly shopKind: 'player' | 'draft-asset';
-  readonly shopTargetId: string;
+  readonly shopPlayerIds: readonly string[];
+  readonly shopAssetIds: readonly string[];
   readonly shopOffers: readonly TradeOffer[] | null;
   readonly shopOffersRevision: number;
   readonly shoppedLabel: string;
@@ -84,8 +84,8 @@ export function buildUniverseTradeRoomModel(input: UniverseTradeRoomModelInput) 
     thirdEnabled,
     thirdPlayerIds,
     thirdAssetIds,
-    shopKind,
-    shopTargetId,
+    shopPlayerIds,
+    shopAssetIds,
     shopOffers,
     shopOffersRevision,
     shoppedLabel,
@@ -224,18 +224,10 @@ export function buildUniverseTradeRoomModel(input: UniverseTradeRoomModelInput) 
       : run.draftAssets.filter((a) => a.ownerTeamId === effectiveThirdId).sort((a, b) => a.draftYear - b.draftYear || a.round - b.round);
   const thirdTeamOptions = partnerTeams.filter((team) => team.teamId !== effectivePartnerId);
 
-  const effectiveShopTargetId = (() => {
-    if (shopKind === 'player') {
-      if (shopTargetId !== '' && userRoster.some((p) => p.playerId === shopTargetId)) {
-        return shopTargetId;
-      }
-      return userRoster[0]?.playerId ?? '';
-    }
-    if (shopTargetId !== '' && userAssets.some((a) => a.pickId === shopTargetId)) {
-      return shopTargetId;
-    }
-    return userAssets[0]?.pickId ?? '';
-  })();
+  // The shop package is whatever the user has picked across both tabs;
+  // pieces no longer owned (traded away since) drop out silently.
+  const effectiveShopPlayerIds = shopPlayerIds.filter((id) => userRoster.some((p) => p.playerId === id));
+  const effectiveShopAssetIds = shopAssetIds.filter((id) => userAssets.some((a) => a.pickId === id));
 
   const currentPayrollSim = capPresentation.payrollDollars;
   const capSpaceOrApronLabel = (() => {
@@ -352,7 +344,13 @@ export function buildUniverseTradeRoomModel(input: UniverseTradeRoomModelInput) 
     return [...liveViews, ...marketViews];
   })();
   const incomingOfferTotal = incomingOfferViews.length;
-  const shopDisabledReason = lockReason ?? (busy ? 'Save in progress' : effectiveShopTargetId === '' ? 'Pick a piece to shop' : null);
+  const shopDisabledReason =
+    lockReason ??
+    (busy
+      ? 'Save in progress'
+      : effectiveShopPlayerIds.length + effectiveShopAssetIds.length === 0
+        ? 'Pick at least one player or pick to shop'
+        : null);
   const baseVerdict = tradeVerdictOf({
     hasUserSide,
     hasPartnerSide,
@@ -414,7 +412,8 @@ export function buildUniverseTradeRoomModel(input: UniverseTradeRoomModelInput) 
     thirdRoster,
     thirdAssets,
     thirdTeamOptions,
-    effectiveShopTargetId,
+    effectiveShopPlayerIds,
+    effectiveShopAssetIds,
     currentPayrollSim,
     capSpaceOrApronLabel,
     partnerPayrollSim,

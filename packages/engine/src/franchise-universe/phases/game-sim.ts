@@ -497,17 +497,24 @@ const universeSimulationPlayerCache = new WeakMap<UniversePlayer, SimulationPlay
 
 /**
  * Ultra-usage drag: tendencies authored at extreme volume (usageRate above
- * ~34%) are pulled back toward the threshold so a single heliocentric
- * profile cannot monopolize possessions into 43-PPG seasons. Ordinary
- * hubs (≤34%) pass through untouched; the excess is roughly halved.
+ * ~33%) are pulled back toward the threshold so a single heliocentric
+ * profile cannot monopolize possessions into 43-PPG seasons — real
+ * defenses load up and force the ball out once usage climbs past the
+ * mid-30s. The excess is cut by ~60% (tighter than the original 0.55
+ * factor that still allowed 13 seasons over 40 PPG), and pass rate tapers
+ * alongside so extreme assist-share seasons cool toward Stockton's line.
  */
-const ULTRA_USAGE_THRESHOLD = 34;
+const ULTRA_USAGE_THRESHOLD = 33;
 function dragUltraUsage(candidate: SimulationPlayer): SimulationPlayer {
   const usage = candidate.tendencies?.usageRate;
   if (usage === undefined || !(usage > ULTRA_USAGE_THRESHOLD)) return candidate;
   return {
     ...candidate,
-    tendencies: { ...candidate.tendencies, usageRate: ULTRA_USAGE_THRESHOLD + (usage - ULTRA_USAGE_THRESHOLD) * 0.55 },
+    tendencies: {
+      ...candidate.tendencies,
+      usageRate: ULTRA_USAGE_THRESHOLD + (usage - ULTRA_USAGE_THRESHOLD) * 0.4,
+      passRate: candidate.tendencies.passRate * 0.92,
+    },
   };
 }
 
@@ -554,7 +561,8 @@ function simulationPlayerFor(state: UniverseState, player: UniversePlayer): Simu
     const ratings = applyPhysicalAdjustments(adjusted.ratings, physical.adjustments, physical.key);
     candidate = { ...base, ratings, tendencies: adjusted.tendencies };
   }
-  candidate = dragUltraUsage(candidate);
+  // Rebuild Rush challenge states opt out (authored scenario balance).
+  candidate = state.challenge === undefined ? dragUltraUsage(candidate) : candidate;
   universeSimulationPlayerCache.set(player, {
     player: candidate,
     base,
@@ -1220,9 +1228,10 @@ export function simulateUniverseGame(
     ...(descriptor.phase === 'playoff' ? { homeCourtBonusScale: 1.4 } : {}),
     // Playoff stars play through foul trouble (no fatigue/pace pulls at 4+
     // fouls); everyone is hard-capped near 42 MPG runtime load so emergency
-    // extensions cannot produce 48-MPG ironman seasons.
-    ...(descriptor.phase === 'playoff' ? { playoffFoulTolerance: true } : {}),
-    maxPlayerSeconds: 42 * 60,
+    // extensions cannot produce 48-MPG ironman seasons. Rebuild Rush
+    // challenge states opt out (authored scenario balance).
+    ...(state.challenge === undefined && descriptor.phase === 'playoff' ? { playoffFoulTolerance: true } : {}),
+    ...(state.challenge === undefined ? { maxPlayerSeconds: 42 * 60 } : {}),
     ...(record ? { record: true } : {}),
     ...(collectLineups ? { lineupFacts: true } : {}),
     ...(labGame?.effects === undefined ? {} : { effects: labGame.effects }),

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { addIssue } from './validation-issue.ts';
-import { franchiseIdSchema, playerIdSchema } from './ids.ts';
+import { franchiseIdSchema, playerIdSchema, seasonKeySchema } from './ids.ts';
 import { positionSchema } from './positions.ts';
 import { pickProtectionSchema } from './draft-lab.ts';
 import { NBA_REGULAR_SEASON_GAMES_PER_TEAM } from './nba-league-format.ts';
@@ -18,6 +18,8 @@ export const tradeContractSchema = z.object({
   /** Optional modern contract details; absent on legacy snapshots/saves. */
   optionType: z.enum(['none', 'team', 'player', 'early-termination']).optional(),
   noTradeClause: z.boolean().optional(),
+  /** Season the contract was signed (December-15 lock input); absent on legacy snapshots. */
+  signedSeasonKey: seasonKeySchema.optional(),
 });
 export const tradePlayerSchema = z.object({
   playerId: playerIdSchema,
@@ -109,6 +111,13 @@ export const tradeLeagueSnapshotSchema = z
     apronThresholds: tradeApronThresholdsSchema.optional(),
     /** Draft assets frozen by the second-apron pick penalty; they cannot be traded. */
     frozenPickAssetIds: z.array(tradeAssetIdSchema).max(64).optional(),
+    /**
+     * December-15 lock context (Franchise Universe snapshots only, present
+     * after the opening-season rollover): players whose contract
+     * signedSeasonKey matches cannot be traded before currentSlot 25.
+     */
+    seasonKey: seasonKeySchema.optional(),
+    currentSlot: z.number().int().min(0).max(82).optional(),
     teams: z.array(tradeTeamSchema).min(2).max(30),
     players: z.array(tradePlayerSchema).min(1),
   })

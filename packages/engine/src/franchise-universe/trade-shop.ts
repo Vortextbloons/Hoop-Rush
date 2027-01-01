@@ -1,7 +1,7 @@
 import { UNIVERSE_TWO_WAY_MAX } from '@hoop-rush/data-contracts';
 import type { UniverseState, UniverseTradeShopTarget, PlayerId, TradeOffer, TradeProposal } from '@hoop-rush/data-contracts';
 import { evaluateTeamTradeSide } from '../trade/gm.ts';
-import { shopTradeDraftAsset, shopTradePlayer } from '../trade/finder.ts';
+import { shopTradeDraftAsset, shopTradePackage, shopTradePlayer } from '../trade/finder.ts';
 import { neutralPackageTradeValue, playerTradeValue } from '../trade/valuation.ts';
 import { toTradeLeagueIndex } from './projections.ts';
 import { rosterSlotOf } from './roster.ts';
@@ -117,6 +117,32 @@ function shopTradeTargetWithIndex(
       filterCandidate: options.filterCandidate ?? _universeCandidateFilter(state, index),
     });
   }
+  if (target.kind === 'package') {
+    const playerIds = [...new Set(target.playerIds)];
+    const assetIds = [...new Set(target.assetIds)];
+    if (playerIds.length + assetIds.length === 0) {
+      throw new Error('hot seat trade: package target must include at least one player or pick');
+    }
+    for (const playerId of playerIds) {
+      const player = index.playerById.get(playerId);
+      if (player === undefined || player.teamId !== state.userTeamId) {
+        throw new Error(`hot seat trade: ${playerId} is not on your roster`);
+      }
+    }
+    for (const assetId of assetIds) {
+      const asset = state.draftAssets.find((entry) => entry.pickId === assetId);
+      if (asset === undefined || asset.ownerTeamId !== state.userTeamId) {
+        throw new Error(`hot seat trade: ${assetId} is not owned by your team`);
+      }
+    }
+    if (phaseLocked) return [];
+    return shopTradePackage(
+      index,
+      state.userTeamId,
+      { playerIds, assetIds },
+      { maxOffers, depthFilter: true, filterCandidate: options.filterCandidate ?? _universeCandidateFilter(state, index) },
+    );
+  }
   const asset = state.draftAssets.find((entry) => entry.pickId === target.assetId);
   if (asset === undefined || asset.ownerTeamId !== state.userTeamId) {
     throw new Error(`hot seat trade: ${target.assetId} is not owned by your team`);
@@ -158,6 +184,15 @@ export function universeShopTradePlayer(state: UniverseState, playerId: string, 
 
 export function universeShopTradeAsset(state: UniverseState, assetId: string, options: UniverseShopTradeOptions = {}): TradeOffer[] {
   return universeShopTradeTarget(state, { kind: 'draft-asset', assetId }, options);
+}
+
+/** Shops an exact multi-piece package: the user's players/picks together. */
+export function universeShopTradePackage(
+  state: UniverseState,
+  refs: { readonly playerIds: readonly PlayerId[]; readonly assetIds: readonly string[] },
+  options: UniverseShopTradeOptions = {},
+): TradeOffer[] {
+  return universeShopTradeTarget(state, { kind: 'package', playerIds: [...refs.playerIds], assetIds: [...refs.assetIds] }, options);
 }
 export function _universeIncomingTradeOffersWithIndex(
   state: UniverseState,

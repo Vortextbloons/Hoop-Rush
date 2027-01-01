@@ -5,6 +5,7 @@
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
+  import FranchiseUniversePlayerProfileDialog from './FranchiseUniversePlayerProfileDialog.svelte';
   import FranchiseUniverseTradeCapLines from './FranchiseUniverseTradeCapLines.svelte';
   import FranchiseUniverseTradeClosenessBar from './FranchiseUniverseTradeClosenessBar.svelte';
   import FranchiseUniverseTradePackage from './FranchiseUniverseTradePackage.svelte';
@@ -100,6 +101,12 @@
   function cancel(): void {
     onOpenChange(false);
   }
+
+  // Clicking a player in the deal summary opens their profile on top.
+  let profilePlayerId = $state<string | null>(null);
+  const profilePlayer = $derived(
+    profilePlayerId === null ? null : (run.players.find((player) => player.playerId === profilePlayerId) ?? null),
+  );
 </script>
 
 <DialogShell
@@ -145,6 +152,7 @@
         {sentTeam}
         {receivedTeam}
         seasonKey={run.seasonKey}
+        onViewPlayer={(playerId) => (profilePlayerId = playerId)}
       />
     {/if}
     {#if blockers.length > 0}
@@ -205,6 +213,8 @@
     </div>
   {/snippet}
 </DialogShell>
+
+<FranchiseUniversePlayerProfileDialog {run} player={profilePlayer} zLayer="top" onClose={() => (profilePlayerId = null)} />
 
 <style>
   :global(.trade-confirm-dialog) {

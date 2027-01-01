@@ -255,6 +255,12 @@ function autoTiersFor(roster: readonly UniversePlayer[], phase?: string): Record
     ) {
       tier = 'rotation';
     }
+    // Lottery-rookie runway: rebuilding teams prioritize minutes for
+    // high-pick rookies (Day-1 readiness) instead of burying them behind
+    // replacement vets — this is what lets ROY winners post real lines.
+    if (rebuild && tier === 'bench' && player.isRookie && index <= 9 && ovr >= 70) {
+      tier = 'rotation';
+    }
     tiers[player.playerId] = tier;
   });
   return tiers;

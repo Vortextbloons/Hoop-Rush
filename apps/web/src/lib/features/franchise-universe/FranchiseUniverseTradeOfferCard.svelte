@@ -26,6 +26,7 @@
     onEdit,
     onAccept,
     onDecline = undefined,
+    onViewPlayer = null,
   }: {
     partner: FranchiseUniverseTeam | null;
     seasonKey: string;
@@ -43,6 +44,8 @@
     onEdit: () => void;
     onAccept: () => void;
     onDecline?: (() => void) | undefined;
+    /** Opens a player's profile from a package line; omit to keep lines inert. */
+    onViewPlayer?: ((playerId: string) => void) | null;
   } = $props();
 
   const partnerName = $derived(partner?.displayName ?? 'Rival front office');
@@ -85,7 +88,7 @@
     </div>
   {/snippet}
 
-  <FranchiseUniverseTradePackage {sent} {received} />
+  <FranchiseUniverseTradePackage {sent} {received} {onViewPlayer} />
 
   <FranchiseUniverseTradeCapLines lines={capLines} {scenarioId} />
 

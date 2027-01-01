@@ -46,6 +46,7 @@ import {
   universeOffseasonBoard,
   universeRotationProjection,
   universeShopTradeAsset,
+  universeShopTradePackage,
   universeTradeBlock,
   projectUniverseStorySparks,
   runProactiveAiTrades,
@@ -566,6 +567,39 @@ describe('hot seat decisions and interactive systems', () => {
     expect(outcome.state.gmLedger.some((entry) => entry.kind === 'trade')).toBe(true);
     expect(outcome.state.players.filter((player) => player.teamId === state.userTeamId).length).toBeGreaterThan(0);
     expect(balanceBefore).toBeGreaterThan(0);
+  });
+
+  test('multi-piece package shopping returns offers for exactly the chosen bundle', () => {
+    const state = buildLeague();
+    const userPlayers = state.players
+      .filter((player) => player.teamId === state.userTeamId)
+      .sort((a, b) => b.summaryRatings.overallRating - a.summaryRatings.overallRating);
+    const userAssets = state.draftAssets.filter((asset) => asset.ownerTeamId === state.userTeamId);
+    const star = userPlayers[0];
+    const solid = userPlayers[1];
+    const firstRound = userAssets.find((asset) => asset.round === 1 && asset.kind === 'pick');
+    if (star === undefined || solid === undefined || firstRound === undefined) throw new Error('missing package pieces');
+    const playerIds = [star.playerId, solid.playerId];
+    const assetIds = [firstRound.pickId];
+    const offers = universeShopTradePackage(state, { playerIds, assetIds }, { maxOffers: 5 });
+    expect(offers.length).toBeGreaterThan(0);
+    for (const offer of offers) {
+      const sent = offer.proposal.sides[0];
+      expect(sent?.teamId).toBe(state.userTeamId);
+      expect([...(sent?.playerIds ?? [])].sort()).toEqual([...playerIds].sort());
+      expect(sent?.assetIds).toEqual(assetIds);
+      expect(validateTrade(toTradeLeagueSnapshot(state), offer.proposal).legal).toBe(true);
+    }
+    const picksOnly = universeShopTradePackage(state, { playerIds: [], assetIds }, { maxOffers: 3 });
+    for (const offer of picksOnly) {
+      expect(offer.proposal.sides[0]?.playerIds.length).toBe(0);
+      expect(offer.proposal.sides[0]?.assetIds).toEqual(assetIds);
+    }
+    expect(() => universeShopTradePackage(state, { playerIds: [], assetIds: [] })).toThrow('at least one');
+    const rivalPlayer = state.players.find((player) => player.teamId !== state.userTeamId);
+    if (rivalPlayer !== undefined) {
+      expect(() => universeShopTradePackage(state, { playerIds: [rivalPlayer.playerId], assetIds: [] })).toThrow('not on your roster');
+    }
   });
 
   test('lottery reveal, protections view, workouts, and AI draft picks work interactively', () => {

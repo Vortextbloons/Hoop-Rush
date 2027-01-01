@@ -21,6 +21,7 @@
     Lock,
     RefreshCw,
     Scale,
+    Search,
     SlidersHorizontal,
     Sparkles,
     Undo2,
@@ -113,9 +114,11 @@
   });
 
   // Shop picker state (offers/busy/error live on the controller so the
-  // hub-level popups and this tab share one fetch).
+  // hub-level popups and this tab share one fetch). The shop package
+  // accumulates picks across the Players/Picks tabs into one bundle.
   let shopKind = $state<'player' | 'draft-asset'>('player');
-  let shopTargetId = $state('');
+  let shopPlayerIds = $state<string[]>([]);
+  let shopAssetIds = $state<string[]>([]);
 
   // Builder state
   let partnerId = $state<string>('');
@@ -193,7 +196,8 @@
     thirdRoster,
     thirdAssets,
     thirdTeamOptions,
-    effectiveShopTargetId,
+    effectiveShopPlayerIds,
+    effectiveShopAssetIds,
     currentPayrollSim,
     capSpaceOrApronLabel,
     partnerPayrollSim,
@@ -229,8 +233,8 @@
       thirdEnabled,
       thirdPlayerIds,
       thirdAssetIds,
-      shopKind,
-      shopTargetId,
+      shopPlayerIds,
+      shopAssetIds,
       shopOffers: controller.shopOffers,
       shopOffersRevision: controller.shopOffersRevision,
       shoppedLabel: controller.shoppedLabel,
@@ -274,6 +278,27 @@
     void controller.openShopOffersFor(target);
   }
 
+  /**
+   * One piece keeps the classic single-piece shop; several pieces shop as
+   * one exact package so the Trade Finder bids on the whole bundle.
+   */
+  function shopTargetForPieces(playerIds: readonly string[], assetIds: readonly string[]): UniverseTradeShopTarget | null {
+    if (playerIds.length + assetIds.length === 0) return null;
+    if (playerIds.length === 1 && assetIds.length === 0) {
+      return { kind: 'player', playerId: playerIds[0] as PlayerId };
+    }
+    if (assetIds.length === 1 && playerIds.length === 0) {
+      return { kind: 'draft-asset', assetId: assetIds[0] as string };
+    }
+    return { kind: 'package', playerIds: [...playerIds] as PlayerId[], assetIds: [...assetIds] };
+  }
+
+  /** Trade Finder from the Builder: rival offers for the pieces you're sending. */
+  function findPartnersForMyPackage(): void {
+    const target = shopTargetForPieces(sendPlayerIds, sendAssetIds);
+    if (target !== null) openShopDialog(target);
+  }
+
   function openPulseAction(): void {
     if (marketPulse === null) return;
     if (marketPulse.kind === 'live-offer') {
@@ -297,13 +322,24 @@
   }
 
   function changeShopKind(next: 'player' | 'draft-asset'): void {
+    // Selections carry across tabs: players picked here stay in the
+    // package while browsing picks, and vice versa.
     shopKind = next;
-    shopTargetId = '';
+  }
+
+  function toggleShopPlayer(playerId: string): void {
+    shopPlayerIds = toggleTradePieceId(shopPlayerIds, playerId);
     resetShopResults();
   }
 
-  function selectShopTarget(nextId: string): void {
-    shopTargetId = nextId;
+  function toggleShopAsset(assetId: string): void {
+    shopAssetIds = toggleTradePieceId(shopAssetIds, assetId);
+    resetShopResults();
+  }
+
+  function clearShopSelection(): void {
+    shopPlayerIds = [];
+    shopAssetIds = [];
     resetShopResults();
   }
 
@@ -481,12 +517,9 @@
   }
 
   async function runShop(): Promise<void> {
-    if (!deadline.open || effectiveShopTargetId === '') return;
-    const target: UniverseTradeShopTarget =
-      shopKind === 'player'
-        ? { kind: 'player', playerId: effectiveShopTargetId as PlayerId }
-        : { kind: 'draft-asset', assetId: effectiveShopTargetId };
-    openShopDialog(target);
+    if (!deadline.open) return;
+    const target = shopTargetForPieces(effectiveShopPlayerIds, effectiveShopAssetIds);
+    if (target !== null) openShopDialog(target);
   }
 
   async function runEvaluate(force = false): Promise<void> {
@@ -849,6 +882,20 @@
                     {/if}
                     <Button size="sm" tone="ghost" onclick={clearBuilder}>Clear all</Button>
                   {/if}
+                  {#if sendPlayerIds.length + sendAssetIds.length > 0}
+                    <Button
+                      size="sm"
+                      tone="secondary"
+                      loading={controller.shopBusy}
+                      disabled={!deadline.open || controller.busy}
+                      title={!deadline.open
+                        ? 'Trade window locked'
+                        : 'Ask rival GMs for offers on exactly the pieces you are sending — players and picks together'}
+                      onclick={findPartnersForMyPackage}
+                    >
+                      <Search size={14} aria-hidden="true" /> Find partners
+                    </Button>
+                  {/if}
                   {#if hasCompleteSides}
                     <Button
                       size="sm"
@@ -998,6 +1045,17 @@
                   </Button>
                   <Button size="sm" tone="ghost" onclick={clearBuilder}>Clear</Button>
                 {/if}
+                {#if sendPlayerIds.length + sendAssetIds.length > 0}
+                  <Button
+                    size="sm"
+                    tone="secondary"
+                    loading={controller.shopBusy}
+                    disabled={!deadline.open || controller.busy}
+                    onclick={findPartnersForMyPackage}
+                  >
+                    <Search size={14} aria-hidden="true" /> Find partners
+                  </Button>
+                {/if}
                 {#if hasCompleteSides}
                   <Button
                     size="sm"
@@ -1037,7 +1095,7 @@
           <Panel as="section" padding="md" class="hs-glass hs-glass-rim trade-shop-panel grid min-w-0 gap-4">
             <div class="trade-shop-head">
               <div class="min-w-0">
-                <h3 class="trade-section-title font-extrabold uppercase">Shop a player</h3>
+                <h3 class="trade-section-title font-extrabold uppercase">Shop a package</h3>
               </div>
               <div class="trade-shop-summary" aria-label="Shop pool summary">
                 <span><strong>{userRoster.length}</strong> players</span>
@@ -1053,18 +1111,20 @@
               {flavorByPlayerId}
               players={userRoster}
               assets={userAssets}
-              selectedPlayerId={shopKind === 'player' ? effectiveShopTargetId : ''}
-              selectedAssetId={shopKind === 'draft-asset' ? effectiveShopTargetId : ''}
+              selectedPlayerIds={effectiveShopPlayerIds}
+              selectedAssetIds={effectiveShopAssetIds}
               {scenarioId}
               team={userTeam}
               teamColors={userTeamColors}
               {abbrOf}
               busy={controller.shopBusy}
-              disabled={!deadline.open || controller.busy || effectiveShopTargetId === ''}
+              disabled={!deadline.open || controller.busy || effectiveShopPlayerIds.length + effectiveShopAssetIds.length === 0}
               disabledReason={shopDisabledReason}
               onChangeKind={changeShopKind}
-              onSelectPlayer={selectShopTarget}
-              onSelectAsset={selectShopTarget}
+              onTogglePlayer={toggleShopPlayer}
+              onToggleAsset={toggleShopAsset}
+              onClearSelection={clearShopSelection}
+              onViewPlayer={(player) => (profilePlayer = player)}
               onShop={() => void runShop()}
             />
           </Panel>
@@ -1074,7 +1134,7 @@
               <EmptyState
                 surface="none"
                 title={`No takers for ${controller.shoppedLabel}`}
-                message="Rivals wouldn't meet legality and value rules for this solo piece. Try pairing it with a pick or player in the Builder."
+                message="Rivals wouldn't meet legality and value rules for this package. Try adding or dropping a piece — or build a hand-made deal in the Builder."
               />
             </Panel>
           {/if}

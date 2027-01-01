@@ -6,6 +6,7 @@
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import LoadingState from '#lib/components/ui/LoadingState.svelte';
   import FranchiseUniverseOfferDeckDialog from './FranchiseUniverseOfferDeckDialog.svelte';
+  import FranchiseUniversePlayerProfileDialog from './FranchiseUniversePlayerProfileDialog.svelte';
   import FranchiseUniverseTradeCapLines from './FranchiseUniverseTradeCapLines.svelte';
   import FranchiseUniverseTradePackage from './FranchiseUniverseTradePackage.svelte';
   import { ownerAbbrOf } from './universe-presentation-teams.ts';
@@ -66,6 +67,12 @@
   function close(): void {
     onOpenChange(false);
   }
+
+  // Clicking a player in a counter package opens their profile on top.
+  let profilePlayerId = $state<string | null>(null);
+  const profilePlayer = $derived(
+    profilePlayerId === null ? null : (run.players.find((player) => player.playerId === profilePlayerId) ?? null),
+  );
 </script>
 
 <FranchiseUniverseOfferDeckDialog
@@ -132,6 +139,7 @@
         sentTeam={teamById.get(run.userTeamId) ?? null}
         receivedTeam={lines.receivedFromTeamId !== null ? (teamById.get(lines.receivedFromTeamId as FranchiseId) ?? null) : null}
         seasonKey={run.seasonKey}
+        onViewPlayer={(playerId) => (profilePlayerId = playerId)}
       />
       <FranchiseUniverseTradeCapLines lines={capLinesOf(counter.proposal)} {scenarioId} />
       <div class="trade-counter-actions">
@@ -140,6 +148,8 @@
     </article>
   {/snippet}
 </FranchiseUniverseOfferDeckDialog>
+
+<FranchiseUniversePlayerProfileDialog {run} player={profilePlayer} zLayer="top" onClose={() => (profilePlayerId = null)} />
 
 <style>
   :global(.trade-counter-card) {

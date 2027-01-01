@@ -851,15 +851,23 @@ export class UniverseController {
     this.shopTarget = target;
     this.shopBusy = true;
     this.shopError = null;
-    this.shoppedLabel =
-      target.kind === 'player'
-        ? (state.players.find((player) => player.playerId === target.playerId)?.displayName ?? target.playerId)
-        : (() => {
-            const asset = state.draftAssets.find((entry) => entry.pickId === target.assetId);
-            if (asset === undefined) return target.assetId;
-            const abbr = state.teams.find((team) => team.teamId === asset.ownerTeamId)?.abbreviation ?? '';
-            return assetShortLabel(asset, () => abbr);
-          })();
+    const playerLabelOf = (playerId: string): string =>
+      state.players.find((player) => player.playerId === playerId)?.displayName ?? playerId;
+    const assetLabelOf = (assetId: string): string => {
+      const asset = state.draftAssets.find((entry) => entry.pickId === assetId);
+      if (asset === undefined) return assetId;
+      const abbr = state.teams.find((team) => team.teamId === asset.ownerTeamId)?.abbreviation ?? '';
+      return assetShortLabel(asset, () => abbr);
+    };
+    if (target.kind === 'player') {
+      this.shoppedLabel = playerLabelOf(target.playerId);
+    } else if (target.kind === 'draft-asset') {
+      this.shoppedLabel = assetLabelOf(target.assetId);
+    } else {
+      // Package label: name the first pieces, summarize the rest.
+      const pieces = [...target.playerIds.map(playerLabelOf), ...target.assetIds.map(assetLabelOf)];
+      this.shoppedLabel = pieces.length <= 3 ? pieces.join(' + ') : `${pieces.slice(0, 2).join(' + ')} + ${String(pieces.length - 2)} more`;
+    }
     this.shopDialogOpen = true;
     try {
       const offers = await this.shopTrade(target, 5);

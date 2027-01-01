@@ -13,6 +13,7 @@
     sentTeam = null,
     receivedTeam = null,
     seasonKey = undefined,
+    onViewPlayer = null,
   }: {
     sent: readonly TradeAssetLine[];
     received: readonly TradeAssetLine[];
@@ -21,6 +22,8 @@
     sentTeam?: FranchiseUniverseTeam | null;
     receivedTeam?: FranchiseUniverseTeam | null;
     seasonKey?: string | undefined;
+    /** Opens a player's profile from their line; omit to keep lines inert. */
+    onViewPlayer?: ((playerId: string) => void) | null;
   } = $props();
 </script>
 
@@ -47,7 +50,7 @@
     {:else}
       <ul class="trade-package-lines">
         {#each sent as line (`${line.kind}:${line.id}`)}
-          <FranchiseUniverseTradeAssetLine {line} {compact} />
+          <FranchiseUniverseTradeAssetLine {line} {compact} {onViewPlayer} />
         {/each}
       </ul>
     {/if}
@@ -77,7 +80,7 @@
     {:else}
       <ul class="trade-package-lines">
         {#each received as line (`${line.kind}:${line.id}`)}
-          <FranchiseUniverseTradeAssetLine {line} {compact} />
+          <FranchiseUniverseTradeAssetLine {line} {compact} {onViewPlayer} />
         {/each}
       </ul>
     {/if}

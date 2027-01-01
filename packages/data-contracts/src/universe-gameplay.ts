@@ -59,6 +59,16 @@ export type UniverseRotationProjection = z.infer<typeof universeRotationProjecti
 export const universeTradeShopTargetSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('player'), playerId: playerIdSchema }),
   z.object({ kind: z.literal('draft-asset'), assetId: z.string().min(1).max(80) }),
+  /**
+   * Several owned pieces shopped as one exact package (players and picks
+   * together). The Trade Finder searches for partners who accept precisely
+   * this bundle instead of shopping a single piece.
+   */
+  z.object({
+    kind: z.literal('package'),
+    playerIds: z.array(playerIdSchema).max(15),
+    assetIds: z.array(z.string().min(1).max(80)).max(15),
+  }),
 ]);
 export type UniverseTradeShopTarget = z.infer<typeof universeTradeShopTargetSchema>;
 

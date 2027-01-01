@@ -368,6 +368,12 @@ function buildMipRace(state: UniverseState, qualified: readonly AwardRow[]): Uni
     const minuteAdjustedGap =
       baseline.minutesPerGame > 0 ? currentPpg - baseline.pointsPerGame * (currentMpg / baseline.minutesPerGame) : rawGap;
     if (rawGap <= 0 || minuteAdjustedGap <= 0) continue;
+    // Superstar gate: established All-NBA-caliber scorers (20+ prior PPG at
+    // 86+ OVR) cannot win MIP on a +7-8 leap from an already-elite baseline
+    // — Most Improved is for breakouts, not superstars adding a post move.
+    if (baseline.pointsPerGame >= 20 && (candidate.player?.summaryRatings.overallRating ?? 0) >= 86 && rawGap < 8) {
+      continue;
+    }
     const reboundsGap = currentRpg - baseline.reboundsPerGame;
     const assistsGap = currentApg - baseline.assistsPerGame;
     const rawScore = 0.5 * rawGap + 0.5 * minuteAdjustedGap + 0.15 * reboundsGap + 0.15 * assistsGap + (candidate.winPct - 0.5) * 6;

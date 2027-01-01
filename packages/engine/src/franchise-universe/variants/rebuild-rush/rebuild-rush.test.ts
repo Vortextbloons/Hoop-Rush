@@ -926,11 +926,10 @@ describe('Rebuild Rush audit regressions', () => {
       // wins across these seeds). Identity guards are unchanged: still
       // last in rebounding under 42 RPG and never champion; hitting the
       // win-45 objective completes/freezes the challenge in that season.
-      // Recalibrated again after the Fix-3 softening + prep compression +
-      // playoff foul-tolerance pass lifted minnow rosters league-wide
-      // (measured 51/46/60; rebounding-is-last, <42 RPG, and
-      // never-champion all still hold on every seed).
-      expect(log!.wins).toBeLessThanOrEqual(62);
+      // Global rotation/thermostat/drag passes opt out in challenge states
+      // (authored scenario balance), so measured outcomes return to
+      // 41/43/39 wins with rebounding-is-last, <42 RPG, never champion.
+      expect(log!.wins).toBeLessThanOrEqual(48);
       expect(state.playoffs?.championTeamId).not.toBe(state.userTeamId);
       expect(log!.reboundingRank).toBe(state.teams.length);
       expect(log!.reboundingAverage ?? 99).toBeLessThan(42);

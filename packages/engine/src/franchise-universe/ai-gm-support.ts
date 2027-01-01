@@ -14,6 +14,8 @@ import {
 } from './trade-tools.ts';
 import { toTradeLeagueIndex } from './projections.ts';
 import { _recentlySignedLockViolations } from './trade-verdict.ts';
+import { preservePlayerHealthForPool, rosterSlotOf } from './roster.ts';
+import { compareIds } from './util.ts';
 import { universeLedgerEntryId } from './seeds.ts';
 import { recordUniverseCareerEvent } from './career-history.ts';
 import { round1 } from './util.ts';
@@ -272,9 +274,42 @@ export function _executeAiTrade(
   if (!_proposalHardCapLegal(state, proposal)) return false;
   const rosterBounds = universeTradeRosterBoundsForPhase(state.phase);
   const baseline = _baselineStandardCounts(state);
+  // Roster-space relief: a legal 2-for-1 into a full 15-man roster would
+  // land at 16 and auto-reject — the exact shape of real deadline deals.
+  // AI teams waive their worst end-of-bench standard player (lowest OVR,
+  // then cheapest, never NTC, never anyone in this proposal) to clear the
+  // spot, mirroring real deadline waivers instead of freezing the market.
+  const proposalPlayerIds = new Set(proposal.sides.flatMap((side) => side.playerIds.map((id) => String(id))));
+  const waiveForRosterSpace = (teamId: string, excess: number): boolean => {
+    // Rebuild Rush challenge states opt out (authored scenario balance).
+    if (state.challenge !== undefined) return false;
+    const candidates = state.players
+      .filter(
+        (player) =>
+          (player.teamId as string) === teamId &&
+          rosterSlotOf(player) === 'standard' &&
+          !proposalPlayerIds.has(player.playerId as string) &&
+          player.contract.noTradeClause !== true,
+      )
+      .sort(
+        (a, b) =>
+          a.summaryRatings.overallRating - b.summaryRatings.overallRating ||
+          a.contract.salaryDollars - b.contract.salaryDollars ||
+          compareIds(a.playerId, b.playerId),
+      )
+      .slice(0, excess);
+    if (candidates.length < excess) return false;
+    for (const player of candidates) {
+      preservePlayerHealthForPool(state, teamId as never, player.playerId);
+      state.players = state.players.filter((entry) => entry.playerId !== player.playerId);
+      state.freeAgentPlayers = [...state.freeAgentPlayers, player];
+    }
+    return true;
+  };
   for (const [teamId, count] of _rosterCountsAfter(state, proposal)) {
     const effectiveMin = Math.min(rosterBounds.min, baseline.get(teamId) ?? rosterBounds.min);
-    if (count < effectiveMin || count > rosterBounds.max) return false;
+    if (count < effectiveMin) return false;
+    if (count > rosterBounds.max && !waiveForRosterSpace(teamId, count - rosterBounds.max)) return false;
   }
   const evaluations: TeamTradeEvaluation[] = [];
   const demandDriven = options.demandDriven === true;

@@ -191,7 +191,8 @@ export function _universeTradeVerdictWithIndex(
   const partnerTeamId = partnerSide?.teamId ?? null;
   const partnerName = partnerTeamId === null ? 'Partner' : teamNameOf(state, partnerTeamId);
   const hardCapViolations = _hardCapViolationsForProposal(state, proposal);
-  const recentlySignedViolations = _recentlySignedLockViolations(state, proposal, state.season.completedRegularSlots);
+  // December-15 lock now lives in core trade legality (snapshot-driven);
+  // its violations surface via legality.violations below.
   const protectedOutgoingViolations =
     userSide === undefined || partnerSides.length === 0
       ? []
@@ -298,9 +299,6 @@ export function _universeTradeVerdictWithIndex(
   if (rejection === null && hardCapViolations[0] !== undefined) {
     rejection = { code: hardCapViolations[0].code, message: hardCapViolations[0].message.slice(0, 320) };
   }
-  if (rejection === null && recentlySignedViolations[0] !== undefined) {
-    rejection = { code: recentlySignedViolations[0].code, message: recentlySignedViolations[0].message.slice(0, 320) };
-  }
   if (rejection === null && (partnerAcceptances.length !== partnerSides.length || userAcceptance === null)) {
     rejection = { code: 'trade-invalid', message: sidesMessage ?? 'Trade needs your team and at least one partner team.' };
   }
@@ -335,7 +333,6 @@ export function _universeTradeVerdictWithIndex(
   addReason(sidesMessage);
   for (const violation of legality.violations) addReason(violation.message);
   for (const violation of hardCapViolations) addReason(violation.message);
-  for (const violation of recentlySignedViolations) addReason(violation.message);
   for (const violation of protectedOutgoingViolations) addReason(violation.message);
   for (const violation of challengeRestrictionViolations) addReason(violation.message);
   addReason(fleecedMessage);
@@ -353,9 +350,6 @@ export function _universeTradeVerdictWithIndex(
     message: violation.message.slice(0, 320),
   }));
   for (const violation of hardCapViolations) {
-    violations.push({ ...violation, message: violation.message.slice(0, 320) });
-  }
-  for (const violation of recentlySignedViolations) {
     violations.push({ ...violation, message: violation.message.slice(0, 320) });
   }
   for (const violation of protectedOutgoingViolations) {
@@ -416,7 +410,6 @@ export function _universeTradeVerdictWithIndex(
       phaseRejection === null &&
       sidesMessage === null &&
       hardCapViolations.length === 0 &&
-      recentlySignedViolations.length === 0 &&
       protectedOutgoingViolations.length === 0 &&
       challengeRestrictionViolations.length === 0 &&
       rosterViolations.length === 0 &&

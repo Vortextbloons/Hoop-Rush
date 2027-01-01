@@ -73,7 +73,7 @@ export {
 export type { UniverseTeamTradeAcceptance } from './trade-acceptance.ts';
 export { universeTradeVerdict } from './trade-verdict.ts';
 export type { UniverseRosterCountAfterTrade, UniverseTradeVerdict, UniverseTradeViolation } from './trade-verdict.ts';
-export { universeShopTradeAsset, universeShopTradePlayer, universeShopTradeTarget } from './trade-shop.ts';
+export { universeShopTradeAsset, universeShopTradePackage, universeShopTradePlayer, universeShopTradeTarget } from './trade-shop.ts';
 export { universeTradeBlock } from './trade-block.ts';
 export { universeLegalTradeCounters, universeUserTradeEvaluation } from './trade-counters.ts';
 export {

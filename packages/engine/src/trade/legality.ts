@@ -34,7 +34,11 @@ export type TradeViolationCode =
   | 'second-apron-matching'
   | 'second-apron-aggregation'
   | 'second-apron-pick-frozen'
-  | 'stepien-rule';
+  | 'stepien-rule'
+  | 'recently-signed-lock';
+
+/** December-15 lock slot: no trades of just-signed players before this regular-season slot. */
+export const TRADE_RECENTLY_SIGNED_LOCK_SLOT = 25;
 
 export interface TradeViolation {
   readonly code: TradeViolationCode;
@@ -515,6 +519,19 @@ export function validateTrade(
     };
 
     const teamViolations: TradeViolation[] = [];
+    // December-15 lock: players signed this season (per snapshot context)
+    // cannot be traded before the lock slot. Absent context (legacy/Cap
+    // Rush snapshots, opening-season grandfathering) → no lock.
+    if (snapshot.seasonKey !== undefined && snapshot.currentSlot !== undefined && snapshot.currentSlot < TRADE_RECENTLY_SIGNED_LOCK_SLOT) {
+      for (const player of outgoingPlayers) {
+        if (player.contract.signedSeasonKey !== snapshot.seasonKey) continue;
+        teamViolations.push({
+          code: 'recently-signed-lock',
+          teamId: side.teamId,
+          message: `${team.displayName} cannot trade ${player.displayName} before slot ${String(TRADE_RECENTLY_SIGNED_LOCK_SLOT)} (signed this season; December-15 rule).`,
+        });
+      }
+    }
     if (incomingSalaryDollars > allowedIncomingDollars) {
       const violation = matchingViolation(team.displayName, tier, {
         outgoing: outgoingSalaryDollars,

@@ -5,9 +5,20 @@
   import PickIcon from '#lib/components/basketball/trade/PickIcon.svelte';
   import { tradeBlockTagLabel, type TradeAssetLine } from './universe-trade-pieces.ts';
 
-  let { line, compact = false }: { line: TradeAssetLine; compact?: boolean } = $props();
+  let {
+    line,
+    compact = false,
+    onViewPlayer = null,
+  }: {
+    line: TradeAssetLine;
+    compact?: boolean;
+    /** When set, a player line's portrait/name opens that player's profile. */
+    onViewPlayer?: ((playerId: string) => void) | null;
+  } = $props();
 
   const tags = $derived(line.kind === 'player' ? (line.tags ?? []) : []);
+  const canViewPlayer = $derived(onViewPlayer !== null && line.kind === 'player' && line.playerId !== null);
+  const viewPlayerId = $derived(canViewPlayer && line.kind === 'player' ? line.playerId : null);
   const showTrailing = $derived(line.kind === 'player' && line.overall !== null);
   // Render " · "-separated meta/stat segments as unbreakable units so
   // wrapping happens cleanly between segments, never after a separator
@@ -16,7 +27,7 @@
   const statParts = $derived(line.kind === 'player' && line.statLine ? line.statLine.split(' · ').filter((part) => part !== '') : []);
 </script>
 
-<li class="trade-asset-line" data-compact={compact ? 'true' : undefined}>
+{#snippet avatar()}
   {#if line.kind === 'player' && line.playerId !== null}
     <span class="trade-asset-avatar" aria-hidden="true">
       <PlayerPortrait playerId={line.playerId} displayName={line.label} appearance={line.appearance} variant="circle" />
@@ -32,8 +43,27 @@
   {:else}
     <PickIcon size={compact ? 'sm' : 'md'} />
   {/if}
+{/snippet}
+
+<li class="trade-asset-line" data-compact={compact ? 'true' : undefined}>
+  {#if canViewPlayer}
+    <button
+      type="button"
+      class="trade-asset-profile-btn"
+      aria-label={`View ${line.label} profile`}
+      title={`View ${line.label} profile`}
+      onclick={() => (viewPlayerId !== null ? onViewPlayer?.(viewPlayerId) : undefined)}
+    >
+      {@render avatar()}
+      <strong class="trade-asset-name">{line.label}</strong>
+    </button>
+  {:else}
+    {@render avatar()}
+  {/if}
   <span class="trade-asset-copy">
-    <strong>{line.label}</strong>
+    {#if !canViewPlayer}
+      <strong>{line.label}</strong>
+    {/if}
     <span class="trade-asset-meta trade-asset-parts">
       {#each metaParts as part, index (index)}
         {#if index > 0}<span class="trade-asset-part-sep" aria-hidden="true">·</span>{/if}
@@ -99,7 +129,8 @@
     min-width: 0;
   }
 
-  .trade-asset-copy strong {
+  .trade-asset-copy strong,
+  .trade-asset-name {
     overflow: hidden;
     color: var(--hs-ink);
     font-size: 0.84rem;
@@ -107,6 +138,37 @@
     line-height: 1.2;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  /* Clickable player identity: portrait + name open the profile dialog. */
+  .trade-asset-profile-btn {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.55rem;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0.3rem;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .trade-asset-profile-btn:hover .trade-asset-name {
+    text-decoration: underline dotted var(--hs-gold-bright, #ffda46) 1.5px;
+    text-underline-offset: 3px;
+  }
+
+  .trade-asset-profile-btn:hover .trade-asset-avatar {
+    border-color: var(--hs-gold, #ffda46);
+  }
+
+  .trade-asset-profile-btn:focus-visible {
+    outline: 2px solid var(--hs-gold, #ffda46);
+    outline-offset: 2px;
   }
 
   .trade-asset-parts {
@@ -228,8 +290,13 @@
     height: 1.9rem;
   }
 
-  .trade-asset-line[data-compact='true'] .trade-asset-copy strong {
+  .trade-asset-line[data-compact='true'] .trade-asset-copy strong,
+  .trade-asset-line[data-compact='true'] .trade-asset-name {
     font-size: 0.76rem;
+  }
+
+  .trade-asset-line[data-compact='true'] .trade-asset-profile-btn {
+    gap: 0.45rem;
   }
 
   .trade-asset-line[data-compact='true'] .trade-asset-meta {
@@ -247,7 +314,8 @@
     .trade-asset-copy {
       gap: 0.1708rem;
     }
-    .trade-asset-copy strong {
+    .trade-asset-copy strong,
+    .trade-asset-name {
       font-size: 1.0004rem;
     }
     .trade-asset-meta {
@@ -267,7 +335,8 @@
       width: 2.28rem;
       height: 2.28rem;
     }
-    .trade-asset-line[data-compact='true'] .trade-asset-copy strong {
+    .trade-asset-line[data-compact='true'] .trade-asset-copy strong,
+    .trade-asset-line[data-compact='true'] .trade-asset-name {
       font-size: 0.9272rem;
     }
     .trade-asset-line[data-compact='true'] .trade-asset-meta {

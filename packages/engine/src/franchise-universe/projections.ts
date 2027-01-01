@@ -166,6 +166,7 @@ export function toTradeLeagueSnapshot(state: UniverseState): TradeLeagueSnapshot
           optionType: player.contract.optionType,
           birdRights: player.contract.birdRights,
           ...(player.contract.noTradeClause === true ? { noTradeClause: true } : {}),
+          ...(player.contract.signedSeasonKey === undefined ? {} : { signedSeasonKey: player.contract.signedSeasonKey }),
         },
       };
     });
@@ -174,9 +175,16 @@ export function toTradeLeagueSnapshot(state: UniverseState): TradeLeagueSnapshot
   const frozenPickAssetIds = frozenPickAssetIdsForState(state).filter((assetId) => snapshotAssetIds.has(assetId));
   // Internally constructed from validated state; build the typed snapshot
   // directly instead of re-running the full zod schema on every market pass.
+  // December-15 lock context activates after the opening-season rollover
+  // (opening rosters carry synthetic signedSeasonKey stamps and are
+  // grandfathered). Offseason snapshots use slot 82 (unlocked).
+  const lockActive = state.seasonYear > state.header.startedSeasonYear;
   const snapshot: TradeLeagueSnapshot = {
     schemaVersion: 1,
     seasonYear: state.seasonYear,
+    ...(lockActive
+      ? { seasonKey: state.seasonKey, currentSlot: state.phase === 'regular-season' ? state.season.completedRegularSlots : 82 }
+      : {}),
     ...(frozenPickAssetIds.length > 0 ? { frozenPickAssetIds } : {}),
     apronThresholds: {
       salaryCapDollars: rules.salaryCapDollars,

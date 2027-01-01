@@ -2,7 +2,7 @@
   import { appearanceWithTeamJersey } from './universe-presentation.js';
   import Button from '#lib/components/ui/Button.svelte';
   import type { UniverseDraftAsset, UniversePlayer, FranchiseUniverseTeam, Position } from '@hoop-rush/data-contracts';
-  import { ArrowLeftRight, ChevronDown, Info, Search, X } from '@lucide/svelte';
+  import { ArrowLeftRight, ChevronDown, Search, X } from '@lucide/svelte';
   import CapBar from '#lib/components/CapBar.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
@@ -353,6 +353,7 @@
                   ariaLabel={`${selected ? 'Remove' : 'Add'} ${player.displayName}, ${player.positions.primary}, ${String(Math.round(player.summaryRatings.overallRating))} overall, ${formatMoneyForScenario(player.contract.salaryDollars, scenarioId)} salary`}
                   tagLabelOf={tradeBlockTagLabel}
                   onToggle={() => onTogglePlayer(player.playerId)}
+                  onViewPlayer={onViewPlayer === null ? undefined : () => onViewPlayer?.(player)}
                 >
                   {#snippet avatar()}
                     <PlayerPortrait
@@ -364,11 +365,6 @@
                   {/snippet}
                 </TradePieceOptionRow>
               </div>
-              {#if onViewPlayer !== null}
-                <IconButton label={`View ${player.displayName} profile`} size="sm" onclick={() => onViewPlayer?.(player)}>
-                  <Info size={14} aria-hidden="true" />
-                </IconButton>
-              {/if}
             </div>
           {/each}
         </div>
@@ -425,6 +421,7 @@
                 selected={true}
                 tagLabelOf={tradeBlockTagLabel}
                 onToggle={() => onTogglePlayer(player.playerId)}
+                onViewPlayer={onViewPlayer === null ? undefined : () => onViewPlayer?.(player)}
               >
                 {#snippet avatar()}
                   <PlayerPortrait
@@ -436,11 +433,6 @@
                 {/snippet}
               </TradePieceOptionRow>
             </div>
-            {#if onViewPlayer !== null}
-              <IconButton label={`View ${player.displayName} profile`} size="sm" onclick={() => onViewPlayer?.(player)}>
-                <Info size={14} aria-hidden="true" />
-              </IconButton>
-            {/if}
           </div>
         {/each}
         {#each selectedAssets as asset (asset.pickId)}

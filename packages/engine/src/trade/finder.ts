@@ -15,7 +15,14 @@ import {
 
 export type TradeShopTarget =
   | { readonly kind: 'player'; readonly teamId: string; readonly playerId: string }
-  | { readonly kind: 'draft-asset'; readonly teamId: string; readonly assetId: string };
+  | { readonly kind: 'draft-asset'; readonly teamId: string; readonly assetId: string }
+  /**
+   * A bundle shopped as one package: the finder looks for partners who
+   * accept exactly these players and picks together (no automatic
+   * sweeteners added or pieces dropped). Used by the Trade Finder /
+   * "shop package" flows where the user picks several pieces at once.
+   */
+  | { readonly kind: 'package'; readonly teamId: string; readonly playerIds: readonly string[]; readonly assetIds: readonly string[] };
 
 export interface TradeCandidateFilterInput {
   readonly target: TradeShopTarget;
@@ -85,8 +92,16 @@ function roundValue(value: number): number {
   return rounded === 0 ? 0 : rounded;
 }
 
+function dedupeIds(ids: readonly string[]): string[] {
+  return [...new Set(ids)];
+}
+
 function baseVariantFor(target: TradeShopTarget): ShopVariant {
-  return target.kind === 'player' ? { playerIds: [target.playerId], assetIds: [] } : { playerIds: [], assetIds: [target.assetId] };
+  if (target.kind === 'player') return { playerIds: [target.playerId], assetIds: [] };
+  if (target.kind === 'package') {
+    return { playerIds: dedupeIds(target.playerIds), assetIds: dedupeIds(target.assetIds) };
+  }
+  return { playerIds: [], assetIds: [target.assetId] };
 }
 
 function sweetenerVariants(index: TradeLeagueIndex, target: TradeShopTarget): readonly ShopVariant[] {
@@ -252,6 +267,25 @@ function validateTarget(index: TradeLeagueIndex, target: TradeShopTarget): void 
     }
     return;
   }
+  if (target.kind === 'package') {
+    const variant = baseVariantFor(target);
+    if (variant.playerIds.length + variant.assetIds.length === 0) {
+      throw new Error(`trade finder: package target for team ${target.teamId} must include at least one player or draft asset`);
+    }
+    for (const playerId of variant.playerIds) {
+      const player = index.playerById.get(playerId);
+      if (player === undefined || player.teamId !== target.teamId) {
+        throw new Error(`trade finder: team ${target.teamId} does not own player ${playerId}`);
+      }
+    }
+    for (const assetId of variant.assetIds) {
+      const owner = index.assetOwnerById.get(assetId);
+      if (owner === undefined || owner.teamId !== target.teamId) {
+        throw new Error(`trade finder: team ${target.teamId} does not own draft asset ${assetId}`);
+      }
+    }
+    return;
+  }
   const owner = index.assetOwnerById.get(target.assetId);
   if (owner === undefined || owner.teamId !== target.teamId) {
     throw new Error(`trade finder: team ${target.teamId} does not own draft asset ${target.assetId}`);
@@ -298,8 +332,12 @@ function considerVariant(
   const maxReturn = outgoingShopValue > 0 ? outgoingShopValue * TRADE_FINDER_MAX_REALISM_RETURN_RATIO : Number.POSITIVE_INFINITY;
   const shopAssetCount = variant.playerIds.length + variant.assetIds.length;
 
-  const targetPlayer = target.kind === 'player' ? index.playerById.get(target.playerId) : undefined;
-  const primeStarTarget = targetPlayer !== undefined && targetPlayer.age >= 26 && targetPlayer.overall >= 86;
+  // Any prime star in the outgoing variant (the shopped player, or any
+  // player inside a shopped package) keeps tank-commander GMs out.
+  const primeStarTarget = variant.playerIds.some((playerId) => {
+    const player = index.playerById.get(playerId);
+    return player !== undefined && player.age >= 26 && player.overall >= 86;
+  });
 
   for (const partner of index.teams) {
     const partnerTeamId = partner.teamId;
@@ -435,13 +473,31 @@ export function findTradeOffers(index: TradeLeagueIndex, target: TradeShopTarget
   if (target.kind === 'player') {
     const targetPlayer = index.playerById.get(target.playerId);
     if (targetPlayer?.contract.noTradeClause === true) return [];
+  } else if (target.kind === 'package') {
+    // A package containing an untouchable piece has no takers: a no-trade
+    // clause player or a frozen pick poisons the exact bundle.
+    const variant = baseVariantFor(target);
+    if (variant.playerIds.some((playerId) => index.playerById.get(playerId)?.contract.noTradeClause === true)) return [];
+    const frozen = index.snapshot.frozenPickAssetIds;
+    if (frozen !== undefined && variant.assetIds.some((assetId) => frozen.includes(assetId))) return [];
   } else {
     const frozen = index.snapshot.frozenPickAssetIds;
     if (frozen !== undefined && frozen.includes(target.assetId)) return [];
   }
   const limit = Math.max(1, Math.min(TRADE_FINDER_DEFAULT_MAX_OFFERS, options.maxOffers ?? TRADE_FINDER_DEFAULT_MAX_OFFERS));
   const filterPartner = options.filterPartner;
-  const depthTarget = options.depthFilter === true && target.kind === 'player' ? index.playerById.get(target.playerId) : undefined;
+  // Position-depth fit keys off the best player being shopped: the sole
+  // target player, or the highest-overall player inside a package.
+  const depthTarget = ((): TradePlayer | undefined => {
+    if (options.depthFilter !== true) return undefined;
+    const ids = target.kind === 'player' ? [target.playerId] : target.kind === 'package' ? dedupeIds(target.playerIds) : [];
+    let best: TradePlayer | undefined;
+    for (const id of ids) {
+      const player = index.playerById.get(id);
+      if (player !== undefined && (best === undefined || player.overall > best.overall)) best = player;
+    }
+    return best;
+  })();
   const partners = [...index.teams]
     .filter((team) => team.teamId !== target.teamId && (filterPartner === undefined || filterPartner(team.teamId)))
     .filter((team) => depthTarget === undefined || partnerDepthCompatible(index, depthTarget, team.teamId))
@@ -483,4 +539,18 @@ export function shopTradeDraftAsset(
   options: TradeFinderOptions = {},
 ): TradeOffer[] {
   return findTradeOffers(index, { kind: 'draft-asset', teamId, assetId }, options);
+}
+
+/**
+ * Shops an exact outgoing package (players and/or picks together) and
+ * returns partners who accept that precise bundle. Unlike the single-player
+ * shop, no sweetener variants are added — the caller chose the pieces.
+ */
+export function shopTradePackage(
+  index: TradeLeagueIndex,
+  teamId: string,
+  refs: TradeAssetRefs,
+  options: TradeFinderOptions = {},
+): TradeOffer[] {
+  return findTradeOffers(index, { kind: 'package', teamId, playerIds: refs.playerIds, assetIds: refs.assetIds }, options);
 }

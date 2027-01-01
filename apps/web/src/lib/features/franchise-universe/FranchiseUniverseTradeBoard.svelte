@@ -83,7 +83,7 @@
     frozenAssetIds?: ReadonlySet<string> | undefined;
     onTogglePlayer: (side: 'user' | 'partner' | 'third', playerId: string) => void;
     onToggleAsset: (side: 'user' | 'partner' | 'third', assetId: string) => void;
-    /** Opens the player profile pop-up from a column's headline portrait. */
+    /** Opens the player profile pop-up from a player's portrait in any column. */
     onViewPlayer?: ((player: UniversePlayer) => void) | null;
     /** Opens the team-switch pop-up from the partner/third column header. */
     onSwitchPartner?: (() => void) | null;

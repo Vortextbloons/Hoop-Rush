@@ -223,6 +223,7 @@ export {
   universePartnerTradeAcceptance,
   universePendingIncomingOffers,
   universeShopTradeAsset,
+  universeShopTradePackage,
   universeShopTradePlayer,
   universeShopTradeTarget,
   universeTeamTradeAcceptance,

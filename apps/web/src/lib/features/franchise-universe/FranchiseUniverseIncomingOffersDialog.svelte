@@ -12,6 +12,7 @@
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import LoadingState from '#lib/components/ui/LoadingState.svelte';
   import FranchiseUniverseOfferDeckDialog from './FranchiseUniverseOfferDeckDialog.svelte';
+  import FranchiseUniversePlayerProfileDialog from './FranchiseUniversePlayerProfileDialog.svelte';
   import FranchiseUniverseTradeOfferCard from './FranchiseUniverseTradeOfferCard.svelte';
   import type { TradeAssetLine } from './universe-trade-pieces.ts';
   import type { TradeCapLineDisplay } from './universe-trade-verdict.ts';
@@ -65,6 +66,12 @@
   } = $props();
 
   const scenarioId = $derived(run.header.scenarioId);
+
+  // Clicking a player in an offer opens their profile on top of this deck.
+  let profilePlayerId = $state<string | null>(null);
+  const profilePlayer = $derived(
+    profilePlayerId === null ? null : (run.players.find((player) => player.playerId === profilePlayerId) ?? null),
+  );
   const liveCount = $derived(offers.filter((view) => view.source === 'live').length);
   const viewState = $derived<'loading' | 'error' | 'empty' | 'ready'>(
     busy && offers.length === 0 ? 'loading' : error !== null && offers.length === 0 ? 'error' : offers.length === 0 ? 'empty' : 'ready',
@@ -149,6 +156,7 @@
       onEdit={() => onEdit(view)}
       onAccept={() => onAccept(view)}
       onDecline={view.source === 'live' ? () => onDecline(view) : undefined}
+      onViewPlayer={(playerId) => (profilePlayerId = playerId)}
     />
   {/snippet}
 
@@ -163,6 +171,8 @@
     {/if}
   {/snippet}
 </FranchiseUniverseOfferDeckDialog>
+
+<FranchiseUniversePlayerProfileDialog {run} player={profilePlayer} zLayer="top" onClose={() => (profilePlayerId = null)} />
 
 <style>
   .incoming-decline-all {

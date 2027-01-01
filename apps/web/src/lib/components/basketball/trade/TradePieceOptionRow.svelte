@@ -15,6 +15,7 @@
     tagLabelOf = (tag: string) => tag,
     avatar = undefined,
     onToggle,
+    onViewPlayer = undefined,
   }: {
     piece: TradePieceOptionView;
     selected: boolean;
@@ -23,6 +24,12 @@
     tagLabelOf?: (tag: string) => string;
     avatar?: Snippet | undefined;
     onToggle: () => void;
+    /**
+     * Opens the player's profile. When set for a player piece, the portrait
+     * becomes its own button (clicking it views the player instead of
+     * toggling the piece); the rest of the row still toggles selection.
+     */
+    onViewPlayer?: (() => void) | undefined;
   } = $props();
 
   const resolvedAriaLabel = $derived(
@@ -31,39 +38,29 @@
         piece.locked && piece.lockLabel !== null ? `, ${piece.lockLabel}` : ''
       }${piece.frozen ? ', frozen by the second-apron penalty' : ''}`,
   );
+  const showProfileButton = $derived(onViewPlayer !== undefined && piece.kind === 'player');
 </script>
 
-<Button
-  variant="surface"
-  class="trade-piece-row"
-  data-kind={piece.kind}
-  data-selected={selected ? 'true' : undefined}
-  data-locked={piece.locked ? 'true' : undefined}
-  aria-pressed={selected}
-  aria-label={resolvedAriaLabel}
-  title={piece.locked && piece.lockLabel !== null ? piece.lockLabel : undefined}
-  disabled={piece.locked || disabled}
-  onclick={onToggle}
->
-  <span class="trade-piece-avatar" aria-hidden="true">
-    {#if avatar !== undefined}
-      {@render avatar()}
-    {:else if piece.playerId !== null}
-      <PlayerPortrait playerId={piece.playerId} displayName={piece.label} appearance={piece.appearance} variant="circle" />
-    {:else}
-      <PickIcon
-        kind={piece.kind === 'swap' ? 'swap' : piece.kind === 'live-pick' ? 'live-pick' : 'pick'}
-        round={piece.round ?? 1}
-        draftYear={piece.draftYear ?? null}
-        topText={piece.kind === 'live-pick' ? (piece.label.split(' ')[0] ?? 'LIVE') : null}
-        bottomText={piece.kind === 'live-pick' ? piece.trailingLabel : null}
-        {selected}
-        frozen={piece.frozen}
-        size="md"
-      />
-    {/if}
-  </span>
+{#snippet avatarContent()}
+  {#if avatar !== undefined}
+    {@render avatar()}
+  {:else if piece.playerId !== null}
+    <PlayerPortrait playerId={piece.playerId} displayName={piece.label} appearance={piece.appearance} variant="circle" />
+  {:else}
+    <PickIcon
+      kind={piece.kind === 'swap' ? 'swap' : piece.kind === 'live-pick' ? 'live-pick' : 'pick'}
+      round={piece.round ?? 1}
+      draftYear={piece.draftYear ?? null}
+      topText={piece.kind === 'live-pick' ? (piece.label.split(' ')[0] ?? 'LIVE') : null}
+      bottomText={piece.kind === 'live-pick' ? piece.trailingLabel : null}
+      {selected}
+      frozen={piece.frozen}
+      size="md"
+    />
+  {/if}
+{/snippet}
 
+{#snippet bodyContent()}
   <span class="trade-piece-body">
     <strong class="trade-piece-name">{piece.label}</strong>
     <span class="trade-piece-meta">{piece.meta}</span>
@@ -90,7 +87,9 @@
       </span>
     {/if}
   </span>
+{/snippet}
 
+{#snippet trailingContent()}
   <span class="trade-piece-trailing">
     {#if piece.kind === 'player' && piece.overall !== null}
       <RatingRing overall={piece.overall} size="sm" />
@@ -107,7 +106,60 @@
       {/if}
     </span>
   </span>
-</Button>
+{/snippet}
+
+{#if showProfileButton}
+  <div
+    class="trade-piece-row"
+    data-kind={piece.kind}
+    data-selected={selected ? 'true' : undefined}
+    data-locked={piece.locked ? 'true' : undefined}
+    data-disabled={disabled ? 'true' : undefined}
+  >
+    <button
+      type="button"
+      class="trade-piece-avatar-btn"
+      aria-label={`View ${piece.label} profile`}
+      title={`View ${piece.label} profile`}
+      onclick={() => onViewPlayer?.()}
+    >
+      <span class="trade-piece-avatar" aria-hidden="true">
+        {@render avatarContent()}
+      </span>
+    </button>
+    <button
+      type="button"
+      class="trade-piece-row-toggle"
+      aria-pressed={selected}
+      aria-label={resolvedAriaLabel}
+      title={piece.locked && piece.lockLabel !== null ? piece.lockLabel : undefined}
+      disabled={piece.locked || disabled}
+      onclick={onToggle}
+    >
+      {@render bodyContent()}
+      {@render trailingContent()}
+    </button>
+  </div>
+{:else}
+  <Button
+    variant="surface"
+    class="trade-piece-row"
+    data-kind={piece.kind}
+    data-selected={selected ? 'true' : undefined}
+    data-locked={piece.locked ? 'true' : undefined}
+    aria-pressed={selected}
+    aria-label={resolvedAriaLabel}
+    title={piece.locked && piece.lockLabel !== null ? piece.lockLabel : undefined}
+    disabled={piece.locked || disabled}
+    onclick={onToggle}
+  >
+    <span class="trade-piece-avatar" aria-hidden="true">
+      {@render avatarContent()}
+    </span>
+    {@render bodyContent()}
+    {@render trailingContent()}
+  </Button>
+{/if}
 
 <style>
   :global(.trade-piece-row) {
@@ -133,7 +185,7 @@
       box-shadow 140ms ease;
   }
 
-  :global(.trade-piece-row:hover:not(:disabled)) {
+  :global(.trade-piece-row:hover:not(:disabled):not([data-locked='true'])) {
     border-color: color-mix(in oklab, var(--trade-gold, #ffda46) 68%, var(--trade-line, rgb(255 255 255 / 0.11)));
     background: linear-gradient(180deg, rgb(34 34 27 / 0.92) 0%, rgb(18 17 11 / 0.82) 100%);
   }
@@ -157,9 +209,58 @@
     background: linear-gradient(180deg, #ffeb96 0%, #ffe15c 100%);
   }
 
-  :global(.trade-piece-row:disabled) {
+  :global(.trade-piece-row:disabled),
+  :global(.trade-piece-row[data-disabled='true']) {
     opacity: 0.6;
     cursor: not-allowed;
+  }
+
+  /* Profile branch: the row shell keeps the chrome above while the portrait
+     is its own button and the remainder toggles selection. */
+  .trade-piece-avatar-btn {
+    display: grid;
+    flex: none;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+  }
+
+  .trade-piece-avatar-btn:hover .trade-piece-avatar {
+    border-color: var(--trade-gold, #ffda46);
+  }
+
+  .trade-piece-avatar-btn:focus-visible {
+    outline: 2px solid var(--trade-gold, #ffda46);
+    outline-offset: 2px;
+  }
+
+  :global(.trade-piece-row-toggle) {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 0.65rem;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  :global(.trade-piece-row-toggle:disabled) {
+    cursor: not-allowed;
+  }
+
+  :global(.trade-piece-row-toggle:focus-visible) {
+    outline: 2px solid var(--trade-gold, #ffda46);
+    outline-offset: 2px;
+    border-radius: 0.3rem;
   }
 
   :global(.trade-piece-row[data-locked='true']) {
