@@ -199,7 +199,7 @@ export const UNIVERSE_SETTING_DEFINITIONS: readonly UniverseSettingDefinition[] 
     key: 'playerGrowth',
     category: 'careers-draft',
     label: 'Player growth',
-    help: 'How quickly players develop and decline across offseasons, league-wide. Lower keeps careers steadier for longer; higher speeds both breakouts and decline. The middle is today’s game exactly.',
+    help: 'How quickly players develop across offseasons, league-wide. Higher speeds breakouts and skill climbs; veteran decline and retirement curves are unchanged. The middle is today’s game exactly.',
     minLabel: 'Slow burn · 0.5×',
     maxLabel: 'Fast track · 2×',
     control: 'slider',

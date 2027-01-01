@@ -17,7 +17,12 @@ import {
   performanceOverallOf,
   reviewUniverseSeasonOveralls,
 } from './overall.ts';
-import { createSyntheticUniversePlayer, createUniverseProspect } from './player-factory.ts';
+import {
+  createSyntheticUniversePlayer,
+  createUniverseProspect,
+  createUniverseProspectClass,
+  newProspectClassBuildState,
+} from './player-factory.ts';
 import { seedFromString, seedSchema } from '@hoop-rush/data-contracts';
 
 function statLine(input: {
@@ -400,6 +405,39 @@ describe('extended rating model', () => {
     expect(spreads.some((spread) => spread >= 20)).toBe(true);
     expect(spreads.every((spread) => spread >= 10)).toBe(true);
     expect(leastFloorGap).toBeGreaterThanOrEqual(5);
+  });
+
+  test('hidden gems give late picks a rare masked star ceiling (rev2+ only)', () => {
+    let lateGems = 0;
+    let lateTotal = 0;
+    for (let c = 0; c < 60; c++) {
+      const cls = createUniverseProspectClass({
+        draftYear: 2030 + c,
+        classSeed: seedSchema.parse(seedFromString(`gem-class-${c}`)),
+        profileSeedFor: (index: number) => seedSchema.parse(seedFromString(`gem-prof-${c}-${index}`)),
+        buildState: newProspectClassBuildState(),
+      });
+      cls.forEach((prospect, index) => {
+        if (index < 29) return;
+        lateTotal += 1;
+        if (prospect.trueCeilingOverall >= 86 && prospect.trueOverall <= 72) lateGems += 1;
+      });
+    }
+    // ~0.6% of picks 30-60 carry a masked 86+ ceiling: expect roughly
+    // 11 per 60 classes, never a flood.
+    expect(lateGems).toBeGreaterThanOrEqual(5);
+    expect(lateGems / lateTotal).toBeLessThan(0.02);
+    // Pre-audit (revision 0) boards keep their exact legacy shapes: no gems.
+    const legacy = createUniverseProspectClass({
+      draftYear: 2030,
+      classSeed: seedSchema.parse(seedFromString('gem-class-0')),
+      profileSeedFor: (index: number) => seedSchema.parse(seedFromString(`gem-prof-0-${index}`)),
+      buildState: newProspectClassBuildState(),
+      startingQualityRevision: 0,
+    });
+    expect(legacy.filter((prospect, index) => index >= 29 && prospect.trueCeilingOverall >= 86 && prospect.trueOverall <= 72)).toHaveLength(
+      0,
+    );
   });
 
   test('synthetic factory lands on the requested displayed overall', () => {

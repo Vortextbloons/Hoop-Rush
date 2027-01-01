@@ -354,7 +354,7 @@ describe('split growth families + per-skill soft caps', () => {
 });
 
 describe('player growth run-rule slider', () => {
-  test('fast track accelerates veteran decline and slow burn cushions it', () => {
+  test('growth slider leaves veteran decline untouched at every stop', () => {
     const cohortIds: readonly PlayerId[] = ['p-0-5', 'p-0-6', 'p-0-7', 'p-0-8', 'p-0-9', 'p-0-10', 'p-0-11'].map((id) =>
       playerIdSchema.parse(id),
     );
@@ -383,8 +383,10 @@ describe('player growth run-rule slider', () => {
     const survivors = cohortIds.filter((id) => slow.has(id) && neutral.has(id) && fast.has(id));
     expect(survivors.length).toBeGreaterThanOrEqual(4);
     const total = (ratings: ReadonlyMap<PlayerId, number>) => survivors.reduce((sum, id) => sum + (ratings.get(id) ?? 0), 0);
-    // The slider promises both directions: faster breakouts AND faster decline.
-    expect(total(fast)).toBeLessThan(total(neutral));
-    expect(total(slow)).toBeGreaterThan(total(neutral));
+    // The growth slider scopes to positive development only: a 35-year-old
+    // cohort's decline (all-negative family deltas) is identical at every
+    // stop instead of being sped up or cushioned by the dial.
+    expect(total(fast)).toBe(total(neutral));
+    expect(total(slow)).toBe(total(neutral));
   });
 });

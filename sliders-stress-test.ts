@@ -30,10 +30,8 @@ import { historyDriftCoefficients, resolvePlayerDestiny, type CareerArc } from '
 import { universeIncomingOfferChance } from './packages/engine/src/franchise-universe/ai-gm.ts';
 import { universeTradeStandardsForValue } from './packages/engine/src/franchise-universe/trade-tools.ts';
 import { toTradeLeagueIndex } from './packages/engine/src/franchise-universe/projections.ts';
-import {
-  universeTeamTradeAcceptanceForIndex,
-  _neutralTradeRatiosForIndex,
-} from './packages/engine/src/franchise-universe/trade-acceptance.ts';
+import { universeTeamTradeAcceptanceForIndex } from './packages/engine/src/franchise-universe/trade-acceptance.ts';
+import { neutralPackageTradeValue } from './packages/engine/src/trade/valuation.ts';
 import {
   universeFatigueStrainScale,
   universeInjuryGamesForDurationSetting,
@@ -479,35 +477,45 @@ const withSettings = (state: UniverseState, patch: Record<string, number>) => {
     };
   }
   const standards = Object.fromEntries([0, 25, 50, 75, 100].map((v) => [`v${v}`, universeTradeStandardsForValue(v)]));
-  // Acceptance probe: random CPU-vs-CPU 1-for-1 proposals under each standard.
+  // Acceptance probe: realistic near-value, salary-close 1-for-1 proposals
+  // (neutral value within ±25%, salaries within ±40%) — deals a real
+  // deadline market actually negotiates. Hard rails (fleecing/young-core)
+  // stay gates at every stop.
   const acceptRates: Record<string, unknown> = {};
   for (const slider of [0, 50, 100]) {
     const state = withSettings(buildMiniLeague(), { rivalTradeStandards: slider });
     const index = toTradeLeagueIndex(state);
-    const rngLocal2 = createRng(`accept-${slider}`);
-    let accepted = 0;
-    let evaluated = 0;
     const cpu = state.players.filter((p) => p.teamId !== state.userTeamId);
-    for (let t = 0; t < 200; t++) {
-      const a = cpu[rngLocal2.nextInt(0, cpu.length - 1)]!;
-      const b = cpu[rngLocal2.nextInt(0, cpu.length - 1)]!;
-      if (a.teamId === b.teamId) continue;
+    const valueOf = new Map(
+      cpu.map((p) => [String(p.playerId), neutralPackageTradeValue(index, { teamId: p.teamId, playerIds: [p.playerId], assetIds: [] })]),
+    );
+    const realistic: [UniversePlayer, UniversePlayer][] = [];
+    for (const a of cpu) {
+      const va = valueOf.get(String(a.playerId)) ?? 0;
+      if (!(va > 0)) continue;
+      const match = cpu.find(
+        (b) =>
+          b.teamId !== a.teamId &&
+          Math.abs((valueOf.get(String(b.playerId)) ?? 0) / va - 1) <= 0.25 &&
+          Math.abs(b.contract.salaryDollars / a.contract.salaryDollars - 1) <= 0.4,
+      );
+      if (match) realistic.push([a, match]);
+    }
+    let accepted = 0;
+    for (const [a, b] of realistic) {
       const proposal: TradeProposal = {
         sides: [
           { teamId: a.teamId, playerIds: [a.playerId], assetIds: [] },
           { teamId: b.teamId, playerIds: [b.playerId], assetIds: [] },
         ],
       };
-      const ratios = _neutralTradeRatiosForIndex(index, proposal);
-      const sidesOk = proposal.sides.every((side, si) => {
+      const sidesOk = proposal.sides.every((side) => {
         const acc = universeTeamTradeAcceptanceForIndex(index, proposal, side.teamId);
-        void ratios[si];
-        return acc?.accepted === true;
+        return acc?.accepted === true && !acc.fleecing && !acc.fleeced && !acc.youngCoreBlocked;
       });
-      evaluated++;
       if (sidesOk) accepted++;
     }
-    acceptRates[`slider${slider}`] = { bothSidesAcceptPct: pct(accepted, evaluated), evaluated };
+    acceptRates[`slider${slider}`] = { bothSidesAcceptPct: pct(accepted, realistic.length), evaluated: realistic.length };
   }
   out.tradeSliders = {
     incomingChanceTable: chanceTable,

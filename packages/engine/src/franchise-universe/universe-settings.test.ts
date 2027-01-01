@@ -53,6 +53,8 @@ import {
   type UniverseHistoricalPlayer,
 } from './index.ts';
 import { universeInGameInjuryHazardFor } from './health.ts';
+import { evaluateTeamTradeSide } from '../trade/gm.ts';
+import { toTradeLeagueIndex } from './projections.ts';
 import { ensureHealthForRoster, scheduleForState, simulateUniverseGame } from './phases/game-sim.ts';
 import type { CareerArc } from './career-destiny.ts';
 import { seasonKeyForYear } from './util.ts';
@@ -287,15 +289,26 @@ describe('universe settings registry and schemas', () => {
 describe('history drift', () => {
   test('coefficients hit the legacy stops exactly and interpolate each half', () => {
     const at = (drift: number) => historyDriftCoefficients(drift);
-    expect(at(0)).toMatchObject({ anchorChance: 0.9, anchoredHeadroomShare: 1, formulaHeadroomShare: 1, leapChance: 0, wildCard: false });
-    expect(at(50)).toMatchObject({ anchorChance: 0.55, anchoredHeadroomShare: 0.7, formulaHeadroomShare: 0.55, wildCard: false });
+    expect(at(0)).toMatchObject({
+      anchorChance: 0.9,
+      anchoredHeadroomShare: 1,
+      formulaHeadroomShare: 0.58,
+      leapChance: 0,
+      wildCard: false,
+    });
+    expect(at(50)).toMatchObject({ anchorChance: 0.55, anchoredHeadroomShare: 0.7, formulaHeadroomShare: 0.78, wildCard: false });
     expect(at(50).leapChance).toBeCloseTo(1 / 15, 12);
     expect(at(100).wildCard).toBe(true);
     expect(at(100).anchorChance).toBe(0);
     expect(at(25).anchorChance).toBeCloseTo(0.725, 12);
     expect(at(75).anchorChance).toBeCloseTo(0.275, 12);
     expect(at(25).anchoredHeadroomShare).toBeCloseTo(0.85, 12);
-    expect(at(75).formulaHeadroomShare).toBeCloseTo(0.775, 12);
+    expect(at(75).formulaHeadroomShare).toBeCloseTo(0.89, 12);
+    // Formula (arc-less) headroom is monotonic in drift: no mid-slider dip.
+    const formulaShares = [0, 25, 50, 75, 99].map((drift) => at(drift).formulaHeadroomShare);
+    for (let index = 1; index < formulaShares.length; index += 1) {
+      expect(formulaShares[index] ?? 0).toBeGreaterThan(formulaShares[index - 1] ?? 0);
+    }
     expect(at(25).leapChance).toBeCloseTo(1 / 30, 12);
     const anchors = [0, 25, 50, 75, 99].map((drift) => at(drift).anchorChance);
     for (let index = 1; index < anchors.length; index += 1) {
@@ -374,7 +387,8 @@ describe('history drift', () => {
       destinyWeight: 0.9,
       leap: false,
     });
-    // Unanchored at True History: legacy float formula potential is preserved exactly.
+    // Unanchored at True History: formula potential (79.77) tempered by the
+    // 0.58 True History share and rounded.
     expect(
       resolvePlayerDestiny({
         runSeed: RUN_SEED,
@@ -385,8 +399,8 @@ describe('history drift', () => {
         arc: arcOf('arc-player', riser),
         historyDrift: 0,
       }).potentialOverall,
-    ).toBe(79.77047450200841);
-    // Alternate Timeline tempers and rounds that same formula.
+    ).toBe(77);
+    // Alternate Timeline tempers less (0.78 share) and rounds that same formula.
     expect(
       resolvePlayerDestiny({
         runSeed: RUN_SEED,
@@ -397,8 +411,8 @@ describe('history drift', () => {
         arc: arcOf('arc-player', riser),
         historyDrift: 50,
       }),
-    ).toEqual({ trajectory: 'Steady', potentialOverall: 76, boomOrBustOutcome: null, hiddenArc: null, destinyWeight: 0, leap: false });
-    // Post-peak veteran at True History keeps the float formula potential.
+    ).toEqual({ trajectory: 'Steady', potentialOverall: 78, boomOrBustOutcome: null, hiddenArc: null, destinyWeight: 0, leap: false });
+    // Post-peak veteran at True History: formula potential tempered (0.58 share) and rounded.
     expect(
       resolvePlayerDestiny({
         runSeed: RUN_SEED,
@@ -409,7 +423,7 @@ describe('history drift', () => {
         arc: arcOf('arc-player', [78, 84, 88, 87, 84, 81]),
         historyDrift: 0,
       }).potentialOverall,
-    ).toBe(82.2551186255021);
+    ).toBe(82);
     // Wild Card with no arc is the untouched legacy formula.
     expect(
       resolvePlayerDestiny({
@@ -1047,6 +1061,32 @@ describe('player growth and rival trade standards sliders', () => {
     expect(strict.gainRatioLimit).toBeLessThan(1.6);
     expect(strict.neutralMinRatio).toBeGreaterThan(0.85);
     expect(strict.neutralMaxRatio).toBeLessThan(1.18);
+  });
+
+  test('rival standards shift the soft acceptance threshold, neutral exact', () => {
+    const thresholdAt = (rivalTradeStandards: number): number => {
+      const state = buildLeague();
+      state.universeSettings = { rivalTradeStandards };
+      const index = toTradeLeagueIndex(state);
+      const teamA = state.teams[1]!;
+      const teamB = state.players.find((player) => player.teamId === state.teams[0]!.teamId)!;
+      const mine = state.players.find((player) => player.teamId === teamA.teamId)!;
+      return evaluateTeamTradeSide(
+        index,
+        String(teamA.teamId),
+        { playerIds: [String(teamB.playerId)], assetIds: [] },
+        { playerIds: [String(mine.playerId)], assetIds: [] },
+      ).threshold;
+    };
+    const loose = thresholdAt(0);
+    const neutral = thresholdAt(50);
+    const strict = thresholdAt(100);
+    expect(loose).toBeLessThan(neutral);
+    expect(strict).toBeGreaterThan(neutral);
+    // Neutral stop reproduces the personality threshold/keyed chaos roll
+    // shifted by exactly zero.
+    expect(neutral - loose).toBeGreaterThanOrEqual(0.05);
+    expect(strict - neutral).toBeGreaterThanOrEqual(0.03);
   });
 
   test('both new sliders resolve to neutral on saves that predate them', () => {

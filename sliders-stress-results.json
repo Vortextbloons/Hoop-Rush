@@ -4,53 +4,53 @@
       "meanTrueOverall": 56.73,
       "pctTrue_ge85": 0.27,
       "true_ge90_perClass": 0.16,
-      "ceiling_ge90_perClass": 0.37,
-      "ceiling_ge95_perClass": 0.175,
+      "ceiling_ge90_perClass": 0.66,
+      "ceiling_ge95_perClass": 0.275,
       "ceiling_ge99_perClass": 0.11,
-      "meanCeiling": 67.85
+      "meanCeiling": 68.03
     },
     "slider25 (offset -3)": {
       "meanTrueOverall": 59.15,
       "pctTrue_ge85": 0.27,
       "true_ge90_perClass": 0.16,
-      "ceiling_ge90_perClass": 0.74,
-      "ceiling_ge95_perClass": 0.24,
+      "ceiling_ge90_perClass": 1.03,
+      "ceiling_ge95_perClass": 0.34,
       "ceiling_ge99_perClass": 0.115,
-      "meanCeiling": 70.26
+      "meanCeiling": 70.42
     },
     "slider50 (offset 0)": {
       "meanTrueOverall": 62,
       "pctTrue_ge85": 0.27,
       "true_ge90_perClass": 0.16,
-      "ceiling_ge90_perClass": 1.615,
-      "ceiling_ge95_perClass": 0.455,
+      "ceiling_ge90_perClass": 1.895,
+      "ceiling_ge95_perClass": 0.555,
       "ceiling_ge99_perClass": 0.165,
-      "meanCeiling": 73.11
+      "meanCeiling": 73.25
     },
     "slider75 (offset +3)": {
       "meanTrueOverall": 64.98,
       "pctTrue_ge85": 0.4,
       "true_ge90_perClass": 0.16,
-      "ceiling_ge90_perClass": 3.475,
-      "ceiling_ge95_perClass": 0.95,
+      "ceiling_ge90_perClass": 3.75,
+      "ceiling_ge95_perClass": 1.05,
       "ceiling_ge99_perClass": 0.325,
-      "meanCeiling": 76.09
+      "meanCeiling": 76.2
     },
     "slider100 (offset +6)": {
       "meanTrueOverall": 67.97,
       "pctTrue_ge85": 0.77,
       "true_ge90_perClass": 0.16,
-      "ceiling_ge90_perClass": 6.265,
-      "ceiling_ge95_perClass": 2.05,
+      "ceiling_ge90_perClass": 6.52,
+      "ceiling_ge95_perClass": 2.15,
       "ceiling_ge99_perClass": 0.69,
-      "meanCeiling": 79.07
+      "meanCeiling": 79.16
     }
   },
   "draftQualityDevelopedCore": {
     "slider0": {
       "n": 600,
-      "meanPeak": 65.28,
-      "ever_ge85_perClass": 1.1,
+      "meanPeak": 65.33,
+      "ever_ge85_perClass": 1.2,
       "ever_ge90_perClass": 0.4,
       "ever_ge95_perClass": 0,
       "ever_ge99_count": 0,
@@ -58,8 +58,8 @@
     },
     "slider25": {
       "n": 600,
-      "meanPeak": 67.69,
-      "ever_ge85_perClass": 1.8,
+      "meanPeak": 67.72,
+      "ever_ge85_perClass": 1.9,
       "ever_ge90_perClass": 0.9,
       "ever_ge95_perClass": 0,
       "ever_ge99_count": 0,
@@ -67,30 +67,30 @@
     },
     "slider50": {
       "n": 600,
-      "meanPeak": 70.48,
-      "ever_ge85_perClass": 3.3,
-      "ever_ge90_perClass": 1.2,
+      "meanPeak": 70.52,
+      "ever_ge85_perClass": 3.4,
+      "ever_ge90_perClass": 1.3,
       "ever_ge95_perClass": 0.6,
       "ever_ge99_count": 0,
-      "pct_ge90": 2
+      "pct_ge90": 2.17
     },
     "slider75": {
       "n": 600,
-      "meanPeak": 73.46,
-      "ever_ge85_perClass": 5.5,
-      "ever_ge90_perClass": 1.9,
+      "meanPeak": 73.49,
+      "ever_ge85_perClass": 5.6,
+      "ever_ge90_perClass": 2,
       "ever_ge95_perClass": 0.9,
       "ever_ge99_count": 1,
-      "pct_ge90": 3.17
+      "pct_ge90": 3.33
     },
     "slider100": {
       "n": 600,
-      "meanPeak": 76.38,
-      "ever_ge85_perClass": 9.6,
-      "ever_ge90_perClass": 3.8,
+      "meanPeak": 76.4,
+      "ever_ge85_perClass": 9.7,
+      "ever_ge90_perClass": 3.9,
       "ever_ge95_perClass": 1.3,
       "ever_ge99_count": 5,
-      "pct_ge90": 6.33
+      "pct_ge90": 6.5
     }
   },
   "draftQualityUniverseLayer": {
@@ -98,50 +98,50 @@
     "slider100": { "players": 120, "ever90": 11, "ever95": 4, "final90": 11, "final85": 18, "pot90AtEnd": 13, "meanFinalOvr": 74.52 }
   },
   "playerGrowth": {
-    "slider0 (scale 0.5)": { "youngMeanDelta6y": 2.75, "vetMeanDelta6y": -14.75, "retirements": 2 },
-    "slider25 (scale 0.75)": { "youngMeanDelta6y": 3.83, "vetMeanDelta6y": -15.5, "retirements": 3 },
+    "slider0 (scale 0.5)": { "youngMeanDelta6y": 2.75, "vetMeanDelta6y": -15.58, "retirements": 2 },
+    "slider25 (scale 0.75)": { "youngMeanDelta6y": 3.83, "vetMeanDelta6y": -15.58, "retirements": 2 },
     "slider50 (scale 1)": { "youngMeanDelta6y": 5, "vetMeanDelta6y": -15.58, "retirements": 2 },
-    "slider75 (scale 1.5)": { "youngMeanDelta6y": 6, "vetMeanDelta6y": -16.42, "retirements": 2 },
-    "slider100 (scale 2)": { "youngMeanDelta6y": 7.08, "vetMeanDelta6y": -17.42, "retirements": 6 }
+    "slider75 (scale 1.5)": { "youngMeanDelta6y": 6.17, "vetMeanDelta6y": -15.58, "retirements": 2 },
+    "slider100 (scale 2)": { "youngMeanDelta6y": 7.42, "vetMeanDelta6y": -15.5, "retirements": 2 }
   },
   "historyDrift": {
     "coefficients": {
-      "drift0": { "anchorChance": 0.9, "anchoredHeadroomShare": 1, "formulaHeadroomShare": 1, "leapChance": 0, "wildCard": false },
+      "drift0": { "anchorChance": 0.9, "anchoredHeadroomShare": 1, "formulaHeadroomShare": 0.58, "leapChance": 0, "wildCard": false },
       "drift25": {
         "anchorChance": 0.725,
         "anchoredHeadroomShare": 0.85,
-        "formulaHeadroomShare": 0.775,
+        "formulaHeadroomShare": 0.6799999999999999,
         "leapChance": 0.0333,
         "wildCard": false
       },
       "drift50": {
         "anchorChance": 0.55,
         "anchoredHeadroomShare": 0.7,
-        "formulaHeadroomShare": 0.55,
+        "formulaHeadroomShare": 0.78,
         "leapChance": 0.0667,
         "wildCard": false
       },
       "drift75": {
         "anchorChance": 0.275,
         "anchoredHeadroomShare": 0.7,
-        "formulaHeadroomShare": 0.775,
+        "formulaHeadroomShare": 0.89,
         "leapChance": 0.0333,
         "wildCard": false
       },
       "drift100": { "anchorChance": 0, "anchoredHeadroomShare": 0.7, "formulaHeadroomShare": 1, "leapChance": 0, "wildCard": true }
     },
     "destinyWithArc": {
-      "drift0": { "anchoredSharePct": 92, "leaps": 0, "meanHeadroom": 0.52, "pctHeadroom_ge10": 0.33 },
-      "drift25": { "anchoredSharePct": 73.33, "leaps": 4, "meanHeadroom": 1.67, "pctHeadroom_ge10": 3 },
-      "drift50": { "anchoredSharePct": 54.67, "leaps": 10, "meanHeadroom": 2.36, "pctHeadroom_ge10": 3.33 },
-      "drift75": { "anchoredSharePct": 25.33, "leaps": 5, "meanHeadroom": 4.36, "pctHeadroom_ge10": 8 },
+      "drift0": { "anchoredSharePct": 92, "leaps": 0, "meanHeadroom": 0.3, "pctHeadroom_ge10": 0 },
+      "drift25": { "anchoredSharePct": 73.33, "leaps": 4, "meanHeadroom": 1.54, "pctHeadroom_ge10": 1.67 },
+      "drift50": { "anchoredSharePct": 54.67, "leaps": 10, "meanHeadroom": 3, "pctHeadroom_ge10": 6.67 },
+      "drift75": { "anchoredSharePct": 25.33, "leaps": 5, "meanHeadroom": 4.95, "pctHeadroom_ge10": 12.33 },
       "drift100": { "anchoredSharePct": 0, "leaps": 0, "meanHeadroom": 6.91, "pctHeadroom_ge10": 18 }
     },
     "destinyArclessHeadroom": {
-      "drift0": { "meanHeadroom": 9.7 },
-      "drift25": { "meanHeadroom": 7.73 },
-      "drift50": { "meanHeadroom": 5.98 },
-      "drift75": { "meanHeadroom": 7.73 },
+      "drift0": { "meanHeadroom": 5.6 },
+      "drift25": { "meanHeadroom": 6.87 },
+      "drift50": { "meanHeadroom": 8.07 },
+      "drift75": { "meanHeadroom": 8.83 },
       "drift100": { "meanHeadroom": 9.7 }
     }
   },
@@ -166,9 +166,9 @@
       "v100": { "gainRatioLimit": 1.25, "neutralMinRatio": 0.93, "neutralMaxRatio": 1.1 }
     },
     "acceptanceProbe": {
-      "slider0": { "bothSidesAcceptPct": 1.84, "evaluated": 163 },
-      "slider50": { "bothSidesAcceptPct": 3.25, "evaluated": 154 },
-      "slider100": { "bothSidesAcceptPct": 2.45, "evaluated": 163 }
+      "slider0": { "bothSidesAcceptPct": 37.5, "evaluated": 48 },
+      "slider50": { "bothSidesAcceptPct": 6.25, "evaluated": 48 },
+      "slider100": { "bothSidesAcceptPct": 0, "evaluated": 48 }
     }
   },
   "healthSliders": {

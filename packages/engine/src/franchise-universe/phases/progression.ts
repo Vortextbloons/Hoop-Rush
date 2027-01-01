@@ -548,6 +548,10 @@ function dynamicPotentialAfterSeason(input: {
   readonly resultPeakOverall: number;
   /** True when this offseason's controlled-chaos roll was a targeted breakout. */
   readonly breakoutSeason?: boolean;
+  /** Minutes actually played last season (ceiling-shatter gate). */
+  readonly actualMpg?: number | null;
+  /** Lineup-impact index for the season just played (ceiling-shatter gate). */
+  readonly impactIndex?: number | null;
 }): number {
   const { player, profile } = input;
   let potential = Math.max(input.resultPotentialOverall, input.finalOverall);
@@ -578,6 +582,24 @@ function dynamicPotentialAfterSeason(input: {
     ) {
       const roll = createRng(`${input.runSeed}:hs-potential-tail:${String(input.seasonYear)}:${player.playerId}`).next();
       potential = clamp(potential + (roll < 0.18 ? 2 : roll < 0.5 ? 1 : 0), input.finalOverall, 99);
+    }
+    // Ceiling shatter: a young player (≤24) on a mid-tier ceiling (76–84)
+    // who just earned real minutes, produced strong lineup impact, and had
+    // a breakout summer can jump +4 to +6 ceiling — the Butler/Brunson
+    // late bloomer who was never projected as a 90+ star at 19. Seeded
+    // roll on top of the already-rare conjunction of gates.
+    if (
+      input.breakoutSeason === true &&
+      input.nextAge <= 24 &&
+      player.potentialOverall >= 76 &&
+      player.potentialOverall <= 84 &&
+      (input.actualMpg ?? 0) >= 18 &&
+      (input.impactIndex ?? -99) >= 3.5
+    ) {
+      const shatterRng = createRng(`${input.runSeed}:hs-ceiling-shatter:${String(input.seasonYear)}:${player.playerId}`);
+      if (shatterRng.next() < 0.25) {
+        potential = clamp(potential + 4 + shatterRng.nextInt(0, 2), input.finalOverall, 99);
+      }
     }
   } else if (input.nextAge < profile.peakEndAge) {
     const roomNow = Math.max(0, potential - input.finalOverall);
@@ -634,9 +656,9 @@ function leagueTalentThermostat(players: readonly UniversePlayer[]): LeagueTalen
 
 /** Scales positive family growth (touch squeeze, wrong environment, lost
  * summer, thermostat) with the same fractional rounding as training.
- * `declineScale` is separate on purpose: the run-rule growth slider drives
- * both breakout speed and decline speed (its help text promises both), while
- * the environmental factors above only ever damped realized growth. At the
+ * `declineScale` is separate on purpose and stays 1: the run-rule growth
+ * slider scopes to positive development only, so cranking it up speeds
+ * breakouts without pulling veteran cliffs or retirements forward. At the
  * neutral setting both scales are 1 and seeded progression is untouched. */
 function applyGrowthScaleToRatings(input: {
   readonly ratings: SimulationRatings;
@@ -1031,6 +1053,8 @@ function finishProgressionYear(input: {
     resultPotentialOverall: result.potentialOverall,
     resultPeakOverall: result.peakOverall,
     ...(input.breakoutSeason === undefined ? {} : { breakoutSeason: input.breakoutSeason }),
+    actualMpg: input.actualMpg ?? null,
+    impactIndex: input.impactSnapshot?.index ?? null,
   });
   const newBaselineMpg = thawedMinutesBaseline({ priorBaseline: minutesBaselineOf(player), actualMpg: input.actualMpg, finalOverall });
   const thawed = thawedAnchorsFor({
@@ -1199,9 +1223,10 @@ export function advanceUniverseProgression(
     }
   }
   const thermostat = leagueTalentThermostat(state.players);
-  // Run-rule growth slider: scales realized growth AND decline for every
-  // rostered player (the unsigned pool keeps its lean path). Exactly 1 at
-  // the neutral stop, so default saves keep their seeded progression.
+  // Run-rule growth slider: scales realized positive growth for every
+  // rostered player (the unsigned pool keeps its lean path); decline and
+  // retirement curves stay at 1x. Exactly 1 at the neutral stop, so
+  // default saves keep their seeded progression.
   const growthSettingScale = universeGrowthScale(resolveUniverseSettings(state).values.playerGrowth);
   const isUserTeam = (player: UniversePlayer): boolean => player.teamId === state.userTeamId;
 
@@ -1354,14 +1379,14 @@ export function advanceUniverseProgression(
     growthScale *= 1 + 0.16 * performance.efficiencyTerm;
     if (performance.earnedRole) growthScale *= 1.05;
     // Diminish stacked bonuses above 1x while keeping penalties sharp, then
-    // apply the run-rule growth slider (which intentionally scales both ways).
+    // apply the run-rule growth slider (positive deltas only; the decline
+    // scale stays 1 so veteran aging and retirements are untouched).
     if (growthScale > 1) growthScale = 1 + (growthScale - 1) * 0.65;
     growthScale = clamp(growthScale, 0.3, 1.4) * growthSettingScale;
     const growthScaledRatings = applyGrowthScaleToRatings({
       ratings: identityRatings,
       familyDeltas: growthDeltas,
       scale: growthScale,
-      declineScale: growthSettingScale,
       seedKey: fractionalSeedKey,
     });
     const chaos = controlledChaosRatingShift({

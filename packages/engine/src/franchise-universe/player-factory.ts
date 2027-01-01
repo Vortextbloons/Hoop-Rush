@@ -865,7 +865,20 @@ export function createUniverseProspect(input: {
   // his ceiling even though his day-one overall is rotation-level.
   if (isProject) ceilingSpread = Math.max(ceilingSpread, 21);
   const trueFloorOverall = clamp(trueOverall - floorSpread, 40, trueOverall);
-  const trueCeilingOverall = clamp(trueOverall + ceilingSpread, trueOverall, 99);
+  // Hidden-gem tail: a rare late pick carries a star ceiling masked behind
+  // a modest draft-day overall (the Jokic zone). Separate seeded stream so
+  // existing prospect draws are untouched; the wide ceiling also widens
+  // scouting fog automatically. Revision-0 boards keep their exact shapes.
+  let hiddenGemCeiling: number | null = null;
+  if (qualityRevision > 0 && input.index >= 5) {
+    const gemChance = input.index < 14 ? 0.012 : input.index < 29 ? 0.015 : 0.006;
+    const gemRng = createRng(seededRngSeed(input.profileSeed, 'hidden-gem', input.draftYear, input.index));
+    if (gemRng.next() < gemChance) {
+      hiddenGemCeiling = 86 + gemRng.nextInt(0, 9);
+      if (gemRng.next() < 0.12) hiddenGemCeiling = 95 + gemRng.nextInt(0, 2);
+    }
+  }
+  const trueCeilingOverall = clamp(Math.max(trueOverall + ceilingSpread, hiddenGemCeiling ?? 0), trueOverall, 99);
   const originDetailRaw = chooseOriginDetail({
     rng: storyRng,
     path: originPath,

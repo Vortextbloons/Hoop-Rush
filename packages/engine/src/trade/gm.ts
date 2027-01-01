@@ -206,6 +206,14 @@ function acceptanceThreshold(
     const rng = createRng(`${index.seed}:trade-chaos-threshold:${proposalThresholdKey(teamId, incoming, outgoing)}`);
     threshold = 0.9 + rng.next() * 0.22;
   }
+  // Rival trade standards also move this soft friction gate: loose markets
+  // shave the required return (to -0.13 at the loose stop), strict markets
+  // raise it (+0.09). Hard vetoes and the neutral band are untouched, and
+  // the neutral stop (band min 0.85) shifts by exactly zero.
+  const neutralMin = index.tradeStandards?.neutralMinRatio;
+  if (neutralMin !== undefined) {
+    threshold += Math.max(-0.13, Math.min(0.09, (neutralMin - 0.85) * 1.15));
+  }
   return Math.round(threshold * 10_000) / 10_000;
 }
 
