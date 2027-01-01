@@ -11,7 +11,7 @@ import {
   HAVOC_SPECIALIST_CATEGORY_RATINGS,
   HAVOC_SPECIALIST_CATEGORY_TENDENCIES,
   HAVOC_TENDENCY_FIELDS,
-  REQUIRED_RATING_KEYS,
+  CORE_RATING_KEYS,
   havocEffectiveProfileSchema,
 } from '@hoop-rush/data-contracts';
 import { havocMutationDefinitionOf } from './mutations.ts';
@@ -58,7 +58,7 @@ const AUTHORITATIVE_CHANNEL_ORDER: readonly HavocAuthoritativeChannel[] = [
   'offensive-allocation',
 ];
 
-const RATING_KEY_ORDER: ReadonlyMap<HavocRatingField, number> = new Map(REQUIRED_RATING_KEYS.map((field, index) => [field, index]));
+const RATING_KEY_ORDER: ReadonlyMap<HavocRatingField, number> = new Map(CORE_RATING_KEYS.map((field, index) => [field, index]));
 
 function extremeRatingShifts(
   ratings: HavocSourcePlayer['profile']['ratings'],
@@ -67,8 +67,8 @@ function extremeRatingShifts(
   worstDelta: number,
 ): Map<HavocRatingField, number> {
   const byKeyOrder = (a: HavocRatingField, b: HavocRatingField): number => (RATING_KEY_ORDER.get(a) ?? 0) - (RATING_KEY_ORDER.get(b) ?? 0);
-  const strongestFirst = [...REQUIRED_RATING_KEYS].sort((a, b) => ratings[b] - ratings[a] || byKeyOrder(a, b));
-  const weakestFirst = [...REQUIRED_RATING_KEYS].sort((a, b) => ratings[a] - ratings[b] || byKeyOrder(a, b));
+  const strongestFirst = [...CORE_RATING_KEYS].sort((a, b) => ratings[b] - ratings[a] || byKeyOrder(a, b));
+  const weakestFirst = [...CORE_RATING_KEYS].sort((a, b) => ratings[a] - ratings[b] || byKeyOrder(a, b));
   const shifts = new Map<HavocRatingField, number>();
   for (let index = 0; index < count; index += 1) {
     const strong = strongestFirst[index];
@@ -184,7 +184,7 @@ export function applyHavocMutationPackage(
             throw new Error(`mutation ${entry.mutationId} requires a sampled specialist category`);
           }
           const specialistFields = new Set(HAVOC_SPECIALIST_CATEGORY_RATINGS[category]);
-          for (const field of REQUIRED_RATING_KEYS) {
+          for (const field of CORE_RATING_KEYS) {
             if (specialistFields.has(field)) continue;
             ratingAdds.set(field, (ratingAdds.get(field) ?? 0) + operation.value);
             const channel = RATING_CHANNELS[field];
@@ -234,7 +234,7 @@ export function applyHavocMutationPackage(
   const reachUnits = havocReachUnits(heightInches - baseline.baselineHeightInches, effectiveWingspanDelta);
 
   const ratings = { ...source.profile.ratings };
-  for (const field of REQUIRED_RATING_KEYS) {
+  for (const field of CORE_RATING_KEYS) {
     const set = ratingSets.get(field);
     let value = set !== undefined ? set : ratings[field];
     value += (ratingAdds.get(field) ?? 0) + (ratingExtremeShifts.get(field) ?? 0);

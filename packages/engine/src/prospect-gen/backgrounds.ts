@@ -6,11 +6,11 @@ import {
   type OffseasonMotivation,
   type Position,
   type ProspectClassStrengthTier,
+  type CoreRatingKey,
   type ProspectClassTheme,
   type ProspectHiddenArc,
   type ProspectOriginPath,
   type ProspectRegion,
-  type SimulationRatings,
   type SimulationTendencies,
 } from '@hoop-rush/data-contracts';
 import type { Rng } from '../sim/rng.ts';
@@ -18,7 +18,7 @@ import backgroundsData from './data/backgrounds.json';
 
 export const ROLLABLE_ORIGIN_PATHS = backgroundsData.rollableOriginPaths as ProspectOriginPath[];
 
-export type RatingKey = keyof SimulationRatings;
+export type RatingKey = CoreRatingKey;
 export type TendencyKey = keyof SimulationTendencies;
 
 export interface OriginPathDefinition {
@@ -151,15 +151,23 @@ export function chooseOriginPath(rng: Rng, theme: ProspectClassTheme): ProspectO
   return rng.weightedPick(ROLLABLE_ORIGIN_PATHS, weights);
 }
 
-export function chooseHiddenArc(rng: Rng, path: ProspectOriginPath, isUnicorn: boolean): ProspectHiddenArc {
+export function chooseHiddenArc(rng: Rng, path: ProspectOriginPath, isUnicorn: boolean, isTopPick = false): ProspectHiddenArc {
   const weights = HIDDEN_ARCS.map((arc) => {
-    const base = ORIGIN_PATH_DEFINITIONS[path].arcWeights[arc];
+    let base = ORIGIN_PATH_DEFINITIONS[path].arcWeights[arc];
     if (isUnicorn) {
-      if (arc === 'Prodigy') return base + 60;
-      if (arc === 'Ageless Ironman') return base + 10;
-      if (arc === 'Flash in the Pan' || arc === 'Boom-or-Bust') return base * 0.25;
+      if (arc === 'Prodigy') base += 28;
+      else if (arc === 'Ageless Ironman') base += 6;
+      else if (arc === 'Flash in the Pan' || arc === 'Boom-or-Bust') base *= 0.45;
     }
-    return base;
+    // High picks are not guaranteed outcomes: top-five selections carry more
+    // boom-or-bust and flash-in-the-pan risk than later, ready-made picks.
+    if (isTopPick) {
+      if (arc === 'Prodigy') base *= 0.62;
+      else if (arc === 'Steady') base *= 0.78;
+      else if (arc === 'Boom-or-Bust') base *= 1.4;
+      else if (arc === 'Flash in the Pan') base *= 1.65;
+    }
+    return Math.max(0.01, base);
   });
   return rng.weightedPick(HIDDEN_ARCS, weights);
 }

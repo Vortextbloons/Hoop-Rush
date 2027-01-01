@@ -17,34 +17,34 @@ interface FogProfile {
 
 const FOG_BY_LEVEL: Record<ScoutingLevel, FogProfile> = {
   unscouted: {
-    centreNoise: 6,
-    extraHalfWidth: 4,
-    trueSpreadFactor: 0.65,
-    minHalfWidth: 5,
-    skillNoise: 9,
-    missChance: 0.12,
+    centreNoise: 8,
+    extraHalfWidth: 8,
+    trueSpreadFactor: 0.35,
+    minHalfWidth: 8,
+    skillNoise: 12,
+    missChance: 0.16,
     missMin: 4,
-    missMax: 7,
+    missMax: 8,
   },
   basic: {
-    centreNoise: 3,
-    extraHalfWidth: 2,
-    trueSpreadFactor: 0.48,
-    minHalfWidth: 3,
-    skillNoise: 5,
-    missChance: 0.06,
+    centreNoise: 5,
+    extraHalfWidth: 6,
+    trueSpreadFactor: 0.25,
+    minHalfWidth: 5,
+    skillNoise: 7,
+    missChance: 0.12,
     missMin: 3,
-    missMax: 5,
+    missMax: 6,
   },
   'full-workout': {
-    centreNoise: 1,
-    extraHalfWidth: 1,
-    trueSpreadFactor: 0.35,
-    minHalfWidth: 2,
-    skillNoise: 2,
-    missChance: 0.04,
+    centreNoise: 2.5,
+    extraHalfWidth: 4.5,
+    trueSpreadFactor: 0.15,
+    minHalfWidth: 4,
+    skillNoise: 4,
+    missChance: 0.08,
     missMin: 2,
-    missMax: 4,
+    missMax: 5,
   },
 };
 
@@ -203,11 +203,12 @@ export function scoutProspect(prospect: DraftProspect, scoutingLevel: ScoutingLe
   const missRoll = rng.next();
   let scoutedOverall: number;
   let skillBias = 0;
-  const eliteMissFactor = prospect.trueOverall >= 90 ? 0.35 : prospect.trueOverall >= 86 ? 0.6 : 1;
+  // High-end prospects are not shielded from scouting error: projection
+  // misses happen to top recruits too, widening the boom/bust uncertainty.
+  const eliteMissFactor = prospect.trueOverall >= 90 ? 1.15 : prospect.trueOverall >= 86 ? 1.05 : 1;
   if (missRoll < fog.missChance * eliteMissFactor) {
     const direction = rng.next() < 0.5 ? -1 : 1;
-    const missMax = prospect.trueOverall >= 90 ? Math.max(fog.missMin, Math.min(fog.missMax, fog.missMin + 1)) : fog.missMax;
-    const extraMiss = fog.missMin + Math.floor(rng.next() * (missMax - fog.missMin + 1));
+    const extraMiss = fog.missMin + Math.floor(rng.next() * (fog.missMax - fog.missMin + 1));
     const overallDelta = direction * (halfWidth + extraMiss);
     scoutedOverall = clampOverall(prospect.trueOverall + overallDelta);
     skillBias = Math.round(overallDelta * 0.55);

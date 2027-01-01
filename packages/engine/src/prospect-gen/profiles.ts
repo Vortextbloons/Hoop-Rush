@@ -1,9 +1,12 @@
 import {
+  CORE_RATING_KEYS,
   PROGRESSION_TENDENCY_KEYS,
   REQUIRED_RATING_KEYS,
   simulationRatingsSchema,
   simulationTendenciesSchema,
+  summaryRatingsOfRatings,
   type BloodlineParent,
+  type CoreRatingKey,
   type Position,
   type ProspectBloodline,
   type ProspectBloodlineRelation,
@@ -16,8 +19,14 @@ import {
   type SimulationTendencies,
 } from '@hoop-rush/data-contracts';
 import { archetypeLabelFor, shadesOfCompsFor } from '../draft-lab/scouting.ts';
-import { progressionSummaryOf } from '../progression/index.ts';
 import { createRng } from '../sim/rng.ts';
+import {
+  applyWeaknessesToCoreRatings,
+  attributeCenterForOverall,
+  calibrateRatingsToOverall,
+  extendCoreRatings,
+  ratingPositionGroupFor,
+} from '../skill-splits.ts';
 import {
   BLOODLINE_TRAITS,
   CLASS_THEME_DEFINITIONS,
@@ -441,7 +450,9 @@ function buildBody(input: {
 
 function buildRatings(input: {
   readonly rng: ReturnType<typeof createRng>;
+  readonly seed: string;
   readonly primaryPosition: Position;
+  readonly playablePositions: readonly Position[];
   readonly originPath: ProspectOriginPath;
   readonly theme: ProspectClassTheme;
   readonly isUnicorn: boolean;
@@ -453,20 +464,39 @@ function buildRatings(input: {
   const baseOffsets = POSITION_RATING_OFFSETS[input.primaryPosition];
   const pathDef = ORIGIN_PATH_DEFINITIONS[input.originPath];
   const themeDef = CLASS_THEME_DEFINITIONS[input.theme];
-  const raw: Record<RatingKey, number> = {} as Record<RatingKey, number>;
-  for (const key of REQUIRED_RATING_KEYS) {
+  const rawCenter = attributeCenterForOverall(input.targetOverall, input.playablePositions);
+  const spread = 0.72 + 0.65 * clamp((input.targetOverall - 55) / 40, 0, 1);
+  const raw = {} as Record<CoreRatingKey, number>;
+  for (const key of CORE_RATING_KEYS) {
     const rawValue =
-      70 +
-      baseOffsets[key] +
-      (pathDef.ratingDelta[key] ?? 0) +
-      (themeDef.ratingDelta[key] ?? 0) +
-      (input.emphasis.ratingDelta[key] ?? 0) +
-      (input.bloodlineRatingDelta[key] ?? 0) +
-      (input.isUnicorn ? (UNICORN_RATING_DELTA[key] ?? 0) : 0) +
-      (input.formerGuardBig ? (FORMER_GUARD_BIG_DELTA[key] ?? 0) : 0) +
-      input.rng.nextInt(-4, 4);
-    raw[key] = clamp(rawValue, 25, 99);
+      rawCenter +
+      (baseOffsets[key] +
+        (pathDef.ratingDelta[key] ?? 0) +
+        (themeDef.ratingDelta[key] ?? 0) +
+        (input.emphasis.ratingDelta[key] ?? 0) +
+        (input.bloodlineRatingDelta[key] ?? 0) +
+        (input.isUnicorn ? (UNICORN_RATING_DELTA[key] ?? 0) : 0) +
+        (input.formerGuardBig ? (FORMER_GUARD_BIG_DELTA[key] ?? 0) : 0) +
+        input.rng.nextInt(-4, 4)) *
+        spread;
+    raw[key] = clamp(rawValue, 20, 99);
   }
+  const weakCore = applyWeaknessesToCoreRatings({
+    ratings: raw,
+    position: input.primaryPosition,
+    emphasisId: input.emphasis.id,
+    seed: `${input.seed}:${input.primaryPosition}:${input.targetOverall}`,
+  });
+  const ratings = extendCoreRatings({
+    coreRatings: weakCore,
+    context: {
+      position: input.primaryPosition,
+      emphasis: input.emphasis,
+      originPath: input.originPath,
+      isUnicorn: input.isUnicorn,
+      seed: `${input.seed}:${input.primaryPosition}`,
+    },
+  });
 
   const baseTendencies = POSITION_TENDENCY_BASE[input.primaryPosition];
   const rawTendencies: Record<TendencyKey, number> = {} as Record<TendencyKey, number>;
@@ -490,37 +520,32 @@ function buildRatings(input: {
       if (key === 'passRate') value += 3;
       if (key === 'driveRate') value += 3;
     }
-    if (key === 'passRate') value += (raw.passing - 70) * 0.18;
-    if (key === 'threePointRate') value += (raw.threePoint - 70) * 0.22;
-    if (key === 'driveRate') value += (raw.speed + raw.ballHandling - 140) * 0.08;
+    if (key === 'passRate') value += (ratings.passing - 62) * 0.2;
+    if (key === 'threePointRate') value += (ratings.threePoint - 62) * 0.3;
+    if (key === 'driveRate') value += (ratings.speed + ratings.ballHandling - 124) * 0.1;
     if (key === 'usageRate') value += (input.targetOverall - 70) * 0.22;
-    if (key === 'stealAttemptRate') value += (raw.steal - 70) * 0.1;
-    if (key === 'blockAttemptRate') value += (raw.block - 70) * 0.1;
-    if (key === 'crashOffensiveGlassRate') value += (raw.offensiveRebound - 70) * 0.12;
-    if (key === 'turnoverRate') value += (70 - raw.ballHandling) * 0.08;
+    if (key === 'stealAttemptRate') value += (ratings.steal - 60) * 0.12;
+    if (key === 'blockAttemptRate') value += (ratings.block - 60) * 0.12;
+    if (key === 'crashOffensiveGlassRate') value += (ratings.offensiveRebound - 60) * 0.14;
+    if (key === 'turnoverRate') value += (60 - ratings.ballHandling) * 0.1;
     rawTendencies[key] = round2(clamp(value, 0, 100));
   }
   const tendencies = simulationTendenciesSchema.parse(rawTendencies);
-
-  const ratings = raw;
-  let summary = progressionSummaryOf(simulationRatingsSchema.parse(roundRatings(ratings)), tendencies, [input.primaryPosition]);
-  for (let pass = 0; pass < 2; pass += 1) {
-    const shift = input.targetOverall - summary.overall;
-    if (shift === 0) break;
-    for (const key of REQUIRED_RATING_KEYS) {
-      ratings[key] = clamp(ratings[key] + shift, 25, 99);
-    }
-    summary = progressionSummaryOf(simulationRatingsSchema.parse(roundRatings(ratings)), tendencies, [input.primaryPosition]);
-  }
-  return { ratings: simulationRatingsSchema.parse(roundRatings(ratings)), tendencies };
+  const calibrated = calibrateRatingsToOverall({
+    ratings,
+    tendencies,
+    positions: input.playablePositions,
+    targetOverall: input.targetOverall,
+  });
+  return { ratings: simulationRatingsSchema.parse(roundRatings(calibrated)), tendencies };
 }
 
-function roundRatings(ratings: Record<RatingKey, number>): Record<RatingKey, number> {
-  const rounded: Record<RatingKey, number> = {} as Record<RatingKey, number>;
+function roundRatings(ratings: SimulationRatings): Record<string, number> {
+  const rounded: Record<string, number> = {};
   for (const key of REQUIRED_RATING_KEYS) {
     rounded[key] = Math.round(ratings[key]);
   }
-  return rounded;
+  return rounded as unknown as SimulationRatings;
 }
 
 export function draftSkillsOf(ratings: SimulationRatings) {
@@ -592,7 +617,9 @@ export function generateProspectCore(input: GenerateProspectCoreInput): Prospect
     input.originPath === 'bloodline' && input.bloodline !== undefined ? bloodlineTraitFor(input.bloodline.parent.signatureTrait) : null;
   const { ratings, tendencies } = buildRatings({
     rng: ratingRng,
+    seed: `${input.seed}:${input.classYear}:${input.index}`,
     primaryPosition: input.primaryPosition,
+    playablePositions: body.playablePositions,
     originPath: input.originPath,
     theme: input.theme,
     isUnicorn: input.isUnicorn,
@@ -601,16 +628,19 @@ export function generateProspectCore(input: GenerateProspectCoreInput): Prospect
     formerGuardBig: body.formerGuardBig,
     targetOverall: input.targetOverall,
   });
-  const summary = progressionSummaryOf(ratings, tendencies, body.playablePositions);
+  const group = ratingPositionGroupFor(body.playablePositions);
+  const summary = summaryRatingsOfRatings(ratings, tendencies, undefined, group);
   const draftSkills = draftSkillsOf(ratings);
   const compArchetype = archetypeLabelFor(input.primaryPosition, draftSkills);
   const shadesOf = shadesOfCompsFor(input.primaryPosition, compArchetype, storyRng);
   const arcRng = createRng(seededRngSeed(input.seed, 'arc', input.classYear, input.index));
-  const hiddenArc = chooseHiddenArc(arcRng, input.originPath, input.isUnicorn);
+  const hiddenArc = chooseHiddenArc(arcRng, input.originPath, input.isUnicorn, input.index < 5);
   const pathDef = ORIGIN_PATH_DEFINITIONS[input.originPath];
-  const floorSpread = input.isUnicorn ? 2 + storyRng.nextInt(0, 2) : storyRng.nextInt(pathDef.floorSpread[0], pathDef.floorSpread[1]);
+  const baseFloorSpread = input.isUnicorn ? storyRng.nextInt(12, 20) : storyRng.nextInt(pathDef.floorSpread[0], pathDef.floorSpread[1]);
+  const topPickFloorBump = input.index < 3 ? 4 : input.index < 5 ? 3 : input.index < 14 ? 2 : 0;
+  const floorSpread = clamp(baseFloorSpread + topPickFloorBump, 3, 30);
   const ceilingSpread = input.isUnicorn ? 3 + storyRng.nextInt(0, 4) : storyRng.nextInt(pathDef.ceilingSpread[0], pathDef.ceilingSpread[1]);
-  const trueOverall = summary.overall;
+  const trueOverall = clamp(summary.overallRating, 40, 99);
   const trueFloorOverall = clamp(trueOverall - floorSpread, 40, trueOverall);
   const trueCeilingOverall = clamp(trueOverall + ceilingSpread, trueOverall, 99);
 
@@ -639,7 +669,7 @@ export function generateProspectCore(input: GenerateProspectCoreInput): Prospect
     };
   }
 
-  const topRatingKey = [...REQUIRED_RATING_KEYS].sort((left, right) => ratings[right] - ratings[left])[0] as RatingKey;
+  const topRatingKey = [...CORE_RATING_KEYS].sort((left, right) => ratings[right] - ratings[left])[0] as RatingKey;
   const skillPhrase = trait?.bioSkillPhrase ?? PRIMARY_SKILL_PHRASES[topRatingKey];
   const originShort = input.originPath === 'bloodline' ? parentName : (originDetail.split('·')[1]?.trim() ?? originDetail);
   const regionLabel = regionNamePool(input.region).label;
@@ -688,7 +718,7 @@ export function generateProspectCore(input: GenerateProspectCoreInput): Prospect
     isGenerationalUnicorn: input.isUnicorn,
     ratings,
     tendencies,
-    summaryRatings: { overallRating: summary.overall, offenseRating: summary.offense, defenseRating: summary.defense },
+    summaryRatings: { overallRating: summary.overallRating, offenseRating: summary.offenseRating, defenseRating: summary.defenseRating },
     trueOverall,
     trueFloorOverall,
     trueCeilingOverall,

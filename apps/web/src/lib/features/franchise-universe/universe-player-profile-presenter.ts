@@ -57,8 +57,10 @@ export function playerProfileRatingColumnsOf(
   groups: readonly PlayerProfileRatingGroup[],
 ): readonly [readonly PlayerProfileRatingGroup[], readonly PlayerProfileRatingGroup[]] {
   return [
-    groups.filter((group) => group.key === 'scoring' || group.key === 'defense'),
-    groups.filter((group) => group.key === 'playmaking' || group.key === 'rebounding' || group.key === 'athleticism'),
+    groups.filter(
+      (group) => group.key === 'scoring' || group.key === 'shot-profile' || group.key === 'finishing' || group.key === 'playmaking',
+    ),
+    groups.filter((group) => group.key === 'defense' || group.key === 'rebounding' || group.key === 'athleticism'),
   ];
 }
 

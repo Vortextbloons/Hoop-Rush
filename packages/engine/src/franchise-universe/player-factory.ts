@@ -1,10 +1,11 @@
 import {
+  CORE_RATING_KEYS,
   PROGRESSION_TENDENCY_KEYS,
   PROSPECT_REGIONS,
-  REQUIRED_RATING_KEYS,
   SEASON_DURABILITY_VERSION,
   SEASON_STAMINA_VERSION,
   type BloodlineParent,
+  type CoreRatingKey,
   type UniverseContract,
   type UniversePlayer,
   type UniverseProspect,
@@ -22,7 +23,9 @@ import {
   type SimulationRatings,
   type SimulationTendencies,
 } from '@hoop-rush/data-contracts';
-import { assignProgressionTrajectory, progressionSummaryOf } from '../progression/index.ts';
+import { assignProgressionTrajectory } from '../progression/index.ts';
+import { applyWeaknessesToCoreRatings, attributeCenterForOverall, calibrateRatingsToOverall, extendCoreRatings } from '../skill-splits.ts';
+import { abilitySummaryFor } from './overall.ts';
 import { archetypeLabelFor, shadesOfCompsFor } from '../draft-lab/scouting.ts';
 import { clamp, round1, round2 } from '../domain/math.ts';
 import { createRng } from '../sim/rng.ts';
@@ -180,14 +183,26 @@ interface RatingBuildExtras {
   readonly isUnicorn?: boolean;
 }
 
-function buildRatings(input: { overall: number; primary: Position; seed: Seed; extras?: RatingBuildExtras }): SimulationRatings {
+function buildCoreRatings(input: {
+  overall: number;
+  positions: readonly Position[];
+  primary: Position;
+  seed: Seed;
+  extras?: RatingBuildExtras;
+}): Record<CoreRatingKey, number> {
   const rng = createRng(`${input.seed}:ratings:${input.primary}`);
   const offsets = POSITION_RATING_OFFSETS[input.primary];
   const extras = input.extras ?? {};
   const pathDef = extras.originPath ? ORIGIN_PATH_DEFINITIONS[extras.originPath] : undefined;
   const themeDef = extras.theme ? CLASS_THEME_DEFINITIONS[extras.theme] : undefined;
-  const raw: Record<string, number> = {};
-  for (const key of REQUIRED_RATING_KEYS) {
+  // Generated players live on the same attribute scale as the catalog:
+  // 75 OVR centers around ~60-attribute role-player skills, while stars carry
+  // wider skill spreads (high strengths, real weaknesses). The skill spread
+  // widens with tier instead of every player being uniformly good at everything.
+  const rawCenter = attributeCenterForOverall(input.overall, input.positions);
+  const spread = 0.72 + 0.65 * clamp((input.overall - 55) / 40, 0, 1);
+  const raw = {} as Record<CoreRatingKey, number>;
+  for (const key of CORE_RATING_KEYS) {
     const offset = offsets[key] ?? 0;
     const jitter = (rng.next() * 2 - 1) * 5;
     const emphasized =
@@ -196,9 +211,38 @@ function buildRatings(input: { overall: number; primary: Position; seed: Seed; e
       (themeDef?.ratingDelta[key] ?? 0) +
       (extras.bloodlineRatingDelta?.[key] ?? 0) +
       (extras.isUnicorn === true ? (UNICORN_RATING_DELTA[key] ?? 0) : 0);
-    raw[key] = clampRating(input.overall + offset + emphasized + jitter);
+    raw[key] = clamp(20, 99, Math.round(rawCenter + (offset + emphasized + jitter) * spread));
   }
-  return raw as unknown as SimulationRatings;
+  return raw;
+}
+
+function buildRatings(input: {
+  overall: number;
+  positions: readonly Position[];
+  primary: Position;
+  seed: Seed;
+  extras?: RatingBuildExtras;
+  applyWeaknesses?: boolean;
+}): SimulationRatings {
+  let core = buildCoreRatings(input);
+  if (input.applyWeaknesses !== false) {
+    core = applyWeaknessesToCoreRatings({
+      ratings: core,
+      position: input.primary,
+      emphasisId: input.extras?.emphasis?.id,
+      seed: `${input.seed}:${input.primary}`,
+    });
+  }
+  return extendCoreRatings({
+    coreRatings: core,
+    context: {
+      position: input.primary,
+      emphasis: input.extras?.emphasis,
+      originPath: input.extras?.originPath,
+      isUnicorn: input.extras?.isUnicorn,
+      seed: `${input.seed}:${input.primary}`,
+    },
+  });
 }
 
 function buildTendencies(input: {
@@ -230,14 +274,14 @@ function buildTendencies(input: {
       if (key === 'spotUpRate') adjusted += 2;
       if (key === 'threePointRate') adjusted += 2;
     }
-    if (key === 'passRate') adjusted += (ratings.passing - 70) * 0.18;
-    if (key === 'threePointRate') adjusted += (ratings.threePoint - 70) * 0.22;
-    if (key === 'driveRate') adjusted += (ratings.speed + ratings.ballHandling - 140) * 0.08;
+    if (key === 'passRate') adjusted += (ratings.passing - 62) * 0.2;
+    if (key === 'threePointRate') adjusted += (ratings.threePoint - 62) * 0.3;
+    if (key === 'driveRate') adjusted += (ratings.speed + ratings.ballHandling - 124) * 0.1;
     if (key === 'usageRate') adjusted += (input.overall - 70) * 0.22;
-    if (key === 'stealAttemptRate') adjusted += (ratings.steal - 70) * 0.1;
-    if (key === 'blockAttemptRate') adjusted += (ratings.block - 70) * 0.1;
-    if (key === 'crashOffensiveGlassRate') adjusted += (ratings.offensiveRebound - 70) * 0.12;
-    if (key === 'turnoverRate') adjusted += (70 - ratings.ballHandling) * 0.08;
+    if (key === 'stealAttemptRate') adjusted += (ratings.steal - 60) * 0.12;
+    if (key === 'blockAttemptRate') adjusted += (ratings.block - 60) * 0.12;
+    if (key === 'crashOffensiveGlassRate') adjusted += (ratings.offensiveRebound - 60) * 0.14;
+    if (key === 'turnoverRate') adjusted += (60 - ratings.ballHandling) * 0.1;
     next[key] = round2(clamp(adjusted, 0, 100));
   }
   return next as unknown as SimulationTendencies;
@@ -293,14 +337,15 @@ export interface SyntheticPlayerInput {
 
 export function createSyntheticUniversePlayer(input: SyntheticPlayerInput): UniversePlayer {
   const playable = [...new Set([input.primaryPosition, ...input.playablePositions])].sort();
-  const detailedRatings = buildRatings({ overall: input.overall, primary: input.primaryPosition, seed: input.seed });
-  const tendencies = buildTendencies({
-    overall: input.overall,
-    primary: input.primaryPosition,
-    ratings: detailedRatings,
-    seed: input.seed,
+  const builtRatings = buildRatings({ overall: input.overall, positions: playable, primary: input.primaryPosition, seed: input.seed });
+  const tendencies = buildTendencies({ overall: input.overall, primary: input.primaryPosition, ratings: builtRatings, seed: input.seed });
+  const detailedRatings = calibrateRatingsToOverall({
+    ratings: builtRatings,
+    tendencies,
+    positions: playable,
+    targetOverall: input.overall,
   });
-  const summary = progressionSummaryOf(detailedRatings, tendencies, playable);
+  const summary = abilitySummaryFor({ ratings: detailedRatings, tendencies, positions: playable });
   const overall = summary.overall;
   const { stamina, durability } = buildHealthProfiles({ overall, primary: input.primaryPosition, seed: input.seed });
   const headroom = input.age <= 21 ? 12 : input.age <= 24 ? 7 : input.age <= 27 ? 3 : 0;
@@ -537,7 +582,16 @@ export function createUniverseProspect(input: {
     bloodlineTendencyDelta: trait?.tendencyDelta ?? {},
     isUnicorn,
   };
-  const builtRatings = buildRatings({ overall: targetOverall, primary: primaryPosition, seed: input.profileSeed, extras: ratingExtras });
+  const bodyRng = createRng(seededRngSeed(input.profileSeed, 'body', input.draftYear, input.index));
+  const body = buildProspectBody({ rng: bodyRng, primaryPosition, originPath, theme, isUnicorn });
+  const playable = body.playablePositions;
+  const builtRatings = buildRatings({
+    overall: targetOverall,
+    positions: playable,
+    primary: primaryPosition,
+    seed: input.profileSeed,
+    extras: ratingExtras,
+  });
   const tendencies = buildTendencies({
     overall: targetOverall,
     primary: primaryPosition,
@@ -545,22 +599,10 @@ export function createUniverseProspect(input: {
     seed: input.profileSeed,
     extras: ratingExtras,
   });
-  const bodyRng = createRng(seededRngSeed(input.profileSeed, 'body', input.draftYear, input.index));
-  const body = buildProspectBody({ rng: bodyRng, primaryPosition, originPath, theme, isUnicorn });
-  const playable = body.playablePositions;
-  // Anchor the generated profile to its class-position target: position
-  // offsets can otherwise drag the derived summary several points away
-  // from the slot, weakening the correlation between draft position and
-  // credible talent. Shifting every rating by the summary gap keeps the
-  // profile shape while making the seeded target the true level.
-  const builtSummary = progressionSummaryOf(builtRatings, tendencies, playable);
-  const summaryGap = targetOverall - builtSummary.overall;
-  const shiftedRaw: Record<string, number> = {};
-  for (const key of REQUIRED_RATING_KEYS) {
-    shiftedRaw[key] = clampRating(builtRatings[key] + summaryGap);
-  }
-  const detailedRatings = shiftedRaw as unknown as SimulationRatings;
-  const summary = progressionSummaryOf(detailedRatings, tendencies, playable);
+  // Anchor the generated profile to its class-position target on the
+  // displayed overall scale while keeping the real skill spread/weaknesses.
+  const detailedRatings = calibrateRatingsToOverall({ ratings: builtRatings, tendencies, positions: playable, targetOverall });
+  const summary = abilitySummaryFor({ ratings: detailedRatings, tendencies, positions: playable });
   const trueOverall = clamp(summary.overall, 40, 99);
   const skills = skillsOf(detailedRatings);
   const compArchetype = archetypeLabelFor(primaryPosition, skills);
@@ -585,8 +627,12 @@ export function createUniverseProspect(input: {
 
   // Story: arc, floor/ceiling (origin-shaped), origin detail, bio, flags.
   const storyRng = createRng(seededRngSeed(input.profileSeed, 'story', input.draftYear, input.index));
-  const hiddenArc = chooseHiddenArc(storyRng, originPath, isUnicorn);
-  const floorSpread = isUnicorn ? 2 + storyRng.nextInt(0, 2) : storyRng.nextInt(pathDef.floorSpread[0], pathDef.floorSpread[1]);
+  const hiddenArc = chooseHiddenArc(storyRng, originPath, isUnicorn, input.index < 5);
+  // High picks carry real bust risk: their floor is no longer a near-lock
+  // starter. Unicorns keep the widest outcome band, top-five picks widen too.
+  const baseFloorSpread = isUnicorn ? storyRng.nextInt(12, 20) : storyRng.nextInt(pathDef.floorSpread[0], pathDef.floorSpread[1]);
+  const topPickFloorBump = input.index < 3 ? 4 : input.index < 5 ? 3 : input.index < 14 ? 2 : 0;
+  const floorSpread = clamp(baseFloorSpread + topPickFloorBump, 3, 30);
   let ceilingSpread = isUnicorn ? 3 + storyRng.nextInt(0, 4) : storyRng.nextInt(pathDef.ceilingSpread[0], pathDef.ceilingSpread[1]);
   if (input.index < 5) ceilingSpread += 2;
   else if (input.index < 14) ceilingSpread += 1;
@@ -611,7 +657,7 @@ export function createUniverseProspect(input: {
       ? originDetailRaw.replaceAll('G League Ignite', 'IMG Academy').replaceAll('Overtime Elite', 'IMG Academy')
       : originDetailRaw
   ).slice(0, 96);
-  const topRatingKey = [...REQUIRED_RATING_KEYS].sort((left, right) => detailedRatings[right] - detailedRatings[left])[0] as RatingKey;
+  const topRatingKey = [...CORE_RATING_KEYS].sort((left, right) => detailedRatings[right] - detailedRatings[left])[0] as RatingKey;
   const skillPhrase = trait?.bioSkillPhrase ?? PRIMARY_SKILL_PHRASES[topRatingKey];
   const originShort =
     originPath === 'bloodline' ? (bloodlineParent?.displayName ?? 'Retired Star') : (originDetail.split('·')[1]?.trim() ?? originDetail);

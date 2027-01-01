@@ -1,4 +1,5 @@
 import type { EraSimulationProfile, ShotZone, SimulationPlayer, SimulationTeam } from '@hoop-rush/data-contracts';
+import { ratingSplit } from '../domain/rating-splits.ts';
 import type { HavocEvidence } from './havoc-runtime.ts';
 import { ENGINE_CONSTANTS, type PositionResponsibilityModifiers } from './constants.ts';
 export function teamMean(
@@ -10,7 +11,15 @@ export function teamMean(
   return (
     team.players.reduce((sum, p) => {
       const tendencyFactor = rating === 'offensiveRebound' ? 0.75 + p.tendencies.crashOffensiveGlassRate / 40 : 1;
-      const contribution = p.ratings[rating] * tendencyFactor;
+      const r = p.ratings;
+      const boxOutDelta = ratingSplit(r, 'boxOut') - r.defensiveRebound;
+      const effectiveRating =
+        rating === 'defensiveRebound'
+          ? r.defensiveRebound + 0.25 * boxOutDelta
+          : rating === 'offensiveRebound'
+            ? r.offensiveRebound + 0.12 * boxOutDelta
+            : r[rating];
+      const contribution = effectiveRating * tendencyFactor;
       const reach = options?.reachOf?.(p) ?? 0;
       return sum + (reach === 0 ? contribution : Math.max(0, contribution + reach));
     }, 0) / Math.max(1e-9, divisor)
@@ -53,7 +62,10 @@ export function rebounderWeights(
       );
       evidenceScale += confidence * (rateRatio - 1);
     }
-    const weight = p.ratings[rating] * crash * evidenceScale + p.ratings.vertical * 0.25 + heightContribution + weightContribution;
+    const boxOutDelta = ratingSplit(p.ratings, 'boxOut') - p.ratings.defensiveRebound;
+    const effectiveRating =
+      rating === 'defensiveRebound' ? p.ratings.defensiveRebound + 0.25 * boxOutDelta : p.ratings.offensiveRebound + 0.12 * boxOutDelta;
+    const weight = effectiveRating * crash * evidenceScale + p.ratings.vertical * 0.25 + heightContribution + weightContribution;
     weights[index] = Math.max(0.5, weight) * responsibility * scale;
   }
   return weights;

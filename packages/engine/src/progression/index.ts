@@ -4,6 +4,8 @@ export {
   PROGRESSION_GROWTH_FAMILIES,
   PROGRESSION_MAX_YEARLY_GAIN,
   PROGRESSION_MAX_YEARLY_LOSS,
+  PROGRESSION_RATING_DECLINE_FACTOR,
+  PROGRESSION_RATING_GROWTH_FACTOR,
   PROGRESSION_SKILL_FAMILIES,
   SKILL_FAMILY_RATINGS,
   growthFamilyScores,
@@ -33,5 +35,11 @@ export {
   type PlaystyleReinventionResult,
   type ReinventionStyle,
 } from './tendencies.ts';
-export { retirementProbability, type RetirementProbabilityInput } from './retirement.ts';
+export {
+  RETIREMENT_TIERS,
+  retirementProbability,
+  retirementTierFor,
+  type RetirementProbabilityInput,
+  type RetirementTier,
+} from './retirement.ts';
 export { progressionRoleOf, progressionSummaryOf, simulatePlayerProgression, type PlayerProgressionInput } from './simulate.ts';

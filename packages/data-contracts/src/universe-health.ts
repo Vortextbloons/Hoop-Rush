@@ -11,8 +11,8 @@ export const UNIVERSE_TRAINING_STAFF_QUALITIES = ['basic', 'standard', 'advanced
 export const universeTrainingStaffQualitySchema = z.enum(UNIVERSE_TRAINING_STAFF_QUALITIES);
 export type UniverseTrainingStaffQuality = z.infer<typeof universeTrainingStaffQualitySchema>;
 
-/** Arcade-friendly default (55% of the baseline injury rate). */
-export const UNIVERSE_INJURY_FREQUENCY_DEFAULT = 55 as const;
+/** Realistic league default (100% of the baseline injury rate). */
+export const UNIVERSE_INJURY_FREQUENCY_DEFAULT = 100 as const;
 export const UNIVERSE_INJURY_FREQUENCY_MAX = 150 as const;
 export const UNIVERSE_MAX_REST_DAYS = 14 as const;
 

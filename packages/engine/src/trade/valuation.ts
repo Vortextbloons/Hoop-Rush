@@ -277,22 +277,22 @@ interface TradeGmWeights {
 const TRADE_GM_WEIGHTS: Readonly<Record<TradeGmPersonality, TradeGmWeights>> = {
   'tank-commander': {
     contractSensitivity: 1.05,
-    pickMultipliers: { unprotected: 1.45, 'top-3': 1.05, lottery: 1.0 },
-    secondRoundPickMultiplier: 0.9,
+    pickMultipliers: { unprotected: 1.22, 'top-3': 1.04, lottery: 1.0 },
+    secondRoundPickMultiplier: 0.94,
     acceptanceThreshold: 1.0,
     starterAcceptanceThreshold: null,
   },
   'win-now-desperate': {
     contractSensitivity: 0.85,
-    pickMultipliers: { unprotected: 0.72, 'top-3': 0.65, lottery: 0.6 },
-    secondRoundPickMultiplier: 0.5,
+    pickMultipliers: { unprotected: 0.86, 'top-3': 0.8, lottery: 0.78 },
+    secondRoundPickMultiplier: 0.64,
     acceptanceThreshold: 1.0,
     starterAcceptanceThreshold: 0.84,
   },
   'analytics-lab': {
-    contractSensitivity: 1.45,
-    pickMultipliers: { unprotected: 1.2, 'top-3': 0.85, lottery: 0.6 },
-    secondRoundPickMultiplier: 0.85,
+    contractSensitivity: 1.4,
+    pickMultipliers: { unprotected: 1.12, 'top-3': 0.9, lottery: 0.78 },
+    secondRoundPickMultiplier: 0.88,
     acceptanceThreshold: 1.04,
     starterAcceptanceThreshold: null,
   },
@@ -319,18 +319,18 @@ export function tradeGmWeightsFor(personality: TradeGmPersonality): TradeGmWeigh
 function personalityOnCourtMultiplier(personality: TradeGmPersonality, player: TradePlayer): number {
   let multiplier = 1;
   if (personality === 'tank-commander') {
-    if (player.age <= 23) multiplier *= 1.35;
-    else if (player.age <= 26) multiplier *= 1.1;
+    if (player.age <= 23) multiplier *= 1.2;
+    else if (player.age <= 26) multiplier *= 1.06;
     if (player.age >= 26 && player.overall >= 86) multiplier *= 0.7;
-    if (player.age >= 30) multiplier *= 0.68;
-    if (player.age >= 33) multiplier *= 0.8;
+    if (player.age >= 30) multiplier *= 0.74;
+    if (player.age >= 33) multiplier *= 0.85;
   } else if (personality === 'win-now-desperate') {
-    if (player.age >= 30) multiplier *= 0.94;
-    if (player.overall >= 78) multiplier *= 1.22;
+    if (player.age >= 30) multiplier *= 0.95;
+    if (player.overall >= 78) multiplier *= 1.12;
   } else if (personality === 'analytics-lab') {
-    if (player.age <= 24) multiplier *= 1.15;
-    if (player.age >= 31) multiplier *= 0.78;
-    if (player.overall >= 78) multiplier *= 1.04;
+    if (player.age <= 24) multiplier *= 1.08;
+    if (player.age >= 31) multiplier *= 0.85;
+    if (player.overall >= 78) multiplier *= 1.02;
   }
   return multiplier;
 }

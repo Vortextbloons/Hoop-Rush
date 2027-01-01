@@ -5,6 +5,7 @@ import {
   LINEAGE_RULE_VERSION,
   POSITION_NORMALIZATION_VERSION,
   RATINGS_VERSION,
+  CORE_RATING_KEYS,
   REQUIRED_RATING_KEYS,
   REQUIRED_TENDENCY_KEYS,
   SELECTION_SCORE_VERSION,
@@ -15,6 +16,7 @@ import {
   ratingProfileSchema,
   reconstructedThreePointProfileSchema,
   simulationAnchorsSchema,
+  simulationRatingsInputSchema,
   simulationRatingsSchema,
   simulationTendenciesSchema,
   summaryRatingsSchema,
@@ -268,7 +270,7 @@ export function computePool(
     }
     const teamGames = Math.trunc(numFrom(stint.gamesPlayed));
     const teamMinutes = Math.trunc(numFrom(stint.minutes));
-    const ratingsPartial = simulationRatingsSchema.partial().safeParse(player.ratings ?? {});
+    const ratingsPartial = simulationRatingsInputSchema.partial().safeParse(player.ratings ?? {});
     const ratingsRaw = ratingsPartial.success ? ratingsPartial.data : {};
     const tendenciesPartial = simulationTendenciesSchema.partial().safeParse(player.tendencies ?? {});
     const tendenciesRaw = tendenciesPartial.success ? tendenciesPartial.data : {};
@@ -280,7 +282,7 @@ export function computePool(
       }
     }
     const requiredTendencyKeys: readonly (keyof SimulationTendencies)[] = REQUIRED_TENDENCY_KEYS;
-    for (const key of REQUIRED_RATING_KEYS) {
+    for (const key of CORE_RATING_KEYS) {
       if (!(key in detailedRatingsPartial)) {
         identityFailures.push(`${pid} missing rating ${key} in ${best.season}`);
       }

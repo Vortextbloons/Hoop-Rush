@@ -313,7 +313,7 @@ describe('scouting fog of war', () => {
     expect(basicMisses.length).toBeLessThan(35);
   });
 
-  test('elite true talent rarely falls far on basic reports', () => {
+  test('elite true talent can still fall on basic reports (scouting uncertainty)', () => {
     const prospects = Array.from({ length: 120 }, (_, index) =>
       makeProspect({
         prospectId: `elite-${String(index)}`,
@@ -325,7 +325,9 @@ describe('scouting fog of war', () => {
     );
     const basic = scoutProspects(prospects, 'basic', 'elite-miss-seed');
     const deepFalls = basic.filter((p) => p.scoutedOverall <= 85);
-    expect(deepFalls.length).toBeLessThanOrEqual(4);
+    // High-end prospects are not shielded from misses, but most reports stay close.
+    expect(deepFalls.length).toBeGreaterThan(4);
+    expect(deepFalls.length).toBeLessThanOrEqual(10);
   });
 });
 

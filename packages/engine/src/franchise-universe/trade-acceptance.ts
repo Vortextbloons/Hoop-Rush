@@ -50,7 +50,7 @@ export function _rawPackageValueFor(
  * undiminished per-team values: `fleecing` means this team receives more
  * than the run's gain-ratio limit (1.6x at neutral standards) in raw value, `fleeced` is the mirror image, and
  * `youngCoreBlocked` means the team is sending a player aged 23 or younger
- * at 85+ overall for under 75% of that player's raw value to the sender.
+ * at 85+ overall for under 90% of that player's raw value to the sender.
  * Callers decide which flags block: rival-facing offers filter out fleeced
  * partners, fleecing returns, and young-core dumps, while a user may still
  * freely overpay (a low gain ratio for the user is never itself a block).
@@ -96,7 +96,7 @@ export function _teamTradeAcceptanceWithIndex(
   const reasons: string[] = [...evaluation.vetoes];
   if (fleecing) reasons.push(`Raw return exceeds ${gainRatioLimit}x the outgoing raw value.`);
   if (fleeced) reasons.push(`Raw return is below ${Number((1 / gainRatioLimit).toFixed(3))}x the outgoing raw value.`);
-  if (youngCoreBlocked) reasons.push('Young franchise player moved below 75% of his raw value.');
+  if (youngCoreBlocked) reasons.push('Young franchise player moved below 90% of his raw value.');
   return {
     teamId,
     accepted: evaluation.accepted,

@@ -24,10 +24,10 @@ export function universeTradeRosterBoundsForPhase(phase: UniverseState['phase'])
 export const UNIVERSE_TRADE_GAIN_RATIO_LIMIT = 1.6;
 export const UNIVERSE_YOUNG_CORE_MAX_AGE = 23;
 export const UNIVERSE_YOUNG_CORE_MIN_OVERALL = 85;
-export const UNIVERSE_YOUNG_CORE_MIN_RETURN_RATIO = 0.75;
+export const UNIVERSE_YOUNG_CORE_MIN_RETURN_RATIO = 0.9;
 /** Neutral fairness band for AI-generated deals (see trade-acceptance.ts). */
-export const UNIVERSE_AI_TRADE_NEUTRAL_MIN_RATIO = 0.78;
-export const UNIVERSE_AI_TRADE_NEUTRAL_MAX_RATIO = 1.28;
+export const UNIVERSE_AI_TRADE_NEUTRAL_MIN_RATIO = 0.85;
+export const UNIVERSE_AI_TRADE_NEUTRAL_MAX_RATIO = 1.18;
 
 export interface UniverseTradeStandards {
   readonly gainRatioLimit: number;
@@ -43,8 +43,8 @@ export interface UniverseTradeStandards {
 export function universeTradeStandardsForValue(value: number): UniverseTradeStandards {
   return {
     gainRatioLimit: interpolateUniverseSlider(value, 2.5, UNIVERSE_TRADE_GAIN_RATIO_LIMIT, 1.25),
-    neutralMinRatio: interpolateUniverseSlider(value, 0.6, UNIVERSE_AI_TRADE_NEUTRAL_MIN_RATIO, 0.9),
-    neutralMaxRatio: interpolateUniverseSlider(value, 1.6, UNIVERSE_AI_TRADE_NEUTRAL_MAX_RATIO, 1.12),
+    neutralMinRatio: interpolateUniverseSlider(value, 0.65, UNIVERSE_AI_TRADE_NEUTRAL_MIN_RATIO, 0.93),
+    neutralMaxRatio: interpolateUniverseSlider(value, 1.45, UNIVERSE_AI_TRADE_NEUTRAL_MAX_RATIO, 1.1),
   };
 }
 

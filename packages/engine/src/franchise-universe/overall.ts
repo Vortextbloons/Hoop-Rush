@@ -1,0 +1,393 @@
+import {
+  calibrateSkillScoreToOverall,
+  rawSummaryRatingsOfRatings,
+  summaryRatingsOfRatings,
+  type SimulationRatings,
+  type SimulationTendencies,
+  type UniverseOverallReview,
+  type UniversePlayer,
+  type UniversePlayerSeasonStats,
+  type UniverseState,
+} from '@hoop-rush/data-contracts';
+import { universeRegularStatsRows } from './awards.ts';
+import { buildUniverseLeagueImpact } from './impact.ts';
+import { clamp } from './util.ts';
+
+export type PositionGroup = 'G' | 'F' | 'C';
+
+export function positionGroupForPlayable(positions: readonly string[]): PositionGroup {
+  if (positions.includes('C')) return 'C';
+  if (positions.includes('PG') || positions.includes('SG')) return 'G';
+  return 'F';
+}
+
+export interface AbilitySummary {
+  readonly overall: number;
+  readonly offense: number;
+  readonly defense: number;
+}
+
+/**
+ * Ability-only evaluation on the displayed overall scale, derived from the
+ * player's detailed ratings. The raw skill score is calibrated against the
+ * catalog's overall scale so imported and generated players share one scale.
+ */
+export function abilitySummaryFor(input: {
+  readonly ratings: SimulationRatings;
+  readonly tendencies: SimulationTendencies;
+  readonly positions: readonly string[];
+}): AbilitySummary {
+  const group = positionGroupForPlayable(input.positions);
+  const summary = summaryRatingsOfRatings(input.ratings, input.tendencies, undefined, group);
+  return {
+    overall: clamp(Math.round(summary.overallRating), 0, 100),
+    offense: clamp(Math.round(summary.offenseRating), 0, 100),
+    defense: clamp(Math.round(summary.defenseRating), 0, 100),
+  };
+}
+
+export function rawSkillSummaryFor(input: {
+  readonly ratings: SimulationRatings;
+  readonly tendencies: SimulationTendencies;
+  readonly positions: readonly string[];
+}): { overall: number; offense: number; defense: number } {
+  const raw = rawSummaryRatingsOfRatings(input.ratings, input.tendencies, undefined, positionGroupForPlayable(input.positions));
+  return { overall: raw.overallRating, offense: raw.offenseRating, defense: raw.defenseRating };
+}
+
+/** Convert a raw skill-score delta to displayed overall points (an approximation for display/calibration). */
+export function displayedOverallForRawSkill(rawSkill: number, positions: readonly string[]): number {
+  return clamp(Math.round(calibrateSkillScoreToOverall(rawSkill, positionGroupForPlayable(positions))), 0, 100);
+}
+
+/**
+ * Performance evaluation: what overall would this box-score production
+ * justify? Built from scoring volume + efficiency over league-average TS,
+ * creation, rebounding, stocks and ball security. Anchors are tuned so:
+ * 32/7/7 on elite efficiency ≈ 97-98, 25/10/10 ≈ 95-96, 28/5/5 average
+ * efficiency/poor defense ≈ 88-90, 20/5/4 elite defense ≈ 87-89,
+ * 14/10/2 elite rim protection ≈ 85-87, 12 PPG specialist ≈ 76-80.
+ * Defense is also reflected through the separate lineup-impact evaluation.
+ */
+export function performanceOverallOf(stats: UniversePlayerSeasonStats | undefined): number | null {
+  if (stats === undefined || stats.gamesPlayed <= 0) return null;
+  const involvement = stats.fga + stats.fta + stats.assists + stats.rebounds + stats.steals + stats.blocks + stats.turnovers;
+  if (involvement <= 0) return null;
+  const games = stats.gamesPlayed;
+  const ppg = stats.points / games;
+  const fga = stats.fga / games;
+  const fta = stats.fta / games;
+  const tsa = fga + 0.44 * fta;
+  const ts = tsa > 1e-9 ? ppg / (2 * tsa) : 0;
+  const efficiencyAboveAverage = tsa > 1e-9 ? ppg - 2 * 0.56 * tsa : 0;
+  const apg = stats.assists / games;
+  const rpg = stats.rebounds / games;
+  const spg = stats.steals / games;
+  const bpg = stats.blocks / games;
+  const tov = stats.turnovers / games;
+  const value = 0.6 * ppg + 0.4 * efficiencyAboveAverage + 0.8 * apg + 0.18 * rpg + 1.2 * spg + 1.5 * bpg - 0.5 * tov;
+  void ts;
+  return Math.round(interpolateAnchors(PERFORMANCE_ANCHORS, value));
+}
+
+const PERFORMANCE_ANCHORS: readonly (readonly [value: number, overall: number])[] = [
+  [4, 66],
+  [6, 72],
+  [10.5, 79],
+  [15, 83.5],
+  [18.8, 86.5],
+  [21.5, 89],
+  [24.5, 92.5],
+  [28.4, 96.5],
+  [31, 98],
+  [36, 99],
+  [50, 99],
+];
+
+function interpolateAnchors(anchors: readonly (readonly [number, number])[], x: number): number {
+  const first = anchors[0];
+  const last = anchors[anchors.length - 1];
+  if (first === undefined || last === undefined) return x;
+  if (x <= first[0]) return first[1];
+  if (x >= last[0]) return last[1];
+  for (let index = 1; index < anchors.length; index += 1) {
+    const high = anchors[index];
+    const low = anchors[index - 1];
+    if (high === undefined || low === undefined) break;
+    if (x > high[0]) continue;
+    const span = high[0] - low[0];
+    if (span <= 0) return high[1];
+    const progress = (x - low[0]) / span;
+    return low[1] + (high[1] - low[1]) * progress;
+  }
+  return last[1];
+}
+
+/** How much evidence a stat line carries (games × minutes, tilted toward rotation roles). */
+export function performanceReliabilityOf(stats: UniversePlayerSeasonStats | undefined): number {
+  if (stats === undefined || stats.gamesPlayed <= 0) return 0;
+  const involvement = stats.fga + stats.fta + stats.assists + stats.rebounds + stats.steals + stats.blocks + stats.turnovers;
+  if (involvement <= 0) return 0;
+  const games = stats.gamesPlayed;
+  const minutes = stats.seconds / 60;
+  const mpg = minutes / games;
+  const gamePart = clamp(games / 45, 0, 1);
+  const minutePart = clamp(minutes / 1000, 0, 1);
+  const roleStability = clamp(0.7 + 0.3 * clamp(mpg / 24, 0, 1), 0.7, 1);
+  return clamp((gamePart * 0.6 + minutePart * 0.4) * roleStability, 0, 1);
+}
+
+/** Map a lineup-impact index onto the overall scale (league average ~75). */
+export function impactOverallOf(impactIndex: number | null | undefined): number | null {
+  if (impactIndex === null || impactIndex === undefined || !Number.isFinite(impactIndex)) return null;
+  return Math.round(clamp(75 + clamp(impactIndex, -12, 12) * 1.8, 40, 99));
+}
+
+export function priorQualifyingSeasonsOf(player: Pick<UniversePlayer, 'developmentHistory'>): number {
+  const history = player.developmentHistory ?? [];
+  let seasons = 0;
+  for (const entry of history) {
+    if (entry.stats !== undefined && entry.stats.gamesPlayed >= 30) seasons += 1;
+  }
+  return seasons;
+}
+
+export interface OverallEvaluationInput {
+  readonly ratings: SimulationRatings;
+  readonly tendencies: SimulationTendencies;
+  readonly positions: readonly string[];
+  readonly age: number;
+  readonly currentOverall: number;
+  readonly seasonKey: string;
+  readonly stats?: UniversePlayerSeasonStats | undefined;
+  readonly impactIndex?: number | null | undefined;
+  readonly priorSeasons?: number;
+  readonly mode: 'in-season' | 'offseason' | 'free-agent';
+  readonly slot?: number | null;
+  readonly previousReview?: UniverseOverallReview | undefined;
+  /** Ability carried from the previous evaluation (progression anchors skill delta 1:1 to OVR pace). */
+  readonly abilityOverride?: number | undefined;
+  readonly offenseAbilityOverride?: number | undefined;
+  readonly defenseAbilityOverride?: number | undefined;
+}
+
+export interface OverallEvaluationResult {
+  readonly abilityOverall: number;
+  readonly offenseAbility: number;
+  readonly defenseAbility: number;
+  readonly performanceOverall: number | null;
+  readonly impactOverall: number | null;
+  readonly overall: number;
+  readonly reliability: number;
+  readonly weights: { readonly ability: number; readonly performance: number; readonly impact: number };
+  readonly reasons: readonly string[];
+  readonly review: UniverseOverallReview;
+}
+
+/**
+ * Three-signal overall evaluation. Base weights at full evidence are 65%
+ * role-adjusted ability / 25% sustained performance / 10% lineup impact,
+ * shifted toward ability for small samples and young players and toward
+ * performance for veteran players with multiple seasons of evidence.
+ * Movement is capped per review and dampened across repeated reviews so
+ * good counting stats cannot compound into runaway ratings.
+ */
+export function evaluateUniverseOverall(input: OverallEvaluationInput): OverallEvaluationResult {
+  const group = positionGroupForPlayable(input.positions);
+  const abilitySummary = summaryRatingsOfRatings(input.ratings, input.tendencies, undefined, group);
+  const performance = performanceOverallOf(input.stats);
+  const impact = impactOverallOf(input.impactIndex);
+  const reliability = input.mode === 'free-agent' ? 0 : performanceReliabilityOf(input.stats);
+  const mappedAbility = clamp(Math.round(abilitySummary.overallRating), 0, 100);
+  let ability = clamp(Math.round(input.abilityOverride ?? mappedAbility), 0, 100);
+  // Reconcile an inaccurate starting evaluation gradually with real evidence:
+  // in-season ability is stable; offseason reviews move it toward the skill
+  // mapping only as far as the player's demonstrated sample supports.
+  if (input.abilityOverride !== undefined && input.mode === 'offseason' && reliability > 0) {
+    const gap = mappedAbility - ability;
+    const maxMove = reliability >= 0.65 ? 3 : reliability >= 0.35 ? 2 : reliability >= 0.15 ? 1 : 0;
+    const rawMove = Math.round(gap * reliability * 0.5);
+    const move = clamp(rawMove, -maxMove, maxMove);
+    ability = clamp(ability + move, 0, 100);
+  }
+  const offenseAbility = clamp(Math.round(input.offenseAbilityOverride ?? abilitySummary.offenseRating), 0, 100);
+  const defenseAbility = clamp(Math.round(input.defenseAbilityOverride ?? abilitySummary.defenseRating), 0, 100);
+  const reasons: string[] = [];
+  if (performance === null || reliability <= 0) {
+    const review: UniverseOverallReview = {
+      seasonKey: input.seasonKey,
+      abilityOverall: ability,
+      performanceOverall: performance,
+      impactOverall: impact,
+      overall: ability,
+      previousOverall: clamp(Math.round(input.currentOverall), 0, 100),
+      delta: ability - clamp(Math.round(input.currentOverall), 0, 100),
+      sampleGames: input.stats?.gamesPlayed ?? 0,
+      reasons: ['No meaningful sample yet — overall follows underlying ability.'],
+      ...(input.slot === undefined ? {} : { updatedAtSlot: input.slot }),
+    };
+    return {
+      abilityOverall: ability,
+      offenseAbility,
+      defenseAbility,
+      performanceOverall: performance,
+      impactOverall: impact,
+      overall: ability,
+      reliability: 0,
+      weights: { ability: 1, performance: 0, impact: 0 },
+      reasons: review.reasons,
+      review,
+    };
+  }
+
+  const games = input.stats?.gamesPlayed ?? 0;
+  const minutes = (input.stats?.seconds ?? 0) / 60;
+  const mpg = games > 0 ? minutes / games : 0;
+  const prior = clamp(input.priorSeasons ?? 0, 0, 3);
+  const ageFactor = input.age <= 21 ? 0.65 : input.age <= 23 ? 0.82 : input.age <= 32 ? 1 : 0.9;
+  const roleFactor = mpg >= 26 ? 1.05 : mpg >= 18 ? 1 : mpg < 12 ? 0.78 : 0.9;
+  const evidenceFactor = 1 + 0.12 * Math.min(prior, 2);
+  const rawPerformanceWeight = clamp(0.25 * reliability * ageFactor * roleFactor * evidenceFactor, 0, 0.38);
+  const rawImpactWeight = impact === null ? 0 : clamp(0.1 * reliability * (input.mode === 'offseason' ? 1 : 0.85), 0, 0.12);
+  const adjustment = rawPerformanceWeight * ((performance ?? ability) - ability) + rawImpactWeight * ((impact ?? ability) - ability);
+  const previousCorrection = input.previousReview === undefined ? 0 : input.previousReview.overall - input.previousReview.abilityOverall;
+  // Performance corrects evaluation discrepancies from ability, with
+  // diminishing force when the previous review already agreed in direction.
+  const damping = previousCorrection !== 0 && Math.sign(previousCorrection) === Math.sign(adjustment) ? 0.88 : 1;
+  let correction = clamp(adjustment * damping, -6, 6);
+  if (input.previousReview !== undefined) {
+    const previousDelta = input.previousReview.delta;
+    if (previousDelta !== 0 && Math.sign(previousDelta) === Math.sign(correction)) correction *= 0.92;
+  }
+  const totalEvidenceWeight = rawPerformanceWeight + rawImpactWeight;
+  const weights = { ability: 1 - totalEvidenceWeight, performance: rawPerformanceWeight, impact: rawImpactWeight };
+  let target = ability + correction;
+  const movementCap = input.mode === 'in-season' ? (games >= 45 ? 2 : 1) : 4;
+  let capped = false;
+  if (input.mode === 'in-season') {
+    const clampedTarget = clamp(target, input.currentOverall - movementCap, input.currentOverall + movementCap);
+    if (Math.round(clampedTarget) !== Math.round(target)) capped = true;
+    target = clampedTarget;
+  } else if (Math.abs(correction) > 6) {
+    capped = true;
+  }
+  const overall = clamp(Math.round(target), 0, 100);
+  const previousOverall = clamp(Math.round(input.currentOverall), 0, 100);
+  const delta = overall - previousOverall;
+  if (performance !== ability) {
+    reasons.push(`Production ${performance} vs ability ${ability} (${performance > ability ? '+' : ''}${String(performance - ability)}).`);
+  }
+  if (impact !== null && impact !== ability) {
+    reasons.push(
+      `Lineup impact ${input.impactIndex !== undefined && input.impactIndex !== null ? `${input.impactIndex >= 0 ? '+' : ''}${input.impactIndex.toFixed(1)}` : '—'} (${impact}).`,
+    );
+  }
+  if (games < 20) reasons.push(`Small sample (${String(games)} G) — ability carries more weight.`);
+  if (delta >= 2) reasons.push(`Sustained production lifted overall ${String(previousOverall)} → ${String(overall)}.`);
+  else if (delta <= -2) reasons.push(`Production/ability decline moved overall ${String(previousOverall)} → ${String(overall)}.`);
+  else reasons.push(`Held near ability (${String(ability)}).`);
+  if (capped) {
+    reasons.push(
+      input.mode === 'in-season'
+        ? `Review movement limited to ±${String(movementCap)} this check.`
+        : 'Performance correction capped at ±6 this review.',
+    );
+  }
+  const review: UniverseOverallReview = {
+    seasonKey: input.seasonKey,
+    abilityOverall: ability,
+    performanceOverall: performance,
+    impactOverall: impact,
+    overall,
+    previousOverall,
+    delta,
+    sampleGames: games,
+    reasons: reasons.slice(0, 6),
+    ...(input.slot === undefined ? {} : { updatedAtSlot: input.slot }),
+  };
+  return {
+    abilityOverall: ability,
+    offenseAbility,
+    defenseAbility,
+    performanceOverall: performance,
+    impactOverall: impact,
+    overall,
+    reliability,
+    weights,
+    reasons: review.reasons,
+    review,
+  };
+}
+
+/** Current ability anchor for a player (last evaluated ability, or the current displayed rating as the prior). */
+export function currentAbilityForPlayer(player: Pick<UniversePlayer, 'summaryRatings' | 'overallReview'>): number {
+  if (player.overallReview !== undefined) return player.overallReview.abilityOverall;
+  return clamp(Math.round(player.summaryRatings.overallRating), 0, 100);
+}
+
+/** Apply an overall review result back onto a mutable player record. */
+export function applyOverallEvaluation(
+  player: Pick<UniversePlayer, 'summaryRatings' | 'overallReview'>,
+  result: OverallEvaluationResult,
+): void {
+  player.summaryRatings = { overallRating: result.overall, offenseRating: result.offenseAbility, defenseRating: result.defenseAbility };
+  player.overallReview = result.review;
+}
+
+/**
+ * Periodic in-season check: every time a player's games-played crosses a
+ * 10-game boundary, re-evaluate production against ability and nudge overall
+ * (capped per check so rating changes stay credible). Midseason (or whenever
+ * `includeImpact` is true) the lineup impact signal joins the blend.
+ */
+export function reviewUniverseSeasonOveralls(
+  state: UniverseState,
+  options?: { readonly slot?: number | null; readonly includeImpact?: boolean; readonly minGamesStep?: number },
+): number {
+  const statsByPlayer = new Map(universeRegularStatsRows(state).map((row) => [row.playerId, row] as const));
+  if (statsByPlayer.size === 0) return 0;
+  const step = options?.minGamesStep ?? 10;
+  const due = state.players.filter((player) => {
+    const stats = statsByPlayer.get(player.playerId);
+    if (stats === undefined || stats.gamesPlayed <= 0) return false;
+    const review = player.overallReview;
+    const reviewedGames = review?.seasonKey === state.seasonKey ? review.sampleGames : 0;
+    return stats.gamesPlayed - reviewedGames >= step;
+  });
+  if (due.length === 0) return 0;
+  const impactByPlayer = new Map<string, number>();
+  if (options?.includeImpact === true) {
+    for (const row of buildUniverseLeagueImpact(state).rows) {
+      if (row.sampleMet) impactByPlayer.set(row.player.playerId, row.index);
+    }
+  }
+  let updated = 0;
+  const slot = options?.slot ?? state.season.completedRegularSlots;
+  for (const player of due) {
+    const stats = statsByPlayer.get(player.playerId);
+    if (stats === undefined) continue;
+    const review = player.overallReview;
+    const sameSeasonReview = review?.seasonKey === state.seasonKey ? review : undefined;
+    const impactIndex = impactByPlayer.get(player.playerId);
+    const result = evaluateUniverseOverall({
+      ratings: player.detailedRatings,
+      tendencies: player.tendencies,
+      positions: player.positions.playable,
+      age: player.age,
+      currentOverall: player.summaryRatings.overallRating,
+      seasonKey: state.seasonKey,
+      stats,
+      ...(impactIndex === undefined ? {} : { impactIndex }),
+      priorSeasons: priorQualifyingSeasonsOf(player),
+      mode: 'in-season',
+      slot,
+      abilityOverride: currentAbilityForPlayer(player),
+      offenseAbilityOverride: player.summaryRatings.offenseRating,
+      defenseAbilityOverride: player.summaryRatings.defenseRating,
+      ...(sameSeasonReview === undefined ? {} : { previousReview: sameSeasonReview }),
+    });
+    applyOverallEvaluation(player, result);
+    updated += 1;
+  }
+  return updated;
+}

@@ -122,9 +122,9 @@ export function frequencyHint(frequency: number): string {
   if (frequency <= 0) return 'Injuries are disabled for this run.';
   if (frequency < 40) return 'Very few injuries — built for story-first seasons.';
   if (frequency <= 70) {
-    return 'Arcade-friendly default: injuries happen, but rarely derail the season.';
+    return 'Arcade-friendly setting: injuries happen, but rarely derail the season.';
   }
-  if (frequency <= 110) return 'Standard simulation injury frequency.';
+  if (frequency <= 110) return 'Standard realistic injury frequency (100% is league default).';
   if (frequency <= 135) return 'Elevated injury frequency — depth matters every night.';
   return 'Brutal injury frequency for hardcore franchise runs.';
 }

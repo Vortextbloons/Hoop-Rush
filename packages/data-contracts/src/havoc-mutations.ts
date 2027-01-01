@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { addIssue } from './validation-issue.ts';
-import { REQUIRED_RATING_KEYS, REQUIRED_TENDENCY_KEYS } from './simulation.ts';
+import { CORE_RATING_KEYS, REQUIRED_TENDENCY_KEYS } from './simulation.ts';
 
 export const HAVOC_TIER_ONE_MUTATION_IDS = [
   'growth-spurt',
@@ -79,7 +79,7 @@ export type HavocTier = z.infer<typeof havocTierSchema>;
 
 export const HAVOC_TENDENCY_FIELDS = REQUIRED_TENDENCY_KEYS;
 
-export const havocRatingFieldSchema = z.enum(REQUIRED_RATING_KEYS);
+export const havocRatingFieldSchema = z.enum(CORE_RATING_KEYS);
 export type HavocRatingField = z.infer<typeof havocRatingFieldSchema>;
 export const havocTendencyFieldSchema = z.enum(HAVOC_TENDENCY_FIELDS);
 export type HavocTendencyField = z.infer<typeof havocTendencyFieldSchema>;

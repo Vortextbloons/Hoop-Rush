@@ -208,8 +208,9 @@ export function estimateAttributes(
   const rimPrior = group === 'C' ? 7 : 4;
   const rimPressure = rimFinish === null ? 0 : clamp((rate('insideFga', rimPrior, 600) - rimPrior) * 1.5, -3, 8);
   const lift = rimFinish === null ? 0 : clamp((rimFinish - 0.62) * 65, -6, 9);
-  const result: Record<keyof SimulationRatings, AttributeEstimate> = {
+  const result = {
     insideScoring: zone('insideFgm', 'insideFga', 0.62, 125, insideFallback),
+    // (extended ratings are assigned below)
     closeShot: zone('closeFgm', 'closeFga', 0.44, 140, 60 + (fg2 - fg2Prior) * 90),
     midrange: zone('midFgm', 'midFga', 0.42, 205, midrangeFallback, [
       'ftm',
@@ -314,7 +315,7 @@ export function estimateAttributes(
       jump === null ? 'estimated' : 'derived',
       jump === null ? 0 : 1500,
     ),
-  };
+  } as unknown as Record<keyof SimulationRatings, AttributeEstimate>;
   const stretches: Partial<Record<keyof SimulationRatings, [number, number, number, number]>> = {
     insideScoring: [72, 58, 1.6, 1.3],
     closeShot: [66, 52, 1.6, 1.3],
@@ -339,10 +340,156 @@ export function estimateAttributes(
       result[key].fields.push('honors');
     }
   }
+  // Extended skill splits. Most historical box scores do not carry shot-context
+  // or tracking splits, so these are explicitly estimated with low/medium
+  // confidence from the core evidence instead of fabricated precision; where
+  // tracking fields exist (rim defense, box-outs, deflections, contests,
+  // potential/secondary assists) the split leans on them.
+  const extended = result;
+  const rimTrackingFields =
+    rimMargin === null ? ['blocks', 'minutes', 'position'] : ['defFgPct', 'defRimFga', 'blocks', 'minutes', 'position'];
+  extended.catchAndShootThree = estimate(
+    clamp(result.threePoint.value + (group === 'C' ? 1 : 2) + (creationWeight < 0.6 ? 2 : 0), 0, 100),
+    ['tpm', 'tpa', 'minutes'],
+    'estimated',
+    (observed(stats, 'tpa') ?? 0) * 3,
+  );
+  extended.pullUpThree = estimate(
+    clamp(result.threePoint.value - 2 + (creationWeight - 0.5) * 8, 0, 100),
+    ['tpm', 'tpa', 'assists', 'minutes'],
+    'estimated',
+    (observed(stats, 'tpa') ?? 0) * 3,
+  );
+  extended.cornerThree = estimate(
+    clamp(result.threePoint.value + (group === 'G' ? 1 : 2), 0, 100),
+    ['tpm', 'tpa', 'minutes'],
+    'estimated',
+    (observed(stats, 'tpa') ?? 0) * 3,
+  );
+  extended.shotSelection = estimate(
+    clamp(result.offensiveIq.value + clamp(((ts ?? 0.56) - 0.56) * 35, -5, 5), 0, 100),
+    ['fga', 'fta', 'turnovers', 'minutes', 'tsPct'],
+    available('fga') ? 'derived' : 'estimated',
+  );
+  extended.drivingLayup = estimate(
+    clamp(
+      result.insideScoring.value +
+        (group === 'G' ? 2 : group === 'C' ? -3 : 0) +
+        (drives === null ? 0 : clamp((drives - 10) * 0.25, -2, 3)),
+      0,
+      100,
+    ),
+    ['insideFgm', 'insideFga', 'drives', 'minutes'],
+    'estimated',
+  );
+  extended.drivingDunk = estimate(
+    clamp(
+      result.insideScoring.value +
+        0.5 * (result.vertical.value - result.insideScoring.value) +
+        (group === 'C' ? -3 : group === 'G' ? 2 : 0),
+      0,
+      100,
+    ),
+    ['insideFgm', 'insideFga', 'maxVerticalInches', 'minutes'],
+    'estimated',
+  );
+  extended.contactFinishing = estimate(
+    clamp(
+      result.insideScoring.value + 0.35 * (result.strength.value - result.insideScoring.value) + clamp((rimPressure ?? 0) * 0.5, -2, 3),
+      0,
+      100,
+    ),
+    ['insideFgm', 'insideFga', 'weightLbs', 'minutes'],
+    'estimated',
+  );
+  extended.postScoring = estimate(
+    clamp(result.closeShot.value + (group === 'C' ? 5 : input.position === 'PF' ? 3 : input.position === 'SF' ? 0 : -4), 0, 100),
+    ['closeFgm', 'closeFga', 'heightInches', 'weightLbs'],
+    'estimated',
+  );
+  extended.passAccuracy = estimate(
+    clamp(result.passing.value + security * 0.7 + (available('assists') ? 0 : -2), 0, 100),
+    ['assists', 'turnovers', 'minutes'],
+    available('assists') ? 'derived' : 'estimated',
+  );
+  extended.courtVision = estimate(
+    clamp(
+      result.passing.value + (available('potentialAssists') ? clamp((observed(stats, 'potentialAssists') ?? 0) / 80, -2, 4) : 1),
+      0,
+      100,
+    ),
+    available('potentialAssists') ? ['potentialAssists', 'secondaryAssists', 'assists', 'minutes'] : ['assists', 'minutes'],
+    available('potentialAssists') ? 'derived' : 'estimated',
+  );
+  extended.ballSecurity = estimate(
+    clamp(result.ballHandling.value + security * 1.1, 0, 100),
+    ['turnovers', 'usageRate', 'minutes'],
+    'estimated',
+  );
+  extended.dribbleCreation = estimate(
+    clamp(result.ballHandling.value + clamp((usage - 18) * 0.35, -3, 6) + (drives === null ? 0 : clamp((drives - 6) * 0.3, -2, 3)), 0, 100),
+    ['usageRate', 'fga', 'fta', 'drives', 'minutes'],
+    'estimated',
+  );
+  extended.onBallContainment = estimate(
+    clamp(result.perimeterDefense.value + (hasPerimeter ? clamp(((deflections ?? 2.5) - 2.5) * 0.9, -3, 4) * hustleWeight : 0), 0, 100),
+    ['steals', 'deflections', 'contestedShots3pt', 'minutes'],
+    'estimated',
+  );
+  extended.screenNavigation = estimate(
+    clamp(result.perimeterDefense.value - (group === 'C' ? 3 : 0), 0, 100),
+    ['steals', 'deflections', 'minutes', 'position'],
+    'estimated',
+  );
+  extended.perimeterContest = estimate(
+    clamp(result.perimeterDefense.value + (hasPerimeter ? clamp(((contests ?? 3) - 3) * 0.9, -2, 4) * hustleWeight : 0), 0, 100),
+    ['contestedShots3pt', 'hustleMinutes', 'minutes'],
+    'estimated',
+  );
+  extended.postDefense = estimate(
+    clamp(result.interiorDefense.value + (group === 'C' ? 2 : 0) - 0.2 * (result.block.value - result.interiorDefense.value), 0, 100),
+    rimTrackingFields,
+    'estimated',
+  );
+  extended.rimProtection = estimate(
+    clamp(result.interiorDefense.value + (rimMargin === null ? 0 : clamp(rimMargin * 110, -6, 8)), 0, 100),
+    rimTrackingFields,
+    rimMargin === null ? 'estimated' : 'derived',
+  );
+  extended.helpDefense = estimate(
+    clamp(result.defensiveIq.value + (boxouts === null ? 0 : clamp((boxouts - 1.5) * 0.9, -2, 3) * hustleWeight), 0, 100),
+    ['fouls', 'boxOuts', 'hustleMinutes', 'minutes'],
+    'estimated',
+  );
+  extended.onBallStripping = estimate(
+    clamp(result.steal.value + 0.15 * (result.speed.value - 70), 0, 100),
+    ['steals', 'minutes'],
+    available('steals') ? 'derived' : 'estimated',
+  );
+  extended.passingLaneAnticipation = estimate(
+    clamp(result.steal.value + (deflections === null ? 0 : clamp((deflections - 2.5) * 1.2, -3, 4) * hustleWeight), 0, 100),
+    ['steals', 'deflections', 'minutes'],
+    'estimated',
+  );
+  extended.boxOut = estimate(
+    clamp(result.defensiveRebound.value + (boxouts === null ? 0 : clamp((boxouts - 1.5) * 1.2, -3, 4) * hustleWeight), 0, 100),
+    boxouts === null ? ['defensiveRebounds', 'heightInches', 'weightLbs'] : ['boxOuts', 'hustleMinutes', 'defensiveRebounds'],
+    boxouts === null ? 'estimated' : 'derived',
+  );
+  extended.lateralQuickness = estimate(
+    clamp(result.speed.value + (group === 'G' ? 2 : group === 'C' ? -2 : 0), 0, 100),
+    ['avgSpeed', 'laneAgilitySeconds', 'position', 'heightInches'],
+    'estimated',
+  );
+  extended.acceleration = estimate(
+    clamp(result.speed.value + (drives === null ? 0 : clamp((drives - 5) * 0.25, -2, 2) * driveWeight), 0, 100),
+    ['avgSpeed', 'threeQuarterSprintSeconds', 'drives', 'minutes'],
+    'estimated',
+  );
   for (const estimate of Object.values(result)) if (estimate.kind === 'derived' && sample === 'low') estimate.confidence = 'low';
   if (reconstructed !== undefined && result.threePoint.kind === 'reconstructed') {
     result.threePoint.confidence = reconstructed.confidence;
     result.threePoint.notesCode = 'three-point-reconstruction-v1';
   }
-  return result;
+  return extended;
 }

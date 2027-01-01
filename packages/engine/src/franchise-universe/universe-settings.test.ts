@@ -1037,16 +1037,16 @@ describe('player growth and rival trade standards sliders', () => {
     expect(universeGrowthScale(100)).toBe(2);
   });
 
-  test('trade standards reproduce today’s safeguards at neutral and widen/narrow around them', () => {
-    expect(universeTradeStandardsForValue(50)).toEqual({ gainRatioLimit: 1.6, neutralMinRatio: 0.78, neutralMaxRatio: 1.28 });
+  test('trade standards hold a tighter neutral band at neutral and widen/narrow around it', () => {
+    expect(universeTradeStandardsForValue(50)).toEqual({ gainRatioLimit: 1.6, neutralMinRatio: 0.85, neutralMaxRatio: 1.18 });
     const loose = universeTradeStandardsForValue(0);
     expect(loose.gainRatioLimit).toBeGreaterThan(1.6);
-    expect(loose.neutralMinRatio).toBeLessThan(0.78);
-    expect(loose.neutralMaxRatio).toBeGreaterThan(1.28);
+    expect(loose.neutralMinRatio).toBeLessThan(0.85);
+    expect(loose.neutralMaxRatio).toBeGreaterThan(1.18);
     const strict = universeTradeStandardsForValue(100);
     expect(strict.gainRatioLimit).toBeLessThan(1.6);
-    expect(strict.neutralMinRatio).toBeGreaterThan(0.78);
-    expect(strict.neutralMaxRatio).toBeLessThan(1.28);
+    expect(strict.neutralMinRatio).toBeGreaterThan(0.85);
+    expect(strict.neutralMaxRatio).toBeLessThan(1.18);
   });
 
   test('both new sliders resolve to neutral on saves that predate them', () => {

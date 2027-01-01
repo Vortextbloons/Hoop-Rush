@@ -6,9 +6,9 @@ import type {
   SimulationTendencies,
 } from '@hoop-rush/data-contracts';
 import {
+  CORE_RATING_KEYS,
   HAVOC_SCHEMA_VERSION,
   HAVOC_SPECIALIST_CATEGORY_TENDENCIES,
-  REQUIRED_RATING_KEYS,
   havocPickCardCommandSchema,
   havocRerollOfferCommandSchema,
   seedFromString,
@@ -120,7 +120,8 @@ describe('new tier-1 transformations', () => {
   it('adds 8 to every rating and tendency under Mr. Everything', () => {
     const source = sourceWith();
     const everything = applyHavocMutationPackage(source, [{ mutationId: 'mr-everything' }]);
-    for (const field of REQUIRED_RATING_KEYS) {
+    // Havoc's battle ABI owns the 18 core ratings; extended splits stay untouched by mutations.
+    for (const field of CORE_RATING_KEYS) {
       expect(everything.ratings[field], field).toBe(Math.min(100, source.profile.ratings[field] + 8));
     }
     for (const field of Object.keys(source.profile.tendencies) as (keyof typeof everything.tendencies)[]) {
@@ -147,7 +148,7 @@ describe('new tier-1 transformations', () => {
     for (const category of categories) {
       const source = sourceWith();
       const effective = applyHavocMutationPackage(source, [{ mutationId: 'the-specialist', specialistCategory: category }]);
-      for (const field of REQUIRED_RATING_KEYS) {
+      for (const field of CORE_RATING_KEYS) {
         if (SPECIALIST_CATEGORY_FIELDS[category].includes(field)) {
           expect(effective.ratings[field], `${category} ${field}`).toBe(99);
         } else {

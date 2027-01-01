@@ -441,7 +441,7 @@ describe('MyNBA franchise lifecycle', () => {
       runSeed: RUN_SEED,
       nowIso: NOW,
     });
-    expect(defaulted.healthSettings?.injuryFrequency).toBe(55);
+    expect(defaulted.healthSettings?.injuryFrequency).toBe(100);
 
     expect(() => setupOf({ kind: 'hot-seat', scenarioId: 'okc-2012', injuryFrequency: 151 })).toThrow();
   });

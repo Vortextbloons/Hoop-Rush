@@ -141,10 +141,10 @@ function nextUserDescriptor(state: UniverseState) {
 }
 
 describe('hot seat health controls and depth', () => {
-  test('new runs expose arcade-friendly health defaults and settings commands persist', () => {
+  test('new runs expose realistic health defaults and settings commands persist', () => {
     const state = buildLeague();
     expect(state.healthSettings).toEqual(UNIVERSE_DEFAULT_HEALTH_SETTINGS);
-    expect(universeHealthSettingsOf(state).injuryFrequency).toBe(55);
+    expect(universeHealthSettingsOf(state).injuryFrequency).toBe(100);
     expect(universeHealthSettingsOf(state).trainingStaffQuality).toBe('standard');
 
     const updated = apply(state, { type: 'set-hot-seat-health-settings', injuryFrequency: 25, trainingStaffQuality: 'elite' });

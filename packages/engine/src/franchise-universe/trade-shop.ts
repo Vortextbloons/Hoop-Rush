@@ -2,7 +2,7 @@ import { UNIVERSE_TWO_WAY_MAX } from '@hoop-rush/data-contracts';
 import type { UniverseState, UniverseTradeShopTarget, PlayerId, TradeOffer, TradeProposal } from '@hoop-rush/data-contracts';
 import { evaluateTeamTradeSide } from '../trade/gm.ts';
 import { shopTradeDraftAsset, shopTradePlayer } from '../trade/finder.ts';
-import { playerTradeValue } from '../trade/valuation.ts';
+import { neutralPackageTradeValue, playerTradeValue } from '../trade/valuation.ts';
 import { toTradeLeagueIndex } from './projections.ts';
 import { rosterSlotOf } from './roster.ts';
 import { compareIds } from './util.ts';
@@ -174,9 +174,35 @@ export function _universeIncomingTradeOffersWithIndex(
   const userPlayers = pool.length <= 3 ? pool : [0, 1, 2].map((offset) => pool[(windowStart + offset) % pool.length]);
   const perTarget: TradeOffer[][] = [];
   const seen = new Set<string>();
+  const baseFilter = _universeCandidateFilter(state, index);
+  const incomingOfferFilter = (input: Parameters<typeof baseFilter>[0]): boolean => {
+    if (!baseFilter(input)) return false;
+    const sideIndex = input.proposal.sides.findIndex((side) => side.teamId === input.partnerTeamId);
+    const partnerSide = sideIndex >= 0 ? input.proposal.sides[sideIndex] : undefined;
+    const userSide = input.proposal.sides.find((side) => side.teamId === state.userTeamId);
+    if (partnerSide === undefined || userSide === undefined) return false;
+    try {
+      const neutralIncomingToUser = neutralPackageTradeValue(index, partnerSide);
+      const neutralOutgoingFromUser = neutralPackageTradeValue(index, userSide);
+      if (neutralOutgoingFromUser > 0) {
+        const neutralRatio = neutralIncomingToUser / neutralOutgoingFromUser;
+        // Inbox offers must make sense in neutral market value too, not only
+        // through the partner GM's personality lens.
+        if (neutralRatio < 0.9 || neutralRatio > 1.15) return false;
+      }
+    } catch {
+      return true;
+    }
+    return true;
+  };
   for (const player of userPlayers) {
     if (player === undefined) continue;
-    const playerOffers = shopTradeTargetWithIndex(state, index, { kind: 'player', playerId: player.playerId }, { maxOffers: limit });
+    const playerOffers = shopTradeTargetWithIndex(
+      state,
+      index,
+      { kind: 'player', playerId: player.playerId },
+      { maxOffers: limit, filterCandidate: incomingOfferFilter },
+    );
     const fresh: TradeOffer[] = [];
     for (const offer of playerOffers) {
       const key = `${offer.partnerTeamId}:${(offer.proposal.sides[0]?.playerIds ?? []).join(',')}:${(offer.proposal.sides[1]?.playerIds ?? []).join(',')}:${(offer.proposal.sides[1]?.assetIds ?? []).join(',')}`;

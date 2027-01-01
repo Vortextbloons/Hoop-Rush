@@ -38,7 +38,7 @@ export interface TradeFinderOptions {
 }
 
 export const TRADE_FINDER_DEFAULT_MAX_OFFERS = 5;
-export const TRADE_FINDER_MIN_REALISM_RETURN_RATIO = 0.5;
+export const TRADE_FINDER_MIN_REALISM_RETURN_RATIO = 0.4;
 export const TRADE_FINDER_MAX_REALISM_RETURN_RATIO = 1.15;
 
 interface ShopVariant {

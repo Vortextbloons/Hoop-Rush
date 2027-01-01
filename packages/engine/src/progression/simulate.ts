@@ -7,7 +7,7 @@ import {
   seedSchema,
   simulationRatingsSchema,
   simulationTendenciesSchema,
-  summaryRatingsOfRatings,
+  rawSummaryRatingsOfRatings,
   type PlayerProgressionResult,
   type ProgressionFamilyDeltas,
   type ProgressionFamilyScores,
@@ -28,6 +28,8 @@ import {
   PROGRESSION_GROWTH_FAMILIES,
   PROGRESSION_MAX_YEARLY_GAIN,
   PROGRESSION_MAX_YEARLY_LOSS,
+  PROGRESSION_RATING_DECLINE_FACTOR,
+  PROGRESSION_RATING_GROWTH_FACTOR,
   progressionGrowthBaseDelta,
   progressionSoftCapFactor,
   skillFamilyScores,
@@ -118,8 +120,12 @@ export function progressionSummaryOf(
   tendencies: SimulationTendencies,
   positions: PositionUnion,
 ): { overall: number; offense: number; defense: number } {
-  const summary = summaryRatingsOfRatings(ratings, tendencies, undefined, positionGroupOf(positions));
-  return { overall: summary.overallRating, offense: summary.offenseRating, defense: summary.defenseRating };
+  const summary = rawSummaryRatingsOfRatings(ratings, tendencies, undefined, positionGroupOf(positions));
+  return {
+    overall: Math.round(summary.overallRating),
+    offense: Math.round(summary.offenseRating),
+    defense: Math.round(summary.defenseRating),
+  };
 }
 
 export function progressionRoleOf(overall: number, minutesPerGame: number): ProgressionRole {
@@ -188,7 +194,10 @@ export function simulatePlayerProgression(input: PlayerProgressionInput): Player
   );
   // Effective ceiling can rarely break upward by a point or two when a young
   // player first reaches it (boom overshoot); normally it stays as seeded.
-  let effectivePotentialOverall = potentialOverall;
+  // Elite mentorship also raises a young player's developmental ceiling a
+  // touch, reflecting the extra polish a veteran mentor can unlock.
+  const mentorshipCeilingBonus = startingAge <= 24 ? (initialMentorship === 'elite' ? 1 : initialMentorship === 'standard' ? 0.5 : 0) : 0;
+  let effectivePotentialOverall = Math.min(99, potentialOverall + mentorshipCeilingBonus);
   let ceilingBreakUsed = false;
   const initialFamilyScores = roundFamilyScores(skillFamilyScores(ratings));
   const initialRole = player.role ?? progressionRoleOf(initialSummary.overall, player.minutesPerGame);
@@ -253,7 +262,10 @@ export function simulatePlayerProgression(input: PlayerProgressionInput): Player
       delta += familyNoise(rng) * varianceMultiplier;
       if (family === 'playmaking') delta += iqBonus;
       for (const key of GROWTH_FAMILY_RATINGS[family]) {
-        let ratingDelta = key === 'strength' && delta < 0 ? delta * (targetAge <= 34 ? 0.45 : 0.65) : delta;
+        // Skill-specific aging: explosive traits fall first while touch,
+        // passing vision and positional IQ hold up.
+        let ratingDelta = delta * (delta >= 0 ? PROGRESSION_RATING_GROWTH_FACTOR[key] : PROGRESSION_RATING_DECLINE_FACTOR[key]);
+        if (key === 'strength' && delta < 0) ratingDelta *= targetAge <= 34 ? 0.85 : 1;
         // Per-skill soft caps: bound any single rating's yearly move and
         // shrink gains near the ceiling so multiplier stacks cannot push
         // one skill to an outlier while overall OVR still has headroom.
@@ -302,7 +314,7 @@ export function simulatePlayerProgression(input: PlayerProgressionInput): Player
     ) {
       ceilingBreakUsed = true;
       const breakRng = createRng(`${seed}/progression/${player.playerId}/year/${String(year + yearOffset)}/ceiling-break`);
-      if (breakRng.chance(0.3)) {
+      if (breakRng.chance(0.24)) {
         effectivePotentialOverall = Math.min(99, effectivePotentialOverall + (breakRng.next() < 0.65 ? 1 : 2));
       }
     }
@@ -313,6 +325,9 @@ export function simulatePlayerProgression(input: PlayerProgressionInput): Player
       peakOverall: previousPeak,
       role,
       longevityYears: profile.longevityYears,
+      minutesPerGame,
+      ...(player.recentProduction === undefined ? {} : { recentProduction: player.recentProduction }),
+      ...(player.contractYearsRemaining === undefined ? {} : { contractYearsRemaining: player.contractYearsRemaining }),
     });
     const retired = createRng(`${seed}/progression/${player.playerId}/year/${String(year + yearOffset)}/retirement`).chance(probability);
 

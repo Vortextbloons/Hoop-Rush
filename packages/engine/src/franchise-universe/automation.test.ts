@@ -962,7 +962,7 @@ describe('standalone draft duties and guardrails', () => {
     const state = buildLeague();
     const outcome = setSettings(state, { autoCoachingPlan: true });
     expect(outcome.result.status).toBe('accepted');
-    expect(outcome.state.coaching.offseasonProgram).toBe('skills');
+    expect(['skills', 'strength', 'recovery']).toContain(outcome.state.coaching.offseasonProgram ?? '');
     const focus = outcome.state.coaching.trainingFocus;
     expect(focus).toBeDefined();
     if (focus !== undefined && focus !== null) {

@@ -79,12 +79,23 @@ export function moodNudgeFor(input: MoodNudgeInput): MoodNudge {
     addTendency('longMidFrequency', unhappy * 12);
     addTendency('rimFrequency', -unhappy * 7);
     addRating('offensiveIq', -unhappy * 10);
+    addRating('shotSelection', -unhappy * 8);
     addRating('passing', -unhappy * 4);
+    addRating('courtVision', -unhappy * 6);
+    addRating('passAccuracy', -unhappy * 4);
     addRating('ballHandling', -unhappy * 5);
+    addRating('ballSecurity', -unhappy * 5);
+    addRating('dribbleCreation', -unhappy * 5);
     addRating('insideScoring', -unhappy * 4);
+    addRating('contactFinishing', -unhappy * 4);
+    addRating('drivingLayup', -unhappy * 4);
+    addRating('drivingDunk', -unhappy * 5);
     addRating('closeShot', -unhappy * 4);
     addRating('midrange', -unhappy * 5);
     addRating('threePoint', -unhappy * 4);
+    addRating('catchAndShootThree', -unhappy * 4);
+    addRating('pullUpThree', -unhappy * 5);
+    addRating('cornerThree', -unhappy * 4);
     addRating('freeThrow', -unhappy * 3);
   }
   if (input.mood >= 68) {
@@ -93,18 +104,25 @@ export function moodNudgeFor(input: MoodNudgeInput): MoodNudge {
     addTendency('spotUpRate', 2 + locked * 4);
     addTendency('turnoverRate', -3);
     addRating('ballHandling', 1);
+    addRating('ballSecurity', 1);
     addRating('offensiveIq', 1 + locked * 2);
+    addRating('shotSelection', 1 + locked * 2);
+    addRating('courtVision', 1 + locked);
   }
   if (input.mood >= 65 && input.profile !== undefined) {
     addRating('offensiveIq', (input.profile.clutchPoiseScore - 60) * 0.03);
+    addRating('shotSelection', (input.profile.clutchPoiseScore - 60) * 0.03);
   }
   if (input.chemistry >= 68) {
     addRating('threePoint', 2);
+    addRating('catchAndShootThree', 2);
     addTendency('spotUpRate', 5);
   }
   if (input.chemistry <= 42) {
     addRating('passing', -2);
+    addRating('courtVision', -2);
     addRating('ballHandling', -2);
+    addRating('ballSecurity', -2);
   }
   return { ratings: ratings as Partial<SimulationRatings>, tendencies: tendencies as Partial<SimulationTendencies> };
 }

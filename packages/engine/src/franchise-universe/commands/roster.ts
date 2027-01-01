@@ -199,7 +199,7 @@ export function handleSetHealthSettings(
   return ok(
     `Health settings updated (injury frequency ${String(updated.injuryFrequency)}%, ${staffQualityLabel(updated.trainingStaffQuality)} staff).`,
     [
-      `Injury frequency ${String(updated.injuryFrequency)}% (55% is the arcade-friendly default).`,
+      `Injury frequency ${String(updated.injuryFrequency)}% (100% is the realistic league default).`,
       staffControlled
         ? `Training staff quality is set by your hired performance staff (${staffQualityLabel(updated.trainingStaffQuality)}).`
         : `Training staff quality: ${staffQualityLabel(updated.trainingStaffQuality)}.`,

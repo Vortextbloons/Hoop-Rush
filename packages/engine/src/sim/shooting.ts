@@ -2,7 +2,15 @@ import type { EraSimulationProfile, ShotZone, SimulationPlayer, SimulationTeam }
 import { positionDefenseOf, positionOfSlot } from './position-responsibilities.ts';
 import type { HavocEvidence } from './havoc-runtime.ts';
 import { ENGINE_CONSTANTS } from './constants.ts';
-import { blendedZoneWeights, isThreePointZone, twoPointZoneSharesFromBlend, zoneSkillRating, type ActionType } from './usage.ts';
+import {
+  blendedZoneWeights,
+  effectiveThreePointSkill,
+  isThreePointZone,
+  twoPointZoneSharesFromBlend,
+  zoneSkillRating,
+  type ActionType,
+} from './usage.ts';
+import { ratingSplit } from '../domain/rating-splits.ts';
 export interface ShotPrep {
   spacing: number;
   twoPointAnchor: number | null;
@@ -13,7 +21,7 @@ export interface ShotPrep {
 export function teamSpacing(team: SimulationTeam): number {
   return (
     team.players.reduce((sum, p) => {
-      const skill = p.ratings.threePoint / 100;
+      const skill = effectiveThreePointSkill(p.ratings) / 100;
       const volume = p.tendencies.threePointRate / 100;
       return sum + skill * (0.4 + 0.6 * volume);
     }, 0) / team.players.length
@@ -52,13 +60,15 @@ export function shotComponents(
         ? reconstructed.accuracyConservative
         : C.zoneBaseMake[zone]
     : C.zoneBaseMake[zone] * (anchor ?? 1);
+  const zoneSkill = zoneSkillRating(shooter, zone, action);
   const skill = three
     ? hasObserved
-      ? ((zoneSkillRating(shooter, zone) - 70) / 100) * C.anchoredThreePointSkillRange
+      ? ((zoneSkill - 70) / 100) * C.anchoredThreePointSkillRange
       : hasReconstructed
-        ? skillCurve(zoneSkillRating(shooter, zone)) * C.skillRange * 0.5
-        : skillCurve(zoneSkillRating(shooter, zone)) * C.skillRange
-    : skillCurve(zoneSkillRating(shooter, zone)) * C.skillRange * (anchor !== null ? C.twoPointAnchorSkillScale : 1);
+        ? skillCurve(zoneSkill) * C.skillRange * 0.5
+        : skillCurve(zoneSkill) * C.skillRange
+    : skillCurve(zoneSkill) * C.skillRange * (anchor !== null ? C.twoPointAnchorSkillScale : 1);
+
   const era = anchor !== null || hasObserved || hasReconstructed ? 0 : (profile.parameters.leagueTsPct - 0.55) * C.eraEfficiencyWeight;
   const spacingBonus = three ? 0 : (spacing - 0.5) * C.spacingBonusScale;
   const quality = three ? 0 : shotQualityBonus(action, zone);
@@ -96,13 +106,24 @@ export function blockComponents(
   return [Math.max(0, ((defender.ratings.perimeterDefense - 60) / 40) * c.blockThreeMax) * attemptFactor, c.blockThreeMax];
 }
 export function contestPenalty(defender: SimulationPlayer, zone: ShotZone, responsibilitySlot?: number): number {
+  const r = defender.ratings;
+  const interior =
+    r.interiorDefense +
+    0.35 * (ratingSplit(r, 'rimProtection') - r.interiorDefense) +
+    0.2 * (ratingSplit(r, 'postDefense') - r.interiorDefense);
+  const perimeter =
+    r.perimeterDefense +
+    0.3 * (ratingSplit(r, 'onBallContainment') - r.perimeterDefense) +
+    0.25 * (ratingSplit(r, 'perimeterContest') - r.perimeterDefense) +
+    0.1 * (ratingSplit(r, 'screenNavigation') - r.perimeterDefense);
+  const iq = r.defensiveIq + 0.35 * (ratingSplit(r, 'helpDefense') - r.defensiveIq);
   let contest: number;
   if (zone === 'rim' || zone === 'shortMid') {
-    contest = defender.ratings.interiorDefense * 0.6 + defender.ratings.defensiveIq * 0.25 + defender.ratings.strength * 0.15;
+    contest = interior * 0.6 + iq * 0.25 + r.strength * 0.15;
   } else if (zone === 'longMid') {
-    contest = defender.ratings.interiorDefense * 0.35 + defender.ratings.perimeterDefense * 0.35 + defender.ratings.defensiveIq * 0.3;
+    contest = interior * 0.35 + perimeter * 0.35 + iq * 0.3;
   } else {
-    contest = defender.ratings.perimeterDefense * 0.6 + defender.ratings.defensiveIq * 0.4;
+    contest = perimeter * 0.6 + iq * 0.4;
   }
   const ratio = Math.min(
     1,
@@ -111,9 +132,9 @@ export function contestPenalty(defender: SimulationPlayer, zone: ShotZone, respo
       (contest - ENGINE_CONSTANTS.contestRatioPivot) / ENGINE_CONSTANTS.contestRatioRange,
     ),
   );
-  const perimeter =
+  const perimeterSlotScale =
     responsibilitySlot === undefined ? 1 : positionDefenseOf(defender.ratings, positionOfSlot(responsibilitySlot)).perimeterContestScale;
-  const fit = zone === 'rim' || zone === 'shortMid' ? 1 : zone === 'longMid' ? (1 + perimeter) / 2 : perimeter;
+  const fit = zone === 'rim' || zone === 'shortMid' ? 1 : zone === 'longMid' ? (1 + perimeterSlotScale) / 2 : perimeterSlotScale;
   return Math.max(ENGINE_CONSTANTS.contestMin, ratio * ENGINE_CONSTANTS.contestMax * fit);
 }
 export function observedTwoPointPct(shooter: SimulationPlayer, evidence?: HavocEvidence): number | null {

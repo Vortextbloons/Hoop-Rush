@@ -182,10 +182,10 @@ const IMPACT_PILLARS: readonly ImpactPillarConfig[] = [
     description: 'Box & spacing-stabilized RAPM',
     playerPenalty: 2600,
     opponentPenalty: 12000,
-    defensePenaltyScale: 1.5,
+    defensePenaltyScale: 1.15,
     priorPossessions: 500,
-    offensePriorScale: 0.72,
-    defensePriorScale: 1.28,
+    offensePriorScale: 0.95,
+    defensePriorScale: 1.04,
     spacingWeight: 0.35,
   },
   {
@@ -194,10 +194,10 @@ const IMPACT_PILLARS: readonly ImpactPillarConfig[] = [
     description: 'Luck-adjusted RAPM, role priors',
     playerPenalty: 2500,
     opponentPenalty: 12000,
-    defensePenaltyScale: 1.6,
+    defensePenaltyScale: 1.2,
     priorPossessions: 450,
-    offensePriorScale: 0.7,
-    defensePriorScale: 1.32,
+    offensePriorScale: 0.93,
+    defensePriorScale: 1.05,
     spacingWeight: 0.2,
     offenseLuckBlend: 0.15,
     defenseLuckBlend: 0.25,
@@ -209,10 +209,10 @@ const IMPACT_PILLARS: readonly ImpactPillarConfig[] = [
     description: 'Recency-weighted projection',
     playerPenalty: 2700,
     opponentPenalty: 12500,
-    defensePenaltyScale: 1.6,
+    defensePenaltyScale: 1.2,
     priorPossessions: 520,
-    offensePriorScale: 0.7,
-    defensePriorScale: 1.3,
+    offensePriorScale: 0.93,
+    defensePriorScale: 1.06,
     spacingWeight: 0.15,
     offenseDecayTau: 70,
     defenseDecayTau: 110,
@@ -237,7 +237,7 @@ const boxFactors = [
     offense: 1,
     defense: 0,
   },
-  { key: 'creation', label: 'Assists', rate: (r: BoxStatsLike) => r.assists, offense: 0.3, defense: 0 },
+  { key: 'creation', label: 'Assists', rate: (r: BoxStatsLike) => r.assists, offense: 0.4, defense: 0 },
   {
     key: 'security',
     label: 'Ball security',
@@ -245,11 +245,12 @@ const boxFactors = [
     offense: 0.85,
     defense: 0,
   },
-  { key: 'second-chances', label: 'Offensive glass', rate: (r: BoxStatsLike) => r.offRebounds, offense: 0.75, defense: 0 },
-  { key: 'steals', label: 'Steals', rate: (r: BoxStatsLike) => r.steals, offense: 0, defense: 2 },
-  { key: 'blocks', label: 'Blocks', rate: (r: BoxStatsLike) => r.blocks, offense: 0, defense: 1.8 },
-  { key: 'defensive-glass', label: 'Defensive glass', rate: (r: BoxStatsLike) => r.defRebounds, offense: 0, defense: 0.45 },
-  { key: 'fouls', label: 'Foul avoidance', rate: (r: BoxStatsLike) => -r.fouls, offense: 0, defense: 0.15 },
+  { key: 'creation-load', label: 'Creation load', rate: (r: BoxStatsLike) => offensiveInvolvement(r), offense: 0.08, defense: 0 },
+  { key: 'second-chances', label: 'Offensive glass', rate: (r: BoxStatsLike) => r.offRebounds, offense: 0.65, defense: 0 },
+  { key: 'steals', label: 'Steals', rate: (r: BoxStatsLike) => r.steals, offense: 0, defense: 1.15 },
+  { key: 'blocks', label: 'Blocks', rate: (r: BoxStatsLike) => r.blocks, offense: 0, defense: 1.1 },
+  { key: 'defensive-glass', label: 'Defensive glass', rate: (r: BoxStatsLike) => r.defRebounds, offense: 0, defense: 0.5 },
+  { key: 'fouls', label: 'Foul avoidance', rate: (r: BoxStatsLike) => -r.fouls, offense: 0, defense: 0.2 },
 ] as const;
 
 function buildBoxPercentiles(
@@ -424,6 +425,7 @@ function buildPillarBoxPrior(
         let defMul = 1;
         if (factor.key === 'spacing') offMul = offRole.spacing;
         else if (factor.key === 'creation') offMul = offRole.creation;
+        else if (factor.key === 'creation-load') offMul = offRole.creation;
         else if (factor.key === 'security') offMul = offRole.security;
         else if (factor.key === 'second-chances') offMul = offRole.oreb;
         else if (factor.key === 'steals') defMul = defRole.steals;

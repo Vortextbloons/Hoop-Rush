@@ -9,6 +9,7 @@ import type { GameRecorder, SideIndex } from './recorder.ts';
 import type { WeightedPickTable } from './rng.ts';
 import { blockComponents, contestPenalty, shotComponents } from './shooting.ts';
 import { ACTION_TYPES, zoneSkillRating } from './usage.ts';
+import { ratingSplit } from '../domain/rating-splits.ts';
 import type { ActionType } from './usage.ts';
 import type { TripContext } from './possession.ts';
 import { POSSESSION_STARTS } from './possession-tables.ts';
@@ -179,7 +180,10 @@ export function _assistPasserFactorsForPlayer(player: SimulationPlayer, profile:
   let cached = byPlayer.get(player);
   if (cached === undefined) {
     const base = assistPasserBase(profile, player, undefined);
-    const passing = 0.5 + (player.ratings.passing - 50) / 100;
+    const r = player.ratings;
+    const effectivePassing =
+      r.passing + 0.3 * (ratingSplit(r, 'passAccuracy') - r.passing) + 0.25 * (ratingSplit(r, 'courtVision') - r.passing);
+    const passing = 0.5 + (effectivePassing - 50) / 100;
     const actionCount = ACTION_TYPES.length;
     const zoneCount = SHOT_ZONES.length;
     cached = new Float64Array(actionCount * zoneCount);
@@ -433,8 +437,11 @@ export function assistBase(
   shooter: SimulationPlayer,
   evidence: HavocEvidence | undefined,
 ): number {
-  const factor = 0.5 + (passer.ratings.passing - 50) / 100;
-  const finishing = 0.9 + 0.2 * (zoneSkillRating(shooter, zone) / 100);
+  const pr = passer.ratings;
+  const effectivePassing =
+    pr.passing + 0.3 * (ratingSplit(pr, 'passAccuracy') - pr.passing) + 0.25 * (ratingSplit(pr, 'courtVision') - pr.passing);
+  const factor = 0.5 + (effectivePassing - 50) / 100;
+  const finishing = 0.9 + 0.2 * (zoneSkillRating(shooter, zone, action) / 100);
   return (
     assistPasserBase(profile, passer, evidence) *
     assistActionFactor(action) *

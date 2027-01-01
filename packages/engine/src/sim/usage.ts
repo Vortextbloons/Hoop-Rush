@@ -3,7 +3,8 @@ import type { Rng, WeightedPickTable } from './rng.ts';
 import { buildTrustedWeightedPickTable } from './rng.ts';
 import type { HavocEvidence } from './havoc-runtime.ts';
 import { ENGINE_CONSTANTS, type PositionResponsibilityModifiers } from './constants.ts';
-import { creationScore, interiorScoringScore, spacingScore } from '../domain/archetypes.ts';
+import { creationScore, effectiveThreeSkill, interiorScoringScore, spacingScore } from '../domain/archetypes.ts';
+import { ratingSplit } from '../domain/rating-splits.ts';
 import { SHOT_ZONES } from '../domain/zones.ts';
 import { creationResponsibility } from './offense.ts';
 export type ActionType = 'isolation' | 'pickAndRoll' | 'pickAndRollRoll' | 'postUp' | 'spotUp' | 'cut' | 'transition';
@@ -56,13 +57,21 @@ export function spacingWeight(player: SimulationPlayer): number {
 }
 export function actionWeights(initiator: SimulationPlayer, modifiers: PositionResponsibilityModifiers): number[] {
   const t = initiator.tendencies;
-  const transitionWeight = t.transitionRate * (0.5 + initiator.ratings.speed / 100);
+  const r = initiator.ratings;
+  const transitionSpeed = 0.6 * r.speed + 0.2 * ratingSplit(r, 'acceleration') + 0.2 * ratingSplit(r, 'lateralQuickness');
+  const transitionWeight = t.transitionRate * (0.5 + transitionSpeed / 100);
+  // Great shot selectors lean away from forced isolation/post touches; this
+  // delta is zero for legacy ratings whose shotSelection equals offensiveIq.
+  const selectionBias = (ratingSplit(r, 'shotSelection') - r.offensiveIq) / 100;
+  const isoWeight = t.isolationRate * Math.max(0.6, 1 - 0.3 * selectionBias);
+  const postWeight = t.postUpRate * Math.max(0.65, 1 - 0.2 * selectionBias);
+  const spotWeight = t.spotUpRate * Math.max(0.7, 1 + 0.2 * selectionBias);
   const weights = [
-    t.isolationRate,
+    isoWeight,
     t.pickAndRollBallHandlerRate * modifiers.pnrHandler,
     t.pickAndRollRollManRate * modifiers.rollMan,
-    t.postUpRate * modifiers.postUp,
-    t.spotUpRate,
+    postWeight * modifiers.postUp,
+    spotWeight,
     t.cutRate,
     transitionWeight,
   ];
@@ -191,8 +200,16 @@ const defenderWeightCache = new WeakMap<SimulationPlayer, Float64Array>();
 function defenderWeightRow(player: SimulationPlayer): Float64Array {
   const cached = defenderWeightCache.get(player);
   if (cached !== undefined) return cached;
-  const interior = player.ratings.interiorDefense;
-  const perimeter = player.ratings.perimeterDefense;
+  const r = player.ratings;
+  const interior =
+    r.interiorDefense +
+    0.3 * (ratingSplit(r, 'rimProtection') - r.interiorDefense) +
+    0.2 * (ratingSplit(r, 'postDefense') - r.interiorDefense);
+  const perimeter =
+    r.perimeterDefense +
+    0.3 * (ratingSplit(r, 'onBallContainment') - r.perimeterDefense) +
+    0.2 * (ratingSplit(r, 'perimeterContest') - r.perimeterDefense) +
+    0.15 * (ratingSplit(r, 'screenNavigation') - r.perimeterDefense);
   const longMid = (interior + perimeter) / 2;
   const row = new Float64Array(SHOT_ZONES.length);
   row[0] = Math.max(0.25, (interior - 45) / 35);
@@ -382,16 +399,50 @@ export function applyZonePulls(action: ActionType, base: readonly number[], driv
 export function isThreePointZone(zone: ShotZone): boolean {
   return zone === 'cornerThree' || zone === 'aboveBreakThree';
 }
-export function zoneSkillRating(player: SimulationPlayer, zone: ShotZone): number {
+export function zoneSkillRating(player: SimulationPlayer, zone: ShotZone, action?: ActionType): number {
+  const r = player.ratings;
+  const catchShoot = ratingSplit(r, 'catchAndShootThree');
+  const pullUp = ratingSplit(r, 'pullUpThree');
+  const corner = ratingSplit(r, 'cornerThree');
+  const contact = ratingSplit(r, 'contactFinishing');
+  const post = ratingSplit(r, 'postScoring');
+  const layup = ratingSplit(r, 'drivingLayup');
+  const dunk = ratingSplit(r, 'drivingDunk');
   switch (zone) {
-    case 'rim':
-      return player.ratings.insideScoring;
-    case 'shortMid':
-      return player.ratings.closeShot;
+    case 'rim': {
+      const base = r.insideScoring;
+      if (action === 'postUp') return base + 0.5 * (post - base);
+      if (action === 'isolation' || action === 'pickAndRoll') {
+        return base + 0.35 * (layup - base) + 0.15 * (contact - base);
+      }
+      if (action === 'cut' || action === 'transition' || action === 'pickAndRollRoll') {
+        return base + 0.35 * (dunk - base) + 0.15 * (contact - base);
+      }
+      return base + 0.2 * (contact - base);
+    }
+    case 'shortMid': {
+      const base = r.closeShot;
+      return action === 'postUp' ? base + 0.35 * (post - base) : base;
+    }
     case 'longMid':
-      return player.ratings.midrange;
-    case 'cornerThree':
-    case 'aboveBreakThree':
-      return player.ratings.threePoint;
+      return r.midrange;
+    case 'cornerThree': {
+      const base = r.threePoint;
+      let value = base + 0.55 * (corner - base);
+      if (action === 'spotUp' || action === 'cut' || action === 'transition') value += 0.35 * (catchShoot - base);
+      else if (action === 'isolation' || action === 'pickAndRoll') value += 0.3 * (pullUp - base);
+      return value;
+    }
+    case 'aboveBreakThree': {
+      const base = r.threePoint;
+      let value = base;
+      if (action === 'spotUp' || action === 'cut' || action === 'transition') value += 0.4 * (catchShoot - base);
+      else if (action === 'isolation' || action === 'pickAndRoll') value += 0.45 * (pullUp - base);
+      return value;
+    }
   }
+}
+
+export function effectiveThreePointSkill(ratings: SimulationPlayer['ratings']): number {
+  return effectiveThreeSkill(ratings);
 }

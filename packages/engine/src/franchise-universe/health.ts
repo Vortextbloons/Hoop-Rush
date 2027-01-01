@@ -383,10 +383,16 @@ export function applyPermanentInjuryWear(player: UniversePlayer, outcome: Univer
   const speedLoss = Math.max(1, Math.round((isLowerLegTear ? rng.nextInt(1, 4) : rng.nextInt(0, 2)) * ageScale));
   const verticalLoss = Math.max(1, Math.round((isLowerLegTear ? rng.nextInt(1, 4) : rng.nextInt(0, 2)) * ageScale));
   const before = progressionSummaryOf(player.detailedRatings, player.tendencies, player.positions.playable);
+  const lateralLoss = Math.max(0, Math.round(speedLoss * 0.75));
+  const accelerationLoss = Math.max(0, Math.round(speedLoss * 0.85));
   const nextRatings = {
     ...player.detailedRatings,
     speed: clamp(player.detailedRatings.speed - speedLoss, 20, 99),
     vertical: clamp(player.detailedRatings.vertical - verticalLoss, 20, 99),
+    lateralQuickness: clamp(player.detailedRatings.lateralQuickness - lateralLoss, 20, 99),
+    acceleration: clamp(player.detailedRatings.acceleration - accelerationLoss, 20, 99),
+    drivingDunk: clamp(player.detailedRatings.drivingDunk - Math.max(1, verticalLoss), 20, 99),
+    pullUpThree: clamp(player.detailedRatings.pullUpThree - Math.max(0, Math.floor(verticalLoss * 0.5)), 20, 99),
   };
   const after = progressionSummaryOf(nextRatings, player.tendencies, player.positions.playable);
   player.detailedRatings = nextRatings;

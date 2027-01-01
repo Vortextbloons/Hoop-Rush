@@ -5,7 +5,12 @@ import { eraSimulationProfileSchema } from './era-sim-profile.ts';
 import { ratingProfileSchema } from './ratings-model.ts';
 import { playerVersionIdSchema } from './season-identity.ts';
 import { THREE_POINT_RECONSTRUCTION_VERSION } from './versions.ts';
-export const REQUIRED_RATING_KEYS = [
+/**
+ * The original 18 ratings. Battle/Havoc's Wasm ABI encodes exactly these
+ * fields in this order, so new basketball-specific ratings are appended below
+ * as extended ratings instead of changing the battle layout.
+ */
+export const CORE_RATING_KEYS = [
   'insideScoring',
   'closeShot',
   'midrange',
@@ -25,29 +30,141 @@ export const REQUIRED_RATING_KEYS = [
   'strength',
   'vertical',
 ] as const;
-export const simulationRatingsSchema = z
-  .object({
-    insideScoring: z.number().int().min(0).max(100),
-    closeShot: z.number().int().min(0).max(100),
-    midrange: z.number().int().min(0).max(100),
-    threePoint: z.number().int().min(0).max(100),
-    freeThrow: z.number().int().min(0).max(100),
-    ballHandling: z.number().int().min(0).max(100),
-    passing: z.number().int().min(0).max(100),
-    offensiveIq: z.number().int().min(0).max(100),
-    offensiveRebound: z.number().int().min(0).max(100),
-    defensiveRebound: z.number().int().min(0).max(100),
-    perimeterDefense: z.number().int().min(0).max(100),
-    interiorDefense: z.number().int().min(0).max(100),
-    steal: z.number().int().min(0).max(100),
-    block: z.number().int().min(0).max(100),
-    defensiveIq: z.number().int().min(0).max(100),
-    speed: z.number().int().min(0).max(100),
-    strength: z.number().int().min(0).max(100),
-    vertical: z.number().int().min(0).max(100),
-  })
-  .strict();
-export type SimulationRatings = z.infer<typeof simulationRatingsSchema>;
+export type CoreRatingKey = (typeof CORE_RATING_KEYS)[number];
+
+/**
+ * Meaningful basketball splits layered over the core ratings: shot context,
+ * finishing package, playmaking detail, defensive role detail, and
+ * rebounding/movement. Every extended key falls back to the core rating it
+ * refines when absent (older saves and existing catalog data), so parsing old
+ * data leaves core simulation behavior unchanged.
+ */
+export const EXTENDED_RATING_KEYS = [
+  'catchAndShootThree',
+  'pullUpThree',
+  'cornerThree',
+  'shotSelection',
+  'drivingLayup',
+  'drivingDunk',
+  'contactFinishing',
+  'postScoring',
+  'passAccuracy',
+  'courtVision',
+  'ballSecurity',
+  'dribbleCreation',
+  'onBallContainment',
+  'screenNavigation',
+  'perimeterContest',
+  'postDefense',
+  'rimProtection',
+  'helpDefense',
+  'onBallStripping',
+  'passingLaneAnticipation',
+  'boxOut',
+  'lateralQuickness',
+  'acceleration',
+] as const;
+export type ExtendedRatingKey = (typeof EXTENDED_RATING_KEYS)[number];
+
+/** Core rating each extended rating is split from (legacy fallback owner). */
+export const EXTENDED_RATING_SOURCE: Readonly<Record<ExtendedRatingKey, CoreRatingKey>> = {
+  catchAndShootThree: 'threePoint',
+  pullUpThree: 'threePoint',
+  cornerThree: 'threePoint',
+  shotSelection: 'offensiveIq',
+  drivingLayup: 'insideScoring',
+  drivingDunk: 'insideScoring',
+  contactFinishing: 'insideScoring',
+  postScoring: 'insideScoring',
+  passAccuracy: 'passing',
+  courtVision: 'passing',
+  ballSecurity: 'ballHandling',
+  dribbleCreation: 'ballHandling',
+  onBallContainment: 'perimeterDefense',
+  screenNavigation: 'perimeterDefense',
+  perimeterContest: 'perimeterDefense',
+  postDefense: 'interiorDefense',
+  rimProtection: 'interiorDefense',
+  helpDefense: 'defensiveIq',
+  onBallStripping: 'steal',
+  passingLaneAnticipation: 'steal',
+  boxOut: 'defensiveRebound',
+  lateralQuickness: 'speed',
+  acceleration: 'speed',
+};
+
+export const REQUIRED_RATING_KEYS = [...CORE_RATING_KEYS, ...EXTENDED_RATING_KEYS] as const;
+
+const ratingValueSchema = z.number().int().min(0).max(100);
+const coreRatingShape = {
+  insideScoring: ratingValueSchema,
+  closeShot: ratingValueSchema,
+  midrange: ratingValueSchema,
+  threePoint: ratingValueSchema,
+  freeThrow: ratingValueSchema,
+  ballHandling: ratingValueSchema,
+  passing: ratingValueSchema,
+  offensiveIq: ratingValueSchema,
+  offensiveRebound: ratingValueSchema,
+  defensiveRebound: ratingValueSchema,
+  perimeterDefense: ratingValueSchema,
+  interiorDefense: ratingValueSchema,
+  steal: ratingValueSchema,
+  block: ratingValueSchema,
+  defensiveIq: ratingValueSchema,
+  speed: ratingValueSchema,
+  strength: ratingValueSchema,
+  vertical: ratingValueSchema,
+} as const;
+const extendedRatingShape = {
+  catchAndShootThree: ratingValueSchema.optional(),
+  pullUpThree: ratingValueSchema.optional(),
+  cornerThree: ratingValueSchema.optional(),
+  shotSelection: ratingValueSchema.optional(),
+  drivingLayup: ratingValueSchema.optional(),
+  drivingDunk: ratingValueSchema.optional(),
+  contactFinishing: ratingValueSchema.optional(),
+  postScoring: ratingValueSchema.optional(),
+  passAccuracy: ratingValueSchema.optional(),
+  courtVision: ratingValueSchema.optional(),
+  ballSecurity: ratingValueSchema.optional(),
+  dribbleCreation: ratingValueSchema.optional(),
+  onBallContainment: ratingValueSchema.optional(),
+  screenNavigation: ratingValueSchema.optional(),
+  perimeterContest: ratingValueSchema.optional(),
+  postDefense: ratingValueSchema.optional(),
+  rimProtection: ratingValueSchema.optional(),
+  helpDefense: ratingValueSchema.optional(),
+  onBallStripping: ratingValueSchema.optional(),
+  passingLaneAnticipation: ratingValueSchema.optional(),
+  boxOut: ratingValueSchema.optional(),
+  lateralQuickness: ratingValueSchema.optional(),
+  acceleration: ratingValueSchema.optional(),
+} as const;
+
+export type SimulationRatings = Record<CoreRatingKey, number> & Record<ExtendedRatingKey, number>;
+type SimulationRatingsInputShape = { [K in CoreRatingKey]: number } & Partial<{ [K in ExtendedRatingKey]: number }>;
+
+/**
+ * Input schema for persisted/imported ratings. Core fields are required; any
+ * missing extended field is split from its source core rating. Use this
+ * schema directly (not `.partial()`) when validating fragments.
+ */
+export const simulationRatingsInputSchema = z.object({ ...coreRatingShape, ...extendedRatingShape }).strict();
+
+export function expandSimulationRatings(input: SimulationRatingsInputShape): SimulationRatings {
+  const expanded: Record<string, number> = { ...input };
+  for (const key of EXTENDED_RATING_KEYS) {
+    if (expanded[key] === undefined) {
+      expanded[key] = input[EXTENDED_RATING_SOURCE[key]];
+    }
+  }
+  return expanded as SimulationRatings;
+}
+
+export const simulationRatingsSchema = simulationRatingsInputSchema.transform((input) =>
+  expandSimulationRatings(input as SimulationRatingsInputShape),
+);
 export const REQUIRED_TENDENCY_KEYS = [
   'usageRate',
   'passRate',
@@ -177,7 +294,7 @@ export const gameSimulationInputSchema = z.object({
   away: simulationTeamSchema,
 });
 export type GameSimulationInput = z.infer<typeof gameSimulationInputSchema>;
-export const SIMULATION_RATINGS: SimulationRatings = {
+export const SIMULATION_RATINGS: SimulationRatings = expandSimulationRatings({
   insideScoring: 78,
   closeShot: 70,
   midrange: 68,
@@ -196,7 +313,7 @@ export const SIMULATION_RATINGS: SimulationRatings = {
   speed: 70,
   strength: 65,
   vertical: 66,
-};
+});
 export const SIMULATION_TENDENCIES: SimulationTendencies = {
   usageRate: 20,
   passRate: 30,

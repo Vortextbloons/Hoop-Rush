@@ -2,11 +2,47 @@ import type { ProgressionFamilyScores, ProgressionRatingKey, ProgressionSkillFam
 import { interpolateKeyframes } from './utils.ts';
 
 export const SKILL_FAMILY_RATINGS = {
-  athleticism: ['speed', 'vertical', 'strength'],
-  shooting: ['insideScoring', 'closeShot', 'midrange', 'threePoint', 'freeThrow', 'ballHandling'],
-  iq: ['offensiveIq', 'passing', 'defensiveIq'],
-  defense: ['perimeterDefense', 'interiorDefense', 'steal', 'block'],
-  rebounding: ['offensiveRebound', 'defensiveRebound'],
+  athleticism: ['speed', 'vertical', 'strength', 'lateralQuickness', 'acceleration'],
+  shooting: [
+    'insideScoring',
+    'closeShot',
+    'midrange',
+    'threePoint',
+    'freeThrow',
+    'ballHandling',
+    'catchAndShootThree',
+    'pullUpThree',
+    'cornerThree',
+    'drivingLayup',
+    'drivingDunk',
+    'contactFinishing',
+    'postScoring',
+  ],
+  iq: [
+    'offensiveIq',
+    'passing',
+    'defensiveIq',
+    'shotSelection',
+    'passAccuracy',
+    'courtVision',
+    'ballSecurity',
+    'dribbleCreation',
+    'helpDefense',
+  ],
+  defense: [
+    'perimeterDefense',
+    'interiorDefense',
+    'steal',
+    'block',
+    'onBallContainment',
+    'screenNavigation',
+    'perimeterContest',
+    'postDefense',
+    'rimProtection',
+    'onBallStripping',
+    'passingLaneAnticipation',
+  ],
+  rebounding: ['offensiveRebound', 'defensiveRebound', 'boxOut'],
 } as const satisfies Record<ProgressionSkillFamily, readonly ProgressionRatingKey[]>;
 
 export const PROGRESSION_SKILL_FAMILIES = [
@@ -25,12 +61,35 @@ export const PROGRESSION_SKILL_FAMILIES = [
  * block point-for-point with perimeter defense (and vice versa).
  */
 export const GROWTH_FAMILY_RATINGS = {
-  athleticism: ['speed', 'vertical', 'strength'],
-  shooting: ['insideScoring', 'closeShot', 'midrange', 'threePoint', 'freeThrow'],
-  playmaking: ['ballHandling', 'passing', 'offensiveIq'],
-  perimeterDefense: ['perimeterDefense', 'steal', 'defensiveIq'],
-  rimProtection: ['interiorDefense', 'block'],
-  rebounding: ['offensiveRebound', 'defensiveRebound'],
+  athleticism: ['speed', 'vertical', 'strength', 'lateralQuickness', 'acceleration'],
+  shooting: [
+    'insideScoring',
+    'closeShot',
+    'midrange',
+    'threePoint',
+    'freeThrow',
+    'drivingLayup',
+    'drivingDunk',
+    'contactFinishing',
+    'postScoring',
+    'catchAndShootThree',
+    'pullUpThree',
+    'cornerThree',
+  ],
+  playmaking: ['ballHandling', 'passing', 'offensiveIq', 'shotSelection', 'passAccuracy', 'courtVision', 'ballSecurity', 'dribbleCreation'],
+  perimeterDefense: [
+    'perimeterDefense',
+    'steal',
+    'defensiveIq',
+    'onBallContainment',
+    'screenNavigation',
+    'perimeterContest',
+    'onBallStripping',
+    'passingLaneAnticipation',
+    'helpDefense',
+  ],
+  rimProtection: ['interiorDefense', 'block', 'postDefense', 'rimProtection'],
+  rebounding: ['offensiveRebound', 'defensiveRebound', 'boxOut'],
 } as const satisfies Record<GrowthFamily, readonly ProgressionRatingKey[]>;
 
 export type GrowthFamily = 'athleticism' | 'shooting' | 'playmaking' | 'perimeterDefense' | 'rimProtection' | 'rebounding';
@@ -168,6 +227,101 @@ export function progressionGrowthBaseDelta(family: GrowthFamily, age: number): n
   return interpolateKeyframes(GROWTH_CURVE_KEYFRAMES[family], age);
 }
 
+/**
+ * Skill-specific aging: athletic pop, lateral quickness and on-ball defense
+ * go first; pull-up shooting and finishing through contact drop with them,
+ * while catch-and-shoot touch, free throws, passing vision and positional IQ
+ * hold up (or keep improving) much longer.
+ */
+export const PROGRESSION_RATING_DECLINE_FACTOR: Readonly<Record<ProgressionRatingKey, number>> = {
+  speed: 1.25,
+  acceleration: 1.3,
+  lateralQuickness: 1.3,
+  vertical: 1.25,
+  strength: 0.65,
+  drivingDunk: 1.25,
+  contactFinishing: 1.15,
+  drivingLayup: 1.0,
+  postScoring: 0.8,
+  insideScoring: 0.9,
+  closeShot: 0.85,
+  midrange: 0.75,
+  pullUpThree: 1.1,
+  catchAndShootThree: 0.65,
+  cornerThree: 0.65,
+  threePoint: 0.8,
+  freeThrow: 0.6,
+  ballHandling: 0.95,
+  dribbleCreation: 1.05,
+  ballSecurity: 0.75,
+  passing: 0.55,
+  passAccuracy: 0.55,
+  courtVision: 0.5,
+  offensiveIq: 0.45,
+  shotSelection: 0.55,
+  perimeterDefense: 0.95,
+  onBallContainment: 1.05,
+  screenNavigation: 0.95,
+  perimeterContest: 1.0,
+  steal: 0.95,
+  onBallStripping: 1.0,
+  passingLaneAnticipation: 0.9,
+  defensiveIq: 0.45,
+  helpDefense: 0.5,
+  interiorDefense: 0.9,
+  rimProtection: 1.05,
+  postDefense: 0.95,
+  block: 1.0,
+  offensiveRebound: 0.9,
+  defensiveRebound: 0.9,
+  boxOut: 0.8,
+};
+
+/** Growth-side per-skill multiplier (young players still develop their whole game; IQ details come along slightly faster). */
+export const PROGRESSION_RATING_GROWTH_FACTOR: Readonly<Record<ProgressionRatingKey, number>> = {
+  insideScoring: 1,
+  closeShot: 1,
+  midrange: 1,
+  threePoint: 1,
+  freeThrow: 1,
+  ballHandling: 1,
+  passing: 1,
+  offensiveIq: 1,
+  offensiveRebound: 1,
+  defensiveRebound: 1,
+  perimeterDefense: 1,
+  interiorDefense: 1,
+  steal: 1,
+  block: 1,
+  defensiveIq: 1,
+  speed: 1,
+  strength: 1,
+  vertical: 1,
+  catchAndShootThree: 1,
+  pullUpThree: 1,
+  cornerThree: 1,
+  shotSelection: 1,
+  drivingLayup: 1,
+  drivingDunk: 1,
+  contactFinishing: 1,
+  postScoring: 1,
+  passAccuracy: 1,
+  courtVision: 1,
+  ballSecurity: 1,
+  dribbleCreation: 1,
+  onBallContainment: 1,
+  screenNavigation: 1,
+  perimeterContest: 1,
+  postDefense: 1,
+  rimProtection: 1,
+  helpDefense: 1,
+  onBallStripping: 1,
+  passingLaneAnticipation: 1,
+  boxOut: 1,
+  lateralQuickness: 1,
+  acceleration: 1,
+};
+
 export function growthFamilyScores(ratings: Readonly<Record<ProgressionRatingKey, number>>): Record<GrowthFamily, number> {
   const scoreOf = (family: GrowthFamily): number => {
     const keys = GROWTH_FAMILY_RATINGS[family];
@@ -192,7 +346,7 @@ export const PROGRESSION_MAX_YEARLY_LOSS = 6;
  * Per-skill soft cap: gains shrink as a rating approaches the ceiling
  * range, so an OVR-wide headroom multiplier stack (trajectory ×
  * temperament × headroom × minutes × pace) cannot drag one skill to an
- * absurd outlier (e.g. +23 speed to 97) while overall still has room.
+ * absurd outlier (e.g., +23 speed to 97) while overall still has room.
  * Neutral at ≤82, ~0.35× at 95.
  */
 export function progressionSoftCapFactor(rating: number): number {

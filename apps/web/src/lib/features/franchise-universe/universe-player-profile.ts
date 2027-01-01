@@ -48,11 +48,35 @@ const RATING_GROUPS: readonly { readonly key: string; readonly label: string; re
       ],
     },
     {
+      key: 'shot-profile',
+      label: 'Shot Profile',
+      rows: [
+        ['catchAndShootThree', 'Catch-and-Shoot Three'],
+        ['pullUpThree', 'Pull-Up Three'],
+        ['cornerThree', 'Corner Three'],
+        ['shotSelection', 'Shot Selection'],
+      ],
+    },
+    {
+      key: 'finishing',
+      label: 'Finishing',
+      rows: [
+        ['drivingLayup', 'Driving Layup'],
+        ['drivingDunk', 'Driving Dunk'],
+        ['contactFinishing', 'Contact Finishing'],
+        ['postScoring', 'Post Scoring'],
+      ],
+    },
+    {
       key: 'playmaking',
       label: 'Playmaking',
       rows: [
         ['ballHandling', 'Ball Handling'],
+        ['dribbleCreation', 'Dribble Creation'],
+        ['ballSecurity', 'Ball Security'],
         ['passing', 'Passing'],
+        ['passAccuracy', 'Pass Accuracy'],
+        ['courtVision', 'Court Vision'],
         ['offensiveIq', 'Offensive IQ'],
       ],
     },
@@ -60,11 +84,19 @@ const RATING_GROUPS: readonly { readonly key: string; readonly label: string; re
       key: 'defense',
       label: 'Defense',
       rows: [
+        ['onBallContainment', 'On-Ball Containment'],
+        ['screenNavigation', 'Screen Navigation'],
+        ['perimeterContest', 'Perimeter Contest'],
         ['perimeterDefense', 'Perimeter Defense'],
-        ['steal', 'Steal'],
+        ['postDefense', 'Post Defense'],
+        ['rimProtection', 'Rim Protection'],
         ['interiorDefense', 'Interior Defense'],
-        ['block', 'Block'],
+        ['helpDefense', 'Help Defense'],
         ['defensiveIq', 'Defensive IQ'],
+        ['onBallStripping', 'On-Ball Stripping'],
+        ['passingLaneAnticipation', 'Passing-Lane Anticipation'],
+        ['steal', 'Steal'],
+        ['block', 'Block'],
       ],
     },
     {
@@ -73,6 +105,7 @@ const RATING_GROUPS: readonly { readonly key: string; readonly label: string; re
       rows: [
         ['offensiveRebound', 'Offensive Rebound'],
         ['defensiveRebound', 'Defensive Rebound'],
+        ['boxOut', 'Box Out'],
       ],
     },
     {
@@ -80,6 +113,8 @@ const RATING_GROUPS: readonly { readonly key: string; readonly label: string; re
       label: 'Athleticism',
       rows: [
         ['speed', 'Speed'],
+        ['acceleration', 'Acceleration'],
+        ['lateralQuickness', 'Lateral Quickness'],
         ['strength', 'Strength'],
         ['vertical', 'Vertical'],
       ],

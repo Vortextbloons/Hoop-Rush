@@ -389,7 +389,8 @@ function maybeCpuTradeUpForSlot(
   })[0];
   if (buyerSlot === undefined) return;
   const buyerTeam = state.teams.find((team) => team.teamId === buyerSlot.teamId);
-  const buyerLevel: 'basic' | 'full-workout' = buyerTeam?.gmPersonality === 'analytics-lab' ? 'full-workout' : 'basic';
+  const buyerLevel: 'basic' | 'full-workout' =
+    buyerTeam?.gmPersonality === 'analytics-lab' || slot.pickNumber <= 14 ? 'full-workout' : 'basic';
   const buyerBestScoutedOverall = remainingProspects.reduce((best, prospect) => {
     const scouted = scoutProspect(
       _prospectToDraftProspect(prospect),
@@ -507,7 +508,9 @@ function advanceDraftWithAutoPicks(
           const level = workoutIds.has(prospect.prospectId) ? 'full-workout' : draft.scoutingLevel;
           return scoutProspect(_prospectToDraftProspect(prospect), level, createRng(`${scoutingSeed}:scouting:${prospect.prospectId}`));
         }
-        const level: 'basic' | 'full-workout' = team?.gmPersonality === 'analytics-lab' ? 'full-workout' : 'basic';
+        // Lottery teams put real scouting work into their board (the user's
+        // workout budget makes their own board sharper for targeted names).
+        const level: 'basic' | 'full-workout' = team?.gmPersonality === 'analytics-lab' || slot.pickNumber <= 14 ? 'full-workout' : 'basic';
         return scoutProspect(
           _prospectToDraftProspect(prospect),
           level,

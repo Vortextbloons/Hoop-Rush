@@ -198,7 +198,31 @@ export const universeDevelopmentEntrySchema = z.object({
   defense: z.number().int().min(0).max(100),
   potentialOverall: z.number().int().min(0).max(100),
   stats: universeDevelopmentStatsSchema.optional(),
+  abilityOverall: z.number().int().min(0).max(100).optional(),
+  performanceOverall: z.number().int().min(0).max(100).optional(),
+  impactOverall: z.number().int().min(0).max(100).optional(),
 });
+/**
+ * The latest ability / performance / impact reconciliation for a player.
+ * Overall stays the single display rating; this breakdown explains the
+ * movement and lets the profile show what drove it. Absent on players not
+ * yet evaluated (new saves are initialized lazily on first review).
+ */
+export const universeOverallReviewSchema = z
+  .object({
+    seasonKey: z.string().min(1).max(16),
+    abilityOverall: z.number().int().min(0).max(100),
+    performanceOverall: z.number().int().min(0).max(100).nullable(),
+    impactOverall: z.number().int().min(0).max(100).nullable(),
+    overall: z.number().int().min(0).max(100),
+    previousOverall: z.number().int().min(0).max(100),
+    delta: z.number().int().min(-100).max(100),
+    sampleGames: z.number().int().min(0).max(120),
+    reasons: z.array(z.string().min(1).max(160)).max(6),
+    updatedAtSlot: z.number().int().min(0).max(200).nullable().optional(),
+  })
+  .strict();
+export type UniverseOverallReview = z.infer<typeof universeOverallReviewSchema>;
 /**
  * Escalation stages for the persisted morale pipeline: a disgruntled
  * player's demand arc from first grumbles to a formal trade demand.
@@ -234,6 +258,8 @@ export const universePlayerSchema = z.object({
   potentialOverall: z.number().min(0).max(100),
   /** Per-offseason rating snapshots, oldest first; absent until first progression. */
   developmentHistory: z.array(universeDevelopmentEntrySchema).max(20).optional(),
+  /** Latest ability/performance/impact overall reconciliation. */
+  overallReview: universeOverallReviewSchema.optional(),
   starPatience: z.number().int().min(0).max(100),
   /**
    * Persisted mood (0-100) carried across games/seasons when the run has

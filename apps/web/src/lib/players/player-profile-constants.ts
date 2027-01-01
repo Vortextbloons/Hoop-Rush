@@ -22,6 +22,29 @@ export const PROFILE_RATING_LABELS: Readonly<Record<RatingKey, string>> = {
   speed: 'Speed',
   strength: 'Strength',
   vertical: 'Vertical',
+  catchAndShootThree: 'C&S three',
+  pullUpThree: 'Pull-up three',
+  cornerThree: 'Corner three',
+  shotSelection: 'Shot select.',
+  drivingLayup: 'Driving layup',
+  drivingDunk: 'Driving dunk',
+  contactFinishing: 'Contact finish',
+  postScoring: 'Post scoring',
+  passAccuracy: 'Pass accuracy',
+  courtVision: 'Court vision',
+  ballSecurity: 'Ball security',
+  dribbleCreation: 'Dribble creation',
+  onBallContainment: 'On-ball conten.',
+  screenNavigation: 'Screen navig.',
+  perimeterContest: 'Perimeter contest',
+  postDefense: 'Post defense',
+  rimProtection: 'Rim protection',
+  helpDefense: 'Help defense',
+  onBallStripping: 'On-ball strip',
+  passingLaneAnticipation: 'Lane anticip.',
+  boxOut: 'Box out',
+  lateralQuickness: 'Lateral quick.',
+  acceleration: 'Acceleration',
 };
 
 export const PROFILE_RATING_KEYS = Object.keys(PROFILE_RATING_LABELS) as readonly RatingKey[];
@@ -63,9 +86,34 @@ export interface ProfileRatingGroup {
 
 export const PROFILE_RATING_GROUPS: readonly ProfileRatingGroup[] = [
   { title: 'Scoring', keys: ['insideScoring', 'closeShot', 'midrange', 'threePoint', 'freeThrow'] },
-  { title: 'Playmaking', keys: ['ballHandling', 'passing', 'offensiveIq'] },
-  { title: 'Defense', keys: ['perimeterDefense', 'steal', 'interiorDefense', 'block', 'defensiveIq'] },
-  { title: 'Physical & glass', keys: ['speed', 'strength', 'vertical', 'offensiveRebound', 'defensiveRebound'] },
+  { title: 'Shot profile', keys: ['catchAndShootThree', 'pullUpThree', 'cornerThree', 'shotSelection'] },
+  { title: 'Finishing', keys: ['drivingLayup', 'drivingDunk', 'contactFinishing', 'postScoring'] },
+  {
+    title: 'Playmaking',
+    keys: ['ballHandling', 'dribbleCreation', 'ballSecurity', 'passing', 'passAccuracy', 'courtVision', 'offensiveIq'],
+  },
+  {
+    title: 'Defense',
+    keys: [
+      'onBallContainment',
+      'screenNavigation',
+      'perimeterContest',
+      'perimeterDefense',
+      'postDefense',
+      'rimProtection',
+      'interiorDefense',
+      'helpDefense',
+      'defensiveIq',
+      'onBallStripping',
+      'passingLaneAnticipation',
+      'steal',
+      'block',
+    ],
+  },
+  {
+    title: 'Physical & glass',
+    keys: ['speed', 'acceleration', 'lateralQuickness', 'strength', 'vertical', 'offensiveRebound', 'defensiveRebound', 'boxOut'],
+  },
 ];
 
 export const SHOT_ZONE_LABELS = ['Rim', 'Short mid', 'Long mid', 'Corner 3', 'Above break'] as const;

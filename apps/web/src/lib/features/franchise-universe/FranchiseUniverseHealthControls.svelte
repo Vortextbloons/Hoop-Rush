@@ -117,13 +117,13 @@
     announcement = `${staffQualityLabel(next)} training staff selected. Save to apply.`;
   }
 
-  function restoreArcadeDefaults(): void {
+  function restoreLeagueDefaults(): void {
     if (controller.busy) return;
     frequency = UNIVERSE_INJURY_FREQUENCY_DEFAULT;
     if (!staffControlled) staffQuality = 'standard';
     planError = null;
     planNotice = null;
-    announcement = 'Arcade-friendly health defaults restored. Save to apply.';
+    announcement = 'League-default health settings restored. Save to apply.';
   }
 
   async function saveHealthPlan(): Promise<void> {
@@ -199,8 +199,8 @@
     >
       {#snippet actions()}
         <div class="flex flex-wrap items-center gap-2">
-          <Button tone="secondary" class="hs-health-default-btn" disabled={controller.busy} onclick={restoreArcadeDefaults}>
-            <RotateCcw size={15} aria-hidden="true" /> Arcade default
+          <Button tone="secondary" class="hs-health-default-btn" disabled={controller.busy} onclick={restoreLeagueDefaults}>
+            <RotateCcw size={15} aria-hidden="true" /> League default
           </Button>
           <Button
             tone={dirty ? 'primary' : 'secondary'}
@@ -253,7 +253,7 @@
         </label>
         <div class="hs-health-range-ticks" aria-hidden="true">
           <span>Off</span>
-          <span data-active={frequency <= 70 ? 'true' : undefined}>55 Arcade</span>
+          <span data-active={frequency >= 35 && frequency <= 70 ? 'true' : undefined}>55 Arcade</span>
           <span data-active={frequency > 70 && frequency <= 110 ? 'true' : undefined}> 100 Standard </span>
           <span data-active={frequency > 110 ? 'true' : undefined}>150 Max</span>
         </div>

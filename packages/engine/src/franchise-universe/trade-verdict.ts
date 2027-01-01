@@ -194,7 +194,7 @@ export function _universeTradeVerdictWithIndex(
   const youngCoreAcceptance = partnerAcceptances.find((entry) => entry.youngCoreBlocked) ?? null;
   const youngCoreMessage =
     youngCoreAcceptance !== null
-      ? `${nameOfTeam(youngCoreAcceptance.teamId)} will not move a young franchise cornerstone for under 75% of his raw value.`
+      ? `${nameOfTeam(youngCoreAcceptance.teamId)} will not move a young franchise cornerstone for under 90% of his raw value.`
       : null;
   const userFleecingMessage =
     userAcceptance?.fleecing === true

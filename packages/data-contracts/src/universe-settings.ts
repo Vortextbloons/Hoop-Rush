@@ -1,4 +1,4 @@
-import { z } from 'zod';
+﻿import { z } from 'zod';
 import { UNIVERSE_INJURY_FREQUENCY_DEFAULT, UNIVERSE_INJURY_FREQUENCY_MAX } from './universe-health.ts';
 
 /**
@@ -78,7 +78,7 @@ export const UNIVERSE_SETTING_DEFINITIONS: readonly UniverseSettingDefinition[] 
     key: 'injuryFrequency',
     category: 'health',
     label: 'Injury frequency',
-    help: 'How often players get hurt across the whole league. The default 55% scales baseline risk — it is not a 55% chance of injury.',
+    help: 'How often players get hurt across the whole league. The default 100% is the realistic baseline risk — it is not a 100% chance of injury.',
     minLabel: '0% · Off',
     maxLabel: '150% · High',
     unit: '%',
@@ -247,7 +247,7 @@ export function universeSettingDefinitionFor(key: UniverseSettingKey): UniverseS
   return definition;
 }
 
-/** Player-facing name for an exact slider stop (0/50/100, or 0/55/150 for injuries). */
+/** Player-facing name for an exact slider stop (0/50/100, or 0/100/150 for injuries). */
 export function labelForUniverseSettingValue(definition: UniverseSettingDefinition, value: number): string | null {
   return definition.namedStops?.find((stop) => stop.value === value)?.label ?? null;
 }

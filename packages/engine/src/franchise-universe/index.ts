@@ -438,8 +438,20 @@ export {
 
 export {
   dynamicPotentialAfterSeason,
-  lateCareerAttritionChance,
   leagueTalentThermostat,
   universityMentorshipForRoster,
   type LeagueTalentThermostat,
 } from './phases/progression.ts';
+export {
+  abilitySummaryFor,
+  applyOverallEvaluation,
+  currentAbilityForPlayer,
+  evaluateUniverseOverall,
+  impactOverallOf,
+  performanceOverallOf,
+  performanceReliabilityOf,
+  priorQualifyingSeasonsOf,
+  reviewUniverseSeasonOveralls,
+  type OverallEvaluationInput,
+  type OverallEvaluationResult,
+} from './overall.ts';

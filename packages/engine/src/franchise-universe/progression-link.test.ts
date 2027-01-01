@@ -267,10 +267,10 @@ describe('performance-aware progression', () => {
 });
 
 describe('split growth families + per-skill soft caps', () => {
-  test('growth partition covers all 18 ratings once, with handle in playmaking and block out of perimeter', () => {
+  test('growth partition covers all 41 ratings once, with handle in playmaking and block out of perimeter', () => {
     const all = PROGRESSION_GROWTH_FAMILIES.flatMap((f) => [...GROWTH_FAMILY_RATINGS[f]]);
-    expect(all).toHaveLength(18);
-    expect(new Set(all).size).toBe(18);
+    expect(all).toHaveLength(41);
+    expect(new Set(all).size).toBe(41);
     expect(GROWTH_FAMILY_RATINGS.playmaking).toContain('ballHandling');
     expect(GROWTH_FAMILY_RATINGS.shooting).not.toContain('ballHandling');
     expect(GROWTH_FAMILY_RATINGS.rimProtection).toContain('block');

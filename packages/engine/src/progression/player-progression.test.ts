@@ -94,8 +94,8 @@ describe('progression skill-family curves', () => {
     const declaredKeys: string[] = [...PROGRESSION_TENDENCY_KEYS].sort();
     expect(declaredKeys).toEqual(Object.keys(simulationTendenciesSchema.shape).sort());
     const allRatings: string[] = PROGRESSION_SKILL_FAMILIES.flatMap((family) => [...SKILL_FAMILY_RATINGS[family]]);
-    expect(allRatings).toHaveLength(18);
-    expect(new Set(allRatings).size).toBe(18);
+    expect(allRatings).toHaveLength(41);
+    expect(new Set(allRatings).size).toBe(41);
   });
 
   it('peaks athletics around 27-28, shooting late, and IQ latest with graceful decline', () => {

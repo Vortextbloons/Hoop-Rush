@@ -1,6 +1,14 @@
-import { REQUIRED_RATING_KEYS, type UniverseProspect, type Seed, type SimulationRatings } from '@hoop-rush/data-contracts';
+import {
+  REQUIRED_RATING_KEYS,
+  rawSkillScoreForOverall,
+  rawSummaryRatingsOfRatings,
+  type UniverseProspect,
+  type Seed,
+  type SimulationRatings,
+} from '@hoop-rush/data-contracts';
 import { archetypeLabelFor } from '../../../../draft-lab/index.ts';
 import { createRng } from '../../../../sim/rng.ts';
+import { calibrateRatingsToOverall, ratingPositionGroupFor } from '../../../../skill-splits.ts';
 import {
   createUniverseProspect,
   universeProspectCount,
@@ -93,13 +101,20 @@ function growthCreditForOffset(offset: number): number {
  * shifting the level to the blended estimate.
  */
 function adjustedRatings(player: UniverseHistoricalPlayer, targetOverall: number, rng: ReturnType<typeof createRng>): SimulationRatings {
-  const identityOverall = player.summaryRatings.overallRating;
+  const group = ratingPositionGroupFor(player.positions.playable);
+  const identityRaw = rawSummaryRatingsOfRatings(player.detailedRatings, player.tendencies, undefined, group).overallRating;
+  const targetRaw = rawSkillScoreForOverall(targetOverall, group);
   const raw: Record<string, number> = {};
   for (const key of RATING_KEYS) {
-    const centred = targetOverall + (player.detailedRatings[key] - identityOverall) * 0.9;
+    const centred = targetRaw + (player.detailedRatings[key] - identityRaw) * 0.9;
     raw[key] = Math.round(clamp(centred + rng.nextInt(-2, 2), 20, 99));
   }
-  return raw as unknown as SimulationRatings;
+  return calibrateRatingsToOverall({
+    ratings: raw as unknown as SimulationRatings,
+    tendencies: player.tendencies,
+    positions: player.positions.playable,
+    targetOverall,
+  });
 }
 
 export interface HistoricalDraftClassResult {

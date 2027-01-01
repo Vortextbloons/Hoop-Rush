@@ -274,6 +274,31 @@
           {playerProfileDeltaLabel(lastDevelopmentDelta)} last offseason
         </p>
       {/if}
+      {#if player.overallReview !== undefined}
+        <dl class="hs-profile-facts hs-profile-facts-compact" aria-label="Overall evaluation">
+          <div>
+            <dt>Ability</dt>
+            <dd>{player.overallReview.abilityOverall}</dd>
+          </div>
+          {#if player.overallReview.performanceOverall !== null}
+            <div>
+              <dt>Production</dt>
+              <dd>{player.overallReview.performanceOverall}</dd>
+            </div>
+          {/if}
+          {#if player.overallReview.impactOverall !== null}
+            <div>
+              <dt>Impact</dt>
+              <dd>{player.overallReview.impactOverall}</dd>
+            </div>
+          {/if}
+        </dl>
+        {#if player.overallReview.reasons.length > 0}
+          <p class="m-0 text-[var(--hs-muted)] hs-type-micro" title={player.overallReview.reasons.join(' ')}>
+            {player.overallReview.reasons[0]}
+          </p>
+        {/if}
+      {/if}
       <div class="hs-profile-contract-mini" aria-label="Contract summary">
         <dl class="hs-profile-facts hs-profile-facts-compact">
           {#each contract.rows as row (row.key)}

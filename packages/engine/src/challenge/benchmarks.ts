@@ -1,31 +1,17 @@
-import { SIMULATION_TENDENCIES, type SimulationPlayer, type SimulationRatings, type SimulationTeam } from '@hoop-rush/data-contracts';
+import {
+  SIMULATION_RATINGS,
+  SIMULATION_TENDENCIES,
+  type SimulationPlayer,
+  type SimulationRatings,
+  type SimulationTeam,
+} from '@hoop-rush/data-contracts';
 const SLOT_POSITIONS: SimulationPlayer['positions'][] = [['PG'], ['SG'], ['SF'], ['PF'], ['C']];
 function scaleRatings(targetCenter: number): SimulationRatings {
-  const base: SimulationRatings = {
-    insideScoring: 78,
-    closeShot: 70,
-    midrange: 68,
-    threePoint: 65,
-    freeThrow: 74,
-    ballHandling: 70,
-    passing: 70,
-    offensiveIq: 70,
-    offensiveRebound: 60,
-    defensiveRebound: 65,
-    perimeterDefense: 62,
-    interiorDefense: 62,
-    steal: 60,
-    block: 60,
-    defensiveIq: 62,
-    speed: 70,
-    strength: 65,
-    vertical: 66,
-  };
-  const shifted = {} as SimulationRatings;
-  for (const [key, value] of Object.entries(base)) {
-    shifted[key as keyof SimulationRatings] = Math.max(30, Math.min(95, Math.round(value + (targetCenter - 65))));
+  const shifted = {} as Record<string, number>;
+  for (const [key, value] of Object.entries(SIMULATION_RATINGS)) {
+    shifted[key] = Math.max(30, Math.min(95, Math.round(value + (targetCenter - 65))));
   }
-  return shifted;
+  return shifted as unknown as SimulationRatings;
 }
 function benchmarkTeam(teamId: string, displayName: string, targetCenter: number): SimulationTeam {
   return {

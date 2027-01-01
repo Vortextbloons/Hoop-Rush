@@ -5,6 +5,8 @@ import {
   POSITION_SLOTS,
   RUN_SCHEMA_VERSION,
   SAVE_SCHEMA_VERSION,
+  EXTENDED_RATING_KEYS,
+  EXTENDED_RATING_SOURCE,
   SIMULATION_RATINGS,
   SIMULATION_TENDENCIES,
   bracketOpponentSchema,
@@ -396,6 +398,16 @@ export function buildFixtureBracket(overrides: Partial<OpponentBracket> = {}): O
 }
 const DEFAULT_SIM_RATINGS: SimulationRatings = { ...SIMULATION_RATINGS };
 const DEFAULT_SIM_TENDENCIES = { ...SIMULATION_TENDENCIES };
+function normalizedFixtureRatings(overrides: Partial<SimulationRatings> | undefined): SimulationRatings {
+  const merged = { ...DEFAULT_SIM_RATINGS, ...(overrides ?? {}) } as SimulationRatings;
+  for (const key of EXTENDED_RATING_KEYS) {
+    const source = EXTENDED_RATING_SOURCE[key];
+    if (merged[key] === DEFAULT_SIM_RATINGS[key] && merged[source] !== DEFAULT_SIM_RATINGS[source]) {
+      merged[key] = merged[source];
+    }
+  }
+  return merged;
+}
 export function buildSimulationPlayer(overrides: Partial<SimulationPlayer> = {}): SimulationPlayer {
   return simulationPlayerSchema.parse({
     playerId: 'p-1',
@@ -403,9 +415,9 @@ export function buildSimulationPlayer(overrides: Partial<SimulationPlayer> = {})
     positions: ['SG'],
     heightInches: 76,
     weightLbs: 200,
-    ratings: { ...DEFAULT_SIM_RATINGS },
     tendencies: { ...DEFAULT_SIM_TENDENCIES },
     ...overrides,
+    ratings: normalizedFixtureRatings(overrides.ratings),
   });
 }
 function legalFive(prefix: string, centerInteriorDefense?: number): SimulationPlayer[] {

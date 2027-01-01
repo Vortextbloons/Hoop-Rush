@@ -13,6 +13,7 @@ import { universePendingIncomingOffers } from '../trade-offers.ts';
 import { autoDeclineIncomingOffers } from '../trade-desk.ts';
 import { applyUniverseAutoDevelopmentFocus, applyUniverseAutoHealth, applyUniverseAutoRotation } from '../automation-duties.ts';
 import { universeAutomationSettingsOf } from '../automation-settings.ts';
+import { reviewUniverseSeasonOveralls } from '../overall.ts';
 import type { UniverseRuntimeHooks } from '../runtime-hooks.ts';
 import { scheduleForState, simulateUniverseGame } from './game-sim.ts';
 
@@ -176,6 +177,9 @@ export function advanceUniverseRegular(
       }
     }
     state.season.completedRegularSlots = slot;
+    // Every 10 games played, reconcile displayed overall with production;
+    // midseason (slot 41) adds the lineup-impact signal for a fuller correction.
+    reviewUniverseSeasonOveralls(state, { slot, includeImpact: slot === 41 });
     experiment?.afterSlot?.(state, slot, 'regular', { gamesSimulated: slotGames });
     // Persisted mood advances on completed games before the AI market
     // scans patience this slot. No-op on legacy (derived-only) saves.

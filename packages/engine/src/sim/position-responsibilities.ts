@@ -1,4 +1,5 @@
 import { LINEUP_STRUCTURE, POSITIONS, type Position, type SimulationRatings } from '@hoop-rush/data-contracts';
+import { ratingSplit } from '../domain/rating-splits.ts';
 import { clamp } from '../domain/math.ts';
 import { ENGINE_CONSTANTS, type PositionResponsibilityModifiers } from './constants.ts';
 export function positionOfSlot(slot: number): Position {
@@ -33,9 +34,10 @@ export function positionMatchWeight(defenderSlot: number, shooterSlot: number, i
   return defenderSlot === shooterSlot ? (interior ? ENGINE_CONSTANTS.positionMatchBonus : ENGINE_CONSTANTS.perimeterMatchBonus) : 1;
 }
 
-export function positionDefenseOf(ratings: Pick<SimulationRatings, 'speed'>, position: Position) {
+export function positionDefenseOf(ratings: Pick<SimulationRatings, 'speed' | 'lateralQuickness' | 'acceleration'>, position: Position) {
   const responsibility = responsibilityModifiersForSlot(POSITIONS.indexOf(position));
   const perimeterExposure = position === 'C' ? 0 : position === 'PF' ? 0.25 : 1;
-  const mobilityGap = clamp((75 - ratings.speed) / 100, 0, 0.25);
+  const mobility = 0.6 * ratings.speed + 0.2 * ratingSplit(ratings, 'lateralQuickness') + 0.2 * ratingSplit(ratings, 'acceleration');
+  const mobilityGap = clamp((75 - mobility) / 100, 0, 0.25);
   return { rimHelpWeight: responsibility.rimProtection, perimeterContestScale: 1 - perimeterExposure * mobilityGap };
 }

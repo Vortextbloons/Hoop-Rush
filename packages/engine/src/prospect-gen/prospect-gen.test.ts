@@ -135,11 +135,11 @@ describe('full basketball profile validity and background effects', () => {
     }
   });
 
-  test('every prospect carries full 18 ratings and 23 unanchored tendencies', () => {
+  test('every prospect carries the full 41-rating profile and 23 unanchored tendencies', () => {
     for (const prospect of allProspects) {
       expect(prospectProfileSchema.safeParse(prospect).success).toBe(true);
       expect(Object.keys(prospect.ratings).sort()).toEqual([...REQUIRED_RATING_KEYS].sort());
-      expect(Object.keys(prospect.ratings).length).toBe(18);
+      expect(Object.keys(prospect.ratings).length).toBe(41);
       expect(Object.keys(prospect.tendencies).sort()).toEqual([...PROGRESSION_TENDENCY_KEYS].sort());
       expect(Object.keys(prospect.tendencies).length).toBe(23);
       for (const key of REQUIRED_RATING_KEYS) {

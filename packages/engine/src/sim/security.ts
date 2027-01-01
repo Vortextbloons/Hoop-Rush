@@ -1,9 +1,19 @@
 import type { EraSimulationProfile, SimulationPlayer, SimulationTeam } from '@hoop-rush/data-contracts';
+import { ratingSplit } from '../domain/rating-splits.ts';
 import { expectedNonShootingFouls } from './fouls.ts';
 import type { HavocEvidence } from './havoc-runtime.ts';
 import { ENGINE_CONSTANTS } from './constants.ts';
 export function defenderPressure(defender: SimulationPlayer): number {
-  return (defender.ratings.perimeterDefense * 0.5 + defender.ratings.steal * 0.3 + defender.ratings.defensiveIq * 0.2) / 100;
+  const r = defender.ratings;
+  const perimeter =
+    r.perimeterDefense +
+    0.3 * (ratingSplit(r, 'onBallContainment') - r.perimeterDefense) +
+    0.2 * (ratingSplit(r, 'perimeterContest') - r.perimeterDefense) +
+    0.15 * (ratingSplit(r, 'screenNavigation') - r.perimeterDefense);
+  const steals =
+    r.steal + 0.3 * (ratingSplit(r, 'onBallStripping') - r.steal) + 0.25 * (ratingSplit(r, 'passingLaneAnticipation') - r.steal);
+  const iq = r.defensiveIq + 0.35 * (ratingSplit(r, 'helpDefense') - r.defensiveIq);
+  return (perimeter * 0.5 + steals * 0.3 + iq * 0.2) / 100;
 }
 export function eraPossEstimatePerTrip(profile: EraSimulationProfile): number | null {
   const t = profile.targets;
@@ -39,8 +49,12 @@ export function turnoverProbability(
   const eraBase = profile.parameters.turnoverPerPossession;
   const tendency = handler.tendencies.turnoverRate / 100;
   const tendencyPerTrip = tendency * possEstimatePerTrip;
-  const handling = (handler.ratings.ballHandling - 50) / 50;
-  const passing = (handler.ratings.passing - 50) / 100;
+  const r = handler.ratings;
+  const effectiveHandling = r.ballHandling + 0.35 * (ratingSplit(r, 'ballSecurity') - r.ballHandling);
+  const effectivePassing =
+    r.passing + 0.3 * (ratingSplit(r, 'passAccuracy') - r.passing) + 0.2 * (ratingSplit(r, 'courtVision') - r.passing);
+  const handling = (effectiveHandling - 50) / 50;
+  const passing = (effectivePassing - 50) / 100;
   const observedBlend = evidence?.isAuthoritative('turnover-blend') ? 1 : c.turnoverObservedBlend;
   const totalRate =
     eraBase * (1 - observedBlend) +
@@ -64,7 +78,10 @@ export function stealerWeights(defense: SimulationTeam): number[] {
   const weights = new Array<number>(defense.players.length);
   for (let index = 0; index < defense.players.length; index += 1) {
     const d = defense.players[index]!;
-    weights[index] = Math.max(0.5, d.ratings.steal * (0.6 + d.tendencies.stealAttemptRate / 20));
+    const r = d.ratings;
+    const steal =
+      r.steal + 0.3 * (ratingSplit(r, 'onBallStripping') - r.steal) + 0.25 * (ratingSplit(r, 'passingLaneAnticipation') - r.steal);
+    weights[index] = Math.max(0.5, steal * (0.6 + d.tendencies.stealAttemptRate / 20));
   }
   return weights;
 }

@@ -6,7 +6,7 @@ import type {
   SimulationPlayer,
   SimulationTeam,
 } from '@hoop-rush/data-contracts';
-import { POSITIONS, REQUIRED_RATING_KEYS } from '@hoop-rush/data-contracts';
+import { CORE_RATING_KEYS, POSITIONS, simulationRatingsSchema } from '@hoop-rush/data-contracts';
 import { prepareTeam } from '../../../sim/prepare.ts';
 import type { TeamPrep } from '../../../sim/prepare.ts';
 import type { EngineContext } from '../../../sim/kernel.ts';
@@ -99,11 +99,11 @@ export function _initializeBattle(input: HavocBattleInput, context: EngineContex
         physical.baselineHeightInches,
       );
       values.push(_channelMask(participant.effective.authoritativeChannels));
-      for (const key of REQUIRED_RATING_KEYS) values.push(participant.source.profile.ratings[key]);
+      for (const key of CORE_RATING_KEYS) values.push(participant.source.profile.ratings[key]);
       for (const key of Object.keys(participant.source.profile.tendencies) as Array<keyof typeof participant.source.profile.tendencies>) {
         values.push(participant.source.profile.tendencies[key]);
       }
-      for (const key of REQUIRED_RATING_KEYS) values.push(participant.effective.ratings[key]);
+      for (const key of CORE_RATING_KEYS) values.push(participant.effective.ratings[key]);
       for (const key of Object.keys(participant.effective.tendencies) as Array<keyof typeof participant.effective.tendencies>) {
         values.push(participant.effective.tendencies[key]);
       }
@@ -311,9 +311,9 @@ export function _preparedSide(
     const source = binding.participant.source;
     const heightInches = spec[base + BATTLE_PARTICIPANT_SPEC_HEIGHT] ?? 78;
     const weightLbs = spec[base + BATTLE_PARTICIPANT_SPEC_WEIGHT] ?? 215;
-    const ratings = Object.fromEntries(
-      REQUIRED_RATING_KEYS.map((key, field) => [key, spec[base + BATTLE_PARTICIPANT_SPEC_RATINGS + field] ?? 0]),
-    ) as SimulationPlayer['ratings'];
+    const ratings = simulationRatingsSchema.parse(
+      Object.fromEntries(CORE_RATING_KEYS.map((key, field) => [key, spec[base + BATTLE_PARTICIPANT_SPEC_RATINGS + field] ?? 0])),
+    );
     const tendencyFields = Object.keys(binding.participant.effective.tendencies) as Array<keyof SimulationPlayer['tendencies']>;
     const tendencies = Object.fromEntries(
       tendencyFields.map((key, field) => [key, spec[base + BATTLE_PARTICIPANT_SPEC_TENDENCIES + field] ?? 0]),

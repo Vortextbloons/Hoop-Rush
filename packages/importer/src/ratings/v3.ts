@@ -511,8 +511,18 @@ export function tendenciesForProfile(stats: StatsRow, ratings: SimulationRatings
     rimFrequency: clamp(ratings.insideScoring * 0.4, 0, 100),
     shortMidFrequency: 15,
     longMidFrequency: 10,
-    cornerThreeFrequency: clamp(ratings.threePoint * 0.12, 0, 100),
-    aboveBreakThreeFrequency: clamp(ratings.threePoint * 0.2, 0, 100),
+    // Use the detailed shooting splits when present; fall back to the
+    // aggregate three-point rating only for legacy reconstruction.
+    cornerThreeFrequency: clamp(
+      (ratings.cornerThree ?? ratings.threePoint) * 0.12 + (ratings.catchAndShootThree ?? ratings.threePoint) * 0.03,
+      0,
+      100,
+    ),
+    aboveBreakThreeFrequency: clamp(
+      (ratings.pullUpThree ?? ratings.threePoint) * 0.1 + (ratings.catchAndShootThree ?? ratings.threePoint) * 0.11,
+      0,
+      100,
+    ),
     threePointRate: clamp((tpa / fga) * 100, 0, 100),
     freeThrowRate: clamp((fta / fga) * 100, 0, 100),
     turnoverRate: clamp((turnovers / possessions) * 100, 0, 100),

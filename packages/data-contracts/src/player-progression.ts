@@ -2,12 +2,7 @@ import { z } from 'zod';
 import { playerIdSchema } from './ids.ts';
 import { summaryRatingsSchema } from './player-season.ts';
 import { positionUnionSchema } from './positions.ts';
-import {
-  REQUIRED_RATING_KEYS,
-  REQUIRED_TENDENCY_KEYS,
-  simulationRatingsSchema,
-  simulationTendenciesSchema,
-} from './simulation.ts';
+import { REQUIRED_RATING_KEYS, REQUIRED_TENDENCY_KEYS, simulationRatingsSchema, simulationTendenciesSchema } from './simulation.ts';
 import { addIssue } from './validation-issue.ts';
 
 export const PLAYER_PROGRESSION_VERSION = 'player-progression-v1';
@@ -51,6 +46,10 @@ export const progressionPlayerInputSchema = z
     peakOverall: z.number().min(0).max(100).optional(),
     potentialOverall: z.number().min(0).max(100).optional(),
     baselineSummary: summaryRatingsSchema.optional(),
+    /** Recent production signal in [-1, 1]; positive keeps productive vets playing. */
+    recentProduction: z.number().min(-1).max(1).optional(),
+    /** Guaranteed contract years remaining (free agents = 0). */
+    contractYearsRemaining: z.number().int().min(0).max(5).optional(),
   })
   .strict();
 export type ProgressionPlayerInput = z.infer<typeof progressionPlayerInputSchema>;
