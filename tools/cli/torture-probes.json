@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T11:12:00.268Z",
+  "generatedAt": "2027-01-01T11:27:48.184Z",
   "mode": "all",
   "signAndFlipNeutral": {
     "player": "Jahmai Mashack (56) @grizzlies, signedSeasonKey=2026-27",
@@ -16,15 +16,23 @@
       { "name": "CJ McCollum", "patience": 70, "band": "content" }
     ],
     "boardAfter": [
-      { "name": "Jalen Johnson", "patience": 50, "band": "restless", "demanded": false, "summary": "Restless (50) with Atlanta Hawks." }
+      { "name": "Jalen Johnson", "patience": 50, "band": "restless", "demanded": false, "summary": "Restless (50) with Atlanta Hawks." },
+      { "name": "CJ McCollum", "patience": 50, "band": "restless", "demanded": false, "summary": "Restless (50) with Atlanta Hawks." },
+      {
+        "name": "Nickeil Alexander-Walker",
+        "patience": 60,
+        "band": "restless",
+        "demanded": false,
+        "summary": "Restless (60) with Sacramento Kings."
+      }
     ],
     "starsAfterRollover": [
-      { "name": "Jalen Johnson", "ovr": 88, "teamNow": "hawks", "starPatience": 50, "demandStage": "formal-demand" },
-      { "name": "Nickeil Alexander-Walker", "ovr": 83, "teamNow": "pelicans", "starPatience": 60, "demandStage": "role-pushback" },
-      { "name": "CJ McCollum", "ovr": 79, "teamNow": "hawks", "starPatience": 50, "demandStage": "role-pushback" }
+      { "name": "Jalen Johnson", "ovr": 88, "teamNow": "hawks", "starPatience": 50, "demandStage": "grumbling" },
+      { "name": "Nickeil Alexander-Walker", "ovr": 83, "teamNow": "kings", "starPatience": 60, "demandStage": "grumbling" },
+      { "name": "CJ McCollum", "ovr": 79, "teamNow": "hawks", "starPatience": 50, "demandStage": "grumbling" }
     ],
     "historySeasons": 1,
-    "userWinsY1": 11
+    "userWinsY1": 15
   },
   "ladder": {
     "steps": [
@@ -99,16 +107,16 @@
     "setRotationSummary": "Rotation updated (240 targeted minutes).",
     "worst5": ["Kingston Flemings (66)", "Mouhamed Gueye (70)", "Zuby Ejiofor (70)", "Luguentz Dort (71)", "Keaton Wallace (71)"],
     "stars": [
-      { "name": "Jalen Johnson", "ovr": 88, "mpg": 22.74, "gp": 74 },
-      { "name": "Nickeil Alexander-Walker", "ovr": 83, "mpg": 21, "gp": 68 }
+      { "name": "Jalen Johnson", "ovr": 88, "mpg": 23.77, "gp": 65 },
+      { "name": "Nickeil Alexander-Walker", "ovr": 83, "mpg": 23.66, "gp": 64 }
     ],
-    "userWins": 11,
+    "userWins": 15,
     "userGames": 82,
     "starAlertsAfter": [
       { "name": "Jalen Johnson", "ovr": 86, "patience": 70, "band": "content", "demanded": false },
-      { "name": "Nickeil Alexander-Walker", "ovr": 83, "patience": 70, "band": "content", "demanded": false }
+      { "name": "Nickeil Alexander-Walker", "ovr": 82, "patience": 70, "band": "content", "demanded": false }
     ],
-    "leagueWorstWins": 10,
+    "leagueWorstWins": 12,
     "lotteryOddsPct": [14, 14, 14, 12.5, 10.5, 9, 7.5, 6, 4.5, 3, 2, 1.5, 1, 0.5],
     "status": "active",
     "phase": "playoffs"
@@ -117,11 +125,11 @@
     "victim": "blazers",
     "injuredPgs": ["Jrue Holiday (81, PG, 76in, ball=67)", "Shaedon Sharpe (79, PG, 77in, ball=69)"],
     "topMinuteGetters20G": [
-      { "name": "Deni Avdija", "pos": "SF", "playable": ["PF", "SF"], "h": 80, "ball": 75, "gp": 20, "mpg": 38.24, "tovPg": 5.25 },
-      { "name": "Caleb Love", "pos": "PG", "playable": ["PG", "SG"], "h": 75, "ball": 69, "gp": 20, "mpg": 37.2, "tovPg": 1.85 },
-      { "name": "Donovan Clingan", "pos": "C", "playable": ["C"], "h": 86, "ball": 58, "gp": 19, "mpg": 38.33, "tovPg": 1.16 },
-      { "name": "Micah Potter", "pos": "C", "playable": ["C"], "h": 81, "ball": 58, "gp": 20, "mpg": 34.15, "tovPg": 1.8 },
-      { "name": "Sidy Cissoko", "pos": "PG", "playable": ["PG", "SG"], "h": 78, "ball": 59, "gp": 20, "mpg": 31.99, "tovPg": 1.85 },
+      { "name": "Deni Avdija", "pos": "SF", "playable": ["PF", "SF"], "h": 80, "ball": 75, "gp": 20, "mpg": 38.49, "tovPg": 5.5 },
+      { "name": "Caleb Love", "pos": "PG", "playable": ["PG", "SG"], "h": 75, "ball": 69, "gp": 20, "mpg": 37.3, "tovPg": 1.85 },
+      { "name": "Donovan Clingan", "pos": "C", "playable": ["C"], "h": 86, "ball": 58, "gp": 19, "mpg": 37.99, "tovPg": 1.47 },
+      { "name": "Micah Potter", "pos": "C", "playable": ["C"], "h": 81, "ball": 58, "gp": 20, "mpg": 34.25, "tovPg": 1.8 },
+      { "name": "Sidy Cissoko", "pos": "PG", "playable": ["PG", "SG"], "h": 78, "ball": 59, "gp": 20, "mpg": 33.91, "tovPg": 1.75 },
       {
         "name": "Robert Williams III",
         "pos": "C",
@@ -129,8 +137,8 @@
         "h": 81,
         "ball": 55,
         "gp": 19,
-        "mpg": 27.99,
-        "tovPg": 1.16
+        "mpg": 26.56,
+        "tovPg": 1.05
       },
       {
         "name": "Rayan Rupert",
@@ -139,10 +147,10 @@
         "h": 79,
         "ball": 58,
         "gp": 20,
-        "mpg": 22.95,
-        "tovPg": 1.25
+        "mpg": 22.45,
+        "tovPg": 1.2
       },
-      { "name": "Jayson Kent", "pos": "SF", "playable": ["PF", "SF"], "h": 80, "ball": 58, "gp": 20, "mpg": 12.46, "tovPg": 0.35 }
+      { "name": "Jayson Kent", "pos": "SF", "playable": ["PF", "SF"], "h": 80, "ball": 58, "gp": 20, "mpg": 12.29, "tovPg": 0.2 }
     ],
     "anyCenterAtGuard": ["Donovan Clingan", "Micah Potter", "Robert Williams III"],
     "newStories": [
@@ -158,41 +166,39 @@
       "{\"storyId\":\"league-story-1def2f6948e2f7fd\",\"seasonKey\":\"2026-27\",\"slot\":9,\"kind\":\"callup\",\"teamId\":\"suns\",\"teamName\":\"Phoenix Suns\",\"playerId\":\"p-1642863\",\"playerName\":\"Khaman Maluach\",\"headline\":\"Kha",
       "{\"storyId\":\"league-story-512456358ac3e5a1\",\"seasonKey\":\"2026-27\",\"slot\":9,\"kind\":\"callup\",\"teamId\":\"wizards\",\"teamName\":\"Washington Wizards\",\"playerId\":\"p-1630551\",\"playerName\":\"Justin Champagnie\",\"he",
       "{\"storyId\":\"league-story-19ee01b8aa8bcf54\",\"seasonKey\":\"2026-27\",\"slot\":9,\"kind\":\"timeline-pivot\",\"teamId\":\"suns\",\"teamName\":\"Phoenix Suns\",\"playerId\":null,\"playerName\":null,\"headline\":\"Phoenix Suns e",
+      "{\"storyId\":\"league-story-f3ffea7d3f0ba339\",\"seasonKey\":\"2026-27\",\"slot\":9,\"kind\":\"timeline-pivot\",\"teamId\":\"suns\",\"teamName\":\"Phoenix Suns\",\"playerId\":null,\"playerName\":null,\"headline\":\"Phoenix Suns p",
       "{\"storyId\":\"league-story-05fdc6dfff60ed33\",\"seasonKey\":\"2026-27\",\"slot\":11,\"kind\":\"callup\",\"teamId\":\"pelicans\",\"teamName\":\"New Orleans Pelicans\",\"playerId\":\"p-1631121\",\"playerName\":\"Bryce McGowens\",\"h",
       "{\"storyId\":\"league-story-1e7a75d366ce11c7\",\"seasonKey\":\"2026-27\",\"slot\":11,\"kind\":\"rest\",\"teamId\":\"bulls\",\"teamName\":\"Chicago Bulls\",\"playerId\":\"p-202696\",\"playerName\":\"Nikola Vučević\",\"headline\":\"Nik",
       "{\"storyId\":\"league-story-8e3d9d79aaa78885\",\"seasonKey\":\"2026-27\",\"slot\":11,\"kind\":\"rest\",\"teamId\":\"rockets\",\"teamName\":\"Houston Rockets\",\"playerId\":\"p-201142\",\"playerName\":\"Kevin Durant\",\"headline\":\"K",
       "{\"storyId\":\"league-story-519f1e7cc2296778\",\"seasonKey\":\"2026-27\",\"slot\":11,\"kind\":\"timeline-pivot\",\"teamId\":\"bulls\",\"teamName\":\"Chicago Bulls\",\"playerId\":null,\"playerName\":null,\"headline\":\"Chicago Bul",
       "{\"storyId\":\"league-story-0e78963cce288a00\",\"seasonKey\":\"2026-27\",\"slot\":11,\"kind\":\"timeline-pivot\",\"teamId\":\"pelicans\",\"teamName\":\"New Orleans Pelicans\",\"playerId\":null,\"playerName\":null,\"headline\":\"N",
       "{\"storyId\":\"league-story-1aefec252bf339a1\",\"seasonKey\":\"2026-27\",\"slot\":11,\"kind\":\"timeline-pivot\",\"teamId\":\"suns\",\"teamName\":\"Phoenix Suns\",\"playerId\":null,\"playerName\":null,\"headline\":\"Phoenix Suns ",
-      "{\"storyId\":\"league-story-3197c96124d60a15\",\"seasonKey\":\"2026-27\",\"slot\":12,\"kind\":\"callup\",\"teamId\":\"grizzlies\",\"teamName\":\"Memphis Grizzlies\",\"playerId\":\"p-1642377\",\"playerName\":\"Jaylen Wells\",\"headl",
+      "{\"storyId\":\"league-story-e7d3c6073a766ff3\",\"seasonKey\":\"2026-27\",\"slot\":12,\"kind\":\"callup\",\"teamId\":\"grizzlies\",\"teamName\":\"Memphis Grizzlies\",\"playerId\":\"p-1642942\",\"playerName\":\"Jahmai Mashack\",\"hea",
       "{\"storyId\":\"league-story-632f032a4f80d386\",\"seasonKey\":\"2026-27\",\"slot\":12,\"kind\":\"callup\",\"teamId\":\"sixers\",\"teamName\":\"Philadelphia 76ers\",\"playerId\":\"p-203484\",\"playerName\":\"Kentavious Caldwell-Pop",
       "{\"storyId\":\"league-story-9d65ddfce44e1860\",\"seasonKey\":\"2026-27\",\"slot\":12,\"kind\":\"timeline-pivot\",\"teamId\":\"bulls\",\"teamName\":\"Chicago Bulls\",\"playerId\":null,\"playerName\":null,\"headline\":\"Chicago Bul",
       "{\"storyId\":\"league-story-55b83dd204a2130e\",\"seasonKey\":\"2026-27\",\"slot\":12,\"kind\":\"timeline-pivot\",\"teamId\":\"sixers\",\"teamName\":\"Philadelphia 76ers\",\"playerId\":null,\"playerName\":null,\"headline\":\"Phila",
-      "{\"storyId\":\"league-story-3b1442c907436025\",\"seasonKey\":\"2026-27\",\"slot\":12,\"kind\":\"timeline-pivot\",\"teamId\":\"pelicans\",\"teamName\":\"New Orleans Pelicans\",\"playerId\":null,\"playerName\":null,\"headline\":\"N",
       "{\"storyId\":\"league-story-f8803a3459be92f8\",\"seasonKey\":\"2026-27\",\"slot\":13,\"kind\":\"callup\",\"teamId\":\"sixers\",\"teamName\":\"Philadelphia 76ers\",\"playerId\":\"p-1629731\",\"playerName\":\"Dean Wade\",\"headline\":",
       "{\"storyId\":\"league-story-8c9dadb29ed1a67e\",\"seasonKey\":\"2026-27\",\"slot\":13,\"kind\":\"timeline-pivot\",\"teamId\":\"bulls\",\"teamName\":\"Chicago Bulls\",\"playerId\":null,\"playerName\":null,\"headline\":\"Chicago Bul",
-      "{\"storyId\":\"league-story-ede1f70537143a41\",\"seasonKey\":\"2026-27\",\"slot\":13,\"kind\":\"timeline-pivot\",\"teamId\":\"grizzlies\",\"teamName\":\"Memphis Grizzlies\",\"playerId\":null,\"playerName\":null,\"headline\":\"Mem",
       "{\"storyId\":\"league-story-7cd360ba418152e6\",\"seasonKey\":\"2026-27\",\"slot\":14,\"kind\":\"timeline-pivot\",\"teamId\":\"lakers\",\"teamName\":\"Los Angeles Lakers\",\"playerId\":null,\"playerName\":null,\"headline\":\"Los A",
       "{\"storyId\":\"league-story-5521ed676baaadbb\",\"seasonKey\":\"2026-27\",\"slot\":14,\"kind\":\"timeline-pivot\",\"teamId\":\"raptors\",\"teamName\":\"Toronto Raptors\",\"playerId\":null,\"playerName\":null,\"headline\":\"Toronto",
-      "{\"storyId\":\"league-story-b593feedfc9a5e11\",\"seasonKey\":\"2026-27\",\"slot\":14,\"kind\":\"timeline-pivot\",\"teamId\":\"nuggets\",\"teamName\":\"Denver Nuggets\",\"playerId\":null,\"playerName\":null,\"headline\":\"Denver N",
-      "{\"storyId\":\"league-story-214897af45f9069b\",\"seasonKey\":\"2026-27\",\"slot\":14,\"kind\":\"timeline-pivot\",\"teamId\":\"timberwolves\",\"teamName\":\"Minnesota Timberwolves\",\"playerId\":null,\"playerName\":null,\"headli",
+      "{\"storyId\":\"league-story-b5c57c8e9dff587a\",\"seasonKey\":\"2026-27\",\"slot\":14,\"kind\":\"timeline-pivot\",\"teamId\":\"cavaliers\",\"teamName\":\"Cleveland Cavaliers\",\"playerId\":null,\"playerName\":null,\"headline\":\"C",
       "{\"storyId\":\"league-story-7b079e5fe3209c83\",\"seasonKey\":\"2026-27\",\"slot\":14,\"kind\":\"timeline-pivot\",\"teamId\":\"knicks\",\"teamName\":\"New York Knicks\",\"playerId\":null,\"playerName\":null,\"headline\":\"New York",
-      "{\"storyId\":\"league-story-17c7aff5d5940d01\",\"seasonKey\":\"2026-27\",\"slot\":14,\"kind\":\"timeline-pivot\",\"teamId\":\"jazz\",\"teamName\":\"Utah Jazz\",\"playerId\":null,\"playerName\":null,\"headline\":\"Utah Jazz pivot:",
+      "{\"storyId\":\"league-story-214897af45f9069b\",\"seasonKey\":\"2026-27\",\"slot\":14,\"kind\":\"timeline-pivot\",\"teamId\":\"timberwolves\",\"teamName\":\"Minnesota Timberwolves\",\"playerId\":null,\"playerName\":null,\"headli",
       "{\"storyId\":\"league-story-370f85e8ba9b855c\",\"seasonKey\":\"2026-27\",\"slot\":14,\"kind\":\"timeline-pivot\",\"teamId\":\"wizards\",\"teamName\":\"Washington Wizards\",\"playerId\":null,\"playerName\":null,\"headline\":\"Wash",
-      "{\"storyId\":\"league-story-eacb835899412984\",\"seasonKey\":\"2026-27\",\"slot\":14,\"kind\":\"timeline-pivot\",\"teamId\":\"clippers\",\"teamName\":\"Los Angeles Clippers\",\"playerId\":null,\"playerName\":null,\"headline\":\"L",
       "{\"storyId\":\"league-story-48ca23231e91258f\",\"seasonKey\":\"2026-27\",\"slot\":14,\"kind\":\"timeline-pivot\",\"teamId\":\"mavericks\",\"teamName\":\"Dallas Mavericks\",\"playerId\":null,\"playerName\":null,\"headline\":\"Dall",
-      "{\"storyId\":\"league-story-91f26b3a116ccb3e\",\"seasonKey\":\"2026-27\",\"slot\":15,\"kind\":\"callup\",\"teamId\":\"suns\",\"teamName\":\"Phoenix Suns\",\"playerId\":\"p-1631123\",\"playerName\":\"Jamaree Bouyea\",\"headline\":\"Ja",
-      "{\"storyId\":\"league-story-f7a6de1de3366d89\",\"seasonKey\":\"2026-27\",\"slot\":15,\"kind\":\"timeline-pivot\",\"teamId\":\"grizzlies\",\"teamName\":\"Memphis Grizzlies\",\"playerId\":null,\"playerName\":null,\"headline\":\"Mem",
+      "{\"storyId\":\"league-story-eacb835899412984\",\"seasonKey\":\"2026-27\",\"slot\":14,\"kind\":\"timeline-pivot\",\"teamId\":\"clippers\",\"teamName\":\"Los Angeles Clippers\",\"playerId\":null,\"playerName\":null,\"headline\":\"L",
+      "{\"storyId\":\"league-story-04c8458df3db4551\",\"seasonKey\":\"2026-27\",\"slot\":14,\"kind\":\"timeline-pivot\",\"teamId\":\"blazers\",\"teamName\":\"Portland Trail Blazers\",\"playerId\":null,\"playerName\":null,\"headline\":\"",
+      "{\"storyId\":\"league-story-54ca3003bc65e57f\",\"seasonKey\":\"2026-27\",\"slot\":14,\"kind\":\"timeline-pivot\",\"teamId\":\"suns\",\"teamName\":\"Phoenix Suns\",\"playerId\":null,\"playerName\":null,\"headline\":\"Phoenix Suns ",
       "{\"storyId\":\"league-story-c244e290af3f101c\",\"seasonKey\":\"2026-27\",\"slot\":15,\"kind\":\"timeline-pivot\",\"teamId\":\"sixers\",\"teamName\":\"Philadelphia 76ers\",\"playerId\":null,\"playerName\":null,\"headline\":\"Phila",
-      "{\"storyId\":\"league-story-4278d9d9466f3a05\",\"seasonKey\":\"2026-27\",\"slot\":15,\"kind\":\"timeline-pivot\",\"teamId\":\"suns\",\"teamName\":\"Phoenix Suns\",\"playerId\":null,\"playerName\":null,\"headline\":\"Phoenix Suns ",
-      "{\"storyId\":\"league-story-ac0a89d06cdd2f94\",\"seasonKey\":\"2026-27\",\"slot\":16,\"kind\":\"callup\",\"teamId\":\"raptors\",\"teamName\":\"Toronto Raptors\",\"playerId\":\"p-1642347\",\"playerName\":\"Jamal Shead\",\"headline\":",
+      "{\"storyId\":\"league-story-856bb2fa5ae09606\",\"seasonKey\":\"2026-27\",\"slot\":16,\"kind\":\"callup\",\"teamId\":\"raptors\",\"teamName\":\"Toronto Raptors\",\"playerId\":\"p-1642266\",\"playerName\":\"Ja'Kobe Walter\",\"headlin",
+      "{\"storyId\":\"league-story-81138defb86f583b\",\"seasonKey\":\"2026-27\",\"slot\":17,\"kind\":\"callup\",\"teamId\":\"kings\",\"teamName\":\"Sacramento Kings\",\"playerId\":\"p-1642928\",\"playerName\":\"Dylan Cardwell\",\"headline",
       "{\"storyId\":\"league-story-d459786d5ba2e741\",\"seasonKey\":\"2026-27\",\"slot\":17,\"kind\":\"timeline-pivot\",\"teamId\":\"mavericks\",\"teamName\":\"Dallas Mavericks\",\"playerId\":null,\"playerName\":null,\"headline\":\"Dall",
-      "{\"storyId\":\"league-story-ee5a4c038d5f5ddf\",\"seasonKey\":\"2026-27\",\"slot\":19,\"kind\":\"timeline-pivot\",\"teamId\":\"mavericks\",\"teamName\":\"Dallas Mavericks\",\"playerId\":null,\"playerName\":null,\"headline\":\"Dall",
+      "{\"storyId\":\"league-story-8732f2f678e81652\",\"seasonKey\":\"2026-27\",\"slot\":18,\"kind\":\"timeline-pivot\",\"teamId\":\"mavericks\",\"teamName\":\"Dallas Mavericks\",\"playerId\":null,\"playerName\":null,\"headline\":\"Dall",
+      "{\"storyId\":\"league-story-d9626bc9d4881bfd\",\"seasonKey\":\"2026-27\",\"slot\":19,\"kind\":\"callup\",\"teamId\":\"nuggets\",\"teamName\":\"Denver Nuggets\",\"playerId\":\"p-1642350\",\"playerName\":\"Trevon Brazile\",\"headline",
       "{\"storyId\":\"league-story-99d7b13cea121c40\",\"seasonKey\":\"2026-27\",\"slot\":20,\"kind\":\"callup\",\"teamId\":\"magic\",\"teamName\":\"Orlando Magic\",\"playerId\":\"p-1642859\",\"playerName\":\"Jase Richardson\",\"headline\":",
-      "{\"storyId\":\"league-story-5d6788696e91f38d\",\"seasonKey\":\"2026-27\",\"slot\":20,\"kind\":\"shutdown\",\"teamId\":\"clippers\",\"teamName\":\"Los Angeles Clippers\",\"playerId\":\"p-201572\",\"playerName\":\"Brook Lopez\",\"hea",
-      "{\"storyId\":\"league-story-06ca874a5dde2ac6\",\"seasonKey\":\"2026-27\",\"slot\":20,\"kind\":\"timeline-pivot\",\"teamId\":\"blazers\",\"teamName\":\"Portland Trail Blazers\",\"playerId\":null,\"playerName\":null,\"headline\":\""
+      "{\"storyId\":\"league-story-5d6788696e91f38d\",\"seasonKey\":\"2026-27\",\"slot\":20,\"kind\":\"shutdown\",\"teamId\":\"clippers\",\"teamName\":\"Los Angeles Clippers\",\"playerId\":\"p-201572\",\"playerName\":\"Brook Lopez\",\"hea"
     ],
-    "newTransactionsDuring20": 0,
+    "newTransactionsDuring20": 1,
     "freeAgentPoolAfter": 0,
     "injuredDeltaMinutes": [
       { "name": "Jrue Holiday", "dGp": 0 },
@@ -204,24 +210,24 @@
     "afterTeam": "spurs",
     "traded": false,
     "starDealSummary": null,
-    "dealsThisSeason": 10,
+    "dealsThisSeason": 12,
     "seasonCompletedOk": true,
-    "champion": "Los Angeles Lakers"
+    "champion": "Oklahoma City Thunder"
   },
   "eraClash": {
     "modern": {
       "label": "2026 profile on 2026 rosters",
-      "pointsPerTeamGame": 112.19,
+      "pointsPerTeamGame": 112.6,
       "threePointRate": 0.41,
-      "paceEst": 98.89,
+      "paceEst": 99.13,
       "efg": 0.55,
       "games": 1230
     },
     "in1998": {
       "label": "1998 dead-ball profile on 2026 rosters",
-      "pointsPerTeamGame": 108.81,
+      "pointsPerTeamGame": 108.57,
       "threePointRate": 0.35,
-      "paceEst": 93.17,
+      "paceEst": 93.03,
       "efg": 0.55,
       "games": 1230
     },

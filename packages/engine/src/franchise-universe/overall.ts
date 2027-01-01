@@ -11,7 +11,7 @@ import {
 import { trueShootingAttempts } from '../basketball/statistics/metrics.ts';
 import { universeRegularStatsRows } from './awards.ts';
 import { buildUniverseLeagueImpact } from './impact.ts';
-import { clamp } from './util.ts';
+import { clamp, compareIds } from './util.ts';
 
 export type PositionGroup = 'G' | 'F' | 'C';
 
@@ -445,13 +445,82 @@ export function applyOverallEvaluation(
  */
 export const UNIVERSE_MIDSEASON_IMPACT_SLOT = 41;
 
+/**
+ * Shape-preserving league talent thermostat: protects the top ~15 players
+ * outright (the 90+/95+ superstar tier stays scarce but real), and
+ * compresses only the non-protected 78+ bulge toward the catalog pivot
+ * until the 80+ share fits its rail (~27%). Uniform compression around
+ * the drifted league mean was crushing the peak (zero 95+ players in long
+ * saves) while leaving the mushy 80–89 middle untouched — flattening
+ * playoff favorites into coin flips. `minK` floors the compression for
+ * light mid-season dampers (in-season reviews re-inflate between
+ * progression passes, so the light pass keeps the bulge from re-forming).
+ */
+export const TALENT_THERMOSTAT_80_SHARE = 0.27;
+const TALENT_THERMOSTAT_PROTECT_TOP = 15;
+const TALENT_THERMOSTAT_PIVOT = 74;
+
+export function applyLeagueTalentThermostat(players: readonly UniversePlayer[], options?: { readonly minK?: number }): void {
+  if (players.length === 0) return;
+  const minK = options?.minK ?? 0.3;
+  const protectedIds = new Set(
+    [...players]
+      .sort((a, b) => b.summaryRatings.overallRating - a.summaryRatings.overallRating || compareIds(a.playerId, b.playerId))
+      .slice(0, TALENT_THERMOSTAT_PROTECT_TOP)
+      .map((p) => p.playerId as string),
+  );
+  const target80 = players.length * TALENT_THERMOSTAT_80_SHARE;
+  const scaledOverall = (player: UniversePlayer, k: number): number => {
+    const ovr = player.summaryRatings.overallRating;
+    if (protectedIds.has(player.playerId as string) || ovr < 78) return ovr;
+    return TALENT_THERMOSTAT_PIVOT + (ovr - TALENT_THERMOSTAT_PIVOT) * k;
+  };
+  const meetsRails = (k: number): boolean => {
+    let n80 = 0;
+    for (const player of players) if (scaledOverall(player, k) >= 80) n80 += 1;
+    return n80 <= target80;
+  };
+  if (meetsRails(1)) return;
+  // Largest feasible k: lo stays feasible (meets rails), hi stays infeasible.
+  let lo = minK;
+  let hi = 1;
+  for (let iter = 0; iter < 28; iter += 1) {
+    const mid = (lo + hi) / 2;
+    if (meetsRails(mid)) lo = mid;
+    else hi = mid;
+  }
+  const k = lo;
+  if (k >= 0.999) return;
+  const keys = Object.keys(players[0]!.detailedRatings) as (keyof UniversePlayer['detailedRatings'])[];
+  const keyMeans = new Map<string, number>();
+  for (const key of keys) {
+    keyMeans.set(key, players.reduce((sum, p) => sum + (p.detailedRatings[key] as number), 0) / players.length);
+  }
+  const offMean = players.reduce((s, p) => s + p.summaryRatings.offenseRating, 0) / players.length;
+  const defMean = players.reduce((s, p) => s + p.summaryRatings.defenseRating, 0) / players.length;
+  const scaleToward = (value: number, center: number): number => Math.max(0, Math.min(100, Math.round(center + (value - center) * k)));
+  for (const player of players) {
+    if (protectedIds.has(player.playerId as string) || player.summaryRatings.overallRating < 78) continue;
+    const scaled: Record<string, number> = {};
+    for (const key of keys) {
+      scaled[key] = scaleToward(player.detailedRatings[key] as number, keyMeans.get(key) ?? 0);
+    }
+    player.detailedRatings = scaled as UniversePlayer['detailedRatings'];
+    player.summaryRatings = {
+      overallRating: scaleToward(player.summaryRatings.overallRating, TALENT_THERMOSTAT_PIVOT),
+      offenseRating: scaleToward(player.summaryRatings.offenseRating, offMean),
+      defenseRating: scaleToward(player.summaryRatings.defenseRating, defMean),
+    };
+  }
+}
+
 export function reviewUniverseSeasonOveralls(
   state: UniverseState,
   options?: { readonly slot?: number | null; readonly includeImpact?: boolean; readonly minGamesStep?: number },
 ): number {
   const statsByPlayer = new Map(universeRegularStatsRows(state).map((row) => [row.playerId, row] as const));
   if (statsByPlayer.size === 0) return 0;
-  const leaguePerformance = leaguePerformanceContextOf(statsByPlayer.values());
+  const leaguePerformance = state.challenge === undefined ? leaguePerformanceContextOf(statsByPlayer.values()) : undefined;
   const step = options?.minGamesStep ?? 10;
   const slot = options?.slot ?? state.season.completedRegularSlots;
   const midseasonMark = options?.includeImpact === true && slot === UNIVERSE_MIDSEASON_IMPACT_SLOT;
@@ -515,5 +584,10 @@ export function reviewUniverseSeasonOveralls(
     applyOverallEvaluation(player, result);
     updated += 1;
   }
+  // Light mid-season damper: in-season anchor learning re-inflates the
+  // 78+ bulge between progression passes; trim it back toward the rail
+  // (floored at k=0.85 so reviews stay gentle) without touching the peak.
+  // Rebuild Rush challenge states opt out (authored scenario balance).
+  if (updated > 0 && state.challenge === undefined) applyLeagueTalentThermostat(state.players, { minK: 0.85 });
   return updated;
 }

@@ -138,6 +138,10 @@ export interface SimulateLeagueGameInput {
   readonly inGameInjuryHazards?: Readonly<Partial<Record<'home' | 'away', Readonly<Record<string, number>>>>>;
   /** Multiplies the era-scaled home-court make bonus (playoffs: >1). */
   readonly homeCourtBonusScale?: number;
+  /** Playoff foul tolerance: 4+ foul players exempt from fatigue/pace pulls. */
+  readonly playoffFoulTolerance?: boolean;
+  /** Runtime ironman cap in regulation seconds (OT extends per period). */
+  readonly maxPlayerSeconds?: number;
 }
 
 function makeTeamBox(sideResult: FullCourtGameResult['home']): LeagueTeamGameBox {
@@ -193,6 +197,8 @@ export function simulateLeagueGame(input: SimulateLeagueGameInput): {
     ...(input.coach === undefined ? {} : { coach: input.coach }),
     ...(input.inGameInjuryHazards === undefined ? {} : { inGameInjuryHazards: input.inGameInjuryHazards }),
     ...(input.homeCourtBonusScale === undefined ? {} : { homeCourtBonusScale: input.homeCourtBonusScale }),
+    ...(input.playoffFoulTolerance === undefined ? {} : { playoffFoulTolerance: input.playoffFoulTolerance }),
+    ...(input.maxPlayerSeconds === undefined ? {} : { maxPlayerSeconds: input.maxPlayerSeconds }),
   });
   const failures = checkFullCourtGameResult(run.result);
   if (failures.length > 0) {

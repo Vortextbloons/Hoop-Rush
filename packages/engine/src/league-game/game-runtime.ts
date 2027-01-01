@@ -142,6 +142,10 @@ export interface FullCourtGameOptions {
   readonly neutralVenue?: boolean;
   /** Multiplies the era-scaled home-court make bonus (playoff crowds: >1). */
   readonly homeCourtBonusScale?: number;
+  /** Playoff foul tolerance: 4+ foul players exempt from fatigue/pace pulls. */
+  readonly playoffFoulTolerance?: boolean;
+  /** Runtime ironman cap in regulation seconds (OT extends per period). */
+  readonly maxPlayerSeconds?: number;
   /** Scales on-court fatigue drain; 0 keeps everyone fresh for experiments. */
   readonly fatigueScale?: number;
   /** Disables the league interaction pass when false (default true). */
@@ -677,6 +681,8 @@ interface BoundaryRequest {
   readonly scoreMargin: number;
   readonly legalWindow: boolean;
   readonly garbageMarginScale?: number;
+  readonly playoffFoulTolerance?: boolean;
+  readonly maxPlayerSeconds?: number;
 }
 
 export function resolveSubstitutions(
@@ -692,6 +698,8 @@ export function resolveSubstitutions(
     scoreMargin: request.scoreMargin,
     legalWindow: request.legalWindow,
     garbageMarginScale: request.garbageMarginScale,
+    ...(request.playoffFoulTolerance === undefined ? {} : { playoffFoulTolerance: request.playoffFoulTolerance }),
+    ...(request.maxPlayerSeconds === undefined ? {} : { maxPlayerSeconds: request.maxPlayerSeconds }),
   };
   for (const runtime of runtimes) {
     if (!request.legalWindow) {

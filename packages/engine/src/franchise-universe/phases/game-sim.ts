@@ -1218,6 +1218,11 @@ export function simulateUniverseGame(
     // Playoff crowds amplify home court beyond the regular-season edge
     // (real NBA: ~63% playoff vs ~55% regular-season home win rates).
     ...(descriptor.phase === 'playoff' ? { homeCourtBonusScale: 1.4 } : {}),
+    // Playoff stars play through foul trouble (no fatigue/pace pulls at 4+
+    // fouls); everyone is hard-capped near 42 MPG runtime load so emergency
+    // extensions cannot produce 48-MPG ironman seasons.
+    ...(descriptor.phase === 'playoff' ? { playoffFoulTolerance: true } : {}),
+    maxPlayerSeconds: 42 * 60,
     ...(record ? { record: true } : {}),
     ...(collectLineups ? { lineupFacts: true } : {}),
     ...(labGame?.effects === undefined ? {} : { effects: labGame.effects }),

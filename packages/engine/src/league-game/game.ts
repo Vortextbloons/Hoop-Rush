@@ -378,6 +378,8 @@ function runFullCourtGameInner(input: FullCourtGameInput, context: EngineContext
           scoreMargin: Math.abs(recorder.sides[0].points - recorder.sides[1].points),
           legalWindow: true,
           garbageMarginScale,
+          ...(options.playoffFoulTolerance === undefined ? {} : { playoffFoulTolerance: options.playoffFoulTolerance }),
+          ...(options.maxPlayerSeconds === undefined ? {} : { maxPlayerSeconds: options.maxPlayerSeconds }),
         },
         tape,
       );
@@ -388,7 +390,16 @@ function runFullCourtGameInner(input: FullCourtGameInput, context: EngineContext
       resolveSubstitutions(
         runtimes,
         recorder,
-        { globalSeconds, period, periodSecondsRemaining: REGULATION_PERIOD_SECONDS, scoreMargin: 0, legalWindow: true, garbageMarginScale },
+        {
+          globalSeconds,
+          period,
+          periodSecondsRemaining: REGULATION_PERIOD_SECONDS,
+          scoreMargin: 0,
+          legalWindow: true,
+          garbageMarginScale,
+          ...(options.playoffFoulTolerance === undefined ? {} : { playoffFoulTolerance: options.playoffFoulTolerance }),
+          ...(options.maxPlayerSeconds === undefined ? {} : { maxPlayerSeconds: options.maxPlayerSeconds }),
+        },
         tape,
       );
       refreshLineups(runtimes);
@@ -468,6 +479,8 @@ function runFullCourtGameInner(input: FullCourtGameInput, context: EngineContext
         scoreMargin: Math.abs(recorder.sides[0].points - recorder.sides[1].points),
         legalWindow,
         garbageMarginScale,
+        ...(options.playoffFoulTolerance === undefined ? {} : { playoffFoulTolerance: options.playoffFoulTolerance }),
+        ...(options.maxPlayerSeconds === undefined ? {} : { maxPlayerSeconds: options.maxPlayerSeconds }),
       };
       if (foulCharges.length > 0) {
         const foulUnits: readonly [readonly string[], readonly string[]] = [home.lineup.units, away.lineup.units];

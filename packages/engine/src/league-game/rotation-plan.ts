@@ -492,6 +492,14 @@ export interface FullCourtRotationContext {
   readonly legalWindow?: boolean;
   /** Era scoring-environment scale for margin thresholds; defaults to modern (1). */
   readonly garbageMarginScale?: number;
+  /**
+   * Playoff foul tolerance: players with 4+ fouls are exempt from fatigue
+   * and pace-deviation pulls (they only leave for injury, foul-out, or
+   * minute caps) — May/June stars play through foul trouble.
+   */
+  readonly playoffFoulTolerance?: boolean;
+  /** Runtime ironman cap in seconds (regulation); OT extends per period like hard caps. */
+  readonly maxPlayerSeconds?: number;
 }
 
 export type FullCourtSubstitutionDecision =
@@ -669,7 +677,13 @@ export function planSubstitution(
   }
 
   for (const [slot, outIndex] of snapshot.slots.entries()) {
-    if (!fullCourtHardCapReached(snapshot.plan, outIndex, snapshot.playedSeconds[outIndex] ?? 0, context.period)) continue;
+    const playedForCap = snapshot.playedSeconds[outIndex] ?? 0;
+    const planCapHit = fullCourtHardCapReached(snapshot.plan, outIndex, playedForCap, context.period);
+    const runtimeCapHit =
+      context.maxPlayerSeconds !== undefined &&
+      playedForCap > 0 &&
+      playedForCap >= fullCourtHardCapSecondsAt(context.maxPlayerSeconds, context.period) - FULL_COURT_HARD_CAP_BUFFER_SECONDS;
+    if (!planCapHit && !runtimeCapHit) continue;
     if (!mayLeave(snapshot, outIndex)) continue;
     const candidates = slotCandidatesFor(snapshot, slot, bench);
     const byNeed = pickHighestNeed(snapshot, candidates);
@@ -681,6 +695,7 @@ export function planSubstitution(
   for (const [slot, outIndex] of snapshot.slots.entries()) {
     const energy = snapshot.energies[outIndex] ?? 0;
     if (energy > FULL_COURT_SEVERE_FATIGUE_ENERGY) continue;
+    if (context.playoffFoulTolerance === true && (snapshot.fouls[outIndex] ?? 0) >= 4) continue;
     if (!mayLeave(snapshot, outIndex)) continue;
     const candidates = slotCandidatesFor(snapshot, slot, bench);
     let replacement = pickFreshest(snapshot, candidates, energy + FULL_COURT_FATIGUE_SWAP_GAIN);
@@ -764,6 +779,7 @@ export function planSubstitution(
     let outDeviation = FULL_COURT_PACE_DEVIATION_SECONDS;
     for (const [slot, index] of snapshot.slots.entries()) {
       if ((snapshot.stintSeconds[slot] ?? 0) < FULL_COURT_MIN_STINT_SECONDS) continue;
+      if (context.playoffFoulTolerance === true && (snapshot.fouls[index] ?? 0) >= 4) continue;
       if (!mayLeave(snapshot, index)) continue;
       const expected = (snapshot.plan.targetSeconds[index] ?? 0) * progress;
       const deviation = (snapshot.playedSeconds[index] ?? 0) - expected;
@@ -806,6 +822,7 @@ export function planSubstitution(
   for (const [slot, index] of snapshot.slots.entries()) {
     const energy = snapshot.energies[index] ?? 0;
     if (energy > FULL_COURT_TIRED_ENERGY) continue;
+    if (context.playoffFoulTolerance === true && (snapshot.fouls[index] ?? 0) >= 4) continue;
     if ((snapshot.stintSeconds[slot] ?? 0) < FULL_COURT_MIN_STINT_SECONDS) continue;
     if (!mayLeave(snapshot, index)) continue;
     if (tiredIndex !== -1 && energy >= (snapshot.energies[tiredIndex] ?? 0)) continue;
