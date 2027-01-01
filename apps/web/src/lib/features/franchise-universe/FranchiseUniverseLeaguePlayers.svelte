@@ -515,6 +515,13 @@
   .hs-dir-spot-art :global(.player-portrait) {
     height: 100%;
   }
+  /* The well is wide and short, so the default cutout `cover` zoom crops
+     everything below the forehead. Contain keeps the whole bust visible
+     for transparent NBA cutouts; legacy framed JPEGs keep their fill. */
+  .hs-dir-spot-art :global(.hs-portrait-img[data-nba='true']) {
+    object-fit: contain;
+    object-position: center bottom;
+  }
   .hs-dir-spot-ovr {
     position: absolute;
     right: 0.7rem;
