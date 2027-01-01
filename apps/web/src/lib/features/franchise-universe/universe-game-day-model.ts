@@ -358,7 +358,7 @@ export function buildUniverseGameDayModel(input: UniverseGameDayModelInput): Uni
             .flatMap((event) =>
               (theirs.careerEvents ?? [])
                 .filter((other) => other.kind === 'champion' && other.seasonKey === event.seasonKey && other.teamId === event.teamId)
-                .map((other) => ({ mine, theirs, seasonKey: event.seasonKey })),
+                .map((_other) => ({ mine, theirs, seasonKey: event.seasonKey })),
             ),
         ),
       )

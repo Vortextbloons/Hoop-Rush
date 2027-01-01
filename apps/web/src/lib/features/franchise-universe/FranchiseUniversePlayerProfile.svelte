@@ -28,6 +28,7 @@
   } from './universe-player-profile.ts';
   import { playerProfileCareerChartsOf } from './universe-profile-charts.ts';
   import {
+    playerProfileCareerMemoryOf,
     playerProfileCurrentDevelopmentStatsOf,
     playerProfileDemandStageLine,
     playerProfileDetailChartOf,
@@ -35,9 +36,12 @@
     playerProfileOverviewTilesOf,
     playerProfilePatienceTone,
     playerProfilePriorSeasonStatsOf,
+    playerProfilePriorityOf,
     playerProfileRatingColumnsOf,
     type PlayerProfileDevelopmentView,
   } from './universe-player-profile-presenter.ts';
+  import { useUniverseController } from './universe-context.js';
+  import { Star } from '@lucide/svelte';
   import FranchiseUniverseProfileLineChart from './FranchiseUniverseProfileLineChart.svelte';
   import FranchiseUniverseBoxScore from './FranchiseUniverseBoxScore.svelte';
   import {
@@ -114,6 +118,10 @@
   const impact = $derived(impactRow === null ? null : playerProfileImpactOf(impactRow));
   const contract = $derived(playerProfileContractOf(player, scenarioId));
   const outlook = $derived(playerProfileOutlookOf(player));
+  const controller = useUniverseController();
+  const watched = $derived(controller.isWatchedPlayer(player.playerId));
+  const careerMemory = $derived(playerProfileCareerMemoryOf(player));
+  const careerPriority = $derived(playerProfilePriorityOf(player));
   const resolvedTierLabel = $derived(tierLabel ?? (resolvedStarter === null ? null : resolvedStarter ? 'Starter' : 'Reserve'));
   const resolvedTierHighlight = $derived(tierHighlight || resolvedStarter === true);
   const flavor = $derived.by(() =>
@@ -246,6 +254,17 @@
         {#each flavor.chips as chip (chip.label)}
           <span class="hs-profile-tag" data-tone={chip.tone}>{chip.label}</span>
         {/each}
+        <button
+          type="button"
+          class="hs-profile-tag hs-profile-watch"
+          data-watched={watched ? 'true' : undefined}
+          aria-pressed={watched}
+          title={watched ? 'Remove from your watchlist' : 'Add to your watchlist — sim pauses can flag his rumor buzz'}
+          onclick={() => controller.toggleWatchedPlayer(player.playerId)}
+        >
+          <Star size={12} aria-hidden="true" fill={watched ? 'currentColor' : 'none'} />
+          {watched ? 'Watching' : 'Watch'}
+        </button>
       </div>
 
       <dl class="hs-profile-vitals">
@@ -650,6 +669,28 @@
                 Development focus without development minutes — tension in the room.
               </p>
             {/if}
+          </div>
+        {/if}
+
+        {#if careerPriority !== null}
+          <p class="hs-profile-morale-line text-[var(--hs-muted)] hs-type-micro">
+            <strong class="text-[var(--hs-ink)]">Priority:</strong>
+            {careerPriority}
+          </p>
+        {/if}
+
+        {#if careerMemory.length > 0}
+          <div class="hs-profile-memory" aria-label="Career memory">
+            <p class="hs-kicker">Career memory</p>
+            <ul class="m-0 grid list-none gap-1 p-0">
+              {#each careerMemory as line (`${line.seasonKey}-${line.kind}-${line.summary}`)}
+                <li class="text-xs text-[var(--hs-muted)]">
+                  <strong class="text-[var(--hs-ink)]">{line.kindLabel}:</strong>
+                  {line.summary}
+                  <span class="hs-type-label">({line.seasonKey})</span>
+                </li>
+              {/each}
+            </ul>
           </div>
         {/if}
       </section>

@@ -1348,3 +1348,21 @@
     padding-top: 0.4rem;
   }
 }
+.hs-profile-watch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  cursor: pointer;
+  font: inherit;
+}
+.hs-profile-watch[data-watched='true'] {
+  color: var(--hs-rim-text);
+  border-color: color-mix(in oklab, var(--hs-rim) 65%, transparent);
+}
+.hs-profile-memory {
+  display: grid;
+  gap: 0.4rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--hs-line-soft);
+  line-height: 1.45;
+}

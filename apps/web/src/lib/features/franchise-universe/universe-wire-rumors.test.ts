@@ -66,10 +66,13 @@ describe('wireRumorsForState variety', () => {
       summary: 'Team 1 acquired a future second-round pick.',
       teamAId: state.userTeamId,
       teamAName: 'Team 0',
+      slot: state.season.completedRegularSlots,
+      seasonKey: state.seasonKey,
     } as never);
 
     const rumors = wireLeagueRumors(state, 7);
     expect(rumors[0]?.tag).toBe('League deal');
-    expect(rumors[0]?.ageLabel).toBe('Confirmed');
+    // Ages come from the simulated calendar now, not a static tag.
+    expect(rumors[0]?.ageLabel).toBe('Today');
   });
 });

@@ -997,11 +997,15 @@ function fallbackCoachingExperiment(
   return { ...base, collectedEvents: () => collected };
 }
 
-/** Sideline decisions worth showing after a user game: importance first, then game order, deduped by headline. */
+/**
+ * Sideline decisions worth showing after a user game: the prep picks
+ * (one per side — the scouting story) plus the highest-importance
+ * in-game calls, deduped by headline, capped at six.
+ */
 function coachingNotesFor(labGame: UniverseRuntimeGameExperiment | null, homeTeamId: string, awayTeamId: string) {
   const events = labGame?.collectedEvents?.() ?? [];
   const seen = new Set<string>();
-  const notes: Array<{ teamId: string; headline: string; detail: string; importance: number; order: number }> = [];
+  const notes: Array<{ teamId: string; headline: string; detail: string; importance: number; order: number; prep: boolean }> = [];
   events.forEach((draft, order) => {
     if (draft.teamId !== homeTeamId && draft.teamId !== awayTeamId) return;
     if (seen.has(draft.headline)) return;
@@ -1012,11 +1016,20 @@ function coachingNotesFor(labGame: UniverseRuntimeGameExperiment | null, homeTea
       detail: draft.detail.slice(0, 320),
       importance: draft.importance,
       order,
+      prep: draft.kind === 'coaching-prep',
     });
   });
-  return notes
-    .sort((left, right) => right.importance - left.importance || left.order - right.order)
-    .slice(0, 6)
+  const byImportance = [...notes].sort((a, b) => b.importance - a.importance || a.order - b.order);
+  const prepNotes = notes.filter((note) => note.prep).slice(0, 2);
+  const chosen: typeof notes = [];
+  for (const note of prepNotes) chosen.push(note);
+  for (const note of byImportance) {
+    if (chosen.length >= 6) break;
+    if (chosen.includes(note)) continue;
+    chosen.push(note);
+  }
+  return chosen
+    .sort((a, b) => a.order - b.order)
     .map(({ teamId, headline, detail }) => ({ teamId: teamId as FranchiseId, headline, detail }));
 }
 

@@ -8,6 +8,8 @@
   import FranchiseUniverseOverviewSchedule from './FranchiseUniverseOverviewSchedule.svelte';
   import FranchiseUniverseOverviewStakes from './FranchiseUniverseOverviewStakes.svelte';
   import FranchiseUniverseSimRecap from './FranchiseUniverseSimRecap.svelte';
+  import Panel from '#lib/components/ui/Panel.svelte';
+  import { developmentSpotlightForRun } from './universe-development-spotlight.ts';
   import FranchiseUniversePhaseDesk from './FranchiseUniversePhaseDesk.svelte';
   import { useUniverseController } from './universe-context.js';
   import {
@@ -27,6 +29,7 @@
   const controller = useUniverseController();
   const ownerPressure = $derived(showsOwnerPressure(variantOfRun(run)) && run.challenge === undefined);
   const orgPlan = $derived(run.livingAi?.organizationalPlans?.find((entry) => entry.teamId === run.userTeamId) ?? null);
+  const devSpotlight = $derived(developmentSpotlightForRun(run));
   const preseasonExp = $derived(run.livingAi?.preseasonExpectations?.find((entry) => entry.teamId === run.userTeamId) ?? null);
   const windowLabel = (value: string): string =>
     value === 'open'
@@ -57,6 +60,21 @@
             <div class="hs-ov-slot hs-ov-slot-schedule">
               <FranchiseUniverseOverviewSchedule {run} />
             </div>
+            {#if devSpotlight.length > 0}
+              <div class="hs-ov-slot">
+                <Panel as="section" padding="md" class="hs-glass grid gap-2" aria-label="Development watch">
+                  <p class="hs-label m-0 text-[var(--hs-good)]">Development watch</p>
+                  {#each devSpotlight as line (line.playerId)}
+                    <p class="m-0 text-sm text-[var(--hs-muted)]">
+                      <strong class="text-[var(--hs-ink)]">{line.playerName}</strong>
+                      {#if line.teamName !== null}
+                        · {line.teamName}{/if}
+                      · {line.headline} — {line.detail}
+                    </p>
+                  {/each}
+                </Panel>
+              </div>
+            {/if}
           {:else if run.phase === 'playoffs'}
             <div class="hs-ov-slot hs-overview-playoffs">
               <FranchiseUniverseGameDay {run} />

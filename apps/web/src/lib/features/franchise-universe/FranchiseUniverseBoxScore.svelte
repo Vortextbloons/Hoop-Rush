@@ -1,9 +1,5 @@
 <script lang="ts">
-  import type {
-    UniverseGameBoxScoreLine,
-    UniverseGameCoachingNote,
-    FranchiseUniverseTeam,
-  } from '@hoop-rush/data-contracts';
+  import type { UniverseGameBoxScoreLine, UniverseGameCoachingNote, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
   import PlayerStatsSection from '#lib/components/basketball/PlayerStatsSection.svelte';
   import {
     nextPlayerStatsSort,

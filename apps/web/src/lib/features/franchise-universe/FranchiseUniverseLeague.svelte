@@ -19,6 +19,9 @@
   import FranchiseUniverseStandings from './FranchiseUniverseStandings.svelte';
   import FranchiseUniverseTeamSheet from './FranchiseUniverseTeamSheet.svelte';
   import { useUniverseController } from './universe-context.js';
+  import { Star, X } from '@lucide/svelte';
+  import Badge from '#lib/components/ui/Badge.svelte';
+  import { trackedUserPicks, tradeRetrospectivesFor } from './universe-trade-retrospectives.ts';
   import { defaultLeagueSection, type LeagueSection } from './universe-league.ts';
   import { teamMapOf, teamOf } from './universe-presentation-teams.js';
   import { revealTabPanel } from './universe-motion.js';
@@ -131,6 +134,30 @@
 
   let boxModal = $state<UniverseBoxScoreModalPayload | null>(null);
 
+  const watchedPlayers = $derived.by(() => {
+    const byId = new Map<string, UniverseState['players'][number]>(
+      [...run.players, ...run.freeAgentPlayers].map((player) => [player.playerId, player]),
+    );
+    return controller.watchlistIds
+      .map((playerId) => byId.get(playerId) ?? null)
+      .filter((player): player is NonNullable<typeof player> => player !== null);
+  });
+  const retrospectives = $derived(tradeRetrospectivesFor(run));
+  const trackedPicks = $derived(trackedUserPicks(run));
+
+  function watchLineOf(playerId: UniverseState['players'][number]['playerId']): string {
+    const row = run.season.playerStats.find((entry) => entry.playerId === playerId);
+    if (row === undefined || row.gamesPlayed === 0) return 'No season line yet';
+    return `${(row.points / row.gamesPlayed).toFixed(1)} PTS · ${(row.rebounds / row.gamesPlayed).toFixed(1)} REB · ${(row.assists / row.gamesPlayed).toFixed(1)} AST (${String(row.gamesPlayed)} games)`;
+  }
+  function watchStatusOf(playerId: UniverseState['players'][number]['playerId'], teamId: string): string | null {
+    const health = run.season.health[teamId]?.players[playerId];
+    if ((health?.injuryGamesRemaining ?? 0) > 0) return `Out ~${String(health?.injuryGamesRemaining)} games`;
+    const rumor = run.tradeRumors.find((entry) => entry.status === 'open' && entry.playerId === playerId);
+    if (rumor !== undefined) return `In trade talk: ${rumor.headline}`;
+    return null;
+  }
+
   function handleSeriesSelect(entry: BracketSeries): void {
     selectedSeriesId = entry.seriesId;
   }
@@ -226,6 +253,70 @@
       </div>
     {/key}
   </div>
+
+  {#if watchedPlayers.length > 0}
+    <Panel as="section" padding="md" class="hs-glass grid gap-2.5" aria-label="Your watchlist">
+      <h3 class="m-0 inline-flex items-center gap-1.5 font-display text-lg font-extrabold uppercase">
+        <Star size={16} aria-hidden="true" fill="currentColor" /> Your watchlist
+      </h3>
+      <div class="grid gap-1.5">
+        {#each watchedPlayers as player (player.playerId)}
+          {@const status = watchStatusOf(player.playerId, player.teamId)}
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="min-w-0 text-sm text-[var(--hs-muted)]">
+              <strong class="text-[var(--hs-ink)]">{player.displayName}</strong>
+              · {teamOf(teamMapOf(run.teams), player.teamId).displayName} · {watchLineOf(player.playerId)}
+              {#if status !== null}
+                <span class="hs-type-label text-[var(--hs-rim-text)]">· {status}</span>
+              {/if}
+            </span>
+            <Button
+              size="sm"
+              tone="ghost"
+              aria-label={`Remove ${player.displayName} from watchlist`}
+              onclick={() => controller.toggleWatchedPlayer(player.playerId)}
+            >
+              <X size={13} aria-hidden="true" /> Unwatch
+            </Button>
+          </div>
+        {/each}
+      </div>
+    </Panel>
+  {/if}
+
+  {#if retrospectives.length > 0 || trackedPicks.length > 0}
+    <Panel as="section" padding="md" class="hs-glass grid gap-3" aria-label="Trade retrospectives and pick tracker">
+      <h3 class="m-0 font-display text-lg font-extrabold uppercase">Deal receipts</h3>
+      {#each retrospectives as deal (deal.transactionId)}
+        <div class="grid gap-1">
+          <p class="m-0 text-sm text-[var(--hs-ink)]">{deal.summary}</p>
+          <p class="m-0 text-xs text-[var(--hs-muted)]">{deal.verdict}</p>
+          {#each deal.lines as line (`${line.playerName}-${line.fromTeamName}`)}
+            <p class="m-0 text-xs text-[var(--hs-muted)]">
+              {line.playerName}: {line.fromTeamName} → {line.nowTeamName ?? 'unsigned'}
+              {#if line.overall !== null}
+                · {line.overall} OVR{/if}
+              {#if line.seasonLine !== null}
+                · {line.seasonLine}{/if}
+            </p>
+          {/each}
+        </div>
+      {/each}
+      {#if trackedPicks.length > 0}
+        <div class="grid gap-1.5">
+          <p class="hs-label m-0 text-[var(--hs-rim-text)]">Your first-rounders, league-wide</p>
+          {#each trackedPicks as pick (pick.pickId)}
+            <div class="flex flex-wrap items-baseline gap-2">
+              <Badge tone={pick.tone === 'positive' ? 'positive' : pick.tone === 'negative' ? 'negative' : 'neutral'}>
+                {pick.label}
+              </Badge>
+              <span class="text-xs text-[var(--hs-muted)]">{pick.detail}</span>
+            </div>
+          {/each}
+        </div>
+      {/if}
+    </Panel>
+  {/if}
 </div>
 
 <DialogShell

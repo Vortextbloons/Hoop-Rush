@@ -1,4 +1,10 @@
-import type { UniverseDevelopmentStats, UniversePlayer, UniversePlayerSeasonStats, UniverseState } from '@hoop-rush/data-contracts';
+import type {
+  UniverseCareerEventKind,
+  UniverseDevelopmentStats,
+  UniversePlayer,
+  UniversePlayerSeasonStats,
+  UniverseState,
+} from '@hoop-rush/data-contracts';
 import { buildUniverseDevelopmentStats, universeRegularStatsRows } from '@hoop-rush/engine';
 import { formatSigned } from '#lib/format.js';
 import { formatImpact } from '#lib/player-impact.js';
@@ -204,4 +210,50 @@ export function playerProfileOverviewTilesOf(
       cta: 'Open shooting chart',
     },
   ];
+}
+
+export interface PlayerCareerMemoryLine {
+  readonly seasonKey: string;
+  readonly kind: UniverseCareerEventKind;
+  readonly kindLabel: string;
+  readonly summary: string;
+}
+
+const CAREER_EVENT_LABELS: Readonly<Record<UniverseCareerEventKind, string>> = {
+  drafted: 'Drafted',
+  traded: 'Traded',
+  signed: 'Signed',
+  waived: 'Waived',
+  champion: 'Champion',
+  'major-injury': 'Major injury',
+  'promise-kept': 'Promise kept',
+  'promise-broken': 'Promise unfulfilled',
+  'promise-concluded': 'Commitment concluded',
+};
+
+/** Remembered career beats (newest first) recorded by the engine during this run. */
+export function playerProfileCareerMemoryOf(player: UniversePlayer): readonly PlayerCareerMemoryLine[] {
+  return [...(player.careerEvents ?? [])]
+    .reverse()
+    .map((event) => ({ seasonKey: event.seasonKey, kind: event.kind, kindLabel: CAREER_EVENT_LABELS[event.kind], summary: event.summary }));
+}
+
+/**
+ * What this player currently values most, derived from age/contract/
+ * mood facts — the priorities that explain extension, demand, and
+ * free-agency behavior around the league.
+ */
+export function playerProfilePriorityOf(player: UniversePlayer): string | null {
+  if (player.demandStage === 'formal-demand') return 'Fresh start — wants a new home';
+  if (player.age >= 33) return 'Ring chase in the late-career window';
+  const gap = Math.round(player.potentialOverall) - Math.round(player.summaryRatings.overallRating);
+  if (player.age <= 23 && gap >= 6) return 'Development minutes over everything right now';
+  if (player.contract.yearsRemaining === 1 && !player.contract.rookieScale && player.starPatience < 45) {
+    return 'May test the market this summer';
+  }
+  if (player.contract.birdRights && player.contract.yearsRemaining <= 2 && player.starPatience >= 70) {
+    return 'Stability has value — the extension path is warm';
+  }
+  if (player.age >= 30 && player.summaryRatings.overallRating >= 78) return 'Winning now is the priority';
+  return null;
 }

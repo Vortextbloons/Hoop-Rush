@@ -241,11 +241,28 @@ function contractTellsOf(player: UniversePlayer, context: FlavorContext): string
     tells.push(`Raise to ${formatMoneyForScenario(schedule[1] ?? 0, context.scenarioId)} next season`);
   }
   if (contract.noTradeClause === true) tells.push('No-trade clause');
+  // Contract-year behavior from recorded facts: breakout production
+  // reprices an extension, unhappiness signals a market test, a veteran
+  // trades top dollar for the right fit, recent injuries raise the
+  // premium on guaranteed security.
+  if (!contract.rookieScale && contract.yearsRemaining === 1 && contract.salaryDollars > 0) {
+    const stats = context.statsByPlayerId.get(player.playerId);
+    const priorPpg = player.developmentHistory?.at(-1)?.stats?.pointsPerGame;
+    if (stats !== undefined && stats.gamesPlayed >= 15 && priorPpg !== undefined) {
+      const nowPpg = stats.points / stats.gamesPlayed;
+      if (nowPpg >= priorPpg + 3) tells.push('Breakout pricing — the next deal gets pricier by the week');
+    }
+    if (player.starPatience < 40) tells.push('Camp signaling he may test the market');
+    else if (player.age >= 34 && player.starPatience >= 55) tells.push('Veteran may trade top dollar for the right fit');
+    if (context.latestInjuryByPlayerId.has(player.playerId)) {
+      tells.push('Injury history raises his premium on a secure deal');
+    }
+  }
   const payroll = context.payrollByTeamId.get(player.teamId) ?? 0;
   if (payroll > 0 && contract.salaryDollars / payroll >= 0.18) {
     tells.push(`${String(Math.round((contract.salaryDollars / payroll) * 100))}% of payroll`);
   }
-  return tells.slice(0, 3);
+  return tells.slice(0, 4);
 }
 
 function moodTellOf(player: UniversePlayer, context: FlavorContext): string | null {
@@ -290,7 +307,10 @@ function developmentTellsOf(player: UniversePlayer): {
   if (delta === 0) return { tell: 'Held steady last summer', short: 'Steady', arc };
   const firstDrop = priorDeltas.every((value) => value >= 0);
   const magnitude = String(Math.abs(delta));
-  return { tell: `−${magnitude} last summer${firstDrop ? ' · first drop' : ''}`, short: `−${magnitude}`, arc };
+  // A veteran scorer whose game is shrinking is redefining himself —
+  // sixth man, defensive specialist, stretch role — worth naming.
+  const reinvention = player.age >= 29 && delta <= -2 ? ' · reinvention watch' : '';
+  return { tell: `−${magnitude} last summer${firstDrop ? ' · first drop' : ''}${reinvention}`, short: `−${magnitude}`, arc };
 }
 
 function physicalTellOf(player: UniversePlayer): string | null {

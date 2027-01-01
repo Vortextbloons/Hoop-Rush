@@ -1,8 +1,4 @@
-import type {
-  FranchiseUniverseTeam,
-  UniverseGameBoxScoreLine,
-  UniverseGameCoachingNote,
-} from '@hoop-rush/data-contracts';
+import type { FranchiseUniverseTeam, UniverseGameBoxScoreLine, UniverseGameCoachingNote } from '@hoop-rush/data-contracts';
 
 export interface UniverseBoxScoreModalPayload {
   readonly awayTeam: FranchiseUniverseTeam;

@@ -145,7 +145,7 @@
                       · closes ~G{String(rumor.resolveSlot)}
                     {/if}
                     {#if rumor.status === 'open' && rumor.slot !== null}
-                      {@const rumorAge = run.season.completedRegularSlots - rumor.slot}
+                      {@const rumorAge = run === null ? 0 : run.season.completedRegularSlots - rumor.slot}
                       · {rumorAge <= 1 ? 'Monitoring availability' : rumorAge <= 3 ? 'Calls being made' : 'Serious talks'}
                     {/if}
                   </p>
