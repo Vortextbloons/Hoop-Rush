@@ -63,26 +63,45 @@ export function rawSkillSummaryFor(input: {
  * creation, rebounding, stocks and ball security. Anchors are tuned so:
  * 32/7/7 on elite efficiency ≈ 97-98, 25/10/10 ≈ 95-96, 28/5/5 average
  * efficiency/poor defense ≈ 88-90, 20/5/4 elite defense ≈ 87-89,
- * 14/10/2 elite rim protection ≈ 85-87, 12 PPG specialist ≈ 76-80.
- * Defense is also reflected through the separate lineup-impact evaluation.
+ * 14/10/2 elite rim protection ≈ 85-87.
+ *
+ * Production is graded per-36 minutes, not per-game: a sixth man producing
+ * elite rates in 24 MPG is graded on rate quality, while sample confidence
+ * (games × minutes) shrinks the blend toward ability in
+ * `evaluateUniverseOverall` — minutes never act as a downward floor here.
+ * The scale is clamped so tiny-minute cameos can't extrapolate without
+ * bound, and sustaining efficiency at heavy starter minutes earns a small
+ * load bonus (+0 at ≤30 MPG scaling to +2 at 38+) gated by true shooting.
+ * Assist credit tapers past ~6 APG (per-36) and turnovers are charged in
+ * full, so assist volume alone can't inflate past true impact.
  */
 export function performanceOverallOf(stats: UniversePlayerSeasonStats | undefined): number | null {
   if (stats === undefined || stats.gamesPlayed <= 0) return null;
   const involvement = stats.fga + stats.fta + stats.assists + stats.rebounds + stats.steals + stats.blocks + stats.turnovers;
   if (involvement <= 0) return null;
   const games = stats.gamesPlayed;
-  const ppg = stats.points / games;
-  const fga = stats.fga / games;
-  const fta = stats.fta / games;
+  const mpg = stats.seconds > 0 ? stats.seconds / 60 / games : 0;
+  // Sub-16-MPG cameos get a dampened extrapolation: garbage-time rates
+  // shrink back toward the raw per-game line instead of scaling a full
+  // 36-minute season out of a handful of minutes.
+  const rawScale = mpg > 0 ? clamp(36 / mpg, 0.78, 2.4) : 1;
+  const scale = mpg > 0 && mpg < 16 ? 1 + (rawScale - 1) * 0.7 : rawScale;
+  const ppg = (stats.points / games) * scale;
+  const fga = (stats.fga / games) * scale;
+  const fta = (stats.fta / games) * scale;
   const tsa = trueShootingAttempts(fga, fta);
   const efficiencyAboveAverage = tsa > 1e-9 ? ppg - 2 * 0.56 * tsa : 0;
-  const apg = stats.assists / games;
-  const rpg = stats.rebounds / games;
-  const spg = stats.steals / games;
-  const bpg = stats.blocks / games;
-  const tov = stats.turnovers / games;
-  const value = 0.6 * ppg + 0.4 * efficiencyAboveAverage + 0.8 * apg + 0.18 * rpg + 1.2 * spg + 1.5 * bpg - 0.5 * tov;
-  return Math.round(interpolateAnchors(PERFORMANCE_ANCHORS, value));
+  const apg = (stats.assists / games) * scale;
+  const assistCredit = apg <= 6 ? apg : 6 + (apg - 6) * 0.42;
+  const rpg = (stats.rebounds / games) * scale;
+  const spg = (stats.steals / games) * scale;
+  const bpg = (stats.blocks / games) * scale;
+  const tov = (stats.turnovers / games) * scale;
+  const value = 0.6 * ppg + 0.4 * efficiencyAboveAverage + 0.8 * assistCredit + 0.18 * rpg + 1.2 * spg + 1.5 * bpg - 0.6 * tov;
+  const baseOverall = interpolateAnchors(PERFORMANCE_ANCHORS, value);
+  const tsPct = tsa > 1e-9 ? ppg / (2 * tsa) : 0;
+  const loadBonus = clamp((mpg - 30) / 8, 0, 1) * 2 * clamp((tsPct - 0.5) / 0.06, 0, 1);
+  return clamp(Math.round(baseOverall + loadBonus), 0, 100);
 }
 
 const PERFORMANCE_ANCHORS: readonly (readonly [value: number, overall: number])[] = [
@@ -275,7 +294,7 @@ export function evaluateUniverseOverall(input: OverallEvaluationInput): OverallE
   const roleFactor = mpg >= 26 ? 1.05 : mpg >= 18 ? 1 : mpg < 12 ? 0.78 : 0.9;
   const evidenceFactor = 1 + 0.18 * Math.min(prior, 3);
   const rawPerformanceWeight = clamp(0.32 * reliability * ageFactor * roleFactor * evidenceFactor, 0, 0.46);
-  const rawImpactWeight = impact === null ? 0 : clamp(0.12 * reliability * (input.mode === 'offseason' ? 1 : 0.85), 0, 0.15);
+  const rawImpactWeight = impact === null ? 0 : clamp(0.24 * reliability * (input.mode === 'offseason' ? 1 : 0.85), 0, 0.28);
   const adjustment = rawPerformanceWeight * ((performance ?? ability) - ability) + rawImpactWeight * ((impact ?? ability) - ability);
   const previousCorrection = input.previousReview === undefined ? 0 : input.previousReview.overall - input.previousReview.abilityOverall;
   // Performance corrects evaluation discrepancies from ability, with

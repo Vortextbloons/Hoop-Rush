@@ -594,12 +594,16 @@ describe('sustained-performance overall correction', () => {
     });
   }
 
-  test('an established 89-ability player producing 25/10/10 is rated 93-96 by season end', () => {
+  test('an established 89-ability player producing 25/10/10 is rated 92-96 by season end', () => {
     const result = evaluate(2, 'offseason');
     expect(result.performanceOverall).toBeGreaterThanOrEqual(95);
     expect(result.abilityOverall).toBeGreaterThan(89);
     expect(result.abilityOverall).toBeLessThanOrEqual(92);
-    expect(result.overall).toBeGreaterThanOrEqual(93);
+    // Lower bound eased one point: assist credit now tapers past 6 APG and
+    // lineup impact (89 on the overall scale here) pulls against ability
+    // once the anchor teaches up to 91, so credit for the same line is
+    // deliberately a touch smaller than the pre-audit blend.
+    expect(result.overall).toBeGreaterThanOrEqual(92);
     expect(result.overall).toBeLessThanOrEqual(96);
   });
 

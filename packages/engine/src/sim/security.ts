@@ -56,11 +56,16 @@ export function turnoverProbability(
   const handling = (effectiveHandling - 50) / 50;
   const passing = (effectivePassing - 50) / 100;
   const observedBlend = evidence?.isAuthoritative('turnover-blend') ? 1 : c.turnoverObservedBlend;
+  // Below-neutral ball security is charged harder than above-neutral
+  // security is rewarded, so weak handlers' mistakes separate from
+  // replacement-level ones instead of both sitting near league average.
+  const handlingTerm =
+    (handling - c.turnoverNeutralHandling) * c.turnoverHandlingWeight * (handling < c.turnoverNeutralHandling ? 1.35 : 1);
   const totalRate =
     eraBase * (1 - observedBlend) +
     tendencyPerTrip * observedBlend +
     (pressure - c.turnoverNeutralPressure) * c.turnoverPressureWeight -
-    (handling - c.turnoverNeutralHandling) * c.turnoverHandlingWeight -
+    handlingTerm -
     (passing - c.turnoverNeutralPassing) * c.turnoverPassingWeight +
     extraPressure +
     effectsAdjustment;

@@ -1185,8 +1185,24 @@ export function gravityBonuses(players: readonly SimulationPlayer[]): number[][]
       gravity += (GRAVITY_WEIGHTS[rank] ?? 0.2) * (threats[other] ?? 0);
       rank += 1;
     }
-    const rimBonus = 0.034 * Math.tanh((gravity - 1.3) / 0.8);
-    bonuses[shooterSlot] = [rimBonus, rimBonus * 0.95, rimBonus * 0.6, rimBonus * 0.4, rimBonus * 0.4];
+    const rimBonus = 0.044 * Math.tanh((gravity - 1.3) / 0.8);
+    // Elite creators lift teammates' shot quality (cleaner assisted looks),
+    // independently of spacing gravity. Only the positive side applies, so
+    // creator-less lineups keep their existing read.
+    let bestOtherCreation = 0;
+    for (let index = 0; index < count; index += 1) {
+      if (index === shooterSlot) continue;
+      const created = cachedCreationScore(players[index]!);
+      if (created > bestOtherCreation) bestOtherCreation = created;
+    }
+    const creationLift = 0.016 * Math.max(0, Math.tanh((bestOtherCreation - 0.72) / 0.16));
+    bonuses[shooterSlot] = [
+      rimBonus + creationLift,
+      rimBonus * 0.95 + creationLift * 0.9,
+      rimBonus * 0.6 + creationLift * 0.5,
+      rimBonus * 0.4,
+      rimBonus * 0.4,
+    ];
   }
   return bonuses;
 }

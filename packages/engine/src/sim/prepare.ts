@@ -79,7 +79,14 @@ function compressedPlayerFor(player: SimulationPlayer, keep: number, profile: Er
   // their deviations from league targets toward zero by the same fraction.
   const leagueFg = profile.targets.fieldGoalPct.value;
   const league3 = profile.targets.threePointPct.value;
-  const toward = (value: number, league: number): number => league + (value - league) * keep;
+  // Below-league deviations keep more of their weakness than above-league
+  // deviations keep of their strength, so the 65-75 overall dead zone
+  // separates on court: reliable rotation players clearly outplay deep-bench
+  // fillers instead of compression flattening both toward league average.
+  const toward = (value: number, league: number): number => {
+    const keepHere = value < league ? keep + (1 - keep) * 0.55 : keep;
+    return league + (value - league) * keepHere;
+  };
   const anchors =
     player.anchors === undefined
       ? undefined

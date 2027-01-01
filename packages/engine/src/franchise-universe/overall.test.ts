@@ -92,7 +92,9 @@ describe('three-signal overall evaluation', () => {
         89,
       ],
       [
-        '12 PPG specialist',
+        // Per-36 grading: 12 PPG in 24 MPG is an 18-per-36 efficient sixth
+        // man, no longer tanked toward deep-bench overall territory.
+        '12 PPG specialist at 24 MPG',
         statLine({
           points: 12,
           rebounds: 3,
@@ -106,8 +108,8 @@ describe('three-signal overall evaluation', () => {
           games: 65,
           minutes: 24,
         }),
-        76,
         82,
+        87,
       ],
     ];
     for (const [label, stats, min, max] of cases) {
@@ -121,6 +123,103 @@ describe('three-signal overall evaluation', () => {
         statLine({ points: 0, rebounds: 0, assists: 0, steals: 0, blocks: 0, turnovers: 0, fga: 0, fta: 0, trueShooting: 0 }),
       ),
     ).toBeNull();
+  });
+
+  test('per-36 grading keeps sixth men from the low-minute cliff', () => {
+    // Identical per-36 rates at different minute loads: the 18-MPG sixth
+    // man grades within a couple points of the 36-MPG starter (the small
+    // starter-load bonus), instead of the old 79-vs-99 per-game cliff.
+    const starAt = (mpg: number) =>
+      statLine({
+        points: 28 * (mpg / 36),
+        rebounds: 9 * (mpg / 36),
+        assists: 8 * (mpg / 36),
+        steals: 1.2 * (mpg / 36),
+        blocks: 0.6 * (mpg / 36),
+        turnovers: 2 * (mpg / 36),
+        fga: 19 * (mpg / 36),
+        fta: 6 * (mpg / 36),
+        trueShooting: 0.62,
+        minutes: mpg,
+      });
+    const bench = performanceOverallOf(starAt(18)) ?? 0;
+    const sixth = performanceOverallOf(starAt(24)) ?? 0;
+    const starter = performanceOverallOf(starAt(36)) ?? 0;
+    const heavy = performanceOverallOf(starAt(40)) ?? 0;
+    expect(bench).toBeGreaterThanOrEqual(95);
+    expect(sixth).toBeGreaterThanOrEqual(95);
+    expect(starter - bench).toBeLessThanOrEqual(2);
+    expect(heavy).toBeGreaterThan(starter);
+    expect(heavy - bench).toBeLessThanOrEqual(4);
+  });
+
+  test('assist credit tapers and turnovers cancel volume passing', () => {
+    const passingAt = (apg: number, tov: number) =>
+      performanceOverallOf(
+        statLine({ points: 16, rebounds: 5, assists: apg, steals: 1, blocks: 0.3, turnovers: tov, fga: 12, fta: 4, trueShooting: 0.58 }),
+      ) ?? 0;
+    // 4 → 18 APG buys little once credit tapers past ~6 APG (per-36).
+    expect(passingAt(18, 2.5) - passingAt(4, 2.5)).toBeLessThanOrEqual(6);
+    // Careless volume passing nets nothing against clean 10-APG play.
+    expect(passingAt(18, 6)).toBeLessThanOrEqual(passingAt(10, 2));
+  });
+
+  test('lineup impact moves the offseason overall by whole points', () => {
+    const player = createSyntheticUniversePlayer({
+      playerId: 'p-impact-teeth' as never,
+      playerVersionId: 'pv-impact-teeth' as never,
+      displayName: 'Impact Teeth',
+      teamId: 't-impact' as never,
+      age: 27,
+      primaryPosition: 'SF',
+      playablePositions: ['SF'],
+      overall: 80,
+      seed: seedSchema.parse(seedFromString('impact-teeth-player')),
+      trajectorySeed: seedSchema.parse(seedFromString('impact-teeth-career')),
+      contract: {
+        salaryDollars: 10_000_000,
+        yearsRemaining: 2,
+        optionType: 'none',
+        rookieScale: false,
+        birdRights: true,
+        signedSeasonKey: seasonKeySchema.parse('2026-27'),
+      },
+      isRookie: false,
+      draftYear: null,
+    });
+    const stats = statLine({
+      points: 26,
+      rebounds: 8,
+      assists: 7,
+      steals: 1.2,
+      blocks: 0.7,
+      turnovers: 2.5,
+      fga: 18,
+      fta: 6,
+      trueShooting: 0.62,
+    });
+    const evaluate = (impactIndex: number) =>
+      evaluateUniverseOverall({
+        ratings: player.detailedRatings,
+        tendencies: player.tendencies,
+        positions: ['SF'],
+        age: 27,
+        currentOverall: 80,
+        seasonKey: '2026-27',
+        stats: stats as never,
+        impactIndex,
+        priorSeasons: 1,
+        mode: 'offseason',
+        abilityOverride: 80,
+        offenseAbilityOverride: player.summaryRatings.offenseRating,
+        defenseAbilityOverride: player.summaryRatings.defenseRating,
+      });
+    const winning = evaluate(8);
+    const neutral = evaluate(0);
+    const losing = evaluate(-6);
+    expect(winning.weights.impact).toBeGreaterThanOrEqual(0.2);
+    expect(winning.overall - neutral.overall).toBeGreaterThanOrEqual(2);
+    expect(neutral.overall - losing.overall).toBeGreaterThanOrEqual(2);
   });
 
   test('small samples lean on ability and in-season checks move at most a point or two', () => {

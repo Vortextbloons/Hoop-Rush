@@ -546,6 +546,8 @@ function dynamicPotentialAfterSeason(input: {
   readonly nextAge: number;
   readonly resultPotentialOverall: number;
   readonly resultPeakOverall: number;
+  /** True when this offseason's controlled-chaos roll was a targeted breakout. */
+  readonly breakoutSeason?: boolean;
 }): number {
   const { player, profile } = input;
   let potential = Math.max(input.resultPotentialOverall, input.finalOverall);
@@ -561,6 +563,21 @@ function dynamicPotentialAfterSeason(input: {
     if (input.finalOverall > player.potentialOverall && roomBefore > 0) {
       const roll = createRng(`${input.runSeed}:hs-potential-boom:${String(input.seasonYear)}:${player.playerId}`).next();
       potential = clamp(potential + (roll < 0.08 ? 2 : roll < 0.3 ? 1 : 0), input.finalOverall, 99);
+    }
+    // Star-density tail: a lottery-grade prospect (86+ ceiling) who is
+    // tracking his ceiling and just had a breakout summer can earn a small
+    // seeded ceiling extension (+1/+2), so long saves keep minting the
+    // ~90+ superstars that catalog Year 1 starts with. Generation curves
+    // are unchanged; the extension must be re-earned near the new ceiling
+    // each season and never stacks with the exceeded-ceiling branch above.
+    if (
+      input.breakoutSeason === true &&
+      input.finalOverall <= player.potentialOverall &&
+      player.potentialOverall >= 86 &&
+      input.finalOverall >= player.potentialOverall - 2
+    ) {
+      const roll = createRng(`${input.runSeed}:hs-potential-tail:${String(input.seasonYear)}:${player.playerId}`).next();
+      potential = clamp(potential + (roll < 0.18 ? 2 : roll < 0.5 ? 1 : 0), input.finalOverall, 99);
     }
   } else if (input.nextAge < profile.peakEndAge) {
     const roomNow = Math.max(0, potential - input.finalOverall);
@@ -942,6 +959,7 @@ function finishProgressionYear(input: {
   readonly retirementReason?: string;
   readonly actualMpg: number | null;
   readonly recordDevelopmentHistory: boolean;
+  readonly breakoutSeason?: boolean;
 }):
   | { readonly kind: 'retired'; readonly retirement: UniverseRetirementRecord }
   | { readonly kind: 'progressed'; readonly player: UniversePlayer } {
@@ -1012,6 +1030,7 @@ function finishProgressionYear(input: {
     nextAge: last.age,
     resultPotentialOverall: result.potentialOverall,
     resultPeakOverall: result.peakOverall,
+    ...(input.breakoutSeason === undefined ? {} : { breakoutSeason: input.breakoutSeason }),
   });
   const newBaselineMpg = thawedMinutesBaseline({ priorBaseline: minutesBaselineOf(player), actualMpg: input.actualMpg, finalOverall });
   const thawed = thawedAnchorsFor({
@@ -1412,6 +1431,7 @@ export function advanceUniverseProgression(
       protectedPlayer,
       actualMpg: regularStats !== undefined && regularStats.gamesPlayed > 0 ? minutesPerGame : null,
       recordDevelopmentHistory: true,
+      breakoutSeason: chaos.deltaApplied >= 2,
     });
     if (finished.kind === 'retired') {
       retirements.push(finished.retirement);

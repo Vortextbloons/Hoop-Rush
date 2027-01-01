@@ -319,7 +319,7 @@ export function _assistPasserFactorsForPlayer(player: SimulationPlayer, profile:
     const r = player.ratings;
     const effectivePassing =
       r.passing + 0.3 * (ratingSplit(r, 'passAccuracy') - r.passing) + 0.25 * (ratingSplit(r, 'courtVision') - r.passing);
-    const passing = 0.5 + (effectivePassing - 50) / 100;
+    const passing = assistPassingFactor(effectivePassing);
     const actionCount = ACTION_TYPES.length;
     const zoneCount = SHOT_ZONES.length;
     cached = new Float64Array(actionCount * zoneCount);
@@ -470,6 +470,14 @@ function assistZoneFactor(zone: ShotZone): number {
   return zone === 'rim' ? 1.15 : zone === 'shortMid' ? 1.05 : zone === 'longMid' ? 0.95 : zone === 'cornerThree' ? 1.1 : 1;
 }
 
+/** Passing-skill assist factor with a tapered ceiling: elite passers keep
+ * separating from average ones, without extreme profiles compounding into
+ * unbounded assist volume. */
+function assistPassingFactor(effectivePassing: number): number {
+  const x = Math.max(0, Math.min(100, effectivePassing));
+  return x <= 82 ? 0.5 + (x - 50) / 100 : 0.82 + ((x - 82) / 100) * 0.45;
+}
+
 function assistPasserBase(profile: EraSimulationProfile, passer: SimulationPlayer, evidence: HavocEvidence | undefined): number {
   const anchorAuthoritative = evidence?.isAuthoritative('assist-anchor') ?? false;
   const roleFactor = anchorAuthoritative || !passer.anchors ? 1 : 0.75 + Math.min(1, passer.anchors.assistsPerGame / 8) * 0.25;
@@ -576,7 +584,7 @@ export function assistBase(
   const pr = passer.ratings;
   const effectivePassing =
     pr.passing + 0.3 * (ratingSplit(pr, 'passAccuracy') - pr.passing) + 0.25 * (ratingSplit(pr, 'courtVision') - pr.passing);
-  const factor = 0.5 + (effectivePassing - 50) / 100;
+  const factor = assistPassingFactor(effectivePassing);
   const finishing = 0.9 + 0.2 * (zoneSkillRating(shooter, zone, action) / 100);
   return (
     assistPasserBase(profile, passer, evidence) *

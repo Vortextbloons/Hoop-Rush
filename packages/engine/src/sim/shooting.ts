@@ -129,13 +129,13 @@ export function contestPenalty(defender: SimulationPlayer, zone: ShotZone, respo
   } else {
     contest = perimeter * 0.6 + iq * 0.4;
   }
-  const ratio = Math.min(
-    1,
-    Math.max(
-      ENGINE_CONSTANTS.contestMin / ENGINE_CONSTANTS.contestMax,
-      (contest - ENGINE_CONSTANTS.contestRatioPivot) / ENGINE_CONSTANTS.contestRatioRange,
-    ),
-  );
+  // Below-pivot defenders blow rotations harder: the ratio steepens under
+  // the pivot (above-pivot reads unchanged) so weak defenders cost visibly
+  // more than average ones concede.
+  const pivotRatio =
+    ((contest - ENGINE_CONSTANTS.contestRatioPivot) / ENGINE_CONSTANTS.contestRatioRange) *
+    (contest < ENGINE_CONSTANTS.contestRatioPivot ? 1.3 : 1);
+  const ratio = Math.min(1, Math.max(ENGINE_CONSTANTS.contestMin / ENGINE_CONSTANTS.contestMax, pivotRatio));
   const perimeterSlotScale =
     responsibilitySlot === undefined ? 1 : positionDefenseOf(defender.ratings, positionOfSlot(responsibilitySlot)).perimeterContestScale;
   const fit = zone === 'rim' || zone === 'shortMid' ? 1 : zone === 'longMid' ? (1 + perimeterSlotScale) / 2 : perimeterSlotScale;

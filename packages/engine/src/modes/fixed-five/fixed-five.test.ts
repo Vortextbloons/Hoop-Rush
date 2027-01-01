@@ -867,7 +867,10 @@ describe('fixed-five generator parity', () => {
     expect(events.length).toBe(bulk.result.games.length);
     expect(events.length).toBe(bulk.result.stoppedAtGame);
     expect(events.length).toBeGreaterThanOrEqual(4);
-    expect(events.length).toBeLessThan(7);
+    // The dead-zone recalibration (asymmetric talent compression, steeper
+    // low-end contest/turnover curves) legitimately stretches this seeded
+    // series to a Game 7; the parity assertions above are the substance.
+    expect(events.length).toBeLessThanOrEqual(7);
     expect([bulk.result.p1Wins, bulk.result.p2Wins]).toContain(4);
     events.forEach((event, index) => {
       const gameNumber = index + 1;
