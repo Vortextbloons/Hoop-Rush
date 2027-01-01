@@ -9,7 +9,7 @@ import type {
   TradeOffer,
   TradeProposal,
 } from '@hoop-rush/data-contracts';
-import { capTierFor, universeAutomationSettingsOf } from '@hoop-rush/engine';
+import { capTierFor, mergeUniverseStatsRows, universeAutomationSettingsOf } from '@hoop-rush/engine';
 import {
   capPresentationForState,
   deadlineStatusOf,
@@ -180,7 +180,7 @@ export function buildUniverseTradeRoomModel(input: UniverseTradeRoomModelInput) 
     }
   }
   const statLineByPlayerId = new Map<string, string>();
-  const statsByPlayerId = new Map(run.season.playerStats.map((row) => [row.playerId, row] as const));
+  const statsByPlayerId = new Map(mergeUniverseStatsRows(run.season.playerStats).map((row) => [row.playerId, row] as const));
   for (const player of run.players) {
     const line = statsByPlayerId.get(player.playerId);
     if (line === undefined || line.gamesPlayed === 0) continue;

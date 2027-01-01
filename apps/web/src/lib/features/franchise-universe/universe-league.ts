@@ -86,8 +86,42 @@ export function trueShootingPctOf(line: UniversePlayerSeasonStats | null | undef
   return denominator > 0 ? line.points / denominator : null;
 }
 
+const SEASON_LINE_FIELDS = [
+  'gamesPlayed',
+  'starts',
+  'seconds',
+  'points',
+  'rebounds',
+  'offRebounds',
+  'assists',
+  'steals',
+  'blocks',
+  'turnovers',
+  'fouls',
+  'fgm',
+  'fga',
+  'tpm',
+  'tpa',
+  'ftm',
+  'fta',
+] as const;
+
+/**
+ * One player's season line. Season stats are stored per team stint, so a
+ * player traded mid-season contributes several rows; sum them back into the
+ * single season line the profile and roster views display.
+ */
 export function seasonLineOf(lines: readonly UniversePlayerSeasonStats[], playerId: string): UniversePlayerSeasonStats | null {
-  return lines.find((line) => line.playerId === playerId) ?? null;
+  const stints = lines.filter((line) => line.playerId === playerId);
+  const first = stints[0];
+  if (first === undefined) return null;
+  if (stints.length === 1) return first;
+  const merged: UniversePlayerSeasonStats = { ...first };
+  for (const stint of stints.slice(1)) {
+    for (const field of SEASON_LINE_FIELDS) merged[field] += stint[field];
+    merged.teamId = stint.teamId;
+  }
+  return merged;
 }
 
 /** Roster for one team, best overall first (name breaks ties). */

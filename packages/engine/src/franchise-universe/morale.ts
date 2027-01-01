@@ -7,6 +7,7 @@ import type {
 } from '@hoop-rush/data-contracts';
 import { minutesBaselineOf } from '../league/rotation.ts';
 import { resolveUniverseRotation } from './rotation.ts';
+import { mergeUniverseStatsRows } from './stats-rows.ts';
 import { clamp, compareIds, round1 } from './util.ts';
 
 /**
@@ -191,10 +192,11 @@ export function buildUniverseMoraleContext(state: UniverseState): UniverseMorale
   for (const roster of rosters.values()) {
     roster.sort((left, right) => compareIds(left.playerId, right.playerId));
   }
-  const statsByPlayer = new Map<string, UniversePlayerSeasonStats>();
+  const statsByPlayer = new Map<string, UniversePlayerSeasonStats>(
+    mergeUniverseStatsRows(state.season.playerStats).map((row) => [row.playerId, row] as const),
+  );
   const teamUsagePerGame = new Map<string, number>();
   for (const row of state.season.playerStats) {
-    statsByPlayer.set(row.playerId, row);
     teamUsagePerGame.set(
       row.teamId,
       (teamUsagePerGame.get(row.teamId) ?? 0) + (row.fga + row.fta * 0.44 + row.turnovers) / Math.max(1, row.gamesPlayed),

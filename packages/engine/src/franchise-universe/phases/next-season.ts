@@ -16,6 +16,7 @@ import { pruneHardCapLocksForSeason, syncSecondApronPickFreezes } from '../hard-
 import { freezeCompletedHotSeatOutcome } from '../variants/hot-seat/seat.ts';
 import { isUngradedUniverseRun } from '../run-variant.ts';
 import { growUniverseSchemeFits, universeCpuTimelineForTeam } from '../game-plan.ts';
+import { mergeUniverseStatsRows } from '../stats-rows.ts';
 import { buildLeagueTradeAvailability, buildOrCarryOverOrganizationalPlans, buildPreseasonExpectations } from '../organizational-plans.ts';
 import { UNIVERSE_FREE_AGENT_HEALTH_KEY, addPlayerToFreeAgentPool, rosterSlotOf, waivePlayerFromTeam } from '../roster.ts';
 import { expireUniverseIncomingOffers } from '../trade-tools.ts';
@@ -206,7 +207,10 @@ function rollUniverseToNextSeason(state: UniverseState): UniverseRollSummary {
     state,
     seasonYear: nextSeasonYear,
     minutesByPlayer: Object.fromEntries(
-      (priorRegularStats ?? []).map((row) => [row.playerId as string, row.gamesPlayed > 0 ? row.seconds / 60 / row.gamesPlayed : 0]),
+      mergeUniverseStatsRows(priorRegularStats ?? []).map((row) => [
+        row.playerId as string,
+        row.gamesPlayed > 0 ? row.seconds / 60 / row.gamesPlayed : 0,
+      ]),
     ),
   });
   // Expired contracts (including finished 10-day and two-way deals) and

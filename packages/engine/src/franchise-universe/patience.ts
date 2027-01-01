@@ -21,6 +21,7 @@ import { fairSalaryDollarsFor } from '../trade/valuation.ts';
 import { buildUniverseMoraleContext, evaluateUniverseMoraleWithContext, moralePatienceAdjustment } from './morale.ts';
 import { resolveUniverseRotation } from './rotation.ts';
 import { computeUniverseStandings } from './projections.ts';
+import { mergeUniverseStatsRows } from './stats-rows.ts';
 import { finishForLostRoundForTotal } from './phases/playoffs.ts';
 import { compareIds, round1 } from './util.ts';
 
@@ -181,7 +182,7 @@ function bandSeverityFor(band: StarPatienceBand): number {
 
 function actualMinutesByPlayer(state: UniverseState): Map<string, number> {
   const minutes = new Map<string, number>();
-  for (const row of state.season.playerStats) {
+  for (const row of mergeUniverseStatsRows(state.season.playerStats)) {
     if (row.gamesPlayed <= 0) continue;
     minutes.set(row.playerId, row.seconds / 60 / row.gamesPlayed);
   }

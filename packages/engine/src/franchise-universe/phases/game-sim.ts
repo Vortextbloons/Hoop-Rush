@@ -56,6 +56,7 @@ import {
   updateUniverseTrainingLoadAfterGame,
 } from '../health.ts';
 import { resolveUniverseSettings } from '../universe-settings.ts';
+import { mergeUniverseStatsRows } from '../stats-rows.ts';
 import { universeGameInjurySeed, universeGameSeed, universeScheduleSeed } from '../seeds.ts';
 
 import { clamp, compareIds, round1, round2 } from '../util.ts';
@@ -643,26 +644,28 @@ const playerStatsIndexCache = new WeakMap<UniversePlayerSeasonStats[], Map<strin
 function playerStatsIndexFor(rows: UniversePlayerSeasonStats[]): Map<string, UniversePlayerSeasonStats> {
   let map = playerStatsIndexCache.get(rows);
   if (map === undefined) {
-    map = new Map(rows.map((row) => [row.playerId as string, row]));
+    // One row per player-team stint: a traded player's new team starts a
+    // fresh row so team-level accounting never imports another club's totals.
+    map = new Map(rows.map((row) => [`${row.playerId as string}|${row.teamId as string}`, row]));
     playerStatsIndexCache.set(rows, map);
   }
   return map;
 }
 
 function accumulateBoxStats(rows: UniversePlayerSeasonStats[], result: LeagueGameResult): void {
-  const byPlayer = playerStatsIndexFor(rows);
+  const byStint = playerStatsIndexFor(rows);
   for (const box of [result.home, result.away]) {
     const teamId = box.teamId as FranchiseId;
     for (const line of box.players) {
       if (line.seconds <= 0) continue;
       const playerId = line.playerId as PlayerId;
-      let stats = byPlayer.get(playerId);
+      const stintKey = `${playerId as string}|${teamId as string}`;
+      let stats = byStint.get(stintKey);
       if (stats === undefined) {
         stats = blankPlayerStats(playerId, teamId);
-        byPlayer.set(playerId, stats);
+        byStint.set(stintKey, stats);
         rows.push(stats);
       }
-      stats.teamId = teamId;
       stats.gamesPlayed += 1;
       if (line.started) stats.starts += 1;
       stats.seconds += line.seconds;
@@ -1117,7 +1120,7 @@ export function simulateUniverseGame(
 }
 
 export function universePlayerStatsMap(state: UniverseState): Map<string, UniversePlayerSeasonStats> {
-  return new Map(state.season.playerStats.map((row) => [row.playerId, row]));
+  return new Map(mergeUniverseStatsRows(state.season.playerStats).map((row) => [row.playerId, row] as const));
 }
 
 export function formatStatLine(stats: UniversePlayerSeasonStats): string {

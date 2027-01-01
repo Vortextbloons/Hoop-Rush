@@ -12,6 +12,7 @@ import type {
 import { computeUniverseStandings } from './projections.ts';
 import { buildUniverseLeagueImpact } from './impact.ts';
 import { formatStatLine } from './phases/game-sim.ts';
+import { mergeUniverseStatsRows, universeRegularStatsRows } from './stats-rows.ts';
 import { compareIds } from './util.ts';
 import { createRng } from '../sim/rng.ts';
 
@@ -70,46 +71,7 @@ interface AwardProjection {
   readonly allStarTeams: UniverseHonorTeam[];
 }
 
-const STAT_FIELDS = [
-  'gamesPlayed',
-  'starts',
-  'seconds',
-  'points',
-  'rebounds',
-  'offRebounds',
-  'assists',
-  'steals',
-  'blocks',
-  'turnovers',
-  'fouls',
-  'fgm',
-  'fga',
-  'tpm',
-  'tpa',
-  'ftm',
-  'fta',
-] as const;
-
-function mergeStatsRows(rows: readonly UniversePlayerSeasonStats[]): UniversePlayerSeasonStats[] {
-  const merged = new Map<string, UniversePlayerSeasonStats>();
-  for (const row of rows) {
-    const existing = merged.get(row.playerId);
-    if (existing === undefined) {
-      merged.set(row.playerId, { ...row });
-      continue;
-    }
-    for (const field of STAT_FIELDS) existing[field] += row[field];
-    existing.teamId = row.teamId;
-  }
-  return [...merged.values()].sort((left, right) => compareIds(left.playerId, right.playerId));
-}
-
-export function universeRegularStatsRows(state: UniverseState): UniversePlayerSeasonStats[] {
-  if (state.season.regularPlayerStats !== undefined) {
-    return mergeStatsRows(state.season.regularPlayerStats);
-  }
-  return mergeStatsRows(state.season.playerStats);
-}
+export { universeRegularStatsRows };
 
 function perGame(row: UniversePlayerSeasonStats, value: number): number {
   return row.gamesPlayed > 0 ? value / row.gamesPlayed : 0;
@@ -336,7 +298,7 @@ function priorBaselineFor(
 
 function buildMipRace(state: UniverseState, qualified: readonly AwardRow[]): UniverseAwardRaceView {
   const priorRows = state.season.priorRegularStats ?? [];
-  const priorByPlayer = new Map(mergeStatsRows(priorRows).map((row) => [row.playerId as string, row]));
+  const priorByPlayer = new Map(mergeUniverseStatsRows(priorRows).map((row) => [row.playerId as string, row]));
   const hasPriorSeasonData = priorRows.length > 0;
   const scored: Array<{ candidate: AwardRow; score: number }> = [];
   let hasReliableBaseline = false;
@@ -381,7 +343,7 @@ function awardContext(
   const maxGames = Math.max(0, ...[...standings.east, ...standings.west].map((row) => row.gamesPlayed));
   const qualification = Math.max(1, Math.min(50, Math.round(0.6 * maxGames)));
   const impactByPlayer = new Map(buildUniverseLeagueImpact(state).rows.map((row) => [row.player.playerId, row.index] as const));
-  const rows = mergeStatsRows(statsRows)
+  const rows = mergeUniverseStatsRows(statsRows)
     .filter((stats) => stats.gamesPlayed > 0)
     .map((stats): AwardRow => {
       const player = playersById.get(stats.playerId);
@@ -513,7 +475,7 @@ function addBoxScoreLine(
 
 function finalsStatsRows(state: UniverseState): UniversePlayerSeasonStats[] {
   if (state.season.finalsPlayerStats !== undefined && state.season.finalsPlayerStats.length > 0) {
-    return mergeStatsRows(state.season.finalsPlayerStats);
+    return mergeUniverseStatsRows(state.season.finalsPlayerStats);
   }
   const playoffs = state.playoffs;
   if (playoffs === null) return [];
@@ -528,7 +490,7 @@ function finalsStatsRows(state: UniverseState): UniversePlayerSeasonStats[] {
       addBoxScoreLine(rows, line);
     }
   }
-  return mergeStatsRows(rows);
+  return mergeUniverseStatsRows(rows);
 }
 
 function finalsMvpScore(row: UniversePlayerSeasonStats): number {

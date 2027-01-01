@@ -20,7 +20,7 @@ import {
 } from '@hoop-rush/data-contracts';
 import { computeUniverseStandings } from '../../projections.ts';
 import { buildUniverseCapSummary } from '../../insights.ts';
-import { universeRegularStatsRows } from '../../awards.ts';
+import { universeRegularStatsStintRows } from '../../stats-rows.ts';
 import { seriesWinnerOf, winsNeededForBestOf } from '../../../league/playoffs.ts';
 import { clamp, round1 } from '../../util.ts';
 import { rebuildRushPlayerId } from './players.ts';
@@ -106,7 +106,10 @@ function liveRecord(state: UniverseState): { readonly wins: number; readonly los
 }
 
 export function rebuildRushTeamReboundingStandings(state: UniverseState): { readonly rank: number; readonly average: number } | null {
-  const rows = universeRegularStatsRows(state);
+  // Stint rows credit each rebound to the team it was recorded for, so
+  // acquiring (or trading away) a rebounder mid-season cannot move another
+  // club's accumulated rebounds into this team's challenge standing.
+  const rows = universeRegularStatsStintRows(state);
   if (rows.length === 0) return null;
   const reboundsByTeam = new Map<string, number>();
   const gamesByTeam = new Map<string, number>();
@@ -126,7 +129,7 @@ export function rebuildRushTeamReboundingStandings(state: UniverseState): { read
   }
   const entries = [...state.teams].map((team) => {
     const total = reboundsByTeam.get(team.teamId) ?? 0;
-    const games = gamesByTeam.get(team.teamId) ?? 82;
+    const games = gamesByTeam.get(team.teamId) ?? 0;
     return { teamId: team.teamId, average: games > 0 ? total / games : 0 };
   });
   entries.sort((left, right) => right.average - left.average || left.teamId.localeCompare(right.teamId));

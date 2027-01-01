@@ -18,6 +18,7 @@ import {
   type RebuildRushChallengeState,
   type RebuildRushTimelineEntry,
   type UniverseCommand,
+  type UniversePlayerSeasonStats,
   type UniverseState,
 } from '@hoop-rush/data-contracts';
 import { buildSeasonDraftCandidate, DEFAULT_ERA_SIM_PROFILE } from '@hoop-rush/test-fixtures';
@@ -62,6 +63,9 @@ import {
   type UniverseHistoricalCatalog,
   type UniverseHistoricalPlayer,
 } from '../../index.ts';
+import { rebuildRushTeamReboundingStandings } from './evaluation.ts';
+import { mergeUniverseStatsRows } from '../../stats-rows.ts';
+import { scheduleForState, simulateUniverseGame } from '../../phases/game-sim.ts';
 
 const RUN_SEED = seedSchema.parse(seedFromString('rebuild-rush-engine-test'));
 const NOW = '2026-01-01T00:00:00.000Z';
@@ -1403,4 +1407,140 @@ describe('protected-player contract lifecycle', () => {
     ).length;
     expect(standardCount).toBeLessThanOrEqual(UNIVERSE_MAX_ROSTER_SIZE);
   }, 20_000);
+});
+
+describe('Rebuild Rush rebounding rank trade accounting', () => {
+  function statsRow(player: UniverseState['players'][number], teamKey: string, rebounds: number): UniversePlayerSeasonStats {
+    return {
+      playerId: player.playerId,
+      teamId: franchiseIdSchema.parse(teamKey),
+      gamesPlayed: 10,
+      starts: 0,
+      seconds: 12_000,
+      points: 0,
+      rebounds,
+      offRebounds: 0,
+      assists: 0,
+      steals: 0,
+      blocks: 0,
+      turnovers: 0,
+      fouls: 0,
+      fgm: 0,
+      fga: 0,
+      tpm: 0,
+      tpa: 0,
+      ftm: 0,
+      fta: 0,
+    };
+  }
+
+  function tenGamesPerTeam(state: UniverseState): void {
+    const teamIds = state.teams.map((team) => team.teamId);
+    const pairKeys: Array<[string, string]> = [];
+    for (let i = 0; i < teamIds.length; i += 1) {
+      for (let j = i + 1; j < teamIds.length; j += 1) pairKeys.push([teamIds[i] ?? '', teamIds[j] ?? '']);
+    }
+    pairKeys.push(
+      [teamIds[0] ?? '', teamIds[1] ?? ''],
+      [teamIds[2] ?? '', teamIds[3] ?? ''],
+      [teamIds[4] ?? '', teamIds[5] ?? ''],
+      [teamIds[6] ?? '', teamIds[7] ?? ''],
+      [teamIds[0] ?? '', teamIds[2] ?? ''],
+      [teamIds[1] ?? '', teamIds[3] ?? ''],
+      [teamIds[4] ?? '', teamIds[6] ?? ''],
+      [teamIds[5] ?? '', teamIds[7] ?? ''],
+      [teamIds[0] ?? '', teamIds[3] ?? ''],
+      [teamIds[1] ?? '', teamIds[2] ?? ''],
+      [teamIds[4] ?? '', teamIds[5] ?? ''],
+      [teamIds[6] ?? '', teamIds[7] ?? ''],
+    );
+    state.season.games = pairKeys.map(([homeTeamId, awayTeamId], index) => ({
+      gameId: `reb-synth-${String(index)}`,
+      phase: 'regular' as const,
+      slot: 1,
+      round: null,
+      seriesId: null,
+      gameOrdinal: null,
+      dayOffset: index,
+      homeTeamId: homeTeamId as UniverseState['userTeamId'],
+      awayTeamId: awayTeamId as UniverseState['userTeamId'],
+      homePoints: 100,
+      awayPoints: 90,
+      overtimePeriods: 0,
+    }));
+  }
+
+  test('a deadline acquisition does not import rebounds recorded for his old team', () => {
+    const state = createUniverseState({
+      setup: setup('five-foot-franchise'),
+      catalog,
+      runId: 'run-rebound-trade',
+      runSeed: RUN_SEED,
+      nowIso: NOW,
+    });
+    const userTeamId = state.userTeamId as string;
+    const otherTeamId = state.teams.find((team) => (team.teamId as string) !== userTeamId)!.teamId as string;
+    const rebounder = state.players.find((player) => (player.teamId as string) === otherTeamId)!;
+    const homeGuard = state.players.find((player) => player.teamId === state.userTeamId && player.playerId !== rebounder.playerId)!;
+    tenGamesPerTeam(state);
+    const otherTeams = state.teams.filter((team) => (team.teamId as string) !== userTeamId && (team.teamId as string) !== otherTeamId);
+    const baselineRows = [
+      statsRow(homeGuard, userTeamId, 350),
+      ...otherTeams.map((team) => {
+        const player = state.players.find((entry) => entry.teamId === team.teamId)!;
+        return statsRow(player, team.teamId as string, 450);
+      }),
+    ];
+    const viaUser = [statsRow(rebounder, otherTeamId, 500), statsRow(rebounder, userTeamId, 50)];
+    const viaOther = [statsRow(rebounder, userTeamId, 50), statsRow(rebounder, otherTeamId, 500)];
+
+    for (const stints of [viaUser, viaOther]) {
+      state.season.playerStats = [...baselineRows, ...stints];
+      state.season.regularPlayerStats = undefined;
+      const standings = rebuildRushTeamReboundingStandings(state);
+      // 400 rebounds over 10 games: the old club keeps its 500 (50.0/game,
+      // first) and every other club sits at 45.0, so the user club is last
+      // regardless of which stint row sorts last in storage.
+      expect(standings).toEqual({ rank: state.teams.length, average: 40 });
+      const merged = mergeUniverseStatsRows(state.season.playerStats).find((row) => row.playerId === rebounder.playerId);
+      expect(merged?.rebounds).toBe(550);
+      expect(merged?.gamesPlayed).toBe(20);
+    }
+  });
+
+  test('simulated games credit a traded player with one stats row per team stint', () => {
+    const state = createUniverseState({
+      setup: setup('five-foot-franchise'),
+      catalog,
+      runId: 'run-stint-rows',
+      runSeed: RUN_SEED,
+      nowIso: NOW,
+    });
+    const star = state.players
+      .filter((player) => player.teamId === state.userTeamId)
+      .sort((left, right) => right.summaryRatings.overallRating - left.summaryRatings.overallRating)[0]!;
+    star.summaryRatings = { overallRating: 95, offenseRating: 95, defenseRating: 95 };
+    const fixture = scheduleForState(state).find((game) => game.homeTeamId === state.userTeamId || game.awayTeamId === state.userTeamId)!;
+    const opponentTeamId = fixture.homeTeamId === state.userTeamId ? fixture.awayTeamId : fixture.homeTeamId;
+    const descriptor = {
+      gameId: fixture.gameId,
+      phase: 'regular' as const,
+      slot: fixture.slot,
+      round: null,
+      seriesId: null,
+      gameOrdinal: null,
+      dayOffset: fixture.dayOffset,
+      homeTeamId: fixture.homeTeamId,
+      awayTeamId: fixture.awayTeamId,
+    };
+    simulateUniverseGame(state, descriptor, DEFAULT_ERA_SIM_PROFILE, createEngineContext());
+    star.teamId = opponentTeamId as typeof star.teamId;
+    simulateUniverseGame(state, descriptor, DEFAULT_ERA_SIM_PROFILE, createEngineContext());
+    const stints = state.season.playerStats.filter((row) => row.playerId === star.playerId);
+    expect(stints.map((row) => row.teamId as string).sort()).toEqual([opponentTeamId as string, state.userTeamId as string].sort());
+    expect(stints.every((row) => row.gamesPlayed >= 1)).toBe(true);
+    const merged = mergeUniverseStatsRows(state.season.playerStats).find((row) => row.playerId === star.playerId);
+    expect(merged?.gamesPlayed).toBe(stints.reduce((sum, row) => sum + row.gamesPlayed, 0));
+    expect(merged?.rebounds).toBe(stints.reduce((sum, row) => sum + row.rebounds, 0));
+  });
 });

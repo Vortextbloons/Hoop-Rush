@@ -40,6 +40,7 @@ export {
   type UniverseAwardsView,
   type UniverseHonorTeamView,
 } from './awards.ts';
+export { mergeUniverseStatsRows, universeRegularStatsStintRows } from './stats-rows.ts';
 export * from './game-plan.ts';
 export * from './systems/index.ts';
 export { scheduleForState as universeScheduleForState } from './phases/game-sim.ts';
