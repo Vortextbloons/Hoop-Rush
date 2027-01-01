@@ -29,13 +29,21 @@ import { ratingPositionGroupOf, shiftRatingsToDisplayedOverall, summaryRatingsOf
 export const UNIVERSE_PLAYER_RATING_MODEL_VERSION = 2 as const;
 
 /**
- * Where a player's attributes came from. Catalog imports were always built
- * on the calibrated scale (their canonical overall and their mapped ability
- * legitimately differ by a few points), so rating-model migration must
- * never shift them; only generated players built on the legacy scale
- * (attributes centered on their overall) are recalibrated.
+ * Where a player's attributes came from — three origins the migration
+ * treats differently:
+ * - `historical-catalog`: direct imports of catalog seasons, always built
+ *   on the calibrated scale (their canonical overall and mapped ability
+ *   legitimately differ by a few points). Never shifted.
+ * - `generated`: synthetic players. Legacy-scale records are recalibrated
+ *   to the overall they displayed.
+ * - `historical-draft`: real historical identities whose draft-day
+ *   attributes were *generated* by the draft-class adapter. Under the
+ *   pre-audit generator those attributes sit on the legacy scale (a
+ *   70-overall rookie's ratings mapped to ~100 ability), so they are
+ *   recalibrated like generated players — identity untouched. Current
+ *   graduates are stamped on the calibrated scale and pass through.
  */
-export const UNIVERSE_PLAYER_RATING_PROVENANCES = ['historical-catalog', 'generated'] as const;
+export const UNIVERSE_PLAYER_RATING_PROVENANCES = ['historical-catalog', 'historical-draft', 'generated'] as const;
 export type UniversePlayerRatingProvenance = (typeof UNIVERSE_PLAYER_RATING_PROVENANCES)[number];
 export const universePlayerRatingProvenanceSchema = z.enum(UNIVERSE_PLAYER_RATING_PROVENANCES);
 
@@ -339,41 +347,62 @@ export function ratingModelTargetOverallFor(player: Pick<UniversePlayer, 'summar
 
 /**
  * Provenance for a player whose record predates the explicit field.
- * Catalog imports always carry their simulation anchors (the packaged
- * catalog does so for every record), and synthetic players are minted
- * under the `hs-` id scheme while catalog ids are not — together those
- * two signals separate the populations reliably. The mapped-vs-stored
- * overall gap does *not*: canonical catalog overalls legitimately sit
- * several points from their mapped ability on roughly half of all
- * historical records, so deviation alone would rewrite imported players.
+ * Direct catalog imports always carry their simulation anchors (the
+ * packaged catalog does so for every record) and are minted under catalog
+ * ids; synthetic players use the `hs-` id scheme; historical draft
+ * graduates keep a catalog id but never carry anchors (graduation does
+ * not copy them) and always carry a draft year. Those signals separate
+ * the populations reliably. The mapped-vs-stored overall gap does *not*
+ * separate direct imports (canonical overalls legitimately sit several
+ * points from mapped ability on roughly half of all historical records),
+ * so deviation alone must never rewrite an import — it only decides
+ * whether a *generated-origin* record needs shifting.
  */
 export function ratingProvenanceForPlayer(
-  player: Pick<UniversePlayer, 'anchors' | 'reconstructedThreePoint' | 'playerId' | 'ratingProvenance'>,
+  player: Pick<UniversePlayer, 'anchors' | 'reconstructedThreePoint' | 'playerId' | 'draftYear' | 'ratingProvenance'>,
 ): UniversePlayerRatingProvenance {
-  if (player.ratingProvenance !== undefined) return player.ratingProvenance;
   if (player.anchors !== undefined || player.reconstructedThreePoint !== undefined) return 'historical-catalog';
-  return String(player.playerId).startsWith('hs-') ? 'generated' : 'historical-catalog';
+  if (String(player.playerId).startsWith('hs-')) return 'generated';
+  if (player.draftYear !== null) return 'historical-draft';
+  return player.ratingProvenance ?? 'historical-catalog';
 }
 
 /**
  * Bring a pre-calibration player's record onto the current rating model.
- * Historical-catalog players are stamped compatible and never shifted —
- * a fresh import of the same player is stamped at creation, so attribute
- * identity must not depend on whether the record arrived via a save.
- * Generated players are shifted uniformly onto the overall they already
- * displayed (their evaluated ability when a review exists), preserving
- * relative strengths, weaknesses, split deltas, potential, peak and
- * history. Every classified player is stamped (version + provenance) so
- * later development drift can never make an already-compatible player
- * suddenly eligible for migration on a reload.
+ * Direct historical-catalog players are stamped compatible and never
+ * shifted — a fresh import of the same player is stamped at creation, so
+ * attribute identity must not depend on whether the record arrived via a
+ * save. Generated-origin players (synthetic and historical-draft) are
+ * shifted uniformly onto the overall they already displayed (their
+ * evaluated ability when a review exists), preserving relative strengths,
+ * weaknesses, split deltas, potential, peak and history. Every classified
+ * player is stamped (version + provenance) so later development drift can
+ * never make an already-compatible player suddenly eligible for migration
+ * on a reload.
+ *
+ * One correction lives here: for a brief window, historical draft
+ * graduates were stamped `historical-catalog` at graduation, which would
+ * exempt legacy-scale attributes forever. A record claiming catalog
+ * provenance but carrying no anchors, a draft year, and a mapped ability
+ * far from its displayed overall is a draft graduate mis-stamped that
+ * way — direct imports always carry anchors, so reclassifying it as
+ * `historical-draft` and recalibrating is safe.
  */
 export function migrateUniversePlayerRatingModel(player: UniversePlayer): UniversePlayer {
-  const provenance = ratingProvenanceForPlayer(player);
-  if (player.ratingModelVersion === UNIVERSE_PLAYER_RATING_MODEL_VERSION && player.ratingProvenance !== undefined) {
+  // Fast path: fully stamped records are untouched unless they carry the
+  // mis-stamped graduate signature (catalog claim, no anchors, a draft
+  // year), which only the deviation check below can confirm or clear.
+  const possiblyMisStampedGraduate =
+    player.ratingProvenance === 'historical-catalog' &&
+    player.anchors === undefined &&
+    player.reconstructedThreePoint === undefined &&
+    player.draftYear !== null;
+  if (
+    player.ratingModelVersion === UNIVERSE_PLAYER_RATING_MODEL_VERSION &&
+    player.ratingProvenance !== undefined &&
+    !possiblyMisStampedGraduate
+  ) {
     return player;
-  }
-  if (provenance === 'historical-catalog') {
-    return { ...player, ratingModelVersion: UNIVERSE_PLAYER_RATING_MODEL_VERSION, ratingProvenance: provenance };
   }
   const targetOverall = ratingModelTargetOverallFor(player);
   const mapped = summaryRatingsOfRatings(
@@ -382,7 +411,22 @@ export function migrateUniversePlayerRatingModel(player: UniversePlayer): Univer
     undefined,
     ratingPositionGroupOf(player.positions.playable),
   ).overallRating;
-  if (Math.abs(mapped - targetOverall) <= 2) {
+  const deviation = Math.abs(mapped - targetOverall);
+  let provenance = ratingProvenanceForPlayer(player);
+  if (possiblyMisStampedGraduate && provenance === 'historical-catalog' && deviation > 2) {
+    provenance = 'historical-draft';
+  }
+  if (
+    player.ratingModelVersion === UNIVERSE_PLAYER_RATING_MODEL_VERSION &&
+    player.ratingProvenance !== undefined &&
+    provenance === player.ratingProvenance
+  ) {
+    return player;
+  }
+  if (provenance === 'historical-catalog') {
+    return { ...player, ratingModelVersion: UNIVERSE_PLAYER_RATING_MODEL_VERSION, ratingProvenance: provenance };
+  }
+  if (deviation <= 2) {
     return { ...player, ratingModelVersion: UNIVERSE_PLAYER_RATING_MODEL_VERSION, ratingProvenance: provenance };
   }
   return {

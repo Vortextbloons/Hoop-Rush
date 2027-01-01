@@ -940,7 +940,7 @@ function signUndraftedProspect(
     },
     detailedRatings: prospect.detailedRatings,
     ...(draft.classVersion === UNIVERSE_DRAFT_CLASS_VERSION_LEGACY ? {} : { ratingModelVersion: UNIVERSE_PLAYER_RATING_MODEL_VERSION }),
-    ratingProvenance: prospect.historicalPlayerId === undefined ? 'generated' : 'historical-catalog',
+    ratingProvenance: prospect.historicalPlayerId === undefined ? 'generated' : 'historical-draft',
     tendencies: prospect.tendencies,
     stamina: prospect.stamina,
     durability: prospect.durability,

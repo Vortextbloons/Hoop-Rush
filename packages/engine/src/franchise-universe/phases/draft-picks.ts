@@ -117,7 +117,10 @@ function graduateProspect(
     // here; _completeDraft recalibrates them onto the current model (to
     // the overall the legacy board displayed) immediately after creation.
     ...(draft.classVersion === UNIVERSE_DRAFT_CLASS_VERSION_LEGACY ? {} : { ratingModelVersion: UNIVERSE_PLAYER_RATING_MODEL_VERSION }),
-    ratingProvenance: prospect.historicalPlayerId === undefined ? 'generated' : 'historical-catalog',
+    // Historical identities drafted out of a historical class are
+    // draft-generated attributes, not catalog imports: recalibratable
+    // when they were built on the legacy scale, preserved when current.
+    ratingProvenance: prospect.historicalPlayerId === undefined ? 'generated' : 'historical-draft',
     tendencies: prospect.tendencies,
     stamina: prospect.stamina,
     durability: prospect.durability,

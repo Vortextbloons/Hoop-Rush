@@ -10,6 +10,7 @@ import {
   migrateUniversePlayerRatingModel,
   playerIdSchema,
   playerVersionId,
+  ratingPositionGroupOf,
   ratingProvenanceForPlayer,
   seedFromString,
   seedSchema,
@@ -35,7 +36,9 @@ import { _scoutingBoardOf } from './phases/draft-board.ts';
 import { generateUniverseProspects } from './phases/draft-prospects.ts';
 import { toTradeLeagueIndex } from './projections.ts';
 import { universeDraftClassSeed, universeProspectProfileSeed, universeScoutingSeed } from './seeds.ts';
+import { _completeDraft } from './phases/draft-picks.ts';
 import { createUniverseBaseState } from './state.ts';
+import { buildHistoricalDraftClass } from './variants/hot-seat/scenarios/draft-class.ts';
 import { seasonKeyForYear } from './util.ts';
 
 const RUN_SEED: Seed = seedSchema.parse('0123456789abcdef0123456789abcdef');
@@ -273,6 +276,299 @@ describe('legacy rating-model migration', () => {
     );
     // Every other (already calibrated) player parses through unchanged.
     expect(parsed.players.find((player) => player.playerId === teammate.playerId)?.detailedRatings).toEqual(teammate.detailedRatings);
+  });
+});
+
+describe('historical draft graduates', () => {
+  function baseGraduate(overrides: Partial<UniversePlayer> = {}): UniversePlayer {
+    const fresh = syntheticPlayer('hist-grad', 70, 'SF');
+    const legacyRatings = Object.fromEntries(
+      Object.entries(fresh.detailedRatings).map(([key, value]) => [key, Math.min(99, Math.round(value + 18))]),
+    ) as UniversePlayer['detailedRatings'];
+    return {
+      ...fresh,
+      playerId: playerIdSchema.parse('p-202087'),
+      displayName: 'Historical Graduate',
+      detailedRatings: legacyRatings,
+      summaryRatings: { overallRating: 70, offenseRating: 71, defenseRating: 66 },
+      ratingModelVersion: undefined,
+      ratingProvenance: undefined,
+      anchors: undefined,
+      draftYear: 2019,
+      isRookie: true,
+      ...overrides,
+    };
+  }
+
+  test('an unstamped historical graduate recalibrates like a generated player, identity intact', () => {
+    const graduate = baseGraduate();
+    expect(ratingProvenanceForPlayer(graduate)).toBe('historical-draft');
+    const migrated = migrateUniversePlayerRatingModel(graduate);
+    expect(migrated.ratingProvenance).toBe('historical-draft');
+    expect(migrated.ratingModelVersion).toBe(UNIVERSE_PLAYER_RATING_MODEL_VERSION);
+    expect(migrated.displayName).toBe('Historical Graduate');
+    expect(migrated.playerId).toBe(graduate.playerId);
+    expect(migrated.summaryRatings).toEqual(graduate.summaryRatings);
+    expect(summaryRatingsOfRatings(migrated.detailedRatings, migrated.tendencies, undefined, 'F').overallRating).toBe(70);
+  });
+
+  test('a graduate mis-stamped as historical-catalog in an older save is corrected and recalibrated', () => {
+    const graduate = baseGraduate({ ratingModelVersion: UNIVERSE_PLAYER_RATING_MODEL_VERSION, ratingProvenance: 'historical-catalog' });
+    const migrated = migrateUniversePlayerRatingModel(graduate);
+    expect(migrated.ratingProvenance).toBe('historical-draft');
+    expect(migrated.detailedRatings).not.toEqual(graduate.detailedRatings);
+    expect(summaryRatingsOfRatings(migrated.detailedRatings, migrated.tendencies, undefined, 'F').overallRating).toBe(70);
+    // And it stays corrected/idempotent afterwards.
+    expect(migrateUniversePlayerRatingModel(migrated)).toBe(migrated);
+  });
+
+  test('a current-scale historical graduate passes through untouched apart from provenance', () => {
+    const fresh = syntheticPlayer('hist-grad-current', 74, 'SF');
+    const graduate: UniversePlayer = {
+      ...fresh,
+      playerId: playerIdSchema.parse('p-777'),
+      ratingModelVersion: undefined,
+      ratingProvenance: 'historical-draft',
+      anchors: undefined,
+      draftYear: 2019,
+    };
+    const migrated = migrateUniversePlayerRatingModel(graduate);
+    expect(migrated.detailedRatings).toEqual(fresh.detailedRatings);
+    expect(migrated.ratingProvenance).toBe('historical-draft');
+    expect(migrated.ratingModelVersion).toBe(UNIVERSE_PLAYER_RATING_MODEL_VERSION);
+  });
+});
+
+describe('historical draft graduation (integration)', () => {
+  const USER_TEAM = franchiseIdSchema.parse('team-user');
+  const ALPHA_TEAM = franchiseIdSchema.parse('team-alpha');
+
+  function leaguePlayer(
+    label: string,
+    teamId: UniversePlayer['teamId'],
+    overall: number,
+    primary: UniversePlayer['positions']['primary'],
+  ): UniversePlayer {
+    const playerId = playerIdSchema.parse(`hs-league-${label}`);
+    return createSyntheticUniversePlayer({
+      playerId,
+      playerVersionId: playerVersionId(playerId, teamId, 'hot-seat', seasonKeyForYear(2019)),
+      displayName: `League ${label}`,
+      teamId,
+      age: 25,
+      primaryPosition: primary,
+      playablePositions: [primary],
+      overall,
+      seed: testSeed(`league:${label}`),
+      trajectorySeed: testSeed(`league-career:${label}`),
+      contract: {
+        salaryDollars: 5_000_000,
+        yearsRemaining: 2,
+        optionType: 'none',
+        rookieScale: false,
+        birdRights: true,
+        signedSeasonKey: seasonKeyForYear(2019),
+      },
+      isRookie: false,
+      draftYear: null,
+    });
+  }
+
+  function baseLeague(extraPlayers: UniversePlayer[] = []): UniverseState {
+    return createUniverseBaseState({
+      runId: 'historical-graduation-test',
+      runSeed: RUN_SEED,
+      nowIso: NOW,
+      seasonYear: 2019,
+      userTeamId: USER_TEAM,
+      clockYears: 4,
+      teams: [
+        { teamId: USER_TEAM, displayName: 'User Team', abbreviation: 'USR', conference: 'east' as const },
+        { teamId: ALPHA_TEAM, displayName: 'Alpha', abbreviation: 'ALP', conference: 'west' as const },
+      ],
+      players: [
+        leaguePlayer('u1', USER_TEAM, 80, 'PG'),
+        leaguePlayer('u2', USER_TEAM, 76, 'C'),
+        leaguePlayer('a1', ALPHA_TEAM, 81, 'SF'),
+        leaguePlayer('a2', ALPHA_TEAM, 75, 'PF'),
+        ...extraPlayers,
+      ],
+    });
+  }
+
+  function tinyCatalogPlayer(input: {
+    readonly id: string;
+    readonly displayName: string;
+    readonly overall: number;
+    readonly primary: UniversePlayer['positions']['primary'];
+    readonly draftPick: number;
+  }): Record<string, unknown> {
+    const playerId = playerIdSchema.parse(input.id);
+    const built = createSyntheticUniversePlayer({
+      playerId,
+      playerVersionId: playerVersionId(playerId, ALPHA_TEAM, 'test-era', seasonKeyForYear(2019)),
+      displayName: input.displayName,
+      teamId: ALPHA_TEAM,
+      age: 19,
+      primaryPosition: input.primary,
+      playablePositions: [input.primary],
+      overall: input.overall,
+      seed: testSeed(`catalog:${input.id}`),
+      trajectorySeed: testSeed(`catalog-career:${input.id}`),
+      contract: {
+        salaryDollars: 5_000_000,
+        yearsRemaining: 2,
+        optionType: 'none',
+        rookieScale: false,
+        birdRights: false,
+        signedSeasonKey: seasonKeyForYear(2019),
+      },
+      isRookie: false,
+      draftYear: 2019,
+    });
+    return {
+      playerId: input.id,
+      displayName: input.displayName,
+      positions: built.positions,
+      summaryRatings: { overallRating: input.overall, offenseRating: input.overall, defenseRating: input.overall },
+      // Catalog-shaped ratings sit well above the raw center their overall
+      // implies (the packaged records map several points over stored OVR),
+      // which is what made legacy draft centring land near 100 ability.
+      detailedRatings: Object.fromEntries(
+        Object.entries(built.detailedRatings).map(([key, value]) => [key, Math.min(99, Math.round(value + 18))]),
+      ),
+      tendencies: built.tendencies,
+      stamina: built.stamina,
+      durability: built.durability,
+      anchors: { gamesPlayed: 65, minutesPerGame: 30 },
+      heightInches: built.heightInches,
+      weightLbs: built.weightLbs,
+      draftYear: 2019,
+      draftPick: input.draftPick,
+      age: 19,
+      eraId: 'test-era',
+      isRookie: false,
+    };
+  }
+
+  const catalogIds = ['p-2019-star', 'p-2019-wing'];
+  function tinyCatalog(): never {
+    return {
+      seasons: [
+        {
+          seasonYear: 2019,
+          seasonKey: '2019-20',
+          teams: [
+            {
+              teamId: 'team-alpha',
+              roster: [
+                tinyCatalogPlayer({ id: catalogIds[0]!, displayName: 'Test Star', overall: 82, primary: 'PG', draftPick: 1 }),
+                tinyCatalogPlayer({ id: catalogIds[1]!, displayName: 'Test Wing', overall: 70, primary: 'SF', draftPick: 3 }),
+              ],
+            },
+          ],
+        },
+      ],
+    } as never;
+  }
+
+  function mappedOverallOf(player: UniversePlayer): number {
+    return summaryRatingsOfRatings(player.detailedRatings, player.tendencies, undefined, ratingPositionGroupOf(player.positions.playable))
+      .overallRating;
+  }
+
+  test('completing a legacy historical draft recalibrates its graduates to their displayed overall', () => {
+    const catalog = tinyCatalog();
+    const state = baseLeague();
+    const draftYear = 2019;
+    const classSeed = universeDraftClassSeed(RUN_SEED, draftYear);
+    const built = buildHistoricalDraftClass({ catalog, draftYear, runSeed: RUN_SEED, startingQualityRevision: 0 });
+    expect(built.realCount).toBe(2);
+    const realProspects = built.prospects.slice(0, 2);
+    const draft = {
+      draftYear,
+      classSeed,
+      classVersion: UNIVERSE_DRAFT_CLASS_VERSION_LEGACY,
+      scoutingLevel: 'basic',
+      lottery: { reveal: [], resolvedPicks: [], conveyances: [] },
+      order: realProspects.map((prospect, index) => ({
+        pickNumber: index + 1,
+        round: 1,
+        pickId: `pick-${String(index + 1)}`,
+        originalTeamId: ALPHA_TEAM,
+        teamId: USER_TEAM,
+      })),
+      picks: realProspects.map((prospect, index) => ({
+        pickId: `pick-${String(index + 1)}`,
+        pickNumber: index + 1,
+        round: 1,
+        teamId: USER_TEAM,
+        teamName: 'User Team',
+        prospectId: prospect.prospectId,
+        prospectName: prospect.displayName,
+        primaryPosition: prospect.primaryPosition,
+        age: prospect.age,
+        scoutedOverall: prospect.trueOverall,
+        trueOverall: prospect.trueOverall,
+        historicalPlayerId: catalogIds[index],
+      })),
+      completed: false,
+      lotteryRevealCount: 0,
+      workoutProspectIds: [],
+      summerLeagueInviteIds: [],
+      summerLeagueLines: [],
+      udfaSignedProspectIds: [],
+    } as never;
+    _completeDraft(state, draft, catalog);
+    for (const [index, prospect] of realProspects.entries()) {
+      const graduate = state.players.find((player) => player.playerId === catalogIds[index])!;
+      expect(graduate).toBeDefined();
+      expect(graduate.displayName).toBe(prospect.displayName);
+      expect(graduate.ratingProvenance).toBe('historical-draft');
+      expect(graduate.ratingModelVersion).toBe(UNIVERSE_PLAYER_RATING_MODEL_VERSION);
+      // The legacy board's attributes mapped far above the displayed
+      // overall before graduation recalibration…
+      expect(
+        summaryRatingsOfRatings(prospect.detailedRatings, prospect.tendencies, undefined, ratingPositionGroupOf(prospect.playablePositions))
+          .overallRating,
+      ).toBeGreaterThan(85);
+      // …and land back on it afterwards.
+      expect(Math.abs(mappedOverallOf(graduate) - graduate.summaryRatings.overallRating)).toBeLessThanOrEqual(1);
+    }
+  });
+
+  test('a historical graduate saved under the original code recalibrates on reload (incl. mis-stamped records)', () => {
+    const catalog = tinyCatalog();
+    const built = buildHistoricalDraftClass({ catalog, draftYear: 2019, runSeed: RUN_SEED, startingQualityRevision: 0 });
+    const prospect = built.prospects[1]!;
+    const oldGraduateBase = {
+      ...leaguePlayer('old-grad', USER_TEAM, prospect.trueOverall, prospect.primaryPosition),
+      playerId: playerIdSchema.parse(catalogIds[1]!),
+      displayName: prospect.displayName,
+      detailedRatings: prospect.detailedRatings,
+      tendencies: prospect.tendencies,
+      summaryRatings: prospect.summaryRatings,
+      stamina: prospect.stamina,
+      durability: prospect.durability,
+      draftYear: 2019,
+      isRookie: true,
+      anchors: undefined,
+    } as UniversePlayer;
+
+    for (const stamps of [
+      { ratingModelVersion: undefined, ratingProvenance: undefined },
+      { ratingModelVersion: UNIVERSE_PLAYER_RATING_MODEL_VERSION, ratingProvenance: 'historical-catalog' as const },
+    ]) {
+      const oldGraduate: UniversePlayer = { ...oldGraduateBase, ...stamps };
+      const state = baseLeague([oldGraduate]);
+      const parsed = universeStateSchema.parse(JSON.parse(JSON.stringify(state)) as unknown);
+      const loaded = parsed.players.find((player) => player.playerId === catalogIds[1])!;
+      expect(loaded.displayName).toBe(prospect.displayName);
+      expect(loaded.ratingProvenance).toBe('historical-draft');
+      expect(loaded.ratingModelVersion).toBe(UNIVERSE_PLAYER_RATING_MODEL_VERSION);
+      expect(Math.abs(mappedOverallOf(loaded) - loaded.summaryRatings.overallRating)).toBeLessThanOrEqual(1);
+      expect(loaded.detailedRatings).not.toEqual(prospect.detailedRatings);
+    }
   });
 });
 
