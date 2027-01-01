@@ -135,7 +135,7 @@ ${groupedBars(
   Object.keys(gapHist),
   [{ name: 'Share of players', color: '#f5b82e', values: Object.values(gapHist) }],
   50,
-  'Only 3.7% of generated players are flat (gap &lt;8); 46% have a 20+ point chasm between best and worst families. Underlying skill variance is high — but scout archetype labels are concentrated: “Rotation Swingman” alone is 74.5% of all prospects, entropy just 1.05 bits across 12 labels.',
+  'Only 3.7% of generated players are flat (gap &lt;8); 46% have a 20+ point chasm between best and worst families. Underlying skill variance is high — and after relative-shape classification, labels spread too: “Rotation Swingman” dropped from 74.5% to 35.4% of prospects, entropy up from 1.05 to 2.69 bits across the same 12 labels.',
   (v) => v.toFixed(1) + '%',
 )}
 <div style="background:#12141b;border:1px solid #232838;border-radius:12px;padding:14px 16px;margin:14px 0">

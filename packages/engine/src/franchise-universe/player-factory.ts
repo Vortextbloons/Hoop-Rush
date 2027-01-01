@@ -193,6 +193,8 @@ interface RatingBuildExtras {
   readonly bloodlineRatingDelta?: Readonly<Partial<Record<RatingKey, number>>>;
   readonly bloodlineTendencyDelta?: Readonly<Partial<Record<TendencyKey, number>>>;
   readonly isUnicorn?: boolean;
+  /** Modern-era stretch center: bypass the paint-big 3PT penalty (drafts 2013+). */
+  readonly modernStretchBig?: boolean;
 }
 
 function buildCoreRatings(input: {
@@ -215,14 +217,21 @@ function buildCoreRatings(input: {
   const spread = 0.72 + 0.65 * clamp((input.overall - 55) / 40, 0, 1);
   const raw = {} as Record<CoreRatingKey, number>;
   for (const key of CORE_RATING_KEYS) {
-    const offset = offsets[key] ?? 0;
+    let offset = offsets[key] ?? 0;
+    // Modern stretch five: the traditional paint-center 3PT penalty is
+    // bypassed (emphasis delta still applies on top of the floored offset).
+    if (extras.modernStretchBig === true && key === 'threePoint') offset = Math.max(offset, -2);
     const jitter = (rng.next() * 2 - 1) * 5;
-    const emphasized =
+    let emphasized =
       (extras.emphasis?.ratingDelta[key] ?? 0) +
       (pathDef?.ratingDelta[key] ?? 0) +
       (themeDef?.ratingDelta[key] ?? 0) +
       (extras.bloodlineRatingDelta?.[key] ?? 0) +
       (extras.isUnicorn === true ? (UNICORN_RATING_DELTA[key] ?? 0) : 0);
+    // SF spikes amplify: wings separate into real identities instead of
+    // averaging into generic hybrids (secondary weaknesses already come
+    // from applyWeaknessesToCoreRatings).
+    if (input.primary === 'SF' && emphasized > 0) emphasized += Math.min(4, emphasized * 0.4);
     raw[key] = clamp(20, 99, Math.round(rawCenter + (offset + emphasized + jitter) * spread));
   }
   return raw;
@@ -272,13 +281,17 @@ function buildTendencies(input: {
   const ratings = input.ratings;
   const next: Record<string, number> = {};
   for (const key of PROGRESSION_TENDENCY_KEYS) {
+    // Widen PG tendency variance so point guards split into distinct
+    // molds (score-first, floor general, pull-up shooter) instead of
+    // clustering on one usage/3PT template.
+    const jitterScale = input.primary === 'PG' ? (key === 'usageRate' || key === 'threePointRate' ? 2.2 : key === 'passRate' ? 1.5 : 1) : 1;
     let adjusted =
       base[key] +
       (pathDef?.tendencyDelta[key] ?? 0) +
       (themeDef?.tendencyDelta[key] ?? 0) +
       (extras.emphasis?.tendencyDelta[key] ?? 0) +
       (extras.bloodlineTendencyDelta?.[key] ?? 0) +
-      (rng.next() * 2 - 1) * 3;
+      (rng.next() * 2 - 1) * 3 * jitterScale;
     if (extras.isUnicorn === true) {
       if (key === 'usageRate') adjusted += 3;
       if (key === 'passRate') adjusted += 3;
@@ -286,6 +299,7 @@ function buildTendencies(input: {
       if (key === 'spotUpRate') adjusted += 2;
       if (key === 'threePointRate') adjusted += 2;
     }
+    if (extras.modernStretchBig === true && key === 'threePointRate') adjusted += 18;
     if (key === 'passRate') adjusted += (ratings.passing - 62) * 0.2;
     if (key === 'threePointRate') adjusted += (ratings.threePoint - 62) * 0.3;
     if (key === 'driveRate') adjusted += (ratings.speed + ratings.ballHandling - 124) * 0.1;
@@ -778,6 +792,12 @@ export function createUniverseProspect(input: {
     bloodlineRatingDelta: trait?.ratingDelta ?? {},
     bloodlineTendencyDelta: trait?.tendencyDelta ?? {},
     isUnicorn,
+    // Modern-era stretch bigs: centers rolling the stretch package in
+    // 2013+ drafts bypass the paint-big 3PT penalty and shoot at wing
+    // volume; earlier eras keep traditional interior centers.
+    ...(qualityRevision > 0 && input.draftYear >= 2013 && primaryPosition === 'C' && emphasis.id === 'stretch'
+      ? { modernStretchBig: true }
+      : {}),
   };
   const bodyRng = createRng(seededRngSeed(input.profileSeed, 'body', input.draftYear, input.index));
   const body = buildProspectBody({ rng: bodyRng, primaryPosition, originPath, theme, isUnicorn });
@@ -870,6 +890,7 @@ export function createUniverseProspect(input: {
   // existing prospect draws are untouched; the wide ceiling also widens
   // scouting fog automatically. Revision-0 boards keep their exact shapes.
   let hiddenGemCeiling: number | null = null;
+  let specialistCeiling: number | null = null;
   if (qualityRevision > 0 && input.index >= 5) {
     const gemChance = input.index < 14 ? 0.012 : input.index < 29 ? 0.015 : 0.006;
     const gemRng = createRng(seededRngSeed(input.profileSeed, 'hidden-gem', input.draftYear, input.index));
@@ -877,8 +898,17 @@ export function createUniverseProspect(input: {
       hiddenGemCeiling = 86 + gemRng.nextInt(0, 9);
       if (gemRng.next() < 0.12) hiddenGemCeiling = 95 + gemRng.nextInt(0, 2);
     }
+    // Late-draft starter tier: a slice of picks 15+ carry a high-floor
+    // specialist ceiling (79–84) — enough to legitimately start, capped
+    // below superstar territory. Same stream, drawn after the gem roll.
+    if (input.index >= 14) {
+      const specialistChance = input.index < 29 ? 0.17 : 0.07;
+      if (gemRng.next() < specialistChance) {
+        specialistCeiling = 79 + gemRng.nextInt(0, 5);
+      }
+    }
   }
-  const trueCeilingOverall = clamp(Math.max(trueOverall + ceilingSpread, hiddenGemCeiling ?? 0), trueOverall, 99);
+  const trueCeilingOverall = clamp(Math.max(trueOverall + ceilingSpread, hiddenGemCeiling ?? 0, specialistCeiling ?? 0), trueOverall, 99);
   const originDetailRaw = chooseOriginDetail({
     rng: storyRng,
     path: originPath,

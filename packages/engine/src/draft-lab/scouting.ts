@@ -182,23 +182,33 @@ function scoutedNbaCompFor(primaryPosition: Position, scoutedSkills: ProspectSki
 }
 
 export function archetypeLabelFor(primaryPosition: Position, skills: ProspectSkillRatings): string {
+  // Relative-shape classification: thresholds scale down for low-mean
+  // profiles (rookies whose skills sit in the 50s/60s) and every label
+  // requires a genuine spike over the player's own average, so a
+  // 63-OVR rookie with real perimeter/3PT shape reads as a 3-and-D Wing
+  // instead of defaulting to Rotation Swingman. Veteran stars with
+  // 75+ means keep the absolute thresholds exactly.
+  const values = [skills.shooting, skills.creation, skills.defense, skills.rebounding, skills.athleticism];
+  const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
+  const adjusted = (threshold: number): number => threshold - Math.max(0, 70 - mean) * 0.75;
+  const spikes = (skill: number, threshold: number, minSpike = 4): boolean => skill >= adjusted(threshold) && skill - mean >= minSpike;
   if (primaryPosition === 'C') {
     // Order matters: check the rarer specializations before the default
     // big-man buckets, or Post Anchor/Interior Big swallow nearly every C.
-    if (skills.shooting >= 72) return 'Stretch Five';
-    if (skills.athleticism >= 76) return 'Rim Runner';
-    if (skills.rebounding >= 76 || skills.defense >= 76) return 'Post Anchor';
+    if (spikes(skills.shooting, 72)) return 'Stretch Five';
+    if (spikes(skills.athleticism, 76)) return 'Rim Runner';
+    if (spikes(skills.rebounding, 76) || spikes(skills.defense, 76)) return 'Post Anchor';
     return 'Interior Big';
   }
-  if (skills.creation >= 76) return 'Primary Creator';
-  if (skills.shooting >= 74 && skills.defense >= 66) return '3-and-D Wing';
-  if (skills.defense >= 74) return 'Defensive Wing';
-  if (skills.shooting >= 74) return 'Floor Spacer';
+  if (spikes(skills.creation, 76)) return 'Primary Creator';
+  if (spikes(skills.shooting, 74, 2) && spikes(skills.defense, 66, 2)) return '3-and-D Wing';
+  if (spikes(skills.defense, 74)) return 'Defensive Wing';
+  if (spikes(skills.shooting, 74)) return 'Floor Spacer';
   // Transition/athleticism before Secondary Creator, or the creation>=68
   // bucket captures every athletic guard before the check is reached.
-  if (skills.athleticism >= 76) return 'Transition Athlete';
-  if (skills.creation >= 68) return 'Secondary Creator';
-  if (skills.rebounding >= 74) return 'Glass Cleaner';
+  if (spikes(skills.athleticism, 76)) return 'Transition Athlete';
+  if (spikes(skills.creation, 68)) return 'Secondary Creator';
+  if (spikes(skills.rebounding, 74)) return 'Glass Cleaner';
   return 'Rotation Swingman';
 }
 

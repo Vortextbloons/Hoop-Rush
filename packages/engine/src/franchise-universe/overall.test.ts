@@ -438,7 +438,53 @@ describe('extended rating model', () => {
     expect(legacy.filter((prospect, index) => index >= 29 && prospect.trueCeilingOverall >= 86 && prospect.trueOverall <= 72)).toHaveLength(
       0,
     );
-  });
+    // Late-draft starter tier: a slice of picks 15+ carry a masked 79-84
+    // specialist ceiling (high floor, capped below superstar territory).
+    let specialists = 0;
+    let latePool = 0;
+    for (let c = 0; c < 60; c++) {
+      const cls = createUniverseProspectClass({
+        draftYear: 2030 + c,
+        classSeed: seedSchema.parse(seedFromString(`gem-class-${c}`)),
+        profileSeedFor: (index: number) => seedSchema.parse(seedFromString(`gem-prof-${c}-${index}`)),
+        buildState: newProspectClassBuildState(),
+      });
+      cls.forEach((prospect, index) => {
+        if (index < 14) return;
+        latePool += 1;
+        if (prospect.trueCeilingOverall >= 79 && prospect.trueCeilingOverall <= 84 && prospect.trueOverall <= 68) specialists += 1;
+      });
+    }
+    expect(specialists).toBeGreaterThan(30);
+    expect(specialists / latePool).toBeLessThan(0.3);
+    // Modern stretch centers: bypassed 3PT penalty + wing-volume 3PT diet,
+    // era-gated so 1990s classes keep traditional paint centers.
+    const modernCenters: ReturnType<typeof createUniverseProspectClass>[number][] = [];
+    const oldCenters: ReturnType<typeof createUniverseProspectClass>[number][] = [];
+    for (let c = 0; c < 40; c++) {
+      modernCenters.push(
+        ...createUniverseProspectClass({
+          draftYear: 2030 + (c % 7),
+          classSeed: seedSchema.parse(seedFromString(`stc-modern2030-${c}`)),
+          profileSeedFor: (index: number) => seedSchema.parse(seedFromString(`stp-modern2030-${c}-${index}`)),
+          buildState: newProspectClassBuildState(),
+        }).filter((p) => p.primaryPosition === 'C'),
+      );
+      oldCenters.push(
+        ...createUniverseProspectClass({
+          draftYear: 1996 + (c % 7),
+          classSeed: seedSchema.parse(seedFromString(`stc-1996-${c}`)),
+          profileSeedFor: (index: number) => seedSchema.parse(seedFromString(`stp-1996-${c}-${index}`)),
+          buildState: newProspectClassBuildState(),
+        }).filter((p) => p.primaryPosition === 'C'),
+      );
+    }
+    const modernShooters = modernCenters.filter((p) => p.detailedRatings.threePoint >= 65);
+    const oldShooters = oldCenters.filter((p) => p.detailedRatings.threePoint >= 65);
+    expect(modernShooters.length).toBeGreaterThanOrEqual(3);
+    expect(modernShooters.every((p) => p.tendencies.threePointRate >= 20)).toBe(true);
+    expect(oldShooters.length).toBeLessThanOrEqual(2);
+  }, 30_000);
 
   test('synthetic factory lands on the requested displayed overall', () => {
     for (const overall of [60, 72, 84, 93]) {

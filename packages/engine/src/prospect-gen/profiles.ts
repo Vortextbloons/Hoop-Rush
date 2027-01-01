@@ -291,7 +291,7 @@ export const EMPHASIS_PACKAGES: readonly EmphasisPackage[] = [
     id: 'shooting',
     ratingDelta: { threePoint: 7, midrange: 6, freeThrow: 5 },
     tendencyDelta: { threePointRate: 5, spotUpRate: 3, aboveBreakThreeFrequency: 3, cornerThreeFrequency: 2 },
-    positionWeights: { PG: 14, SG: 18, SF: 16, PF: 10, C: 4 },
+    positionWeights: { PG: 18, SG: 18, SF: 16, PF: 10, C: 4 },
   },
   {
     id: 'stretch',
@@ -303,13 +303,13 @@ export const EMPHASIS_PACKAGES: readonly EmphasisPackage[] = [
     id: 'creation',
     ratingDelta: { ballHandling: 7, passing: 6, offensiveIq: 5 },
     tendencyDelta: { usageRate: 3, passRate: 4, pickAndRollBallHandlerRate: 5, driveRate: 3, isolationRate: 2 },
-    positionWeights: { PG: 22, SG: 14, SF: 8, PF: 3, C: 1 },
+    positionWeights: { PG: 14, SG: 14, SF: 8, PF: 3, C: 1 },
   },
   {
     id: 'playmaking',
     ratingDelta: { passing: 8, ballHandling: 5, offensiveIq: 4 },
     tendencyDelta: { passRate: 6, pickAndRollBallHandlerRate: 3, turnoverRate: -1 },
-    positionWeights: { PG: 22, SG: 10, SF: 6, PF: 3, C: 2 },
+    positionWeights: { PG: 14, SG: 10, SF: 6, PF: 3, C: 2 },
   },
   {
     id: 'interior',
@@ -321,7 +321,7 @@ export const EMPHASIS_PACKAGES: readonly EmphasisPackage[] = [
     id: 'defense',
     ratingDelta: { perimeterDefense: 6, interiorDefense: 5, defensiveIq: 6, steal: 4, block: 3 },
     tendencyDelta: { stealAttemptRate: 4, blockAttemptRate: 3, foulRate: 0.3 },
-    positionWeights: { PG: 12, SG: 14, SF: 16, PF: 14, C: 12 },
+    positionWeights: { PG: 16, SG: 14, SF: 16, PF: 14, C: 12 },
   },
   {
     id: 'rebounding',
@@ -333,7 +333,7 @@ export const EMPHASIS_PACKAGES: readonly EmphasisPackage[] = [
     id: 'athleticism',
     ratingDelta: { speed: 7, vertical: 7, strength: 2 },
     tendencyDelta: { transitionRate: 5, driveRate: 4, cutRate: 2 },
-    positionWeights: { PG: 16, SG: 18, SF: 16, PF: 10, C: 8 },
+    positionWeights: { PG: 18, SG: 18, SF: 16, PF: 10, C: 8 },
   },
 ];
 
@@ -501,13 +501,16 @@ function buildRatings(input: {
   const baseTendencies = POSITION_TENDENCY_BASE[input.primaryPosition];
   const rawTendencies: Record<TendencyKey, number> = {} as Record<TendencyKey, number>;
   for (const key of PROGRESSION_TENDENCY_KEYS) {
+    // Widened PG usage/3PT variance (mirrors the franchise factory) so
+    // point guards split into distinct molds instead of one template.
+    const jitterScale =
+      input.primaryPosition === 'PG' ? (key === 'usageRate' || key === 'threePointRate' ? 2.2 : key === 'passRate' ? 1.5 : 1) : 1;
     let value =
       baseTendencies[key] +
       (pathDef.tendencyDelta[key] ?? 0) +
       (themeDef.tendencyDelta[key] ?? 0) +
       (input.emphasis.tendencyDelta[key] ?? 0) +
-      input.rng.next() * 6 -
-      3;
+      (input.rng.next() * 6 - 3) * jitterScale;
     if (input.isUnicorn) {
       if (key === 'usageRate') value += 3;
       if (key === 'passRate') value += 3;

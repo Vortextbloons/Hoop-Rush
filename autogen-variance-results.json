@@ -1,57 +1,81 @@
 {
   "variance": {
     "total": 12000,
-    "overallGap": { "mean": 19.99, "sd": 7.87 },
-    "gapHistogramPct": { "0-5": 0.43, "5-10": 8.85, "10-15": 19.29, "15-20": 25.27, "20+": 46.16 },
-    "specialists_ge15_pct": 71.43,
-    "specialists_ge20_pct": 46.16,
-    "flat_lt8_pct": 3.71,
+    "overallGap": {
+      "mean": 20.1,
+      "sd": 7.32
+    },
+    "gapHistogramPct": {
+      "0-5": 0.19,
+      "5-10": 6.47,
+      "10-15": 19.45,
+      "15-20": 27.14,
+      "20+": 46.75
+    },
+    "specialists_ge15_pct": 73.89,
+    "specialists_ge20_pct": 46.75,
+    "flat_lt8_pct": 2.33,
     "meanEliteSkills_ge80": 0.02,
-    "meanWeakSkills_le55": 10.72,
+    "meanWeakSkills_le55": 10.68,
     "topFamilyShare": {
-      "athleticism": 14.73,
-      "shooting": 9.02,
-      "playmaking": 26.84,
-      "perimeterDefense": 10.95,
-      "rimProtection": 19.37,
-      "rebounding": 19.09
+      "athleticism": 15.45,
+      "shooting": 8.79,
+      "playmaking": 26.64,
+      "perimeterDefense": 10.47,
+      "rimProtection": 19.28,
+      "rebounding": 19.37
     },
     "byPosition": {
       "C": {
         "n": 2531,
         "meanOvr": 61.95,
         "familyMeans": {
-          "athleticism": 50.22,
-          "shooting": 55.34,
-          "playmaking": 48.59,
-          "perimeterDefense": 50.87,
-          "rimProtection": 64.78,
-          "rebounding": 64.39
+          "athleticism": 50.11,
+          "shooting": 55.59,
+          "playmaking": 48.48,
+          "perimeterDefense": 50.76,
+          "rimProtection": 64.67,
+          "rebounding": 64.29
         },
         "familySds": {
-          "athleticism": 6.83,
-          "shooting": 4.12,
-          "playmaking": 4.02,
-          "perimeterDefense": 4.54,
-          "rimProtection": 4.52,
-          "rebounding": 5.56
+          "athleticism": 6.86,
+          "shooting": 4.27,
+          "playmaking": 4.03,
+          "perimeterDefense": 4.57,
+          "rimProtection": 4.54,
+          "rebounding": 5.59
         },
         "meanGap": 21.09,
         "specialists_ge15_pct": 90.91,
         "topFamilyShare": {
           "athleticism": 0.12,
-          "shooting": 0.24,
+          "shooting": 0.47,
           "playmaking": 0.04,
           "perimeterDefense": 0,
-          "rimProtection": 55.24,
-          "rebounding": 44.37
+          "rimProtection": 54.84,
+          "rebounding": 44.53
         },
-        "topArchetype": "Interior Big (97.98%)",
+        "topArchetype": "Interior Big (67.88%)",
         "distinctArchetypes": 4,
         "tendencies": {
-          "usageRate": { "p25": 16.38, "median": 18.27, "p75": 20.38, "sd": 2.91 },
-          "threePointRate": { "p25": 2.2, "median": 4.9, "p75": 7.97, "sd": 4.01 },
-          "passRate": { "p25": 8.81, "median": 12.76, "p75": 16.41, "sd": 4.88 }
+          "usageRate": {
+            "p25": 16.38,
+            "median": 18.27,
+            "p75": 20.38,
+            "sd": 2.91
+          },
+          "threePointRate": {
+            "p25": 2.2,
+            "median": 4.94,
+            "p75": 9.89,
+            "sd": 11.04
+          },
+          "passRate": {
+            "p25": 8.81,
+            "median": 12.76,
+            "p75": 16.41,
+            "sd": 4.88
+          }
         }
       },
       "PF": {
@@ -83,86 +107,131 @@
           "rimProtection": 36.74,
           "rebounding": 43.92
         },
-        "topArchetype": "Rotation Swingman (99.03%)",
-        "distinctArchetypes": 5,
+        "topArchetype": "Rotation Swingman (76.1%)",
+        "distinctArchetypes": 7,
         "tendencies": {
-          "usageRate": { "p25": 17.43, "median": 19.44, "p75": 21.74, "sd": 2.95 },
-          "threePointRate": { "p25": 12.89, "median": 15.84, "p75": 19.27, "sd": 4.52 },
-          "passRate": { "p25": 10.97, "median": 14.74, "p75": 18.31, "sd": 4.71 }
+          "usageRate": {
+            "p25": 17.43,
+            "median": 19.44,
+            "p75": 21.74,
+            "sd": 2.95
+          },
+          "threePointRate": {
+            "p25": 12.89,
+            "median": 15.84,
+            "p75": 19.27,
+            "sd": 4.52
+          },
+          "passRate": {
+            "p25": 10.97,
+            "median": 14.74,
+            "p75": 18.31,
+            "sd": 4.71
+          }
         }
       },
       "SF": {
         "n": 2346,
-        "meanOvr": 61.92,
+        "meanOvr": 61.93,
         "familyMeans": {
-          "athleticism": 55.61,
-          "shooting": 55.37,
-          "playmaking": 53.08,
+          "athleticism": 55.78,
+          "shooting": 55.27,
+          "playmaking": 53.38,
           "perimeterDefense": 56.35,
-          "rimProtection": 49.99,
-          "rebounding": 50.85
+          "rimProtection": 49.72,
+          "rebounding": 50.16
         },
         "familySds": {
-          "athleticism": 6.33,
-          "shooting": 4.03,
-          "playmaking": 4.84,
-          "perimeterDefense": 4.29,
-          "rimProtection": 5.69,
-          "rebounding": 4.5
+          "athleticism": 7.36,
+          "shooting": 4.31,
+          "playmaking": 5.21,
+          "perimeterDefense": 4.65,
+          "rimProtection": 5.94,
+          "rebounding": 5.04
         },
-        "meanGap": 12.5,
-        "specialists_ge15_pct": 27.15,
+        "meanGap": 14.13,
+        "specialists_ge15_pct": 39.73,
         "topFamilyShare": {
-          "athleticism": 31.67,
-          "shooting": 21.1,
-          "playmaking": 15.09,
-          "perimeterDefense": 28.05,
-          "rimProtection": 0.68,
-          "rebounding": 3.41
+          "athleticism": 33.55,
+          "shooting": 19.69,
+          "playmaking": 17.09,
+          "perimeterDefense": 24.38,
+          "rimProtection": 0.64,
+          "rebounding": 4.65
         },
-        "topArchetype": "Rotation Swingman (99.45%)",
-        "distinctArchetypes": 6,
+        "topArchetype": "Rotation Swingman (65.22%)",
+        "distinctArchetypes": 8,
         "tendencies": {
-          "usageRate": { "p25": 18.47, "median": 20.47, "p75": 22.74, "sd": 3.03 },
-          "threePointRate": { "p25": 25.5, "median": 27.98, "p75": 31.39, "sd": 4.17 },
-          "passRate": { "p25": 15.7, "median": 19.81, "p75": 23.47, "sd": 5.13 }
+          "usageRate": {
+            "p25": 18.47,
+            "median": 20.47,
+            "p75": 22.74,
+            "sd": 3.03
+          },
+          "threePointRate": {
+            "p25": 25.66,
+            "median": 28.34,
+            "p75": 31.9,
+            "sd": 4.46
+          },
+          "passRate": {
+            "p25": 15.75,
+            "median": 20.05,
+            "p75": 23.9,
+            "sd": 5.34
+          }
         }
       },
       "PG": {
         "n": 2375,
         "meanOvr": 61.9,
         "familyMeans": {
-          "athleticism": 55.25,
-          "shooting": 51.5,
-          "playmaking": 65.46,
-          "perimeterDefense": 54.48,
-          "rimProtection": 38.91,
-          "rebounding": 39.01
+          "athleticism": 55.55,
+          "shooting": 51.77,
+          "playmaking": 64.48,
+          "perimeterDefense": 54.99,
+          "rimProtection": 39.28,
+          "rebounding": 39.19
         },
         "familySds": {
-          "athleticism": 6.24,
-          "shooting": 3.55,
-          "playmaking": 5.28,
-          "perimeterDefense": 4.49,
-          "rimProtection": 4.78,
-          "rebounding": 4.9
+          "athleticism": 6.27,
+          "shooting": 3.58,
+          "playmaking": 5.09,
+          "perimeterDefense": 4.68,
+          "rimProtection": 4.85,
+          "rebounding": 5.04
         },
-        "meanGap": 29.45,
+        "meanGap": 28.37,
         "specialists_ge15_pct": 99.79,
         "topFamilyShare": {
-          "athleticism": 7.92,
+          "athleticism": 9.68,
           "shooting": 0,
-          "playmaking": 87.37,
-          "perimeterDefense": 4.72,
+          "playmaking": 84.38,
+          "perimeterDefense": 5.94,
           "rimProtection": 0,
           "rebounding": 0
         },
-        "topArchetype": "Rotation Swingman (80.51%)",
-        "distinctArchetypes": 3,
+        "topArchetype": "Primary Creator (53.35%)",
+        "distinctArchetypes": 6,
         "tendencies": {
-          "usageRate": { "p25": 20.9, "median": 23.05, "p75": 25.38, "sd": 3.22 },
-          "threePointRate": { "p25": 25.26, "median": 27.59, "p75": 30.3, "sd": 3.9 },
-          "passRate": { "p25": 37.16, "median": 41.22, "p75": 45.27, "sd": 5.58 }
+          "usageRate": {
+            "p25": 19.38,
+            "median": 22.86,
+            "p75": 26.39,
+            "sd": 4.63
+          },
+          "threePointRate": {
+            "p25": 24.68,
+            "median": 28.26,
+            "p75": 32.01,
+            "sd": 5.29
+          },
+          "passRate": {
+            "p25": 36.05,
+            "median": 40.27,
+            "p75": 44.25,
+            "sd": 5.81
+          }
         }
       },
       "SG": {
@@ -194,27 +263,72 @@
           "rimProtection": 0,
           "rebounding": 0
         },
-        "topArchetype": "Rotation Swingman (98.59%)",
-        "distinctArchetypes": 6,
+        "topArchetype": "Rotation Swingman (36.81%)",
+        "distinctArchetypes": 7,
         "tendencies": {
-          "usageRate": { "p25": 20.73, "median": 22.86, "p75": 25, "sd": 3.03 },
-          "threePointRate": { "p25": 34.29, "median": 37.08, "p75": 40.23, "sd": 4.21 },
-          "passRate": { "p25": 17.66, "median": 21.92, "p75": 25.76, "sd": 5.41 }
+          "usageRate": {
+            "p25": 20.73,
+            "median": 22.86,
+            "p75": 25,
+            "sd": 3.03
+          },
+          "threePointRate": {
+            "p25": 34.29,
+            "median": 37.08,
+            "p75": 40.23,
+            "sd": 4.21
+          },
+          "passRate": {
+            "p25": 17.66,
+            "median": 21.92,
+            "p75": 25.76,
+            "sd": 5.41
+          }
         }
       }
     },
-    "archetypeEntropy": 1.054,
+    "archetypeEntropy": 2.692,
     "topArchetypes": [
-      ["Rotation Swingman", 74.48],
-      ["Interior Big", 20.67],
-      ["Secondary Creator", 3.92],
-      ["Post Anchor", 0.4],
-      ["Primary Creator", 0.22],
-      ["Glass Cleaner", 0.17],
-      ["Floor Spacer", 0.06],
-      ["Transition Athlete", 0.03],
-      ["3-and-D Wing", 0.03],
-      ["Defensive Wing", 0.02]
+      [
+        "Rotation Swingman",
+        35.43
+      ],
+      [
+        "Secondary Creator",
+        18.2
+      ],
+      [
+        "Interior Big",
+        14.32
+      ],
+      [
+        "Primary Creator",
+        11.81
+      ],
+      [
+        "Post Anchor",
+        6.3
+      ],
+      [
+        "Floor Spacer",
+        5.79
+      ],
+      [
+        "Glass Cleaner",
+        3.89
+      ],
+      [
+        "Transition Athlete",
+        1.92
+      ],
+      [
+        "3-and-D Wing",
+        0.95
+      ],
+      [
+        "Defensive Wing",
+        0.92
+      ]
     ],
     "arcShare": {
       "Steady": 23.17,
@@ -231,119 +345,149 @@
       "pick1": {
         "n": 200,
         "draftDayOvr_ge70_pct": 92,
-        "bust_peak_lt75_pct": 6.5,
+        "bust_peak_lt75_pct": 7,
         "bust_peak_lt80_pct": 23,
-        "neverStar_peak_lt85_pct": 50.5,
+        "neverStar_peak_lt85_pct": 51,
         "star90_pct": 30,
-        "meanPeak": 85.24
+        "meanPeak": 85.19
       },
       "picks2-5": {
         "n": 400,
-        "draftDayOvr_ge70_pct": 80.5,
-        "bust_peak_lt75_pct": 16.5,
-        "bust_peak_lt80_pct": 40.25,
+        "draftDayOvr_ge70_pct": 80.63,
+        "bust_peak_lt75_pct": 16.75,
+        "bust_peak_lt80_pct": 40,
         "neverStar_peak_lt85_pct": 67.5,
-        "star90_pct": 14,
-        "meanPeak": 81.41
+        "star90_pct": 13.75,
+        "meanPeak": 81.42
       },
       "picks6-14": {
         "n": 450,
         "draftDayOvr_ge70_pct": 25.94,
-        "bust_peak_lt75_pct": 38.67,
-        "bust_peak_lt80_pct": 64.44,
-        "neverStar_peak_lt85_pct": 89.78,
+        "bust_peak_lt75_pct": 39.78,
+        "bust_peak_lt80_pct": 64,
+        "neverStar_peak_lt85_pct": 90,
         "star90_pct": 1.11,
-        "meanPeak": 76.49
+        "meanPeak": 76.47
       },
       "picks15-29": {
         "n": 429,
-        "draftDayOvr_ge70_pct": 3.3,
-        "bust_peak_lt75_pct": 66.67,
-        "bust_peak_lt80_pct": 89.51,
+        "draftDayOvr_ge70_pct": 3.33,
+        "bust_peak_lt75_pct": 60.37,
+        "bust_peak_lt80_pct": 87.18,
         "neverStar_peak_lt85_pct": 99.3,
         "star90_pct": 0,
-        "meanPeak": 71.86
+        "meanPeak": 72.47
       },
       "picks30-44": {
         "n": 429,
         "draftDayOvr_ge70_pct": 1.07,
-        "bust_peak_lt75_pct": 84.62,
-        "bust_peak_lt80_pct": 97.67,
+        "bust_peak_lt75_pct": 82.98,
+        "bust_peak_lt80_pct": 96.97,
         "neverStar_peak_lt85_pct": 99.53,
         "star90_pct": 0,
-        "meanPeak": 67.58
+        "meanPeak": 67.84
       },
       "picks45-60": {
         "n": 400,
         "draftDayOvr_ge70_pct": 0,
-        "bust_peak_lt75_pct": 95.25,
-        "bust_peak_lt80_pct": 99.5,
+        "bust_peak_lt75_pct": 93,
+        "bust_peak_lt80_pct": 99.25,
         "neverStar_peak_lt85_pct": 100,
         "star90_pct": 0,
-        "meanPeak": 64.72
+        "meanPeak": 65.14
       },
-      "pick1@12mpg": { "n": 200, "bust_peak_lt80_pct": 31.5, "star90_pct": 23, "meanPeak": 83.71 },
-      "picks2-5@12mpg": { "n": 400, "bust_peak_lt80_pct": 52, "star90_pct": 7.25, "meanPeak": 79.89 },
-      "picks6-14@12mpg": { "n": 450, "bust_peak_lt80_pct": 76, "star90_pct": 0.44, "meanPeak": 74.9 }
+      "pick1@12mpg": {
+        "n": 200,
+        "bust_peak_lt80_pct": 31.5,
+        "star90_pct": 23,
+        "meanPeak": 83.66
+      },
+      "picks2-5@12mpg": {
+        "n": 400,
+        "bust_peak_lt80_pct": 51.75,
+        "star90_pct": 7.25,
+        "meanPeak": 79.91
+      },
+      "picks6-14@12mpg": {
+        "n": 450,
+        "bust_peak_lt80_pct": 76.22,
+        "star90_pct": 0.22,
+        "meanPeak": 74.88
+      }
     },
     "slider100": {
       "pick1": {
         "n": 200,
         "draftDayOvr_ge70_pct": 99.5,
         "bust_peak_lt75_pct": 0.5,
-        "bust_peak_lt80_pct": 5.5,
-        "neverStar_peak_lt85_pct": 17.5,
-        "star90_pct": 53.5,
-        "meanPeak": 90.22
+        "bust_peak_lt80_pct": 5,
+        "neverStar_peak_lt85_pct": 17,
+        "star90_pct": 53,
+        "meanPeak": 90.19
       },
       "picks2-5": {
         "n": 400,
         "draftDayOvr_ge70_pct": 98.88,
-        "bust_peak_lt75_pct": 2.25,
+        "bust_peak_lt75_pct": 2,
         "bust_peak_lt80_pct": 12.75,
         "neverStar_peak_lt85_pct": 35,
-        "star90_pct": 37.75,
-        "meanPeak": 87.14
+        "star90_pct": 38,
+        "meanPeak": 87.15
       },
       "picks6-14": {
         "n": 450,
-        "draftDayOvr_ge70_pct": 91.22,
-        "bust_peak_lt75_pct": 9.56,
+        "draftDayOvr_ge70_pct": 91.5,
+        "bust_peak_lt75_pct": 10,
         "bust_peak_lt80_pct": 34,
-        "neverStar_peak_lt85_pct": 61.56,
+        "neverStar_peak_lt85_pct": 60.89,
         "star90_pct": 13.33,
-        "meanPeak": 82.4
+        "meanPeak": 82.42
       },
       "picks15-29": {
         "n": 429,
-        "draftDayOvr_ge70_pct": 46.33,
-        "bust_peak_lt75_pct": 31,
-        "bust_peak_lt80_pct": 60.61,
-        "neverStar_peak_lt85_pct": 86.48,
+        "draftDayOvr_ge70_pct": 46.47,
+        "bust_peak_lt75_pct": 28.9,
+        "bust_peak_lt80_pct": 57.11,
+        "neverStar_peak_lt85_pct": 86.25,
         "star90_pct": 1.4,
-        "meanPeak": 77.83
+        "meanPeak": 78.12
       },
       "picks30-44": {
         "n": 429,
-        "draftDayOvr_ge70_pct": 10.77,
-        "bust_peak_lt75_pct": 61.07,
-        "bust_peak_lt80_pct": 82.28,
+        "draftDayOvr_ge70_pct": 10.8,
+        "bust_peak_lt75_pct": 58.74,
+        "bust_peak_lt80_pct": 81.82,
         "neverStar_peak_lt85_pct": 97.2,
         "star90_pct": 0.23,
-        "meanPeak": 73.56
+        "meanPeak": 73.71
       },
       "picks45-60": {
         "n": 400,
-        "draftDayOvr_ge70_pct": 1.66,
-        "bust_peak_lt75_pct": 73.25,
-        "bust_peak_lt80_pct": 93,
+        "draftDayOvr_ge70_pct": 1.63,
+        "bust_peak_lt75_pct": 69.75,
+        "bust_peak_lt80_pct": 91.5,
         "neverStar_peak_lt85_pct": 99.5,
         "star90_pct": 0,
-        "meanPeak": 70.68
+        "meanPeak": 70.98
       },
-      "pick1@12mpg": { "n": 200, "bust_peak_lt80_pct": 6.5, "star90_pct": 44, "meanPeak": 88.73 },
-      "picks2-5@12mpg": { "n": 400, "bust_peak_lt80_pct": 15, "star90_pct": 26.5, "meanPeak": 85.64 },
-      "picks6-14@12mpg": { "n": 450, "bust_peak_lt80_pct": 44.44, "star90_pct": 6.44, "meanPeak": 80.86 }
+      "pick1@12mpg": {
+        "n": 200,
+        "bust_peak_lt80_pct": 6,
+        "star90_pct": 43.5,
+        "meanPeak": 88.7
+      },
+      "picks2-5@12mpg": {
+        "n": 400,
+        "bust_peak_lt80_pct": 15,
+        "star90_pct": 26.75,
+        "meanPeak": 85.62
+      },
+      "picks6-14@12mpg": {
+        "n": 450,
+        "bust_peak_lt80_pct": 44,
+        "star90_pct": 6.22,
+        "meanPeak": 80.88
+      }
     }
   }
 }

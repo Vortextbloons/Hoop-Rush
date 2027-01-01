@@ -12,7 +12,7 @@ import {
 import { runAutoDraft } from './auto-draft.ts';
 import { NBA_LOTTERY_ODDS_PCT, lotteryOddsPctForSlot, pickProtectionTriggered, resolveDraftLottery } from './lottery.ts';
 import { simulateDraftNight } from './night.ts';
-import { scoutProspect, scoutProspects, skillGradeFor } from './scouting.ts';
+import { archetypeLabelFor, scoutProspect, scoutProspects, skillGradeFor } from './scouting.ts';
 import { createRng } from '../sim/rng.ts';
 
 const tid = (value: string) => franchiseIdSchema.parse(value);
@@ -91,6 +91,37 @@ function obligation(overrides: Partial<DraftPickObligation> = {}): DraftPickObli
     ...overrides,
   };
 }
+
+describe('relative archetype classification', () => {
+  const skills = (overrides: Partial<ProspectSkillRatings>): ProspectSkillRatings => ({
+    shooting: 55,
+    creation: 52,
+    defense: 55,
+    rebounding: 48,
+    athleticism: 55,
+    ...overrides,
+  });
+
+  test('a spiky low-mean rookie reads by shape, not absolute pro thresholds', () => {
+    // 63-OVR-profile wing whose spikes are shooting + defense.
+    expect(archetypeLabelFor('SF', skills({ shooting: 68, defense: 66 }))).toBe('3-and-D Wing');
+    expect(archetypeLabelFor('SF', skills({ shooting: 70 }))).toBe('Floor Spacer');
+    expect(archetypeLabelFor('PG', skills({ creation: 72 }))).toBe('Primary Creator');
+    expect(archetypeLabelFor('PG', skills({ creation: 62 }))).toBe('Secondary Creator');
+    expect(archetypeLabelFor('C', skills({ shooting: 64, rebounding: 60 }))).toBe('Stretch Five');
+  });
+
+  test('flat profiles still default, and veteran stars keep absolute labels', () => {
+    expect(archetypeLabelFor('SF', flatSkills(58))).toBe('Rotation Swingman');
+    expect(archetypeLabelFor('PG', flatSkills(76))).toBe('Rotation Swingman');
+    expect(archetypeLabelFor('PG', skills({ creation: 88, shooting: 80, defense: 78, rebounding: 72, athleticism: 82 }))).toBe(
+      'Primary Creator',
+    );
+    expect(archetypeLabelFor('C', skills({ shooting: 80, creation: 70, defense: 78, rebounding: 80, athleticism: 72 }))).toBe(
+      'Stretch Five',
+    );
+  });
+});
 
 describe('NBA lottery odds', () => {
   test('matches the flattened table: worst three at 14.0%, #14 at 0.5%, summing to 100', () => {
