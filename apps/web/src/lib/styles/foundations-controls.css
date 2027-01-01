@@ -298,14 +298,19 @@
 
   .ui-segmented {
     display: inline-flex;
+    max-width: 100%;
+    overflow-x: auto;
     padding: 0.12rem;
     border: 1px solid var(--color-line-soft);
     border-radius: var(--ui-control-radius, 0.75rem);
     background: var(--color-surface-2);
+    scrollbar-width: thin;
   }
 
   .ui-segmented button {
+    flex: none;
     padding: 0.22rem 0.55rem;
+    white-space: nowrap;
     border-radius: var(--ui-control-radius-sm, 0.625rem);
     color: var(--color-muted-foreground);
     font-family: var(--font-mono);

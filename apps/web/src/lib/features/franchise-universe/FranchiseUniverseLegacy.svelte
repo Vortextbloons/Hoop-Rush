@@ -69,11 +69,6 @@
 </script>
 
 <div class="hs-grid-safe grid w-full min-w-0 max-w-full gap-4">
-  <header class="min-w-0">
-    <p class="hs-kicker">Franchise legacy · {run.seasonKey}</p>
-    <h2 class="hs-title m-0 mt-0.5">Legacy</h2>
-  </header>
-
   <div class="hs-legacy-tabs">
     <Tabs
       label="Legacy view"
@@ -277,104 +272,108 @@
               </StatGrid>
             </FranchiseUniverseSectionPanel>
 
-            <FranchiseUniverseSectionPanel class="hs-glass grid gap-3" eyebrow="Championship banners" title="Raised to the rafters">
-              {#snippet actions()}
-                <Badge class={championshipCount > 0 ? 'hs-gold-seal' : undefined} tone={championshipCount > 0 ? 'accent' : 'neutral'}>
-                  {championshipCount}
-                  {championshipCount === 1 ? 'title' : 'titles'}
-                </Badge>
-              {/snippet}
+            {#if titleSeasons.length > 0 || evictedTitles > 0 || finalsSeasons.length > 0}
+              <FranchiseUniverseSectionPanel class="hs-glass grid gap-3" eyebrow="Championship banners" title="Raised to the rafters">
+                {#snippet actions()}
+                  <Badge class={championshipCount > 0 ? 'hs-gold-seal' : undefined} tone={championshipCount > 0 ? 'accent' : 'neutral'}>
+                    {championshipCount}
+                    {championshipCount === 1 ? 'title' : 'titles'}
+                  </Badge>
+                {/snippet}
 
-              {#if titleSeasons.length === 0 && evictedTitles === 0}
-                <EmptyState
-                  surface="none"
-                  title="No banners raised yet"
-                  message={`Win a championship with ${userTeam.displayName} to hang the first banner in franchise history.`}
-                />
-              {:else}
-                <div class="hs-legacy-banners">
-                  {#each titleSeasons as banner, index (banner.seasonKey)}
-                    <article class="hs-legacy-banner hs-gold-seal" data-tone="gold" style={`--i:${String(index)};`}>
-                      <span class="hs-legacy-banner-seal inline-flex items-center hs-type-micro font-bold uppercase">
-                        <Trophy size={13} aria-hidden="true" />
-                        Champion
-                      </span>
-                      <strong class="hs-num hs-legacy-banner-year">{banner.seasonKey}</strong>
-                      <span class="hs-mono-num text-xs text-[var(--hs-muted)]">
-                        {banner.wins}–{banner.losses} · {userTeam.displayName}
-                      </span>
-                      {#if banner.isCurrent}
-                        <Badge tone="primary">Current season</Badge>
-                      {/if}
-                    </article>
-                  {/each}
-                </div>
-              {/if}
-
-              {#if evictedTitles > 0}
-                <p class="m-0 text-xs text-[var(--hs-muted)]">
-                  +{evictedTitles}
-                  {evictedTitles === 1 ? 'title' : 'titles'} from earlier seasons beyond the 60-season detail window — counted in the franchise
-                  résumé totals, with season detail kept in career totals.
-                </p>
-              {/if}
-
-              <div class="hs-legacy-finals border-t border-[var(--hs-line-soft)] pt-3">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                  <p class="hs-label m-0 text-[var(--hs-rim-text)]">
-                    Finals trips · {finalsTrips}
-                  </p>
-                </div>
-                {#if finalsSeasons.length === 0}
-                  <p class="m-0 mt-1.5 text-xs text-[var(--hs-muted)]">
-                    No Finals appearances yet. Break through the conference to earn a trip.
-                  </p>
+                {#if titleSeasons.length === 0 && evictedTitles === 0}
+                  <EmptyState
+                    surface="none"
+                    title="No banners raised yet"
+                    message={`Win a championship with ${userTeam.displayName} to hang the first banner in franchise history.`}
+                  />
                 {:else}
-                  <div class="mt-2 flex flex-wrap gap-1.5">
-                    {#each finalsSeasons as trip (`${trip.seasonKey}:${trip.isCurrent ? 'current' : 'archive'}`)}
-                      <span class="hs-legacy-chip inline-flex items-baseline text-[var(--hs-muted)] hs-type-label">
-                        <strong>{trip.seasonKey}</strong>
-                        <span>{trip.result}</span>
-                      </span>
+                  <div class="hs-legacy-banners">
+                    {#each titleSeasons as banner, index (banner.seasonKey)}
+                      <article class="hs-legacy-banner hs-gold-seal" data-tone="gold" style={`--i:${String(index)};`}>
+                        <span class="hs-legacy-banner-seal inline-flex items-center hs-type-micro font-bold uppercase">
+                          <Trophy size={13} aria-hidden="true" />
+                          Champion
+                        </span>
+                        <strong class="hs-num hs-legacy-banner-year">{banner.seasonKey}</strong>
+                        <span class="hs-mono-num text-xs text-[var(--hs-muted)]">
+                          {banner.wins}–{banner.losses} · {userTeam.displayName}
+                        </span>
+                        {#if banner.isCurrent}
+                          <Badge tone="primary">Current season</Badge>
+                        {/if}
+                      </article>
                     {/each}
                   </div>
                 {/if}
-              </div>
-            </FranchiseUniverseSectionPanel>
 
-            <FranchiseUniverseSectionPanel class="hs-glass grid gap-3" eyebrow="Dynasty markers" title="Stretch badges">
-              {#snippet actions()}
-                <Badge tone={stretchBadges.length > 0 ? 'accent' : 'neutral'}>
-                  {stretchBadges.length}
-                </Badge>
-              {/snippet}
-              {#if stretchBadges.length === 0}
-                <p class="m-0 text-xs text-[var(--hs-muted)]">
-                  No stretch badges earned yet. Sustained winning runs and deep playoff pushes unlock them.
-                </p>
-              {:else}
-                <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                  {#each stretchBadges as badge (`${badge.id}-${badge.earnedSeasonKey}`)}
-                    <div class="hs-legacy-badge">
-                      <Trophy size={15} class="hs-gold-text shrink-0" aria-hidden="true" />
-                      <div class="min-w-0">
-                        <strong class="block font-display text-base leading-tight font-extrabold uppercase">
-                          {badge.label}
-                        </strong>
-                        <span class="mt-0.5 block text-xs leading-relaxed text-[var(--hs-muted)]">
-                          {badge.detail}
+                {#if evictedTitles > 0}
+                  <p class="m-0 text-xs text-[var(--hs-muted)]">
+                    +{evictedTitles}
+                    {evictedTitles === 1 ? 'title' : 'titles'} from earlier seasons beyond the 60-season detail window — counted in the franchise
+                    résumé totals, with season detail kept in career totals.
+                  </p>
+                {/if}
+
+                <div class="hs-legacy-finals border-t border-[var(--hs-line-soft)] pt-3">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <p class="hs-label m-0 text-[var(--hs-rim-text)]">
+                      Finals trips · {finalsTrips}
+                    </p>
+                  </div>
+                  {#if finalsSeasons.length === 0}
+                    <p class="m-0 mt-1.5 text-xs text-[var(--hs-muted)]">
+                      No Finals appearances yet. Break through the conference to earn a trip.
+                    </p>
+                  {:else}
+                    <div class="mt-2 flex flex-wrap gap-1.5">
+                      {#each finalsSeasons as trip (`${trip.seasonKey}:${trip.isCurrent ? 'current' : 'archive'}`)}
+                        <span class="hs-legacy-chip inline-flex items-baseline text-[var(--hs-muted)] hs-type-label">
+                          <strong>{trip.seasonKey}</strong>
+                          <span>{trip.result}</span>
                         </span>
-                        <span class="mt-1 block font-mono hs-type-micro text-[var(--hs-dim)]">
-                          {badge.earnedSeasonKey}
-                        </span>
-                      </div>
+                      {/each}
                     </div>
-                  {/each}
+                  {/if}
                 </div>
-              {/if}
-            </FranchiseUniverseSectionPanel>
+              </FranchiseUniverseSectionPanel>
+            {/if}
 
-            {#if ownerPressure}
+            {#if stretchBadges.length > 0}
+              <FranchiseUniverseSectionPanel class="hs-glass grid gap-3" eyebrow="Dynasty markers" title="Stretch badges">
+                {#snippet actions()}
+                  <Badge tone={stretchBadges.length > 0 ? 'accent' : 'neutral'}>
+                    {stretchBadges.length}
+                  </Badge>
+                {/snippet}
+                {#if stretchBadges.length === 0}
+                  <p class="m-0 text-xs text-[var(--hs-muted)]">
+                    No stretch badges earned yet. Sustained winning runs and deep playoff pushes unlock them.
+                  </p>
+                {:else}
+                  <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                    {#each stretchBadges as badge (`${badge.id}-${badge.earnedSeasonKey}`)}
+                      <div class="hs-legacy-badge">
+                        <Trophy size={15} class="hs-gold-text shrink-0" aria-hidden="true" />
+                        <div class="min-w-0">
+                          <strong class="block font-display text-base leading-tight font-extrabold uppercase">
+                            {badge.label}
+                          </strong>
+                          <span class="mt-0.5 block text-xs leading-relaxed text-[var(--hs-muted)]">
+                            {badge.detail}
+                          </span>
+                          <span class="mt-1 block font-mono hs-type-micro text-[var(--hs-dim)]">
+                            {badge.earnedSeasonKey}
+                          </span>
+                        </div>
+                      </div>
+                    {/each}
+                  </div>
+                {/if}
+              </FranchiseUniverseSectionPanel>
+            {/if}
+
+            {#if ownerPressure && run.seatAssessments.length > 0}
               <FranchiseUniverseSectionPanel class="hs-glass grid gap-3" eyebrow="Ownership file" title="Annual ownership reviews">
                 {#snippet actions()}
                   <Badge tone="neutral">
@@ -440,38 +439,40 @@
               </FranchiseUniverseSectionPanel>
             {/if}
 
-            <FranchiseUniverseSectionPanel class="hs-glass grid gap-3" eyebrow="Individual honors" title="Your award winners">
-              {#snippet actions()}
-                <Badge tone={userAwardWinners.length > 0 ? 'accent' : 'neutral'}>
-                  {userAwardWinners.length}
-                  {userAwardWinners.length === 1 ? 'award' : 'awards'}
-                </Badge>
-              {/snippet}
-              {#if userAwardWinners.length === 0}
-                <EmptyState
-                  surface="none"
-                  title="No player awards yet"
-                  message="When your players win MVP, Finals MVP, or other major awards, their honors will be enshrined here."
-                />
-              {:else}
-                <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                  {#each userAwardWinners as row, idx (row.key)}
-                    <FranchiseUniverseAwardWinnerCard
-                      award={row.award}
-                      seasonKey={row.seasonKey}
-                      subtitle={`${row.seasonKey} · ${row.award.teamName}`}
-                      userHighlight={true}
-                      index={idx}
-                      portraitClass="h-10 w-10"
-                      appearance={row.award.playerId ? appearanceByPlayerId.get(row.award.playerId) : undefined}
-                      onSelect={(playerId) => controller.openPlayerById(playerId)}
-                    />
-                  {/each}
-                </div>
-              {/if}
-            </FranchiseUniverseSectionPanel>
+            {#if userAwardWinners.length > 0}
+              <FranchiseUniverseSectionPanel class="hs-glass grid gap-3" eyebrow="Individual honors" title="Your award winners">
+                {#snippet actions()}
+                  <Badge tone={userAwardWinners.length > 0 ? 'accent' : 'neutral'}>
+                    {userAwardWinners.length}
+                    {userAwardWinners.length === 1 ? 'award' : 'awards'}
+                  </Badge>
+                {/snippet}
+                {#if userAwardWinners.length === 0}
+                  <EmptyState
+                    surface="none"
+                    title="No player awards yet"
+                    message="When your players win MVP, Finals MVP, or other major awards, their honors will be enshrined here."
+                  />
+                {:else}
+                  <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                    {#each userAwardWinners as row, idx (row.key)}
+                      <FranchiseUniverseAwardWinnerCard
+                        award={row.award}
+                        seasonKey={row.seasonKey}
+                        subtitle={`${row.seasonKey} · ${row.award.teamName}`}
+                        userHighlight={true}
+                        index={idx}
+                        portraitClass="h-10 w-10"
+                        appearance={row.award.playerId ? appearanceByPlayerId.get(row.award.playerId) : undefined}
+                        onSelect={(playerId) => controller.openPlayerById(playerId)}
+                      />
+                    {/each}
+                  </div>
+                {/if}
+              </FranchiseUniverseSectionPanel>
+            {/if}
 
-            {#if ownerPressure}
+            {#if ownerPressure && controller.records.length > 0}
               <FranchiseUniverseSectionPanel class="hs-glass grid gap-3" eyebrow="Pressure wall ledger" title="Scenario records">
                 {#snippet actions()}
                   <Badge tone="neutral">

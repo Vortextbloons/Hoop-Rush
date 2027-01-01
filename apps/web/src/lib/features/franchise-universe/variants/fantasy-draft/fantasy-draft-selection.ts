@@ -96,6 +96,47 @@ export function summarizeFantasySelection(pool: readonly UniverseSeasonPlayer[],
   };
 }
 
+/**
+ * Complete a partial draft to a legal twelve following a preference order
+ * (best-overall for auto-fill, shuffled for randomize). Existing picks are
+ * kept first; the matched starting five is secured from picks + pool, any
+ * excess bench picks drop lowest-overall first, then the rest of the
+ * roster fills in preference order. Returns the input unchanged when the
+ * pool cannot field a legal five at all.
+ */
+export function completeFantasyPicks(
+  pool: readonly UniverseSeasonPlayer[],
+  pickedIds: readonly string[],
+  preference: readonly UniverseSeasonPlayer[],
+): readonly string[] {
+  const byId = new Map(pool.map((player) => [player.playerId, player]));
+  const picked = pickedIds.map((id) => byId.get(id)).filter((player): player is UniverseSeasonPlayer => player !== undefined);
+  const pickedIdSet = new Set(picked.map((player) => player.playerId));
+  const orderedPool = preference.filter((player) => byId.has(player.playerId));
+  const union = [...picked, ...orderedPool.filter((player) => !pickedIdSet.has(player.playerId))];
+  const starters = fantasyDraftStartingFive(union);
+  if (starters.length === 0) return pickedIds;
+
+  const finalIds = new Set(pickedIds);
+  for (const starter of starters) finalIds.add(starter.playerId);
+  if (finalIds.size > FANTASY_DRAFT_REQUIRED_PICKS) {
+    const starterIds = new Set(starters.map((player) => player.playerId));
+    const droppable = picked
+      .filter((player) => !starterIds.has(player.playerId))
+      .sort((a, b) => a.overall - b.overall || b.displayName.localeCompare(a.displayName));
+    for (const player of droppable) {
+      if (finalIds.size <= FANTASY_DRAFT_REQUIRED_PICKS) break;
+      finalIds.delete(player.playerId);
+    }
+  }
+  for (const player of orderedPool) {
+    if (finalIds.size >= FANTASY_DRAFT_REQUIRED_PICKS) break;
+    finalIds.add(player.playerId);
+  }
+  if (finalIds.size < FANTASY_DRAFT_REQUIRED_PICKS) return pickedIds;
+  return [...finalIds];
+}
+
 /** Toggle one pick, capped at the required roster size. Returns a new list. */
 export function toggleFantasyPick(pickedIds: readonly string[], playerId: string): readonly string[] {
   if (pickedIds.includes(playerId)) {

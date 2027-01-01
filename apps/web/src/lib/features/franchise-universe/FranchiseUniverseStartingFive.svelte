@@ -40,9 +40,7 @@
   {startingFive}
   {disabled}
   onSwapSlot={(slot, playerId) => onSwapSlot(slot, playerId as PlayerId)}
-  kicker="Starting five"
-  title="Who starts tonight?"
-  description="Click any starter to swap."
+  title="Starting five"
   emptySlotLabel="Open slot"
   injuredNote="auto-replaced in the game plan"
 />

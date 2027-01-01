@@ -194,11 +194,7 @@
 <section
   class="mx-auto w-full max-w-[var(--shell-max-width,80rem)] px-3.5 pt-5 pb-[calc(var(--bottom-chrome-height,0px)+1rem)] sm:px-6 sm:pt-7 md:pb-14"
 >
-  <PageHeader
-    class="mb-6 md:mb-8"
-    eyebrow="Multiplayer · Live rooms"
-    title={view === 'choose' ? 'Play together' : view === 'join' ? 'Join a room' : 'Choose your match'}
-  >
+  <PageHeader class="mb-6 md:mb-8" title={view === 'choose' ? 'Multiplayer' : view === 'join' ? 'Join a room' : 'Choose your match'}>
     {#snippet actions()}
       {#if lastRoomId}
         <div class="flex items-center gap-3 border-b-2 border-primary pb-3 max-[760px]:gap-2.5">
@@ -215,7 +211,7 @@
     {/snippet}
   </PageHeader>
 
-  <div class={view !== 'create' ? 'match-layout entry-layout mx-auto max-w-[520px]' : 'match-layout'}>
+  <div class={view !== 'create' ? 'match-layout entry-layout mx-auto max-w-[760px]' : 'match-layout'}>
     {#if view === 'create'}
       <div>
         <div class="mb-4.5 flex items-center justify-between gap-3">
@@ -265,16 +261,37 @@
       {/if}
       <div class="p-5.5 max-[1199px]:p-4.5 max-[760px]:p-5.5">
         {#if view === 'choose'}
-          <p class="ui-label">Multiplayer</p>
-          <h2 class="font-display text-2xl font-extrabold">Pick your matchup</h2>
-          <div class="mt-6 grid gap-3">
-            <Button class="w-full" disabled={busy} onclick={openCreate}>
-              Create a room <ArrowRight size={18} aria-hidden="true" />
-            </Button>
-            <Button tone="secondary" class="w-full" onclick={() => switchView('join')}>
-              Join a room <LogIn size={18} aria-hidden="true" />
-            </Button>
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div class="rounded-[var(--ui-panel-radius,0.875rem)] border border-border bg-surface-1 p-5">
+              <h2 class="font-display text-xl font-extrabold tracking-wide uppercase">Create room</h2>
+              <p class="mt-2 text-sm leading-relaxed text-muted-foreground">
+                Pick a format, set the rules, and send your opponent the invite code.
+              </p>
+              <p class="mt-3 flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
+                <Users size={13} aria-hidden="true" /> 2 players · invite only
+              </p>
+              <Button class="mt-5 w-full" disabled={busy} onclick={openCreate}>
+                Create a room <ArrowRight size={18} aria-hidden="true" />
+              </Button>
+            </div>
+            <div class="rounded-[var(--ui-panel-radius,0.875rem)] border border-border bg-surface-1 p-5">
+              <h2 class="font-display text-xl font-extrabold tracking-wide uppercase">Join room</h2>
+              <p class="mt-2 text-sm leading-relaxed text-muted-foreground">Enter the 4-digit code from your host to take your seat.</p>
+              <p class="mt-3 flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
+                <LogIn size={13} aria-hidden="true" /> Code from your host
+              </p>
+              <Button tone="secondary" class="mt-5 w-full" onclick={() => switchView('join')}>
+                Join a room <ArrowRight size={18} aria-hidden="true" />
+              </Button>
+            </div>
           </div>
+          <p class="mt-4 flex items-center gap-1.5 text-[11px] text-muted-foreground" role="status">
+            <span
+              class="inline-block h-2 w-2 rounded-full {isMultiplayerConfigured() ? 'bg-positive' : 'bg-muted-foreground/50'}"
+              aria-hidden="true"
+            ></span>
+            {isMultiplayerConfigured() ? 'Online rooms are ready.' : 'Online rooms are unavailable in this setup.'}
+          </p>
         {:else if view === 'create'}
           <p class="ui-label">Configure your match</p>
           <div class="mt-4.5 mb-5.5 flex items-center gap-3.5">

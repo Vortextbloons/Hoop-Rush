@@ -248,9 +248,9 @@
       </div>
       <div class="rr-card-body grid gap-1 px-3 py-2.5">
         <div class="flex items-center justify-between gap-2">
-          <span class="hs-mono-num hs-type-label font-medium text-[var(--hs-muted)]"
-            >{item.definition.team.abbreviation} · {item.definition.season.seasonKey}</span
-          >
+          <span class="hs-mono-num hs-type-label font-medium text-[var(--hs-muted)]">
+            {item.definition.team.abbreviation} · {item.definition.season.seasonKey}
+          </span>
           <span class="hs-type-label font-semibold text-[var(--hs-dim)]">{item.targetLabel}</span>
         </div>
         <strong class="truncate font-display hs-type-heading leading-none font-extrabold text-[var(--hs-ink)] uppercase">
@@ -260,9 +260,9 @@
         <div class="flex items-center justify-between gap-2 pt-0.5">
           <RebuildRushStars earned={itemStars} total={item.bonuses.length} size={12} />
           {#if itemSlot !== null}
-            <span class="rr-save-chip"
-              >{itemSlot.status === 'completed' ? 'Complete' : itemSlot.status === 'continued' ? 'Continued' : 'In progress'}</span
-            >
+            <span class="rr-save-chip">
+              {itemSlot.status === 'completed' ? 'Complete' : itemSlot.status === 'continued' ? 'Continued' : 'In progress'}
+            </span>
           {:else if itemPersonal !== null}
             <span class="hs-type-label text-[var(--hs-dim)]">{itemPersonal.attempts} attempt{itemPersonal.attempts === 1 ? '' : 's'}</span>
           {/if}

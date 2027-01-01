@@ -235,7 +235,12 @@
   </header>
 
   <div class="mt-4 space-y-3">
-    <CapRushPayroll {view} />
+    <!-- On phones the sticky cap bar below carries the draft-critical
+         numbers; the full payroll panel would push the first cards a
+         screen down. It returns at lg and once the draft completes. -->
+    <div class={complete ? '' : 'max-lg:hidden'}>
+      <CapRushPayroll {view} />
+    </div>
     <div class="draft-layout">
       <div id="cap-rush-lineup" class="draft-lineup scroll-mt-20">
         <CapRushLineup
@@ -260,6 +265,11 @@
               >
                 {formatMillions(view.remainingRoomDollars)}
               </p>
+              {#if POSITIONS.length - draft.picks.length > 0}
+                <p class="mt-0.5 font-mono text-[11px] tabular-nums text-muted-foreground">
+                  {formatMillions(Math.floor(view.remainingRoomDollars / (POSITIONS.length - draft.picks.length)))} per open slot
+                </p>
+              {/if}
             </div>
             <CapStatusBadge status={view.status} shortLabel={capStatusShortLabel(view.status)} class="shrink-0 px-1.5 py-0.5 text-[11px]" />
             <a

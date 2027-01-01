@@ -93,6 +93,21 @@
   const frame = $derived(view.frame);
   const userBox = $derived(homeIsUser ? view.box.home : view.box.away);
   const opponentBox = $derived(homeIsUser ? view.box.away : view.box.home);
+  // Postgame strip: the scoreboard header already carries the final score,
+  // so the final banner adds player-of-the-game and team edges instead of
+  // repeating it.
+  const playerOfGame = $derived.by(() => {
+    const lines = [...view.box.home, ...view.box.away];
+    return lines.reduce<LeagueLiveLine | null>((best, line) => (best === null || line.points > best.points ? line : best), null);
+  });
+  const teamShootingPct = (box: readonly LeagueLiveLine[]): string => {
+    const made = box.reduce((sum, line) => sum + line.fieldGoalsMade, 0);
+    const attempted = box.reduce((sum, line) => sum + line.fieldGoalsAttempted, 0);
+    return attempted === 0 ? '—' : `${((made / attempted) * 100).toFixed(1)}%`;
+  };
+  const turnoverDiff = $derived(
+    userBox.reduce((sum, line) => sum + line.turnovers, 0) - opponentBox.reduce((sum, line) => sum + line.turnovers, 0),
+  );
   const liveScore = $derived(gamecastLiveScore(game.result, userSide, frame, finished));
   const { userScore, opponentScore, leader } = $derived(liveScore);
   const possession = $derived(leaguePossessionLabel(frame, userSideIndex));
@@ -254,9 +269,23 @@
                 </span>
               {/if}
             </div>
-            <strong class="hs-gc-final-score text-[var(--hs-ink)] font-display font-extrabold leading-none tabular-nums whitespace-nowrap"
-              >{final.score}</strong
-            >
+            <div class="hs-gc-final-strip">
+              {#if playerOfGame !== null && playerOfGame.points > 0}
+                <div class="hs-gc-potg">
+                  <span class="hs-gc-potg-kicker">Player of the game</span>
+                  <strong>{playerOfGame.displayName}</strong>
+                  <span class="hs-gc-potg-line">
+                    {playerOfGame.points} PTS · {playerOfGame.rebounds} REB · {playerOfGame.assists} AST
+                  </span>
+                </div>
+              {/if}
+              <div class="hs-gc-final-edges">
+                <span>{userTeamName} shooting <strong>{teamShootingPct(userBox)}</strong></span>
+                <span>
+                  Turnover diff <strong>{turnoverDiff > 0 ? '+' : ''}{turnoverDiff}</strong>
+                </span>
+              </div>
+            </div>
           </section>
         {/key}
       {:else}
@@ -496,8 +525,49 @@
     font-style: normal;
     font-weight: 700;
   }
-  .hs-gc-final-score {
-    font-size: 2rem;
+  .hs-gc-final-strip {
+    display: grid;
+    justify-items: end;
+    gap: 0.3rem;
+    min-width: 0;
+    text-align: right;
+  }
+  .hs-gc-potg {
+    display: grid;
+    gap: 0.05rem;
+  }
+  .hs-gc-potg-kicker {
+    color: var(--hs-muted);
+    font-family: var(--hs-font-mono, monospace);
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .hs-gc-potg strong {
+    color: var(--hs-ink);
+    font-family: var(--hs-font-display);
+    font-size: 1.25rem;
+    font-weight: 800;
+    line-height: 1;
+    text-transform: uppercase;
+  }
+  .hs-gc-potg-line {
+    color: var(--hs-muted);
+    font-size: 0.78rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .hs-gc-final-edges {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.25rem 0.9rem;
+    color: var(--hs-muted);
+    font-size: 0.75rem;
+  }
+  .hs-gc-final-edges strong {
+    color: var(--hs-ink);
+    font-variant-numeric: tabular-nums;
   }
   .hs-gc-final-confetti {
     position: absolute;

@@ -9,8 +9,8 @@
 
   let {
     model,
-    kicker = 'Game plan preview',
-    title = 'What the sim will run',
+    kicker = '',
+    title = 'Rotation preview',
     targetTotal = 240,
     totalLabel = undefined,
     class: className = '',
@@ -54,10 +54,12 @@
   }
 </script>
 
-<section class={['rotation-preview', className]} aria-label="Game plan preview">
+<section class={['rotation-preview', className]} aria-label="Rotation preview">
   <div class="preview-head">
     <div>
-      <p class="preview-kicker">{kicker}</p>
+      {#if kicker !== ''}
+        <p class="preview-kicker">{kicker}</p>
+      {/if}
       <h3 class="preview-title">{title}</h3>
     </div>
     <Badge tone={balanced ? 'positive' : 'accent'}>

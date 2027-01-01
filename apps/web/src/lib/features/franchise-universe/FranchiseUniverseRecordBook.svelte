@@ -207,7 +207,6 @@
     <FranchiseUniverseSectionPanel
       class="hs-glass hs-record-wall"
       aria-label="Franchise record wall"
-      eyebrow="Franchise record book"
       title="Record wall"
     >
       {#snippet actions()}
@@ -262,7 +261,6 @@
       <FranchiseUniverseSectionPanel
         class="hs-glass grid content-start gap-3"
         aria-label="Team game records"
-        eyebrow="Team single-game marks"
         title="Scoreboard records"
       >
         <div class="grid gap-2.5">
@@ -312,7 +310,6 @@
     <FranchiseUniverseSectionPanel
       class="hs-glass grid content-start gap-3"
       aria-label="Franchise single-game player highs"
-      eyebrow="Franchise single-game highs"
       title="Player record book"
     >
       {#snippet actions()}
@@ -382,7 +379,6 @@
     <FranchiseUniverseSectionPanel
       class="hs-glass grid content-start gap-3"
       aria-label="All-time season leaders"
-      eyebrow="All-time single-season leaders"
       title="Season leaderboards"
     >
       {#snippet actions()}
@@ -433,7 +429,6 @@
         <FranchiseUniverseSectionPanel
           class={`hs-glass grid content-start gap-2${category.key === highlightCategory ? ' hs-record-highlight' : ''}`}
           aria-label={`League single-game ${category.label} highs`}
-          eyebrow="League single-game highs"
           title={`${category.label} · one night`}
         >
           {#if entries.length === 0}
@@ -479,7 +474,6 @@
         <FranchiseUniverseSectionPanel
           class="hs-glass grid content-start gap-2"
           aria-label={`${category.label} leaderboard`}
-          eyebrow="Career leaders"
           title={category.label}
         >
           {#if entries.length === 0}
@@ -519,7 +513,6 @@
     <FranchiseUniverseSectionPanel
       class="hs-glass grid content-start gap-3"
       aria-label="Franchise legends"
-      eyebrow="Franchise legends"
       title="Recognized automatically"
     >
       {#if legends.length === 0}
@@ -554,7 +547,6 @@
     <FranchiseUniverseSectionPanel
       class="hs-glass grid content-start gap-3"
       aria-label="Championship history"
-      eyebrow="Team history"
       title="Champions by season"
     >
       {#if champions.length === 0}

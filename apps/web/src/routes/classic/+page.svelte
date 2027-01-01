@@ -167,7 +167,25 @@
   $effect(() => {
     sandboxPreset = page.url.searchParams.get('variant') === 'sandbox';
   });
+  // Remember the last format played so its card is marked on return.
+  let lastFormat = $state<string | null>(null);
+  $effect(() => {
+    try {
+      lastFormat = localStorage.getItem('hoop-rush.classic.last-format');
+    } catch {
+      lastFormat = null;
+    }
+  });
+  function rememberFormat(format: string): void {
+    lastFormat = format;
+    try {
+      localStorage.setItem('hoop-rush.classic.last-format', format);
+    } catch {
+      // Best-effort only.
+    }
+  }
   function chooseSandboxFormat() {
+    rememberFormat('sandbox');
     void goto(resolve('/classic?variant=sandbox'), { replaceState: true });
   }
   function showClassicFormats() {
@@ -279,6 +297,7 @@
     spinning = false;
   }
   async function startDraft(variant: Variant) {
+    rememberFormat(variant);
     if (!manifest || !index) return;
     setupError = null;
     actionError = null;
@@ -450,6 +469,16 @@
             <p class="mt-3 flex-1 text-sm leading-relaxed text-muted-foreground">
               Every rating on the card. Chase the highest-overall five.
             </p>
+            <span
+              class="mt-4 block rounded-lg border border-line-soft bg-surface-1 px-3 py-2 font-mono text-[11px] tabular-nums text-muted-foreground"
+            >
+              Sample card · <strong class="text-foreground">97 OVR</strong> · 30.1 PTS · ratings shown
+            </span>
+            {#if lastFormat === 'ratings'}
+              <span class="mt-2 inline-flex w-fit rounded-full bg-primary px-2 py-0.5 text-[11px] font-bold text-primary-foreground">
+                Last played
+              </span>
+            {/if}
             <span class="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-primary">
               Start Ratings draft
               <span aria-hidden="true" class="transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"> → </span>
@@ -462,6 +491,16 @@
           >
             <h3 class="font-display text-4xl font-extrabold tracking-tight uppercase">Ball Knowledge</h3>
             <p class="mt-3 flex-1 text-sm leading-relaxed text-muted-foreground">Ratings hidden. Draft on memory.</p>
+            <span
+              class="mt-4 block rounded-lg border border-line-soft bg-surface-1 px-3 py-2 font-mono text-[11px] tabular-nums text-muted-foreground"
+            >
+              Sample card · <strong class="text-foreground">OVR ?</strong> · 30.1 PTS · name + counting stats only
+            </span>
+            {#if lastFormat === 'ball-knowledge'}
+              <span class="mt-2 inline-flex w-fit rounded-full bg-primary px-2 py-0.5 text-[11px] font-bold text-primary-foreground">
+                Last played
+              </span>
+            {/if}
             <span class="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-primary">
               Start Ball Knowledge draft
               <span aria-hidden="true" class="transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"> → </span>
@@ -476,6 +515,16 @@
             <p class="mt-3 flex-1 text-sm leading-relaxed text-muted-foreground">
               Any five peak seasons. No rounds, no rerolls — you choose every slot.
             </p>
+            <span
+              class="mt-4 block rounded-lg border border-line-soft bg-surface-1 px-3 py-2 font-mono text-[11px] tabular-nums text-muted-foreground"
+            >
+              Sample build · <strong class="text-foreground">PG + SG + SF + PF + C</strong> · you fill every slot
+            </span>
+            {#if lastFormat === 'sandbox'}
+              <span class="mt-2 inline-flex w-fit rounded-full bg-primary px-2 py-0.5 text-[11px] font-bold text-primary-foreground">
+                Last played
+              </span>
+            {/if}
             <span class="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-primary">
               Start Sandbox free draft
               <span aria-hidden="true" class="transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"> → </span>

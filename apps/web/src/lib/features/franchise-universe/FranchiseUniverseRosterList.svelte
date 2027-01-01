@@ -198,6 +198,7 @@
     }
     :global(.hs-root .roster-list .roster-row-actions) {
       flex-direction: column;
+      flex: none;
       align-self: stretch;
       justify-content: center;
       gap: 0.2rem;

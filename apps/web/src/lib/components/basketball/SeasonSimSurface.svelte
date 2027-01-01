@@ -41,6 +41,7 @@
     aboveCalendar = undefined,
     children = undefined,
     footer = undefined,
+    showCalendar = true,
   }: {
     eyebrow?: string | null;
     title: string;
@@ -74,6 +75,8 @@
     aboveCalendar?: Snippet | undefined;
     children?: Snippet | undefined;
     footer?: Snippet | undefined;
+    /** False on compact hosts (Franchise Home): sim strip only, no 82-game board. */
+    showCalendar?: boolean;
   } = $props();
 
   const liveStatus = $derived(
@@ -147,7 +150,9 @@
     {@render aboveCalendar()}
   {/if}
 
-  <SeasonCalendar {months} {games} {label} {onSelectGame} {offDay} {offDayTitle} />
+  {#if showCalendar}
+    <SeasonCalendar {months} {games} {label} {onSelectGame} {offDay} {offDayTitle} />
+  {/if}
 
   {#if children !== undefined}
     {@render children()}

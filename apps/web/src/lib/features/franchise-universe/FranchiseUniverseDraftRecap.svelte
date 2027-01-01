@@ -66,14 +66,10 @@
   }
 </script>
 
-<Panel as="section" padding="md" class="hs-glass hs-draft-recap grid content-start gap-3" aria-label="Draft history recap">
+<Panel as="section" padding="md" class="hs-glass hs-draft-recap grid content-start gap-3" aria-label="Draft history">
   <header class="hs-draft-recap-head">
     <div class="min-w-0">
-      <p class="hs-kicker">Draft ledger</p>
-      <h3 class="hs-heading m-0 mt-0.5">Draft history recap</h3>
-      <p class="m-0 mt-1 max-w-prose text-xs text-[var(--hs-muted)]">
-        Every pick made in your franchise — class by class, with current development tracking when the player is still in the league.
-      </p>
+      <h3 class="hs-heading m-0">Draft history</h3>
     </div>
     <Badge tone={recap.totalPicks > 0 ? 'primary' : 'neutral'}>
       {recap.totalPicks}
@@ -83,7 +79,7 @@
   </header>
 
   {#if recap.classes.length === 0}
-    <EmptyState surface="none" title="No draft picks yet" message="Make a pick in the draft to start your franchise draft history recap." />
+    <EmptyState surface="none" title="No draft picks yet" message="Your picks will appear here after your first draft." />
   {:else}
     <div class="hs-draft-classes">
       {#each recap.classes as draftClass (draftClass.draftYear)}

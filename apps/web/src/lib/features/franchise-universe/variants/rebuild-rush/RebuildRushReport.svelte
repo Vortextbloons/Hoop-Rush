@@ -10,6 +10,7 @@
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import { useUniverseController } from '../../universe-context.js';
+  import { appearanceWithTeamJersey } from '../../universe-presentation.js';
   import { earnedStarsFor, rebuildRushPersonalRecordFor, rebuildRushPresentationFor } from './rebuild-rush-presentation.js';
   import RebuildRushStars from './RebuildRushStars.svelte';
 
@@ -74,7 +75,7 @@
     <header class="rr-report-hero">
       <div class="rr-report-hero-copy">
         <div class="flex flex-wrap items-center gap-2">
-          <Badge tone={presentation.difficultyTone}>{presentation.definition.difficulty}</Badge>
+          <Badge tone={presentation.difficultyTone}>{presentation.definition.difficulty} · {presentation.targetLabel}</Badge>
           <Badge tone="neutral">{presentation.definition.team.teamName} · {presentation.definition.season.seasonKey}</Badge>
           {#if isContinued}<Badge tone="neutral">Continued ungraded</Badge>{/if}
         </div>
@@ -92,12 +93,12 @@
               ? `${personal.bestResult.grade} · ${personal.bestResult.score.toFixed(1)}`
               : `${result.grade} · ${result.score.toFixed(1)}`}
           </span>
-          <span class="rr-report-record"
-            >{personal?.completions ?? 1} completion{(personal?.completions ?? 1) === 1 ? '' : 's'} · {personal?.attempts ?? 1} attempt{(personal?.attempts ??
+          <span class="rr-report-record">
+            {personal?.completions ?? 1} completion{(personal?.completions ?? 1) === 1 ? '' : 's'} · {personal?.attempts ?? 1} attempt{(personal?.attempts ??
               1) === 1
               ? ''
-              : 's'}</span
-          >
+              : 's'}
+          </span>
         </div>
       </div>
 
@@ -283,14 +284,14 @@
                     <PlayerPortrait
                       playerId={rosterEntry?.sourcePlayerId ?? player.playerId}
                       displayName={player.displayName}
-                      appearance={rosterEntry?.appearance}
+                      appearance={appearanceWithTeamJersey(rosterEntry)}
                       seasonKey={rosterEntry?.sourceSeasonKey}
                       variant="circle"
                     />
                   </span>
-                  <span class="truncate"
-                    >{player.displayName}{#if player.isOriginal}<em>· Original</em>{/if}</span
-                  >
+                  <span class="truncate">
+                    {player.displayName}{#if player.isOriginal}<em>· Original</em>{/if}
+                  </span>
                 </span>
                 <span>{player.overall} OVR · {player.position}</span>
               </li>

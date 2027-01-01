@@ -112,6 +112,8 @@
   let coachingError = $state<string | null>(null);
   let coachingNotice = $state<string | null>(null);
   let devSearch = $state('');
+  let devUnder25 = $state(false);
+  let devSortPotential = $state(false);
   let pendingAction = $state<'discard-rotation' | 'discard-coaching' | 'reset-rotation' | null>(null);
 
   const trainingFocusOptions = [
@@ -144,7 +146,50 @@
   } = $derived(
     buildUniverseCoachingModel({ run, roster, health, draft, savedSignature, intensity, devPlayerId, trainingFocus, offseasonProgram }),
   );
-  const devRows = $derived(buildUniverseDevelopmentRows({ roster, preview, draft, injuredIds, devSearch }));
+  const devRows = $derived(
+    buildUniverseDevelopmentRows({
+      roster: devUnder25 ? roster.filter((player) => player.age < 25) : roster,
+      preview,
+      draft,
+      injuredIds,
+      devSearch,
+    }),
+  );
+  const visibleDevRows = $derived.by(() => {
+    const rows = [...devRows];
+    if (devSortPotential) {
+      const potentialById = new Map(roster.map((player) => [player.playerId, player.potentialOverall]));
+      rows.sort((left, right) => (potentialById.get(right.id) ?? 0) - (potentialById.get(left.id) ?? 0));
+    }
+    return rows;
+  });
+  // Featured growth target: the saved focus player, or — with none picked —
+  // the young player with the most realistic headroom left.
+  const recommendedDevPlayer = $derived.by(() => {
+    const candidates = roster
+      .filter((player) => player.age <= 24)
+      .sort(
+        (left, right) =>
+          right.potentialOverall - right.summaryRatings.overallRating - (left.potentialOverall - left.summaryRatings.overallRating),
+      );
+    return candidates[0] ?? null;
+  });
+  const featuredDevPlayer = $derived(devPlayer ?? recommendedDevPlayer);
+  const featuredDevSkills = $derived.by(() => {
+    if (featuredDevPlayer === null) return [];
+    return Object.entries(featuredDevPlayer.detailedRatings)
+      .filter((entry): entry is [string, number] => typeof entry[1] === 'number')
+      .sort((left, right) => right[1] - left[1])
+      .slice(0, 3)
+      .map(([key, value]) => ({ label: key.replace(/([a-z])([A-Z])/g, '$1 $2'), value: Math.round(value) }));
+  });
+  // If the focus player is traded or waived, fall back to balanced instead
+  // of pointing the plan at a player who is no longer here.
+  $effect(() => {
+    if (devPlayerId !== '' && !roster.some((player) => player.playerId === devPlayerId)) {
+      devPlayerId = '';
+    }
+  });
   const devSpotlight = $derived(developmentSpotlightForRun(run));
   const promiseBadges = $derived.by(() => {
     const map = new Map<string, { label: string; kind: 'warn' | 'accent' | 'muted' }>();
@@ -432,7 +477,7 @@
       tabindex="0"
     >
       <Panel as="section" padding="roomy" class="hs-glass hs-glass-rim grid content-start gap-4">
-        <SectionHeading level={3} size="roomy" eyebrow="Game night plan" title="Rotation and minutes">
+        <SectionHeading level={3} size="roomy" title="Rotation">
           {#snippet actions()}
             <div class="flex flex-wrap items-center justify-end gap-2">
               <div class="hs-rot-presets" role="group" aria-label="Rotation presets">
@@ -494,18 +539,23 @@
         {/if}
 
         <div class="flex flex-wrap items-end gap-2" aria-label="Saved rotation presets">
-          <TextField
-            label="Preset name"
-            size="sm"
-            placeholder="e.g. Healthy rotation"
-            bind:value={namedPresetName}
-            onkeydown={(event: KeyboardEvent) => {
-              if (event.key === 'Enter') saveNamedPreset();
-            }}
-          />
-          <Button size="sm" tone="secondary" disabled={controller.busy || namedPresetName.trim() === ''} onclick={saveNamedPreset}>
-            Save preset
-          </Button>
+          <details class="hs-preset-save">
+            <summary>Save current as preset</summary>
+            <div class="mt-2 flex flex-wrap items-end gap-2">
+              <TextField
+                label="Preset name"
+                size="sm"
+                placeholder="e.g. Healthy rotation"
+                bind:value={namedPresetName}
+                onkeydown={(event: KeyboardEvent) => {
+                  if (event.key === 'Enter') saveNamedPreset();
+                }}
+              />
+              <Button size="sm" tone="secondary" disabled={controller.busy || namedPresetName.trim() === ''} onclick={saveNamedPreset}>
+                Save preset
+              </Button>
+            </div>
+          </details>
           {#each namedPresets as preset (preset.name)}
             <span class="inline-flex items-center gap-1">
               <Button
@@ -626,7 +676,7 @@
 
         <div class="hs-coaching-blocks">
           <section class="hs-coaching-block" aria-label="Training intensity">
-            <SectionHeading level={4} size="roomy" eyebrow="Weekly load" title="Training intensity">
+            <SectionHeading level={4} size="roomy" title="Training intensity">
               {#snippet actions()}
                 <span class="hs-type-label text-[var(--hs-muted)]">Applies team-wide</span>
               {/snippet}
@@ -653,6 +703,18 @@
                     </span>
                   </span>
                   <span class="hs-intensity-hint hs-type-label text-[var(--hs-muted)]">{trainingIntensityHint(option)}</span>
+                  <span class="hs-intensity-rows" aria-hidden="true">
+                    {#each ['Workload', 'Risk', 'Growth'] as label (label)}
+                      <span class="hs-intensity-row">
+                        <span>{label}</span>
+                        <span class="hs-intensity-dots">
+                          {#each [1, 2, 3] as pip (pip)}
+                            <i data-on={pip <= level ? 'true' : undefined}></i>
+                          {/each}
+                        </span>
+                      </span>
+                    {/each}
+                  </span>
                   <span class="hs-intensity-state font-mono font-bold uppercase text-[var(--hs-dim)]"
                     >{selected ? 'Selected' : 'Tap to select'}</span
                   >
@@ -672,7 +734,7 @@
           </section>
 
           <section class="hs-coaching-block" aria-label="Development focus">
-            <SectionHeading level={4} size="roomy" eyebrow="Extra reps" title="Development focus">
+            <SectionHeading level={4} size="roomy" title="Development focus">
               {#snippet actions()}
                 <span class="hs-type-label text-[var(--hs-muted)]">One player · all season</span>
               {/snippet}
@@ -689,6 +751,59 @@
                     · {line.headline} — {line.detail}
                   </p>
                 {/each}
+              </div>
+            {/if}
+
+            {#if featuredDevPlayer !== null}
+              {@const fOverall = Math.round(featuredDevPlayer.summaryRatings.overallRating)}
+              {@const fPotential = Math.round(featuredDevPlayer.potentialOverall)}
+              <div class="hs-dev-featured">
+                <span class="hs-dev-featured-art" aria-hidden="true">
+                  <PlayerPortrait
+                    playerId={featuredDevPlayer.playerId}
+                    displayName={featuredDevPlayer.displayName}
+                    appearance={appearanceWithTeamJersey(featuredDevPlayer)}
+                    variant="cutout"
+                    frame="hero"
+                  />
+                </span>
+                <div class="hs-dev-featured-body">
+                  <span class="hs-dev-featured-label">{devPlayer !== null ? 'Development focus' : 'Recommended growth target'}</span>
+                  <strong class="hs-dev-featured-name">{featuredDevPlayer.displayName}</strong>
+                  <span class="hs-dev-featured-meta">
+                    {formatPositions(featuredDevPlayer.positions.playable)} · Age {featuredDevPlayer.age} · {featuredDevPlayer.trajectory}
+                  </span>
+                  {#if featuredDevSkills.length > 0}
+                    <div class="hs-dev-featured-skills">
+                      {#each featuredDevSkills as skill (skill.label)}
+                        <span class="hs-dev-skill">
+                          <span class="hs-dev-skill-label">{skill.label} <strong>{skill.value}</strong></span>
+                          <Meter
+                            value={skill.value}
+                            min={0}
+                            max={100}
+                            size="sm"
+                            tone="primary"
+                            ariaLabel={`${skill.label} for ${featuredDevPlayer.displayName}`}
+                            valueText={`${skill.value} out of 100`}
+                          />
+                        </span>
+                      {/each}
+                    </div>
+                  {/if}
+                  {#if devPlayer === null}
+                    <span>
+                      <Button size="sm" tone="primary" disabled={controller.busy} onclick={() => editDevPlayer(featuredDevPlayer.playerId)}>
+                        Set as focus
+                      </Button>
+                    </span>
+                  {/if}
+                </div>
+                <div class="hs-dev-featured-pot" aria-label={`${fOverall} overall, ${fPotential} potential`}>
+                  <span><strong>{fOverall}</strong><small>OVR</small></span>
+                  <span class="hs-dev-featured-arrow" aria-hidden="true">→</span>
+                  <span><strong>{fPotential}</strong><small>POT</small></span>
+                </div>
               </div>
             {/if}
 
@@ -728,10 +843,31 @@
                   {/snippet}
                 </TextField>
 
-                {#if devRows.length > 0}
+                <div class="hs-dev-filterchips" role="group" aria-label="Development picker filters">
+                  <Button
+                    variant="chip"
+                    data-active={devUnder25 ? 'true' : undefined}
+                    aria-pressed={devUnder25}
+                    disabled={controller.busy}
+                    onclick={() => (devUnder25 = !devUnder25)}
+                  >
+                    Under 25 only
+                  </Button>
+                  <Button
+                    variant="chip"
+                    data-active={devSortPotential ? 'true' : undefined}
+                    aria-pressed={devSortPotential}
+                    disabled={controller.busy}
+                    onclick={() => (devSortPotential = !devSortPotential)}
+                  >
+                    Sort by potential
+                  </Button>
+                </div>
+
+                {#if visibleDevRows.length > 0}
                   <div class="hs-dev-list">
                     <RosterList
-                      rows={devRows}
+                      rows={visibleDevRows}
                       selectedId={devPlayerId === '' ? null : devPlayerId}
                       onSelect={editDevPlayer}
                       ariaLabel="Development focus roster"
@@ -820,7 +956,7 @@
           </section>
 
           <section class="hs-coaching-block" aria-label="Training focus and offseason program">
-            <SectionHeading level={4} size="roomy" eyebrow="Skill plan" title="Training focus & summer program">
+            <SectionHeading level={4} size="roomy" title="Training focus & summer program">
               {#snippet actions()}
                 <span class="hs-type-label text-[var(--hs-muted)]"> Optional — balanced is fine </span>
               {/snippet}

@@ -180,175 +180,283 @@
   const restDecisionPlayer = $derived(
     restDecision === null ? null : (rows.find((row) => row.player.playerId === restDecision.playerId)?.player ?? null),
   );
+
+  // Training Room triage groups: who is out, who is limited, who is cleared.
+  const outRows = $derived(rows.filter((row) => row.status === 'out'));
+  const limitedRows = $derived(rows.filter((row) => row.status === 'returning' || row.status === 'resting' || row.status === 'load-watch'));
+  const healthyCount = $derived(rows.filter((row) => row.status === 'available').length);
 </script>
 
 <div class="hs-grid-safe grid w-full min-w-0 gap-4">
   <p class="sr-only" role="status" aria-live="polite">{announcement}</p>
 
-  <Panel
-    as="section"
-    padding="roomy"
-    class="hs-glass hs-glass-rim hs-health-panel hs-health-monitor grid content-start gap-4"
-    aria-labelledby="hs-health-monitor-heading"
-  >
-    <SectionHeading
-      level={3}
-      size="lg"
-      eyebrow="Sports science · injury management"
-      title="Training room"
-      headingId="hs-health-monitor-heading"
-    >
+  <!-- Training Room dashboard: who is hurt first, settings second. -->
+  <Panel as="section" padding="roomy" class="hs-glass hs-health-panel grid content-start gap-3" aria-labelledby="hs-training-room-heading">
+    <SectionHeading level={3} size="lg" title="Training Room" headingId="hs-training-room-heading">
       {#snippet actions()}
-        <div class="flex flex-wrap items-center gap-2">
-          <Button tone="secondary" class="hs-health-default-btn" disabled={controller.busy} onclick={restoreLeagueDefaults}>
-            <RotateCcw size={15} aria-hidden="true" /> League default
-          </Button>
-          <Button
-            tone={dirty ? 'primary' : 'secondary'}
-            class="hs-health-save-btn"
-            disabled={controller.busy || !dirty}
-            aria-describedby="hs-health-save-hint"
-            onclick={() => void saveHealthPlan()}
-          >
-            <Save size={15} aria-hidden="true" /> Save health plan
-          </Button>
+        <div class="hs-training-counts" aria-label="Roster availability">
+          <span class="hs-training-count" data-tone="positive"><strong>{healthyCount}</strong> Available</span>
+          <span class="hs-training-count" data-tone="warning"><strong>{limitedRows.length}</strong> Limited</span>
+          <span class="hs-training-count" data-tone="negative"><strong>{outRows.length}</strong> Out</span>
         </div>
       {/snippet}
     </SectionHeading>
 
-    <p id="hs-health-save-hint" class="hs-health-save-hint m-0 text-[var(--hs-muted)] hs-type-ui" data-dirty={dirty ? 'true' : undefined}>
-      {controller.busy ? 'Saving health settings…' : saveHint}
-    </p>
-
-    {#if planError !== null}
-      <Alert tone="danger" title="Health settings not saved">{planError}</Alert>
+    {#if outRows.length === 0 && limitedRows.length === 0}
+      <p class="m-0 text-sm text-[var(--hs-muted)]">Everyone is cleared to play. Rest plans and the full medical chart are below.</p>
     {/if}
 
-    <div class="hs-health-controls">
-      <section class="hs-health-dial" aria-label="Injury frequency">
-        <SectionHeading level={4} size="roomy" eyebrow="League injury climate" title="Injury frequency">
-          {#snippet actions()}
-            <div class="hs-health-dial-readout">
-              <strong>{frequency}<small>%</small></strong>
-              <Badge tone={frequency <= 70 && frequency > 0 ? 'positive' : frequency > 110 ? 'negative' : 'accent'}>
-                {frequencyBandLabel(frequency)}
-              </Badge>
-            </div>
-          {/snippet}
-        </SectionHeading>
-
-        <label class="hs-health-range-label flex items-center justify-between text-[var(--hs-muted)] hs-type-micro">
-          <span class="sr-only">Injury frequency percentage</span>
-          <input
-            class="ui-range hs-health-range"
-            type="range"
-            min="0"
-            max="150"
-            step="1"
-            value={frequency}
-            style={`--ui-range-progress: ${String(frequencyProgress)}%;`}
-            disabled={controller.busy}
-            aria-valuetext={`${String(frequency)} percent, ${frequencyBandLabel(frequency)}`}
-            oninput={(event) => editFrequency(event.currentTarget.valueAsNumber)}
-          />
-        </label>
-        <div class="hs-health-range-ticks" aria-hidden="true">
-          <span>Off</span>
-          <span data-active={frequency >= 35 && frequency <= 70 ? 'true' : undefined}>55 Arcade</span>
-          <span data-active={frequency > 70 && frequency <= 110 ? 'true' : undefined}> 100 Standard </span>
-          <span data-active={frequency > 110 ? 'true' : undefined}>150 Max</span>
-        </div>
-        <p class="hs-health-note m-0 text-[var(--hs-muted)] hs-type-ui">
-          {frequencyHint(frequency)}
-        </p>
-        <div>
-          <Button
-            size="sm"
-            tone="ghost"
-            disabled={controller.busy}
-            aria-label="Open all Universe Settings: severity, duration, fatigue, careers, draft, and trade offers"
-            onclick={() => controller.setUniverseSettingsOpen(true)}
-          >
-            <SlidersHorizontal size={14} aria-hidden="true" /> All universe settings
-          </Button>
-        </div>
-
-        <StatGrid columns={4} mobile={2} gap="sm" class="hs-health-effect-strip">
-          <StatTile label="Injury rate" value={riskScaleLabel(previewProfile.injuryRiskScale)} size="sm" />
-          <StatTile label="Recovery" value={riskScaleLabel(previewProfile.recoveryScale)} size="sm" />
-          <StatTile label="Return limits" value={`${String(Math.round(previewProfile.minutesLimitScale * 100))}%`} size="sm" />
-          <StatTile label="Absence span" value={riskScaleLabel(previewProfile.durationScale)} size="sm" />
-        </StatGrid>
-        <p class="hs-health-note m-0 text-[var(--hs-muted)] hs-type-ui">
-          Preview includes current practice load: {run.coaching.trainingIntensity ?? 'standard'}
-          training with {staffQualityLabel(effectiveStaffQuality).toLowerCase()} staff.
-        </p>
-      </section>
-
-      <section class="hs-health-staff" aria-label="Training staff quality">
-        <SectionHeading level={4} size="roomy" eyebrow="Medical & performance staff" title="Training staff quality">
-          {#snippet actions()}
-            <ShieldCheck size={18} class="text-[var(--hs-rim-text)]" aria-hidden="true" />
-          {/snippet}
-        </SectionHeading>
-
-        {#if staffControlled}
-          <p id="hs-health-staff-locked-note" class="hs-health-staff-locked m-0 text-[var(--hs-muted)] hs-type-ui">
-            Set by your performance staff — {performanceStaff?.displayName ?? 'vacant slot'} ·
-            {staffQualityLabel(effectiveStaffQuality).toLowerCase()} tier. Manage it in Staff &amp; Ops; the tiers below stay readable so you
-            can compare them.
-          </p>
-        {/if}
-
-        <div
-          class="hs-health-staff-grid"
-          role="group"
-          aria-label="Training staff quality"
-          data-controlled={staffControlled ? 'true' : undefined}
-        >
-          {#each UNIVERSE_TRAINING_STAFF_QUALITIES as quality, index (quality)}
-            {@const selected = effectiveStaffQuality === quality}
-            {@const profile = staffCardProfile(quality)}
-            <Button
-              variant="surface"
-              class="hs-health-staff-card"
-              aria-pressed={selected}
-              aria-disabled={staffControlled || undefined}
-              aria-describedby={staffControlled ? 'hs-health-staff-locked-note' : 'hs-health-staff-note'}
-              data-selected={selected ? 'true' : undefined}
-              disabled={controller.busy}
-              onclick={() => editStaffQuality(quality)}
-            >
-              <span class="hs-health-staff-top">
-                <strong>{staffQualityLabel(quality)}</strong>
-                <span class="hs-health-pips" aria-hidden="true">
-                  {#each [1, 2, 3, 4] as const as pip (pip)}
-                    <i data-on={pip <= index + 1 ? 'true' : undefined}></i>
-                  {/each}
-                </span>
+    {#if outRows.length > 0}
+      <div class="hs-training-group">
+        <h4 class="hs-training-group-title" data-tone="negative">Out</h4>
+        {#each outRows as row (row.player.playerId)}
+          <article class="hs-training-card" data-severity={row.severity ?? undefined}>
+            <span class="hs-training-portrait">
+              <PlayerPortrait
+                playerId={row.player.playerId}
+                displayName={row.player.displayName}
+                appearance={appearanceWithTeamJersey(row.player)}
+                variant="circle"
+              />
+            </span>
+            <span class="min-w-0 flex-1">
+              <strong class="hs-training-name">{row.player.displayName}</strong>
+              <span class="hs-health-meta text-[var(--hs-muted)] font-mono hs-type-label">
+                {#if row.health !== null}
+                  {injuryGamesLabel(row.health)}{#if row.health.injuryLabel !== null}
+                    · {row.health.injuryLabel}{/if}
+                {:else}
+                  Out
+                {/if}
+                · {formatPositions(row.player.positions.playable)}
               </span>
-              <span class="hs-health-staff-hint text-[var(--hs-muted)] hs-type-ui">{staffQualityHint(quality)}</span>
-              <span class="hs-health-staff-stats flex flex-wrap text-[var(--hs-dim)] font-mono hs-type-label">
-                <span>Risk {riskScaleLabel(profile.injuryRiskScale)}</span>
-                <span>Recovery {riskScaleLabel(profile.recoveryScale)}</span>
-                <span>Limits {String(Math.round(profile.minutesLimitScale * 100))}%</span>
+            </span>
+            <span class="hs-training-actions">
+              <Button size="sm" tone="secondary" onclick={() => controller.setTeamSection('rotation')}>Adjust rotation</Button>
+              <Button size="sm" tone="ghost" onclick={() => controller.openPlayerProfile(row.player.playerId)}>Profile</Button>
+            </span>
+          </article>
+        {/each}
+      </div>
+    {/if}
+
+    {#if limitedRows.length > 0}
+      <div class="hs-training-group">
+        <h4 class="hs-training-group-title" data-tone="warning">Limited</h4>
+        {#each limitedRows as row (row.player.playerId)}
+          <article class="hs-training-card" data-limited="true">
+            <span class="hs-training-portrait">
+              <PlayerPortrait
+                playerId={row.player.playerId}
+                displayName={row.player.displayName}
+                appearance={appearanceWithTeamJersey(row.player)}
+                variant="circle"
+              />
+            </span>
+            <span class="min-w-0 flex-1">
+              <strong class="hs-training-name">{row.player.displayName}</strong>
+              <span class="hs-health-meta text-[var(--hs-muted)] font-mono hs-type-label">
+                {#if row.health !== null && row.status === 'returning'}
+                  {returningConditionLabel(row.health)}
+                {:else if row.health !== null && row.status === 'resting'}
+                  Resting through day {String(row.health.restUntilDay ?? '')}
+                {:else}
+                  High fatigue — rest recommended
+                {/if}
+                · {formatPositions(row.player.positions.playable)} · Fatigue {Math.round(row.fatigue)}
               </span>
-            </Button>
-          {/each}
-        </div>
-        <p id="hs-health-staff-note" class="hs-health-note m-0 text-[var(--hs-muted)] hs-type-ui">
-          {#if staffControlled}
-            Staff quality is set by your performance staff ({performanceStaff?.displayName ?? 'vacant slot'} · {staffQualityLabel(
-              effectiveStaffQuality,
-            ).toLowerCase()} tier). Hire and staff turnover are handled in Staff &amp; Ops.
-          {:else}
-            Staff quality applies to your team only. Injury frequency applies league-wide, and practice intensity shapes both injury risk
-            and recovery speed.
-          {/if}
-        </p>
-      </section>
-    </div>
+            </span>
+            <span class="hs-training-actions">
+              {#if row.status !== 'resting'}
+                <Button
+                  size="sm"
+                  tone="secondary"
+                  disabled={controller.busy}
+                  aria-label={`Rest ${row.player.displayName} for the next game`}
+                  onclick={() => void setRestDays(row.player, 1)}
+                >
+                  Rest next game
+                </Button>
+              {/if}
+              <Button size="sm" tone="ghost" onclick={() => controller.openPlayerProfile(row.player.playerId)}>Profile</Button>
+            </span>
+          </article>
+        {/each}
+      </div>
+    {/if}
+
+    {#if healthyCount > 0}
+      <p class="m-0 text-xs text-[var(--hs-muted)]">
+        {healthyCount} healthy — see the full medical chart below for fatigue, durability, and rest plans.
+      </p>
+    {/if}
   </Panel>
+
+  <details class="hs-health-settings-details">
+    <summary>
+      League health settings
+      <span class="hs-health-settings-hint">Injury frequency · training staff quality</span>
+    </summary>
+
+    <Panel
+      as="section"
+      padding="roomy"
+      class="hs-glass hs-glass-rim hs-health-panel hs-health-monitor grid content-start gap-4"
+      aria-labelledby="hs-health-monitor-heading"
+    >
+      <SectionHeading level={3} size="lg" title="Health plan" headingId="hs-health-monitor-heading">
+        {#snippet actions()}
+          <div class="flex flex-wrap items-center gap-2">
+            <Button tone="secondary" class="hs-health-default-btn" disabled={controller.busy} onclick={restoreLeagueDefaults}>
+              <RotateCcw size={15} aria-hidden="true" /> League default
+            </Button>
+            <Button
+              tone={dirty ? 'primary' : 'secondary'}
+              class="hs-health-save-btn"
+              disabled={controller.busy || !dirty}
+              aria-describedby="hs-health-save-hint"
+              onclick={() => void saveHealthPlan()}
+            >
+              <Save size={15} aria-hidden="true" /> Save health plan
+            </Button>
+          </div>
+        {/snippet}
+      </SectionHeading>
+
+      <p id="hs-health-save-hint" class="hs-health-save-hint m-0 text-[var(--hs-muted)] hs-type-ui" data-dirty={dirty ? 'true' : undefined}>
+        {controller.busy ? 'Saving health settings…' : saveHint}
+      </p>
+
+      {#if planError !== null}
+        <Alert tone="danger" title="Health settings not saved">{planError}</Alert>
+      {/if}
+
+      <div class="hs-health-controls">
+        <section class="hs-health-dial" aria-label="Injury frequency">
+          <SectionHeading level={4} size="roomy" eyebrow="League injury climate" title="Injury frequency">
+            {#snippet actions()}
+              <div class="hs-health-dial-readout">
+                <strong>{frequency}<small>%</small></strong>
+                <Badge tone={frequency <= 70 && frequency > 0 ? 'positive' : frequency > 110 ? 'negative' : 'accent'}>
+                  {frequencyBandLabel(frequency)}
+                </Badge>
+              </div>
+            {/snippet}
+          </SectionHeading>
+
+          <label class="hs-health-range-label flex items-center justify-between text-[var(--hs-muted)] hs-type-micro">
+            <span class="sr-only">Injury frequency percentage</span>
+            <input
+              class="ui-range hs-health-range"
+              type="range"
+              min="0"
+              max="150"
+              step="1"
+              value={frequency}
+              style={`--ui-range-progress: ${String(frequencyProgress)}%;`}
+              disabled={controller.busy}
+              aria-valuetext={`${String(frequency)} percent, ${frequencyBandLabel(frequency)}`}
+              oninput={(event) => editFrequency(event.currentTarget.valueAsNumber)}
+            />
+          </label>
+          <div class="hs-health-range-ticks" aria-hidden="true">
+            <span>Off</span>
+            <span data-active={frequency >= 35 && frequency <= 70 ? 'true' : undefined}>55 Arcade</span>
+            <span data-active={frequency > 70 && frequency <= 110 ? 'true' : undefined}> 100 Standard </span>
+            <span data-active={frequency > 110 ? 'true' : undefined}>150 Max</span>
+          </div>
+          <p class="hs-health-note m-0 text-[var(--hs-muted)] hs-type-ui">
+            {frequencyHint(frequency)}
+          </p>
+          <div>
+            <Button
+              size="sm"
+              tone="ghost"
+              disabled={controller.busy}
+              aria-label="Open all Universe Settings: severity, duration, fatigue, careers, draft, and trade offers"
+              onclick={() => controller.setUniverseSettingsOpen(true)}
+            >
+              <SlidersHorizontal size={14} aria-hidden="true" /> All universe settings
+            </Button>
+          </div>
+
+          <StatGrid columns={4} mobile={2} gap="sm" class="hs-health-effect-strip">
+            <StatTile label="Injury rate" value={riskScaleLabel(previewProfile.injuryRiskScale)} size="sm" />
+            <StatTile label="Recovery" value={riskScaleLabel(previewProfile.recoveryScale)} size="sm" />
+            <StatTile label="Return limits" value={`${String(Math.round(previewProfile.minutesLimitScale * 100))}%`} size="sm" />
+            <StatTile label="Absence span" value={riskScaleLabel(previewProfile.durationScale)} size="sm" />
+          </StatGrid>
+          <p class="hs-health-note m-0 text-[var(--hs-muted)] hs-type-ui">
+            Preview includes current practice load: {run.coaching.trainingIntensity ?? 'standard'}
+            training with {staffQualityLabel(effectiveStaffQuality).toLowerCase()} staff.
+          </p>
+        </section>
+
+        <section class="hs-health-staff" aria-label="Training staff quality">
+          <SectionHeading level={4} size="roomy" eyebrow="Medical & performance staff" title="Training staff quality">
+            {#snippet actions()}
+              <ShieldCheck size={18} class="text-[var(--hs-rim-text)]" aria-hidden="true" />
+            {/snippet}
+          </SectionHeading>
+
+          {#if staffControlled}
+            <p id="hs-health-staff-locked-note" class="hs-health-staff-locked m-0 text-[var(--hs-muted)] hs-type-ui">
+              Set by your performance staff — {performanceStaff?.displayName ?? 'vacant slot'} ·
+              {staffQualityLabel(effectiveStaffQuality).toLowerCase()} tier. Manage it in Staff &amp; Ops; the tiers below stay readable so you
+              can compare them.
+            </p>
+          {/if}
+
+          <div
+            class="hs-health-staff-grid"
+            role="group"
+            aria-label="Training staff quality"
+            data-controlled={staffControlled ? 'true' : undefined}
+          >
+            {#each UNIVERSE_TRAINING_STAFF_QUALITIES as quality, index (quality)}
+              {@const selected = effectiveStaffQuality === quality}
+              {@const profile = staffCardProfile(quality)}
+              <Button
+                variant="surface"
+                class="hs-health-staff-card"
+                aria-pressed={selected}
+                aria-disabled={staffControlled || undefined}
+                aria-describedby={staffControlled ? 'hs-health-staff-locked-note' : 'hs-health-staff-note'}
+                data-selected={selected ? 'true' : undefined}
+                disabled={controller.busy}
+                onclick={() => editStaffQuality(quality)}
+              >
+                <span class="hs-health-staff-top">
+                  <strong>{staffQualityLabel(quality)}</strong>
+                  <span class="hs-health-pips" aria-hidden="true">
+                    {#each [1, 2, 3, 4] as const as pip (pip)}
+                      <i data-on={pip <= index + 1 ? 'true' : undefined}></i>
+                    {/each}
+                  </span>
+                </span>
+                <span class="hs-health-staff-hint text-[var(--hs-muted)] hs-type-ui">{staffQualityHint(quality)}</span>
+                <span class="hs-health-staff-stats flex flex-wrap text-[var(--hs-dim)] font-mono hs-type-label">
+                  <span>Risk {riskScaleLabel(profile.injuryRiskScale)}</span>
+                  <span>Recovery {riskScaleLabel(profile.recoveryScale)}</span>
+                  <span>Limits {String(Math.round(profile.minutesLimitScale * 100))}%</span>
+                </span>
+              </Button>
+            {/each}
+          </div>
+          <p id="hs-health-staff-note" class="hs-health-note m-0 text-[var(--hs-muted)] hs-type-ui">
+            {#if staffControlled}
+              Staff quality is set by your performance staff ({performanceStaff?.displayName ?? 'vacant slot'} · {staffQualityLabel(
+                effectiveStaffQuality,
+              ).toLowerCase()} tier). Hire and staff turnover are handled in Staff &amp; Ops.
+            {:else}
+              Staff quality applies to your team only. Injury frequency applies league-wide, and practice intensity shapes both injury risk
+              and recovery speed.
+            {/if}
+          </p>
+        </section>
+      </div>
+    </Panel>
+  </details>
 
   <Panel as="section" padding="roomy" class="hs-glass hs-health-panel grid content-start gap-3" aria-labelledby="hs-health-chart-heading">
     <SectionHeading
@@ -1103,6 +1211,127 @@
   }
   .hs-health-rest-hint {
     line-height: 1.35;
+  }
+  .hs-training-counts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 1.1rem;
+    align-items: baseline;
+  }
+  .hs-training-count {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.35rem;
+    font-family: var(--hs-font-mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--hs-muted);
+  }
+  .hs-training-count strong {
+    font-family: var(--hs-font-display);
+    font-size: 1.5rem;
+    font-weight: 800;
+    color: var(--hs-ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .hs-training-count[data-tone='positive'] strong {
+    color: var(--hs-good-ink);
+  }
+  .hs-training-count[data-tone='warning'] strong {
+    color: var(--hs-warn-ink);
+  }
+  .hs-training-count[data-tone='negative'] strong {
+    color: var(--hs-bad-ink);
+  }
+  .hs-training-group {
+    display: grid;
+    gap: 0.5rem;
+  }
+  .hs-training-group-title {
+    margin: 0;
+    font-family: var(--hs-font-mono);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--hs-muted);
+  }
+  .hs-training-group-title[data-tone='negative'] {
+    color: var(--hs-bad-ink);
+  }
+  .hs-training-group-title[data-tone='warning'] {
+    color: var(--hs-warn-ink);
+  }
+  .hs-training-card {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.65rem;
+    min-width: 0;
+    padding: 0.65rem 0.8rem;
+    border: 1px solid var(--hs-line-soft);
+    border-left: 3px solid var(--hs-bad);
+    border-radius: var(--hs-radius);
+    background: rgb(10 12 17 / 0.55);
+  }
+  .hs-training-card[data-limited='true'] {
+    border-left-color: var(--hs-warn);
+  }
+  .hs-training-portrait {
+    display: block;
+    flex: none;
+    width: 2.75rem;
+    height: 2.75rem;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--hs-surface-2);
+  }
+  .hs-training-name {
+    display: block;
+    overflow: hidden;
+    font-family: var(--hs-font-display);
+    font-size: 1.1rem;
+    font-weight: 800;
+    line-height: 1.05;
+    text-transform: uppercase;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--hs-ink);
+  }
+  .hs-training-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+  .hs-health-settings-details {
+    min-width: 0;
+    padding: 0.75rem 0.95rem;
+    border: 1px dashed var(--hs-line-strong);
+    border-radius: 0.56rem;
+  }
+  .hs-health-settings-details > summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.4rem 0.7rem;
+    cursor: pointer;
+    font-family: var(--hs-font-display);
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: var(--hs-ink);
+  }
+  .hs-health-settings-hint {
+    font-family: var(--hs-font-body);
+    font-size: 0.78rem;
+    font-weight: 400;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--hs-muted);
+  }
+  .hs-health-settings-details > :global(.hs-health-monitor) {
+    margin-top: 0.75rem;
   }
   .hs-health-reports {
     display: grid;

@@ -126,7 +126,7 @@
       <FranchiseUniverseSectionPanel
         class="hs-glass hs-team-stats-panel"
         aria-label="Player stats"
-        eyebrow={playerView === 'impact' ? 'EPM · LEBRON · DARKO' : 'Season production'}
+        eyebrow={playerView === 'impact' ? 'EPM · LEBRON · DARKO' : 'Season averages'}
         title="Player stats"
         description={playerView === 'impact'
           ? 'Points added or lost per 100 possessions versus an average rotation player, built from recorded lineup pairs.'

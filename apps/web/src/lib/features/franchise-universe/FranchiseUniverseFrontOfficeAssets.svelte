@@ -9,12 +9,14 @@
   import Button from '#lib/components/ui/Button.svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
+  import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
   import StatGrid from '#lib/components/ui/StatGrid.svelte';
   import StatTile from '#lib/components/ui/StatTile.svelte';
   import FranchiseUniverseDraftPickCard from './FranchiseUniverseDraftPickCard.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import { formatMillions } from '#lib/format.js';
   import { formatPositions } from '#lib/player-positions.js';
+  import { trackedUserPicks, tradeRetrospectivesFor } from './universe-trade-retrospectives.ts';
   import { useUniverseController } from './universe-context.js';
   import {
     capPresentationForState,
@@ -70,6 +72,21 @@
   const luxuryTaxSim = $derived(cap?.luxuryTaxDollars ?? null);
   const payrollDisplay = $derived(displayDollarsOf(payrollSim, scenarioId));
   const contractLedger = $derived.by(() => universeContractLedger(run, cap));
+  let contractSort = $state<'salary' | 'expiry'>('salary');
+  const displayLedger = $derived.by(() =>
+    contractSort === 'expiry'
+      ? [...contractLedger].sort((a, b) => a.yearsRemaining - b.yearsRemaining || b.salaryDollars - a.salaryDollars)
+      : contractLedger,
+  );
+  // Next-season payroll from the ledger schedules (second yearly chip).
+  const nextSeasonPayrollSim = $derived(contractLedger.reduce((sum, row) => sum + (row.schedule[1]?.dollars ?? 0), 0));
+  const topExpiringRow = $derived(
+    contractLedger.filter((row) => row.yearsRemaining === 1).sort((a, b) => b.salaryDollars - a.salaryDollars)[0] ?? null,
+  );
+  function shopTopExpiring(): void {
+    if (topExpiringRow === null || !deadline.open || controller.busy) return;
+    controller.openShopTarget({ kind: 'player', playerId: topExpiringRow.player.playerId });
+  }
 
   function moneyOf(simulationDollars: number | null | undefined): string {
     return simulationDollars === null || simulationDollars === undefined ? '\u2014' : formatMoneyForScenario(simulationDollars, scenarioId);
@@ -83,6 +100,11 @@
   function abbrOf(id: string): string {
     return teamById.get(id as FranchiseId)?.abbreviation ?? id.toUpperCase();
   }
+
+  // Deal receipts: how your past trades look now, and where your tracked
+  // first-rounders are headed. Lives with assets, not under League tabs.
+  const retrospectives = $derived(tradeRetrospectivesFor(run));
+  const trackedPicks = $derived(trackedUserPicks(run));
 </script>
 
 <div class="grid min-w-0 gap-4">
@@ -93,9 +115,6 @@
           {team.abbreviation} cap sheet · {capSeasonYear} · {displayDollarYearLabelForRun(run)}
         </p>
         <h2 class="m-0 font-display text-2xl leading-none font-extrabold uppercase">Cap &amp; assets</h2>
-        <p class="m-0 mt-1 max-w-prose text-xs leading-snug text-[var(--hs-muted)]">
-          Season-aware cap lines, luxury tax, both aprons, and every contract on the books — in {displayDollarYearLabelForRun(run)}.
-        </p>
       </div>
       <Badge tone={capTierTone(capPresentation.tier)}>
         {capTierLabel(capPresentation.tier)}
@@ -141,7 +160,7 @@
       <StatTile label="Max · 35%" value={moneyOf(cap?.maxSalaryDollars)} size="sm" />
     </StatGrid>
 
-    <StatGrid columns={4} mobile={2}>
+    <StatGrid columns={5} mobile={2}>
       <StatTile
         label={overCapSim > 0 ? 'Over cap' : 'Cap room'}
         size="sm"
@@ -169,6 +188,12 @@
         tone={firstApronRoomSim === 0 ? 'negative' : 'default'}
         value={firstApronRoomSim > 0 ? moneyOf(firstApronRoomSim) : 'Over'}
         note={`1st apron ${moneyOf(capPresentation.lines.firstApronDollars)}`}
+      />
+      <StatTile
+        label="Next-season payroll"
+        size="sm"
+        value={moneyOf(nextSeasonPayrollSim)}
+        note={`Before ${expiringCount} expiring deal${expiringCount === 1 ? '' : 's'} move`}
       />
     </StatGrid>
 
@@ -204,8 +229,32 @@
           {roster.length} players · {expiringCount} expiring
         </span>
       </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <SegmentedControl
+          label="Contract sort"
+          value={contractSort}
+          onchange={(next) => (contractSort = next)}
+          options={[
+            { value: 'salary' as const, label: 'Salary' },
+            { value: 'expiry' as const, label: 'Expiry' },
+          ]}
+        />
+        {#if topExpiringRow !== null}
+          <Button
+            size="sm"
+            tone="secondary"
+            disabled={!deadline.open || controller.busy}
+            title={deadline.open
+              ? `Shop ${topExpiringRow.player.displayName} in the Trade Room`
+              : (tradeLockReason ?? 'Shopping unavailable')}
+            onclick={shopTopExpiring}
+          >
+            Shop expiring: {topExpiringRow.player.displayName.split(' ').at(-1)}
+          </Button>
+        {/if}
+      </div>
       <ul class="cap-contract-list m-0 grid list-none p-0">
-        {#each contractLedger as row (row.player.playerId)}
+        {#each displayLedger as row (row.player.playerId)}
           <li class="cap-contract-row">
             <div class="cap-contract-top">
               <span class="h-11 w-11 shrink-0 overflow-hidden rounded-full border border-[var(--hs-line)] bg-[var(--hs-surface-2)]">
@@ -352,6 +401,40 @@
       {/if}
     </section>
   </div>
+
+  {#if retrospectives.length > 0 || trackedPicks.length > 0}
+    <Panel as="section" padding="md" class="hs-glass hs-assets-panel grid gap-3" aria-label="Trade retrospectives and pick tracker">
+      <h3 class="m-0 font-display text-lg font-extrabold uppercase">Deal receipts</h3>
+      {#each retrospectives as deal (deal.transactionId)}
+        <div class="grid gap-1">
+          <p class="m-0 text-sm text-[var(--hs-ink)]">{deal.summary}</p>
+          <p class="m-0 text-xs text-[var(--hs-muted)]">{deal.verdict}</p>
+          {#each deal.lines as line (`${line.playerName}-${line.fromTeamName}`)}
+            <p class="m-0 text-xs text-[var(--hs-muted)]">
+              {line.playerName}: {line.fromTeamName} → {line.nowTeamName ?? 'unsigned'}
+              {#if line.overall !== null}
+                · {line.overall} OVR{/if}
+              {#if line.seasonLine !== null}
+                · {line.seasonLine}{/if}
+            </p>
+          {/each}
+        </div>
+      {/each}
+      {#if trackedPicks.length > 0}
+        <div class="grid gap-1.5">
+          <p class="hs-label m-0 text-[var(--hs-rim-text)]">Your first-rounders, league-wide</p>
+          {#each trackedPicks as pick (pick.pickId)}
+            <div class="flex flex-wrap items-baseline gap-2">
+              <Badge tone={pick.tone === 'positive' ? 'positive' : pick.tone === 'negative' ? 'negative' : 'neutral'}>
+                {pick.label}
+              </Badge>
+              <span class="text-xs text-[var(--hs-muted)]">{pick.detail}</span>
+            </div>
+          {/each}
+        </div>
+      {/if}
+    </Panel>
+  {/if}
 </div>
 
 <style>

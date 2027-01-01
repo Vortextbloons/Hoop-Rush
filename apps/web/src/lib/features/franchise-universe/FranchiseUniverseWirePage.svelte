@@ -21,13 +21,9 @@
 
 <div class="hs-grid-safe grid w-full min-w-0 max-w-full gap-4">
   <header class="min-w-0">
-    <p class="hs-kicker inline-flex items-center gap-1.5">
-      <Newspaper size={14} aria-hidden="true" /> League-wide buzz · {run.seasonKey}
-    </p>
-    <h2 class="hs-title m-0 mt-0.5">The Wire</h2>
-    <p class="m-0 mt-1 max-w-prose text-xs leading-snug text-[var(--hs-muted)]">
-      The timeline, the rumor mill, and the permanent receipts — post, follow voices, and watch careers happen.
-    </p>
+    <h2 class="hs-title m-0 inline-flex items-center gap-2">
+      <Newspaper size={20} aria-hidden="true" /> Wire
+    </h2>
   </header>
 
   <FranchiseUniverseAroundLeague {run} />

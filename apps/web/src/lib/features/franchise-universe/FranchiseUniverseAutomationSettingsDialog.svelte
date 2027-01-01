@@ -9,13 +9,13 @@
   } from '@hoop-rush/data-contracts';
   import { resolveUniverseSettings, universeAutomationSettingsOf } from '@hoop-rush/engine';
   import { historyDriftLabelFor, universeSettingsChangedCount } from './entry/universe-entry-model.js';
-  import { ChevronDown, HeartPulse, SlidersHorizontal, UserCog } from '@lucide/svelte';
+  import { HeartPulse, SlidersHorizontal, UserCog } from '@lucide/svelte';
   import { LITE_TOGGLE_EVENT, isLiteMode, setLiteModePreference } from '#lib/device-capabilities.js';
   import DialogShell from '#lib/components/DialogShell.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import TogglePill from '#lib/components/ui/TogglePill.svelte';
   import Button from '#lib/components/ui/Button.svelte';
-  import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
+  import TabPanelHost from '#lib/components/ui/TabPanelHost.svelte';
   import { useUniverseController } from './universe-context.js';
   import { UNIVERSE_PAUSE_CONDITION_META, UNIVERSE_PAUSE_PRESETS } from './universe-pause-conditions.js';
   import { themeVarsForScenario } from './universe-presentation.js';
@@ -161,7 +161,16 @@
 
   let draft = $state<UniverseAutomationSettings>(untrack(() => universeAutomationSettingsOf(run)));
   const activePresetId = $derived(universeAutomationPresetIdOf(draft));
-  let showAdvanced = $state(untrack(() => universeAutomationPresetIdOf(universeAutomationSettingsOf(run))) === 'custom');
+
+  type SettingsTab = 'management' | 'simulation' | 'trades' | 'display' | 'league';
+  let settingsTab = $state<SettingsTab>('management');
+  const settingsTabs: readonly { readonly value: SettingsTab; readonly label: string }[] = [
+    { value: 'management', label: 'Management' },
+    { value: 'simulation', label: 'Simulation' },
+    { value: 'trades', label: 'Trades' },
+    { value: 'display', label: 'Display' },
+    { value: 'league', label: 'League rules' },
+  ];
   let syncedRevision = $state<number | null>(null);
   let liteActive = $state(false);
 
@@ -247,15 +256,13 @@
         <UserCog size={18} />
       </span>
       <div class="min-w-0">
-        <p class="hs-kicker m-0">Front office · settings</p>
         <Dialog.Title>
-          <span class="automation-dialog-title">Game settings</span>
+          <span class="automation-dialog-title">Game Settings</span>
         </Dialog.Title>
       </div>
     </div>
     <Dialog.Description class="automation-dialog-desc">
-      Hand off the calls you don't want to make, tune the trade desk, and adjust display options for this device. Staff follow your roster,
-      cap sheet, and front-office personality — sensible decisions, not perfect ones — and you can take any duty back anytime.
+      Staff duties, trade desk, sim pauses, display, and league rules for this run.
     </Dialog.Description>
   {/snippet}
 
@@ -266,464 +273,409 @@
       </Alert>
     {/if}
 
-    <section class="automation-section" aria-labelledby="automation-presets-heading">
-      <SectionHeading
-        level={3}
-        size="sm"
-        eyebrow="Staff presets"
-        eyebrowTone="muted"
-        title="Pick a policy, then tune it"
-        headingId="automation-presets-heading"
-        description="A preset sets every staff duty at once. Prefer one dial different? Open Advanced below and change it — your mix then reads back as Custom."
-        class="automation-section-head"
-      />
+    <TabPanelHost
+      label="Game settings sections"
+      value={settingsTab}
+      options={settingsTabs}
+      onchange={(next) => (settingsTab = next)}
+      variant="underline"
+      fullWidth
+      idPrefix="automation-settings"
+      panelClass="hs-tab-panel min-w-0"
+    >
+      {#if settingsTab === 'management'}
+        <section class="automation-section" aria-labelledby="automation-presets-heading">
+          <h3 id="automation-presets-heading" class="automation-subhead">Management style</h3>
 
-      <fieldset class="automation-list" disabled={controller.busy}>
-        <legend class="sr-only">Staff preset</legend>
-        {#each UNIVERSE_AUTOMATION_PRESETS as preset (preset.id)}
-          <label class="automation-row cursor-pointer">
-            <span class="automation-row-copy">
-              <strong>{preset.label}</strong>
-              <span>{preset.description}</span>
-            </span>
-            <input
-              type="radio"
-              name="staffPreset"
-              value={preset.id}
-              class="size-5 shrink-0 accent-[var(--hs-select)]"
-              checked={activePresetId === preset.id}
-              onchange={() => void apply({ ...preset.settings })}
-            />
-          </label>
-        {/each}
-      </fieldset>
-      {#if activePresetId === 'custom'}
-        <p class="automation-section-desc">Custom mix — the individual duties below are yours.</p>
-      {/if}
-    </section>
+          <fieldset class="automation-list" disabled={controller.busy}>
+            <legend class="sr-only">Staff preset</legend>
+            {#each UNIVERSE_AUTOMATION_PRESETS as preset (preset.id)}
+              <label class="automation-row cursor-pointer">
+                <span class="automation-row-copy">
+                  <strong>{preset.label}</strong>
+                  <span>{preset.description}</span>
+                </span>
+                <input
+                  type="radio"
+                  name="staffPreset"
+                  value={preset.id}
+                  class="size-5 shrink-0 accent-[var(--hs-select)]"
+                  checked={activePresetId === preset.id}
+                  onchange={() => void apply({ ...preset.settings })}
+                />
+              </label>
+            {/each}
+          </fieldset>
+          {#if activePresetId === 'custom'}
+            <p class="automation-section-desc">Custom mix — the individual duties below are yours.</p>
+          {/if}
+        </section>
 
-    <section class="automation-section" aria-labelledby="automation-universe-heading">
-      <SectionHeading
-        level={3}
-        size="sm"
-        eyebrow="Universe rules"
-        eyebrowTone="muted"
-        title="League rules for this run"
-        headingId="automation-universe-heading"
-        description={`Careers, health and trade offers for you and every CPU team. ${universeSettingsChanged === 0 ? 'This save runs on default rules.' : `${String(universeSettingsChanged)} setting${universeSettingsChanged === 1 ? '' : 's'} differ from the defaults.`}`}
-        class="automation-section-head"
-      />
+        <section class="automation-section" aria-labelledby="automation-season-heading">
+          <h3 id="automation-season-heading" class="automation-subhead">Individual responsibilities</h3>
 
-      <div class="automation-row">
-        <span class="automation-row-copy">
-          <strong>Universe Settings</strong>
-          <span>{universeSettingsSummary}</span>
-        </span>
-        <Button
-          size="sm"
-          tone="secondary"
-          class="shrink-0"
-          aria-label="Open Universe Settings: careers, health, and trade offer rules for this save"
-          onclick={() => controller.setUniverseSettingsOpen(true)}
-        >
-          <SlidersHorizontal size={14} aria-hidden="true" /> Open
-        </Button>
-      </div>
-    </section>
+          <fieldset class="automation-list" disabled={controller.busy}>
+            <legend class="sr-only">Staff aggressiveness</legend>
+            {#each aggressivenessOptions as option (option.value)}
+              <label class="automation-row cursor-pointer">
+                <span class="automation-row-copy">
+                  <strong>{option.label} staff</strong>
+                  <span>{option.description}</span>
+                </span>
+                <input
+                  type="radio"
+                  name="aggressiveness"
+                  value={option.value}
+                  class="size-5 shrink-0 accent-[var(--hs-select)]"
+                  checked={draft.aggressiveness === option.value}
+                  onchange={() => void apply({ aggressiveness: option.value })}
+                />
+              </label>
+            {/each}
+          </fieldset>
 
-    <div class="automation-row">
-      <span class="automation-row-copy">
-        <strong>Advanced — individual duties</strong>
-        <span>Every staff switch, policy, and guardrail, one by one. Presets above set these same dials.</span>
-      </span>
-      <Button
-        size="sm"
-        tone="secondary"
-        class="shrink-0"
-        aria-expanded={showAdvanced}
-        aria-label="Toggle advanced individual staff settings"
-        onclick={() => (showAdvanced = !showAdvanced)}
-      >
-        {showAdvanced ? 'Hide' : 'Show'}
-        <ChevronDown size={14} aria-hidden="true" />
-      </Button>
-    </div>
-
-    {#if showAdvanced}
-      <section class="automation-section" aria-labelledby="automation-season-heading">
-        <SectionHeading
-          level={3}
-          size="sm"
-          eyebrow="Season & game day"
-          eyebrowTone="muted"
-          title="Let staff run the docket"
-          headingId="automation-season-heading"
-          description="Draft night, lineup prep, and health load are each separate switches. Turn one on and keep the rest in your hands."
-          class="automation-section-head"
-        />
-
-        <fieldset class="automation-list" disabled={controller.busy}>
-          <legend class="sr-only">Staff aggressiveness</legend>
-          {#each aggressivenessOptions as option (option.value)}
-            <label class="automation-row cursor-pointer">
-              <span class="automation-row-copy">
-                <strong>{option.label} staff</strong>
-                <span>{option.description}</span>
-              </span>
-              <input
-                type="radio"
-                name="aggressiveness"
-                value={option.value}
-                class="size-5 shrink-0 accent-[var(--hs-select)]"
-                checked={draft.aggressiveness === option.value}
-                onchange={() => void apply({ aggressiveness: option.value })}
-              />
-            </label>
-          {/each}
-        </fieldset>
-
-        <ul class="automation-list">
-          {#each seasonRows as row (row.key)}
+          <ul class="automation-list">
+            {#each seasonRows as row (row.key)}
+              <li class="automation-row">
+                <span class="automation-row-copy">
+                  {#if row.key === 'autoHealth'}
+                    <strong class="automation-row-label">
+                      <HeartPulse size={14} aria-hidden="true" />
+                      {row.label}
+                    </strong>
+                  {:else if row.key === 'autoRotation'}
+                    <strong class="automation-row-label">
+                      <SlidersHorizontal size={14} aria-hidden="true" />
+                      {row.label}
+                    </strong>
+                  {:else}
+                    <strong>{row.label}</strong>
+                  {/if}
+                  <span>{row.description}</span>
+                </span>
+                <TogglePill
+                  class="w-16 shrink-0 justify-center"
+                  active={draft[row.key]}
+                  aria-label={`${row.label}: ${draft[row.key] ? 'on' : 'off'}`}
+                  disabled={controller.busy}
+                  onclick={() => toggle(row.key)}
+                >
+                  {draft[row.key] ? 'On' : 'Off'}
+                </TogglePill>
+              </li>
+            {/each}
             <li class="automation-row">
               <span class="automation-row-copy">
-                {#if row.key === 'autoHealth'}
-                  <strong class="automation-row-label">
-                    <HeartPulse size={14} aria-hidden="true" />
-                    {row.label}
-                  </strong>
-                {:else if row.key === 'autoRotation'}
-                  <strong class="automation-row-label">
-                    <SlidersHorizontal size={14} aria-hidden="true" />
-                    {row.label}
-                  </strong>
-                {:else}
-                  <strong>{row.label}</strong>
-                {/if}
-                <span>{row.description}</span>
+                <strong>Playoff star protection</strong>
+                <span
+                  >Health staff never rest 82+ OVR regulars in the playoffs. Fatigue still trims their minutes when rotation staff runs the
+                  plan.</span
+                >
               </span>
               <TogglePill
                 class="w-16 shrink-0 justify-center"
-                active={draft[row.key]}
-                aria-label={`${row.label}: ${draft[row.key] ? 'on' : 'off'}`}
+                active={draft.playoffStarProtection}
+                aria-label={`Playoff star protection: ${draft.playoffStarProtection ? 'on' : 'off'}`}
                 disabled={controller.busy}
-                onclick={() => toggle(row.key)}
+                onclick={() => void apply({ playoffStarProtection: !draft.playoffStarProtection })}
               >
-                {draft[row.key] ? 'On' : 'Off'}
+                {draft.playoffStarProtection ? 'On' : 'Off'}
               </TogglePill>
             </li>
-          {/each}
-          <li class="automation-row">
-            <span class="automation-row-copy">
-              <strong>Playoff star protection</strong>
-              <span
-                >Health staff never rest 82+ OVR regulars in the playoffs. Fatigue still trims their minutes when rotation staff runs the
-                plan.</span
-              >
-            </span>
-            <TogglePill
-              class="w-16 shrink-0 justify-center"
-              active={draft.playoffStarProtection}
-              aria-label={`Playoff star protection: ${draft.playoffStarProtection ? 'on' : 'off'}`}
-              disabled={controller.busy}
-              onclick={() => void apply({ playoffStarProtection: !draft.playoffStarProtection })}
-            >
-              {draft.playoffStarProtection ? 'On' : 'Off'}
-            </TogglePill>
-          </li>
-          <li class="automation-row">
-            <span class="automation-row-copy">
-              <strong>Respect role promises</strong>
-              <span>
-                When rotation staff runs the plan, promised minutes stay whole for players on a role promise. Medical return limits and
-                fatigue caps still win.
-              </span>
-            </span>
-            <TogglePill
-              class="w-16 shrink-0 justify-center"
-              active={draft.respectRolePromises}
-              aria-label={`Respect role promises: ${draft.respectRolePromises ? 'on' : 'off'}`}
-              disabled={controller.busy}
-              onclick={() => void apply({ respectRolePromises: !draft.respectRolePromises })}
-            >
-              {draft.respectRolePromises ? 'On' : 'Off'}
-            </TogglePill>
-          </li>
-        </ul>
-      </section>
-
-      <section class="automation-section" aria-labelledby="automation-offseason-heading">
-        <SectionHeading
-          level={3}
-          size="sm"
-          eyebrow="Offseason office"
-          eyebrowTone="muted"
-          title="Let staff run the desk"
-          headingId="automation-offseason-heading"
-          description="Each duty is separate. Delegate free agency while keeping extensions, or hand them all over and let the offseason advance itself."
-          class="automation-section-head"
-        />
-
-        <ul class="automation-list">
-          {#each offseasonRows as row (row.key)}
             <li class="automation-row">
               <span class="automation-row-copy">
-                <strong>{row.label}</strong>
+                <strong>Respect role promises</strong>
                 <span>
-                  {row.description}
+                  When rotation staff runs the plan, promised minutes stay whole for players on a role promise. Medical return limits and
+                  fatigue caps still win.
                 </span>
               </span>
               <TogglePill
                 class="w-16 shrink-0 justify-center"
-                active={draft[row.key]}
-                aria-label={`${row.label}: ${draft[row.key] ? 'on' : 'off'}`}
+                active={draft.respectRolePromises}
+                aria-label={`Respect role promises: ${draft.respectRolePromises ? 'on' : 'off'}`}
                 disabled={controller.busy}
-                onclick={() => toggle(row.key)}
+                onclick={() => void apply({ respectRolePromises: !draft.respectRolePromises })}
               >
-                {draft[row.key] ? 'On' : 'Off'}
+                {draft.respectRolePromises ? 'On' : 'Off'}
               </TogglePill>
             </li>
-          {/each}
-          <li class="automation-row">
-            <span class="automation-row-copy">
-              <strong>Hold at the draft</strong>
-              <span>Delegated staff stops before draft night — even with the rookie draft switched on, the picks stay yours.</span>
-            </span>
-            <TogglePill
-              class="w-16 shrink-0 justify-center"
-              active={draft.checkpointPhases.includes('lottery-and-draft')}
-              aria-label={`Hold at the draft: ${draft.checkpointPhases.includes('lottery-and-draft') ? 'on' : 'off'}`}
-              disabled={controller.busy}
-              onclick={() => toggleCheckpoint('lottery-and-draft')}
-            >
-              {draft.checkpointPhases.includes('lottery-and-draft') ? 'On' : 'Off'}
-            </TogglePill>
-          </li>
-          <li class="automation-row">
-            <span class="automation-row-copy">
-              <strong>Hold before progression</strong>
-              <span>Delegated staff stops before player growth and retirements run, so you see the year-end picture first.</span>
-            </span>
-            <TogglePill
-              class="w-16 shrink-0 justify-center"
-              active={draft.checkpointPhases.includes('progression-and-retirements')}
-              aria-label={`Hold before progression: ${draft.checkpointPhases.includes('progression-and-retirements') ? 'on' : 'off'}`}
-              disabled={controller.busy}
-              onclick={() => toggleCheckpoint('progression-and-retirements')}
-            >
-              {draft.checkpointPhases.includes('progression-and-retirements') ? 'On' : 'Off'}
-            </TogglePill>
-          </li>
-        </ul>
-      </section>
+          </ul>
+        </section>
 
-      <section class="automation-section" aria-labelledby="automation-trade-heading">
-        <SectionHeading
-          level={3}
-          size="sm"
-          eyebrow="Trade desk"
-          eyebrowTone="muted"
-          title="Incoming offers"
-          headingId="automation-trade-heading"
-          description="Staff filter — or, on the auto-accept policy, execute — incoming offers. Everything staff touch stays in the Trade Room log with a reason."
-          class="automation-section-head"
-        />
+        <section class="automation-section" aria-labelledby="automation-offseason-heading">
+          <h3 id="automation-offseason-heading" class="automation-subhead">Offseason duties</h3>
 
-        <fieldset class="automation-list" disabled={controller.busy}>
-          <legend class="sr-only">Incoming offer policy</legend>
-          {#each offerPolicies as option (option.value)}
-            <label class="automation-row cursor-pointer">
+          <ul class="automation-list">
+            {#each offseasonRows as row (row.key)}
+              <li class="automation-row">
+                <span class="automation-row-copy">
+                  <strong>{row.label}</strong>
+                  <span>
+                    {row.description}
+                  </span>
+                </span>
+                <TogglePill
+                  class="w-16 shrink-0 justify-center"
+                  active={draft[row.key]}
+                  aria-label={`${row.label}: ${draft[row.key] ? 'on' : 'off'}`}
+                  disabled={controller.busy}
+                  onclick={() => toggle(row.key)}
+                >
+                  {draft[row.key] ? 'On' : 'Off'}
+                </TogglePill>
+              </li>
+            {/each}
+            <li class="automation-row">
               <span class="automation-row-copy">
-                <strong>{option.label}</strong>
-                <span>{option.description}</span>
+                <strong>Hold at the draft</strong>
+                <span>Delegated staff stops before draft night — even with the rookie draft switched on, the picks stay yours.</span>
               </span>
-              <input
-                type="radio"
-                name="incomingOffers"
-                value={option.value}
-                class="size-5 shrink-0 accent-[var(--hs-select)]"
-                checked={draft.incomingOffers === option.value}
-                onchange={() => void apply({ incomingOffers: option.value })}
-              />
-            </label>
-          {/each}
-        </fieldset>
-
+              <TogglePill
+                class="w-16 shrink-0 justify-center"
+                active={draft.checkpointPhases.includes('lottery-and-draft')}
+                aria-label={`Hold at the draft: ${draft.checkpointPhases.includes('lottery-and-draft') ? 'on' : 'off'}`}
+                disabled={controller.busy}
+                onclick={() => toggleCheckpoint('lottery-and-draft')}
+              >
+                {draft.checkpointPhases.includes('lottery-and-draft') ? 'On' : 'Off'}
+              </TogglePill>
+            </li>
+            <li class="automation-row">
+              <span class="automation-row-copy">
+                <strong>Hold before progression</strong>
+                <span>Delegated staff stops before player growth and retirements run, so you see the year-end picture first.</span>
+              </span>
+              <TogglePill
+                class="w-16 shrink-0 justify-center"
+                active={draft.checkpointPhases.includes('progression-and-retirements')}
+                aria-label={`Hold before progression: ${draft.checkpointPhases.includes('progression-and-retirements') ? 'on' : 'off'}`}
+                disabled={controller.busy}
+                onclick={() => toggleCheckpoint('progression-and-retirements')}
+              >
+                {draft.checkpointPhases.includes('progression-and-retirements') ? 'On' : 'Off'}
+              </TogglePill>
+            </li>
+          </ul>
+        </section>
+      {:else if settingsTab === 'trades'}
         {#if draft.incomingOffers === 'auto-accept'}
+          <Alert tone="warning" title="Staff can execute trades sight-unseen">
+            With “Auto-accept clear bargains” on, staff execute packages that clear your value bar without waiting for you. First-round
+            picks and franchise players stay protected below if those switches are on.
+          </Alert>
+        {/if}
+        <section class="automation-section" aria-labelledby="automation-trade-heading">
+          <h3 id="automation-trade-heading" class="automation-subhead">Incoming offers</h3>
+
+          <fieldset class="automation-list" disabled={controller.busy}>
+            <legend class="sr-only">Incoming offer policy</legend>
+            {#each offerPolicies as option (option.value)}
+              <label class="automation-row cursor-pointer">
+                <span class="automation-row-copy">
+                  <strong>{option.label}</strong>
+                  <span>{option.description}</span>
+                </span>
+                <input
+                  type="radio"
+                  name="incomingOffers"
+                  value={option.value}
+                  class="size-5 shrink-0 accent-[var(--hs-select)]"
+                  checked={draft.incomingOffers === option.value}
+                  onchange={() => void apply({ incomingOffers: option.value })}
+                />
+              </label>
+            {/each}
+          </fieldset>
+
+          {#if draft.incomingOffers === 'auto-accept'}
+            <div class="automation-row">
+              <span class="automation-row-copy">
+                <strong>Auto-accept bar</strong>
+                <span>Only packages returning at least this much more value than they send get executed sight-unseen.</span>
+              </span>
+              <span class="flex shrink-0 flex-wrap gap-1.5">
+                {#each autoAcceptRatioOptions as option (option.value)}
+                  <TogglePill
+                    active={draft.autoAcceptMinRatio === option.value}
+                    aria-label={`Auto-accept bar: ${option.label}`}
+                    disabled={controller.busy}
+                    onclick={() => void apply({ autoAcceptMinRatio: option.value })}
+                  >
+                    {option.label}
+                  </TogglePill>
+                {/each}
+              </span>
+            </div>
+          {/if}
+
+          <ul class="automation-list">
+            <li class="automation-row">
+              <span class="automation-row-copy">
+                <strong>Protect first-round picks</strong>
+                <span>Staff never auto-decline or auto-accept a package involving a first-round pick. Those always wait for you.</span>
+              </span>
+              <TogglePill
+                class="w-16 shrink-0 justify-center"
+                active={draft.protectFirstRoundPicks}
+                aria-label={`Protect first-round picks: ${draft.protectFirstRoundPicks ? 'on' : 'off'}`}
+                disabled={controller.busy}
+                onclick={() => void apply({ protectFirstRoundPicks: !draft.protectFirstRoundPicks })}
+              >
+                {draft.protectFirstRoundPicks ? 'On' : 'Off'}
+              </TogglePill>
+            </li>
+            <li class="automation-row">
+              <span class="automation-row-copy">
+                <strong>Protect franchise players</strong>
+                <span>Staff never auto-accept or auto-decline a package that ships an 85+ OVR player. Those always wait for you.</span>
+              </span>
+              <TogglePill
+                class="w-16 shrink-0 justify-center"
+                active={draft.protectStarPlayers}
+                aria-label={`Protect franchise players: ${draft.protectStarPlayers ? 'on' : 'off'}`}
+                disabled={controller.busy}
+                onclick={() => void apply({ protectStarPlayers: !draft.protectStarPlayers })}
+              >
+                {draft.protectStarPlayers ? 'On' : 'Off'}
+              </TogglePill>
+            </li>
+            <li class="automation-row">
+              <span class="automation-row-copy">
+                <strong>Pause sim for live offers</strong>
+                <span>
+                  On: a fresh rival offer pauses the current sim batch (and holds the offseason close) so you see it — you can always keep
+                  going without answering; unanswered offers lapse on their own. Off: sim batches keep rolling while offers sit in the inbox
+                  and their clocks tick.
+                </span>
+              </span>
+              <TogglePill
+                class="w-16 shrink-0 justify-center"
+                active={draft.pauseOnLiveOffer}
+                aria-label={`Pause sim for live offers: ${draft.pauseOnLiveOffer ? 'on' : 'off'}`}
+                disabled={controller.busy}
+                onclick={() => void apply({ pauseOnLiveOffer: !draft.pauseOnLiveOffer })}
+              >
+                {draft.pauseOnLiveOffer ? 'On' : 'Off'}
+              </TogglePill>
+            </li>
+          </ul>
+        </section>
+      {:else if settingsTab === 'simulation'}
+        <section class="automation-section" aria-labelledby="automation-pauses-heading">
+          <h3 id="automation-pauses-heading" class="automation-subhead">Pause while simming</h3>
+          <p class="automation-section-desc">
+            Stop a sim batch when something that matters happens — injuries, demands, promises slipping, a rival deal, your playoff picture
+            flipping. Saved on this device.
+          </p>
+
+          <ul class="automation-list">
+            {#each UNIVERSE_PAUSE_PRESETS as preset (preset.id)}
+              <li class="automation-row">
+                <span class="automation-row-copy">
+                  <strong>{preset.label}</strong>
+                  <span>{preset.description}</span>
+                </span>
+                <TogglePill
+                  class="w-16 shrink-0 justify-center"
+                  active={controller.pauseSettings.preset === preset.id}
+                  aria-label={`${preset.label} pause preset`}
+                  onclick={() => controller.setPausePreset(preset.id)}
+                >
+                  {controller.pauseSettings.preset === preset.id ? 'Active' : 'Use'}
+                </TogglePill>
+              </li>
+            {/each}
+            {#each UNIVERSE_PAUSE_CONDITION_META as condition (condition.id)}
+              <li class="automation-row">
+                <span class="automation-row-copy">
+                  <strong>{condition.label}</strong>
+                  <span>{condition.description}</span>
+                </span>
+                <TogglePill
+                  class="w-16 shrink-0 justify-center"
+                  active={controller.pauseSettings.conditions[condition.id]}
+                  aria-label={`${condition.label}: ${controller.pauseSettings.conditions[condition.id] ? 'on' : 'off'}`}
+                  onclick={() => controller.setPauseCondition(condition.id, !controller.pauseSettings.conditions[condition.id])}
+                >
+                  {controller.pauseSettings.conditions[condition.id] ? 'On' : 'Off'}
+                </TogglePill>
+              </li>
+            {/each}
+          </ul>
+        </section>
+      {:else if settingsTab === 'display'}
+        <section class="automation-section" aria-labelledby="automation-display-heading">
+          <h3 id="automation-display-heading" class="automation-subhead">This device</h3>
+          <p class="automation-section-desc">Local presentation preferences, saved on this device instead of the franchise save.</p>
+
+          <ul class="automation-list">
+            <li class="automation-row">
+              <span class="automation-row-copy">
+                <strong>Lite mode</strong>
+                <span>Reduces heavy visual effects for lower-end devices. Saved on this device.</span>
+              </span>
+              <TogglePill
+                class="w-16 shrink-0 justify-center"
+                active={liteActive}
+                aria-label={`Lite mode: ${liteActive ? 'on' : 'off'}`}
+                onclick={toggleLiteMode}
+              >
+                {liteActive ? 'On' : 'Off'}
+              </TogglePill>
+            </li>
+            <li class="automation-row">
+              <span class="automation-row-copy">
+                <strong>Sim style</strong>
+                <span>Stepped records each game for the replay; quick sims batches without stopping. Saved on this device.</span>
+              </span>
+              <span class="flex shrink-0 flex-wrap gap-1.5">
+                <TogglePill
+                  active={controller.simPreference === 'stepped'}
+                  aria-label="Sim style: stepped, record games for replay"
+                  aria-pressed={controller.simPreference === 'stepped'}
+                  onclick={() => controller.setSimPreference('stepped')}
+                >
+                  Stepped
+                </TogglePill>
+                <TogglePill
+                  active={controller.simPreference === 'quick'}
+                  aria-label="Sim style: quick sim batches"
+                  aria-pressed={controller.simPreference === 'quick'}
+                  onclick={() => controller.setSimPreference('quick')}
+                >
+                  Quick
+                </TogglePill>
+              </span>
+            </li>
+          </ul>
+        </section>
+      {:else}
+        <section class="automation-section" aria-labelledby="automation-universe-heading">
+          <h3 id="automation-universe-heading" class="automation-subhead">League rules</h3>
+          <p class="automation-section-desc">
+            Careers, health, and trade offers for you and every CPU team. {universeSettingsChanged === 0
+              ? 'This save runs on default rules.'
+              : `${String(universeSettingsChanged)} setting${universeSettingsChanged === 1 ? '' : 's'} differ from the defaults.`}
+          </p>
           <div class="automation-row">
             <span class="automation-row-copy">
-              <strong>Auto-accept bar</strong>
-              <span>Only packages returning at least this much more value than they send get executed sight-unseen.</span>
+              <strong>Universe Settings</strong>
+              <span>{universeSettingsSummary}</span>
             </span>
-            <span class="flex shrink-0 flex-wrap gap-1.5">
-              {#each autoAcceptRatioOptions as option (option.value)}
-                <TogglePill
-                  active={draft.autoAcceptMinRatio === option.value}
-                  aria-label={`Auto-accept bar: ${option.label}`}
-                  disabled={controller.busy}
-                  onclick={() => void apply({ autoAcceptMinRatio: option.value })}
-                >
-                  {option.label}
-                </TogglePill>
-              {/each}
-            </span>
+            <Button
+              size="sm"
+              tone="secondary"
+              class="shrink-0"
+              aria-label="Open Universe Settings: careers, health, and trade offer rules for this save"
+              onclick={() => controller.setUniverseSettingsOpen(true)}
+            >
+              <SlidersHorizontal size={14} aria-hidden="true" /> Open
+            </Button>
           </div>
-        {/if}
-
-        <ul class="automation-list">
-          <li class="automation-row">
-            <span class="automation-row-copy">
-              <strong>Protect first-round picks</strong>
-              <span>Staff never auto-decline or auto-accept a package involving a first-round pick. Those always wait for you.</span>
-            </span>
-            <TogglePill
-              class="w-16 shrink-0 justify-center"
-              active={draft.protectFirstRoundPicks}
-              aria-label={`Protect first-round picks: ${draft.protectFirstRoundPicks ? 'on' : 'off'}`}
-              disabled={controller.busy}
-              onclick={() => void apply({ protectFirstRoundPicks: !draft.protectFirstRoundPicks })}
-            >
-              {draft.protectFirstRoundPicks ? 'On' : 'Off'}
-            </TogglePill>
-          </li>
-          <li class="automation-row">
-            <span class="automation-row-copy">
-              <strong>Protect franchise players</strong>
-              <span>Staff never auto-accept or auto-decline a package that ships an 85+ OVR player. Those always wait for you.</span>
-            </span>
-            <TogglePill
-              class="w-16 shrink-0 justify-center"
-              active={draft.protectStarPlayers}
-              aria-label={`Protect franchise players: ${draft.protectStarPlayers ? 'on' : 'off'}`}
-              disabled={controller.busy}
-              onclick={() => void apply({ protectStarPlayers: !draft.protectStarPlayers })}
-            >
-              {draft.protectStarPlayers ? 'On' : 'Off'}
-            </TogglePill>
-          </li>
-          <li class="automation-row">
-            <span class="automation-row-copy">
-              <strong>Pause sim for live offers</strong>
-              <span>
-                On: a fresh rival offer pauses the current sim batch (and holds the offseason close) so you see it — you can always keep
-                going without answering; unanswered offers lapse on their own. Off: sim batches keep rolling while offers sit in the inbox
-                and their clocks tick.
-              </span>
-            </span>
-            <TogglePill
-              class="w-16 shrink-0 justify-center"
-              active={draft.pauseOnLiveOffer}
-              aria-label={`Pause sim for live offers: ${draft.pauseOnLiveOffer ? 'on' : 'off'}`}
-              disabled={controller.busy}
-              onclick={() => void apply({ pauseOnLiveOffer: !draft.pauseOnLiveOffer })}
-            >
-              {draft.pauseOnLiveOffer ? 'On' : 'Off'}
-            </TogglePill>
-          </li>
-        </ul>
-      </section>
-    {/if}
-
-    <section class="automation-section" aria-labelledby="automation-pauses-heading">
-      <SectionHeading
-        level={3}
-        size="sm"
-        eyebrow="Simulation"
-        eyebrowTone="muted"
-        title="Pause while simming"
-        headingId="automation-pauses-heading"
-        description="Stop a sim batch the moment something that matters happens — injuries, demands, promises slipping, a rival deal, your playoff picture flipping. Saved on this device. The live-offer pause above still governs the inbox short-circuit inside a chunk."
-        class="automation-section-head"
-      />
-
-      <ul class="automation-list">
-        {#each UNIVERSE_PAUSE_PRESETS as preset (preset.id)}
-          <li class="automation-row">
-            <span class="automation-row-copy">
-              <strong>{preset.label}</strong>
-              <span>{preset.description}</span>
-            </span>
-            <TogglePill
-              class="w-16 shrink-0 justify-center"
-              active={controller.pauseSettings.preset === preset.id}
-              aria-label={`${preset.label} pause preset`}
-              onclick={() => controller.setPausePreset(preset.id)}
-            >
-              {controller.pauseSettings.preset === preset.id ? 'Active' : 'Use'}
-            </TogglePill>
-          </li>
-        {/each}
-        {#each UNIVERSE_PAUSE_CONDITION_META as condition (condition.id)}
-          <li class="automation-row">
-            <span class="automation-row-copy">
-              <strong>{condition.label}</strong>
-              <span>{condition.description}</span>
-            </span>
-            <TogglePill
-              class="w-16 shrink-0 justify-center"
-              active={controller.pauseSettings.conditions[condition.id]}
-              aria-label={`${condition.label}: ${controller.pauseSettings.conditions[condition.id] ? 'on' : 'off'}`}
-              onclick={() => controller.setPauseCondition(condition.id, !controller.pauseSettings.conditions[condition.id])}
-            >
-              {controller.pauseSettings.conditions[condition.id] ? 'On' : 'Off'}
-            </TogglePill>
-          </li>
-        {/each}
-      </ul>
-    </section>
-
-    <section class="automation-section" aria-labelledby="automation-display-heading">
-      <SectionHeading
-        level={3}
-        size="sm"
-        eyebrow="Display"
-        eyebrowTone="muted"
-        title="This device"
-        headingId="automation-display-heading"
-        description="Local presentation preferences. They stay on this device instead of the franchise save."
-        class="automation-section-head"
-      />
-
-      <ul class="automation-list">
-        <li class="automation-row">
-          <span class="automation-row-copy">
-            <strong>Lite mode</strong>
-            <span>Reduces heavy visual effects for lower-end devices. Saved on this device.</span>
-          </span>
-          <TogglePill
-            class="w-16 shrink-0 justify-center"
-            active={liteActive}
-            aria-label={`Lite mode: ${liteActive ? 'on' : 'off'}`}
-            onclick={toggleLiteMode}
-          >
-            {liteActive ? 'On' : 'Off'}
-          </TogglePill>
-        </li>
-        <li class="automation-row">
-          <span class="automation-row-copy">
-            <strong>Sim style</strong>
-            <span>Stepped records each game for the replay; quick sims batches without stopping. Saved on this device.</span>
-          </span>
-          <span class="flex shrink-0 flex-wrap gap-1.5">
-            <TogglePill
-              active={controller.simPreference === 'stepped'}
-              aria-label="Sim style: stepped, record games for replay"
-              aria-pressed={controller.simPreference === 'stepped'}
-              onclick={() => controller.setSimPreference('stepped')}
-            >
-              Stepped
-            </TogglePill>
-            <TogglePill
-              active={controller.simPreference === 'quick'}
-              aria-label="Sim style: quick sim batches"
-              aria-pressed={controller.simPreference === 'quick'}
-              onclick={() => controller.setSimPreference('quick')}
-            >
-              Quick
-            </TogglePill>
-          </span>
-        </li>
-      </ul>
-    </section>
+        </section>
+      {/if}
+    </TabPanelHost>
   </div>
 
   {#snippet footer()}
@@ -817,6 +769,16 @@
   .automation-section-head {
     display: grid;
     gap: 0.15rem;
+  }
+
+  .automation-subhead {
+    margin: 0;
+    font-family: var(--hs-font-display, 'Barlow Condensed', system-ui, sans-serif);
+    font-size: 1.05rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--hs-ink);
   }
 
   /* Section heads are shared SectionHeading; desc kept for the Advanced summary note. */

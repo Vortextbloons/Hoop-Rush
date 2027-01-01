@@ -80,16 +80,16 @@
 <svelte:head><title>Profile | Hoop Rush</title></svelte:head>
 
 <PageShell width="xl" padding="md" class="pb-28 md:pb-10">
-  <PageHeader eyebrow="Your basketball career" title="Player profile" />
+  <PageHeader title="Player profile" />
   {#if error}<Alert class="mt-4" tone="danger">{error}</Alert>{/if}
   {#if profile}
     <Panel
       as="section"
       padding="md"
-      class="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]"
+      class="mt-6 grid gap-6"
       style={profile.border === 'gold' ? 'box-shadow: inset 0 0 0 2px var(--color-accent)' : undefined}
     >
-      <div class="min-w-0 lg:pr-8">
+      <div class="min-w-0">
         <div class="flex items-center gap-4">
           <div class="grid h-16 w-16 shrink-0 place-items-center rounded-full bg-primary text-2xl font-black text-primary-foreground">
             {profile.avatar === 'ball' ? '🏀' : profile.avatar === 'crown' ? '👑' : profile.name.slice(0, 2).toUpperCase()}
@@ -131,67 +131,6 @@
             <span>Featured badge <strong>{badge.name}</strong></span>
           </p>
         {/if}
-      </div>
-      <div class="min-w-0 lg:border-l lg:border-border lg:pl-8">
-        <h2 class="font-display text-2xl font-bold">Customize</h2>
-        <form
-          class="mt-5 grid gap-4 sm:grid-cols-2"
-          onsubmit={(event) => {
-            event.preventDefault();
-            if (profile)
-              void action(() =>
-                profileRepository().dispatch({
-                  kind: 'customize',
-                  id: profile!.id,
-                  name,
-                  avatar,
-                  border,
-                  nameColor,
-                  title,
-                  featuredAchievement: featured,
-                }),
-              );
-          }}
-        >
-          <TextField label="Display name" bind:value={name} minlength={3} maxlength={16} required />
-          <Select label="Avatar" value={avatar} onchange={(event) => (avatar = event.currentTarget.value as PlayerProfile['avatar'])}>
-            <option value="initials">Initials</option>
-            <option value="ball">Basketball</option>
-            <option value="crown" disabled={!profile.achievements.includes('built-different')}> Crown </option>
-          </Select>
-          <Select label="Border" value={border} onchange={(event) => (border = event.currentTarget.value as PlayerProfile['border'])}>
-            <option value="classic">Classic</option>
-            <option value="gold" disabled={!profile.achievements.includes('built-different')}> Gold </option>
-          </Select>
-          <Select
-            label="Name color"
-            value={nameColor}
-            onchange={(event) => (nameColor = event.currentTarget.value as PlayerProfile['nameColor'])}
-          >
-            <option value="white">White</option>
-            <option value="orange">Orange</option>
-            <option value="blue" disabled={!profile.achievements.includes('hands-off')}> Blue </option>
-          </Select>
-          <Select label="Title" value={title} onchange={(event) => (title = event.currentTarget.value as PlayerProfile['title'])}>
-            {#each titleOptions as option (option.value)}
-              <option value={option.value} disabled={option.achievementId !== null && !profile.achievements.includes(option.achievementId)}>
-                {option.name}
-              </option>
-            {/each}
-          </Select>
-          <Select
-            label="Featured achievement"
-            value={featured ?? ''}
-            onchange={(event) =>
-              (featured = event.currentTarget.value === '' ? null : (event.currentTarget.value as PlayerProfile['featuredAchievement']))}
-          >
-            <option value="">None</option>
-            {#each profile.achievements as id (id)}
-              <option value={id}>{achievements[id].name}</option>
-            {/each}
-          </Select>
-          <Button type="submit" tone="primary" disabled={busy} class="min-h-11 sm:col-span-2">Save changes</Button>
-        </form>
       </div>
     </Panel>
     <section class="mt-10">
@@ -264,5 +203,66 @@
         </Disclosure>
       {/if}
     </section>
+
+    <Disclosure summary="Edit profile" meta="Name, avatar, title & cosmetics" class="mt-8">
+      <form
+        class="mt-4 grid gap-4 sm:grid-cols-2"
+        onsubmit={(event) => {
+          event.preventDefault();
+          if (profile)
+            void action(() =>
+              profileRepository().dispatch({
+                kind: 'customize',
+                id: profile!.id,
+                name,
+                avatar,
+                border,
+                nameColor,
+                title,
+                featuredAchievement: featured,
+              }),
+            );
+        }}
+      >
+        <TextField label="Display name" bind:value={name} minlength={3} maxlength={16} required />
+        <Select label="Avatar" value={avatar} onchange={(event) => (avatar = event.currentTarget.value as PlayerProfile['avatar'])}>
+          <option value="initials">Initials</option>
+          <option value="ball">Basketball</option>
+          <option value="crown" disabled={!profile.achievements.includes('built-different')}> Crown </option>
+        </Select>
+        <Select label="Border" value={border} onchange={(event) => (border = event.currentTarget.value as PlayerProfile['border'])}>
+          <option value="classic">Classic</option>
+          <option value="gold" disabled={!profile.achievements.includes('built-different')}> Gold </option>
+        </Select>
+        <Select
+          label="Name color"
+          value={nameColor}
+          onchange={(event) => (nameColor = event.currentTarget.value as PlayerProfile['nameColor'])}
+        >
+          <option value="white">White</option>
+          <option value="orange">Orange</option>
+          <option value="blue" disabled={!profile.achievements.includes('hands-off')}> Blue </option>
+        </Select>
+        <Select label="Title" value={title} onchange={(event) => (title = event.currentTarget.value as PlayerProfile['title'])}>
+          {#each titleOptions as option (option.value)}
+            <option value={option.value} disabled={option.achievementId !== null && !profile.achievements.includes(option.achievementId)}>
+              {option.name}
+            </option>
+          {/each}
+        </Select>
+        <Select
+          label="Featured achievement"
+          value={featured ?? ''}
+          onchange={(event) =>
+            (featured = event.currentTarget.value === '' ? null : (event.currentTarget.value as PlayerProfile['featuredAchievement']))}
+        >
+          <option value="">None</option>
+          {#each profile.achievements as id (id)}
+            <option value={id}>{achievements[id].name}</option>
+          {/each}
+        </Select>
+        <Button type="submit" tone="primary" disabled={busy} class="min-h-11 sm:col-span-2">Save changes</Button>
+      </form>
+    </Disclosure>
   {/if}
 </PageShell>

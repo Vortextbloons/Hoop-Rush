@@ -1,6 +1,6 @@
 <script lang="ts">
   import { appearanceCompatibilityIssues, type PlayerAppearanceConfig } from '@hoop-rush/data-contracts';
-  import { Check, Copy, Dices, Download, RotateCcw, Save, Upload } from '@lucide/svelte';
+  import { Check, Copy, Dices, Download, Redo2, RotateCcw, Save, Undo2, Upload } from '@lucide/svelte';
   import GeneratedPortrait from '#lib/components/basketball/GeneratedPortrait.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
@@ -74,9 +74,67 @@
     copied = false;
   }
 
-  function patch(update: Partial<PlayerAppearanceConfig>): void {
+  let undoStack = $state<readonly PlayerAppearanceConfig[]>([]);
+  let redoStack = $state<readonly PlayerAppearanceConfig[]>([]);
+  let sliderStart: PlayerAppearanceConfig | null = null;
+
+  function snapshotAppearance(): void {
+    undoStack = [...undoStack.slice(-49), appearance];
+    redoStack = [];
+  }
+
+  function patch(update: Partial<PlayerAppearanceConfig>, record = true): void {
+    if (record) snapshotAppearance();
     appearance = { ...appearance, ...update };
     copied = false;
+  }
+
+  function undoAppearance(): void {
+    const prev = undoStack.at(-1);
+    if (prev === undefined) return;
+    redoStack = [...redoStack, appearance];
+    undoStack = undoStack.slice(0, -1);
+    appearance = prev;
+    copied = false;
+  }
+
+  function redoAppearance(): void {
+    const next = redoStack.at(-1);
+    if (next === undefined) return;
+    undoStack = [...undoStack, appearance];
+    redoStack = redoStack.slice(0, -1);
+    appearance = next;
+    copied = false;
+  }
+
+  function pickRandom<T>(options: readonly T[]): T {
+    return options[Math.floor(Math.random() * options.length)]!;
+  }
+
+  function randomizeGroup(group: 'face' | 'hair' | 'extras'): void {
+    if (group === 'face') {
+      patch({
+        head: { ...appearance.head, id: pickRandom(CREATOR_HEAD_IDS) as PlayerAppearanceConfig['head']['id'] },
+        eye: { ...appearance.eye, id: pickRandom(CREATOR_EYE_IDS) as PlayerAppearanceConfig['eye']['id'] },
+        eyebrow: { ...appearance.eyebrow, id: pickRandom(CREATOR_EYEBROW_IDS) as PlayerAppearanceConfig['eyebrow']['id'] },
+        nose: { ...appearance.nose, id: pickRandom(CREATOR_NOSE_IDS) as PlayerAppearanceConfig['nose']['id'] },
+        mouth: { ...appearance.mouth, id: pickRandom(CREATOR_MOUTH_IDS) as PlayerAppearanceConfig['mouth']['id'] },
+        ear: { ...appearance.ear, id: pickRandom(CREATOR_EAR_IDS) as PlayerAppearanceConfig['ear']['id'] },
+      });
+    } else if (group === 'hair') {
+      patch({
+        hair: { ...appearance.hair, id: pickRandom(CREATOR_HAIR_IDS) as PlayerAppearanceConfig['hair']['id'] },
+        hairBg: { id: pickRandom(CREATOR_HAIR_BG_IDS) as PlayerAppearanceConfig['hairBg']['id'] },
+        facialHair: { id: pickRandom(CREATOR_FACIAL_HAIR_IDS) as PlayerAppearanceConfig['facialHair']['id'] },
+      });
+    } else {
+      patch({
+        glasses: { id: pickRandom(CREATOR_GLASSES_IDS) as PlayerAppearanceConfig['glasses']['id'] },
+        accessories: { id: pickRandom(CREATOR_ACCESSORY_IDS) as PlayerAppearanceConfig['accessories']['id'] },
+        jersey: { id: pickRandom(CREATOR_JERSEY_IDS) as PlayerAppearanceConfig['jersey']['id'] },
+      });
+    }
+    showMessage(`Rolled new ${group === 'face' ? 'face' : group} features.`, 'info');
   }
 
   function selectValue(event: Event): string {
@@ -131,6 +189,7 @@
       showMessage(result.error, 'danger');
       return;
     }
+    snapshotAppearance();
     appearance = result.appearance;
     importOpen = false;
     importText = '';
@@ -138,11 +197,13 @@
   }
 
   function randomize(): void {
+    snapshotAppearance();
     appearance = randomAppearance(`creator-${Math.random().toString(36).slice(2)}`);
     showMessage('Rolled a fresh face from the league generator.', 'info');
   }
 
   function resetAll(): void {
+    snapshotAppearance();
     appearance = defaultAppearance();
     displayName = 'Your Prospect';
     if (typeof localStorage !== 'undefined') {
@@ -168,7 +229,7 @@
   <PageHeader
     eyebrow="Locker · Character Creator"
     title="Build your face"
-    description="Every generated player now carries a permanent Faces.js appearance. Sculpt yours feature by feature, roll the league generator, and save the look — this is the foundation of the upcoming character creator."
+    description="Sculpt your prospect feature by feature, roll the dice for a fresh face, and save the look."
   />
 
   <div class="creator-grid">
@@ -203,12 +264,11 @@
           <Button tone="primary" onclick={saveLook} disabled={validationIssues.length > 0}>
             <Save size={16} aria-hidden="true" /> Save look
           </Button>
-          <Button onclick={() => void copyLookJson()} disabled={validationIssues.length > 0}>
-            <Copy size={16} aria-hidden="true" />
-            {copied ? 'Copied!' : 'Copy JSON'}
+          <Button onclick={undoAppearance} disabled={undoStack.length === 0} aria-label="Undo last change">
+            <Undo2 size={16} aria-hidden="true" /> Undo
           </Button>
-          <Button onclick={() => (importOpen = !importOpen)}>
-            <Upload size={16} aria-hidden="true" /> Import
+          <Button onclick={redoAppearance} disabled={redoStack.length === 0} aria-label="Redo last undone change">
+            <Redo2 size={16} aria-hidden="true" /> Redo
           </Button>
           <Button onclick={randomize}>
             <Dices size={16} aria-hidden="true" /> Randomize
@@ -217,19 +277,31 @@
             <RotateCcw size={16} aria-hidden="true" /> Reset
           </Button>
         </div>
-        {#if importOpen}
-          <div class="creator-import">
-            <TextField
-              label="Appearance JSON"
-              bind:value={importText}
-              maxlength={4000}
-              hint="Paste an exported appearance config or full look JSON."
-            />
-            <Button tone="primary" onclick={importLook} disabled={importText.trim() === ''}>
-              <Download size={16} aria-hidden="true" /> Apply import
+        <details class="creator-advanced">
+          <summary>Advanced · copy / import look JSON</summary>
+          <div class="mt-3 flex flex-wrap gap-2">
+            <Button onclick={() => void copyLookJson()} disabled={validationIssues.length > 0}>
+              <Copy size={16} aria-hidden="true" />
+              {copied ? 'Copied!' : 'Copy JSON'}
+            </Button>
+            <Button onclick={() => (importOpen = !importOpen)}>
+              <Upload size={16} aria-hidden="true" /> Import
             </Button>
           </div>
-        {/if}
+          {#if importOpen}
+            <div class="creator-import">
+              <TextField
+                label="Appearance JSON"
+                bind:value={importText}
+                maxlength={4000}
+                hint="Paste an exported appearance config or full look JSON."
+              />
+              <Button tone="primary" onclick={importLook} disabled={importText.trim() === ''}>
+                <Download size={16} aria-hidden="true" /> Apply import
+              </Button>
+            </div>
+          {/if}
+        </details>
       </Panel>
     </div>
 
@@ -270,6 +342,12 @@
         </div>
 
         <div class="creator-form-grid mt-5">
+          <div class="creator-group-head">
+            <p class="ui-label" data-tone="muted">Hair</p>
+            <Button size="sm" variant="chip" onclick={() => randomizeGroup('hair')}>
+              <Dices size={13} aria-hidden="true" /> Roll hair
+            </Button>
+          </div>
           {@render featureSelect('Hairstyle', appearance.hair.id, CREATOR_HAIR_IDS, (e) =>
             patch({ hair: { ...appearance.hair, id: selectValue(e) as PlayerAppearanceConfig['hair']['id'] } }),
           )}
@@ -279,6 +357,12 @@
           {@render featureSelect('Facial hair', appearance.facialHair.id, CREATOR_FACIAL_HAIR_IDS, (e) =>
             patch({ facialHair: { id: selectValue(e) as PlayerAppearanceConfig['facialHair']['id'] } }),
           )}
+          <div class="creator-group-head">
+            <p class="ui-label" data-tone="muted">Face</p>
+            <Button size="sm" variant="chip" onclick={() => randomizeGroup('face')}>
+              <Dices size={13} aria-hidden="true" /> Roll face
+            </Button>
+          </div>
           {@render featureSelect('Head shape', appearance.head.id, CREATOR_HEAD_IDS, (e) =>
             patch({ head: { ...appearance.head, id: selectValue(e) as PlayerAppearanceConfig['head']['id'] } }),
           )}
@@ -297,6 +381,12 @@
           {@render featureSelect('Ears', appearance.ear.id, CREATOR_EAR_IDS, (e) =>
             patch({ ear: { ...appearance.ear, id: selectValue(e) as PlayerAppearanceConfig['ear']['id'] } }),
           )}
+          <div class="creator-group-head">
+            <p class="ui-label" data-tone="muted">Features &amp; accessories</p>
+            <Button size="sm" variant="chip" onclick={() => randomizeGroup('extras')}>
+              <Dices size={13} aria-hidden="true" /> Roll extras
+            </Button>
+          </div>
           {@render featureSelect('Body', appearance.body.id, CREATOR_BODY_IDS, (e) =>
             patch({ body: { ...appearance.body, id: selectValue(e) as PlayerAppearanceConfig['body']['id'] } }),
           )}
@@ -328,7 +418,16 @@
               min="0"
               max="100"
               value={Math.round(appearance.fatness * 100)}
-              oninput={(e) => patch({ fatness: Number((e.currentTarget as HTMLInputElement).value) / 100 })}
+              onpointerdown={() => (sliderStart = appearance)}
+              onfocus={() => (sliderStart = appearance)}
+              onchange={() => {
+                if (sliderStart !== null && sliderStart !== appearance) {
+                  undoStack = [...undoStack.slice(-49), sliderStart];
+                  redoStack = [];
+                }
+                sliderStart = null;
+              }}
+              oninput={(e) => patch({ fatness: Number((e.currentTarget as HTMLInputElement).value) / 100 }, false)}
             />
           </label>
           <label>
@@ -338,7 +437,17 @@
               min="60"
               max="150"
               value={Math.round(appearance.nose.size * 100)}
-              oninput={(e) => patch({ nose: { ...appearance.nose, size: Number((e.currentTarget as HTMLInputElement).value) / 100 } })}
+              onpointerdown={() => (sliderStart = appearance)}
+              onfocus={() => (sliderStart = appearance)}
+              onchange={() => {
+                if (sliderStart !== null && sliderStart !== appearance) {
+                  undoStack = [...undoStack.slice(-49), sliderStart];
+                  redoStack = [];
+                }
+                sliderStart = null;
+              }}
+              oninput={(e) =>
+                patch({ nose: { ...appearance.nose, size: Number((e.currentTarget as HTMLInputElement).value) / 100 } }, false)}
             />
           </label>
           <label>
@@ -348,7 +457,16 @@
               min="40"
               max="140"
               value={Math.round(appearance.ear.size * 100)}
-              oninput={(e) => patch({ ear: { ...appearance.ear, size: Number((e.currentTarget as HTMLInputElement).value) / 100 } })}
+              onpointerdown={() => (sliderStart = appearance)}
+              onfocus={() => (sliderStart = appearance)}
+              onchange={() => {
+                if (sliderStart !== null && sliderStart !== appearance) {
+                  undoStack = [...undoStack.slice(-49), sliderStart];
+                  redoStack = [];
+                }
+                sliderStart = null;
+              }}
+              oninput={(e) => patch({ ear: { ...appearance.ear, size: Number((e.currentTarget as HTMLInputElement).value) / 100 } }, false)}
             />
           </label>
         </div>
@@ -460,6 +578,29 @@
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
     gap: 0.75rem;
+  }
+
+  .creator-group-head {
+    display: flex;
+    grid-column: 1 / -1;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-top: 0.5rem;
+  }
+
+  .creator-advanced {
+    margin-top: 1rem;
+    border-top: 1px solid var(--color-line-soft, rgb(255 255 255 / 0.1));
+    padding-top: 0.75rem;
+  }
+  .creator-advanced summary {
+    min-height: 2.75rem;
+    align-content: center;
+    color: var(--color-muted-foreground);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    cursor: pointer;
   }
 
   .creator-sliders {

@@ -97,7 +97,7 @@
   // deep-link defaults above.
   $effect(() => {
     const requested = controller.consumeLeagueSectionRequest();
-    if (requested === 'standings' || requested === 'players' || requested === 'playoffs') {
+    if (requested === 'standings' || requested === 'schedule' || requested === 'players' || requested === 'playoffs') {
       leagueSection = requested;
     }
   });

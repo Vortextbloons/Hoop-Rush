@@ -23,6 +23,7 @@
     Scale,
     SlidersHorizontal,
     Sparkles,
+    Undo2,
     Users,
     XCircle,
   } from '@lucide/svelte';
@@ -170,7 +171,6 @@
     partnerTeams,
     marketWindow,
     direction,
-    pendingOffers,
     incomingOfferCount,
     offerPolicy,
     staffDeclinedLog,
@@ -354,6 +354,35 @@
     thirdPlayerIds = [];
     thirdAssetIds = [];
     editingOfferId = null;
+    lastToggle = null;
+  }
+
+  type TradeToggle = { side: 'user' | 'partner' | 'third'; kind: 'player' | 'asset'; id: string };
+  let lastToggle = $state<TradeToggle | null>(null);
+
+  function clearSide(side: 'user' | 'partner' | 'third'): void {
+    if (side === 'user') {
+      sendPlayerIds = [];
+      sendAssetIds = [];
+    } else if (side === 'third') {
+      thirdPlayerIds = [];
+      thirdAssetIds = [];
+    } else {
+      recvPlayerIds = [];
+      recvAssetIds = [];
+    }
+    lastToggle = null;
+    resetReviewState();
+    scheduleAutoEvaluate();
+  }
+
+  function undoLastToggle(): void {
+    const toggle = lastToggle;
+    if (toggle === null) return;
+    lastToggle = null;
+    if (toggle.kind === 'player') toggleBuilderPlayer(toggle.side, toggle.id);
+    else toggleBuilderAsset(toggle.side, toggle.id);
+    lastToggle = null;
   }
 
   function toggleBuilderPlayer(side: 'user' | 'partner' | 'third', playerId: string): void {
@@ -364,6 +393,7 @@
     } else {
       recvPlayerIds = toggleTradePieceId(recvPlayerIds, playerId);
     }
+    lastToggle = { side, kind: 'player', id: playerId };
     resetReviewState();
     scheduleAutoEvaluate();
   }
@@ -376,6 +406,7 @@
     } else {
       recvAssetIds = toggleTradePieceId(recvAssetIds, assetId);
     }
+    lastToggle = { side, kind: 'asset', id: assetId };
     resetReviewState();
     scheduleAutoEvaluate();
   }
@@ -556,8 +587,7 @@
       <div class="warroom-title-row">
         <div class="min-w-0">
           <p class="hs-kicker">Front office · {userTeam.abbreviation}</p>
-          <h2 class="warroom-title">Trade war room</h2>
-          <p class="warroom-sub">{marketWindow.detail}</p>
+          <h2 class="warroom-title">Trades</h2>
         </div>
 
         <div class="flex flex-wrap items-center gap-1.5">
@@ -603,7 +633,7 @@
           <StatTile label="Payroll" value={formatMoneyForScenario(currentPayrollSim, scenarioId)} size="sm" />
           <StatTile label={capSpaceOrApronLabel.label} value={capSpaceOrApronLabel.value} size="sm" />
           <StatTile label="Draft picks" value={`${firstRoundCount} 1st · ${secondRoundCount} 2nd`} size="sm" />
-          <StatTile label="Market" value={`${incomingOfferCount} offers · ${openRumors.length} buzz`} size="sm" />
+          <StatTile label="Live offers" value={`${incomingOfferCount} live · ${openRumors.length} rumors`} size="sm" />
         </StatGrid>
 
         {#if marketPulse !== null}
@@ -671,18 +701,20 @@
                 {thirdEnabled ? 'On' : 'Off'}
               </TogglePill>
             </div>
-            <span class="builder-tools-divider" aria-hidden="true"></span>
-            <Button
-              size="sm"
-              tone="secondary"
-              loading={evalBusy}
-              disabled={!hasCompleteSides || controller.busy}
-              title={hasCompleteSides ? 'Re-run the legality and value check' : 'Pick pieces on both sides to re-check the deal'}
-              onclick={() => void runEvaluate(true)}
-            >
-              <RefreshCw size={13} aria-hidden="true" class={evalBusy ? 'animate-spin' : undefined} />
-              Re-check
-            </Button>
+            {#if hasCompleteSides}
+              <span class="builder-tools-divider" aria-hidden="true"></span>
+              <Button
+                size="sm"
+                tone="secondary"
+                loading={evalBusy}
+                disabled={controller.busy}
+                title="Re-run the legality and value check"
+                onclick={() => void runEvaluate(true)}
+              >
+                <RefreshCw size={13} aria-hidden="true" class={evalBusy ? 'animate-spin' : undefined} />
+                Re-check
+              </Button>
+            {/if}
           </div>
         {/if}
       </div>
@@ -690,33 +722,40 @@
   {/if}
 
   {#if incomingOfferTotal > 0}
+    {@const marketProposalCount = incomingOfferTotal - incomingOfferCount}
     <section class="trade-toolbar" aria-label="Trade desk tools">
-      {#if incomingOfferTotal > 0}
-        <div class="incoming-pill">
-          <span class="incoming-offers-dot" aria-hidden="true"></span>
-          <span class="incoming-pill-copy">
+      <div class="incoming-pill">
+        <span class="incoming-offers-dot" aria-hidden="true"></span>
+        <span class="incoming-pill-copy">
+          {#if incomingOfferCount > 0}
             <strong>
-              {incomingOfferTotal} incoming offer{incomingOfferTotal === 1 ? '' : 's'}
+              {incomingOfferCount} live offer{incomingOfferCount === 1 ? '' : 's'}
             </strong>
             <span class="incoming-offers-note">
-              {#if pendingOffers.length > 0}
-                Live — expire on the slot clock.
-              {:else}
-                Market pitches from rival offices.
+              Expire on the slot clock{#if marketProposalCount > 0}
+                · {marketProposalCount} market proposal{marketProposalCount === 1 ? '' : 's'} (no clock)
               {/if}
             </span>
-          </span>
-          <Button
-            size="sm"
-            tone="primary"
-            class="incoming-pill-btn"
-            aria-label={`Review ${incomingOfferTotal} incoming offer${incomingOfferTotal === 1 ? '' : 's'}`}
-            onclick={() => controller.openIncomingOffers()}
-          >
-            Review offers <ArrowRight size={13} aria-hidden="true" />
-          </Button>
-        </div>
-      {/if}
+          {:else}
+            <strong>
+              {marketProposalCount} market proposal{marketProposalCount === 1 ? '' : 's'}
+            </strong>
+            <span class="incoming-offers-note">Suggestions from rival offices — nothing is waiting on a reply.</span>
+          {/if}
+        </span>
+        <Button
+          size="sm"
+          tone="primary"
+          class="incoming-pill-btn"
+          aria-label={incomingOfferCount > 0
+            ? `Review ${incomingOfferCount} live offer${incomingOfferCount === 1 ? '' : 's'}`
+            : `Browse ${marketProposalCount} market proposal${marketProposalCount === 1 ? '' : 's'}`}
+          onclick={() => controller.openIncomingOffers()}
+        >
+          {incomingOfferCount > 0 ? 'Review offers' : 'Browse proposals'}
+          <ArrowRight size={13} aria-hidden="true" />
+        </Button>
+      </div>
     </section>
   {/if}
 
@@ -762,72 +801,92 @@
       {#if view === 'builder'}
         <div class="hs-grid-safe trade-builder-wrap flex min-w-0 flex-col gap-4">
           <!-- Deal status bar — verdict and primary actions at the top of
-               the builder, above the board it describes. -->
-          <section class="deal-tray hs-glass" data-tone={verdict.tone} aria-label="Current trade package">
-            <div class="deal-tray-row">
-              <div class="deal-tray-verdict" role="status" aria-live="polite">
-                <span class="deal-tray-verdict-icon" aria-hidden="true">
-                  {#if verdict.tone === 'approved'}
-                    <CheckCircle2 size={16} aria-hidden="true" />
-                  {:else if verdict.tone === 'declined'}
-                    <XCircle size={16} aria-hidden="true" />
-                  {:else if verdict.tone === 'illegal' || verdict.tone === 'error'}
-                    <CircleAlert size={16} aria-hidden="true" />
-                  {:else if verdict.tone === 'locked'}
-                    <Lock size={15} aria-hidden="true" />
-                  {:else if verdict.tone === 'pending'}
-                    <RefreshCw size={15} class="animate-spin" aria-hidden="true" />
-                  {:else}
-                    <Scale size={15} aria-hidden="true" />
+               the builder, above the board it describes. Hidden while the
+               package is empty: the board's Add buttons say enough. -->
+          {#if verdict.tone !== 'empty'}
+            <section class="deal-tray hs-glass" data-tone={verdict.tone} aria-label="Current trade package">
+              <div class="deal-tray-row">
+                <div class="deal-tray-verdict" role="status" aria-live="polite">
+                  <span class="deal-tray-verdict-icon" aria-hidden="true">
+                    {#if verdict.tone === 'approved'}
+                      <CheckCircle2 size={16} aria-hidden="true" />
+                    {:else if verdict.tone === 'declined'}
+                      <XCircle size={16} aria-hidden="true" />
+                    {:else if verdict.tone === 'illegal' || verdict.tone === 'error'}
+                      <CircleAlert size={16} aria-hidden="true" />
+                    {:else if verdict.tone === 'locked'}
+                      <Lock size={15} aria-hidden="true" />
+                    {:else if verdict.tone === 'pending'}
+                      <RefreshCw size={15} class="animate-spin" aria-hidden="true" />
+                    {:else}
+                      <Scale size={15} aria-hidden="true" />
+                    {/if}
+                  </span>
+                  <div class="min-w-0">
+                    <strong>{verdict.label}</strong>
+                    <span>{verdict.detail}</span>
+                  </div>
+                </div>
+
+                <div class="deal-tray-actions">
+                  {#if hasAnySelection}
+                    <Button
+                      size="sm"
+                      tone="ghost"
+                      disabled={lastToggle === null}
+                      title={lastToggle === null ? 'Nothing to undo' : 'Undo the last player or pick you added or removed'}
+                      onclick={undoLastToggle}
+                    >
+                      <Undo2 size={13} aria-hidden="true" /> Undo
+                    </Button>
+                    {#if sendPlayerIds.length + sendAssetIds.length > 0}
+                      <Button size="sm" tone="ghost" title="Clear only the pieces you are sending" onclick={() => clearSide('user')}>
+                        Clear my side
+                      </Button>
+                    {/if}
+                    {#if recvPlayerIds.length + recvAssetIds.length > 0}
+                      <Button size="sm" tone="ghost" title="Clear only the pieces you are receiving" onclick={() => clearSide('partner')}>
+                        Clear their side
+                      </Button>
+                    {/if}
+                    <Button size="sm" tone="ghost" onclick={clearBuilder}>Clear all</Button>
                   {/if}
-                </span>
-                <div class="min-w-0">
-                  <strong>{verdict.label}</strong>
-                  <span>{verdict.detail}</span>
+                  {#if hasCompleteSides}
+                    <Button
+                      size="sm"
+                      tone="secondary"
+                      loading={countersBusy}
+                      disabled={!deadline.open || controller.busy}
+                      title={!deadline.open ? 'Trade window locked' : 'Ask rival offices for counter-packages'}
+                      onclick={openCountersDialog}
+                    >
+                      <Sparkles size={14} aria-hidden="true" /> Ask counters
+                      {#if counters !== null && countersKey === proposalFingerprint}
+                        <span class="counters-count inline-grid place-items-center rounded-full hs-type-micro font-extrabold tabular-nums"
+                          >{counters.length}</span
+                        >
+                      {/if}
+                    </Button>
+                  {/if}
+                  <Button
+                    size="sm"
+                    tone="primary"
+                    disabled={!hasAnySelection || partnerTeam === null || controller.busy}
+                    loading={controller.busy}
+                    title={verdict.canExecute ? undefined : 'Review blockers before executing'}
+                    onclick={openBuilderDeal}
+                  >
+                    {#if verdict.canExecute}
+                      {editingOfferId !== null ? 'Send counter' : 'Execute trade'}
+                    {:else}
+                      Review deal
+                    {/if}
+                    <ArrowRight size={13} aria-hidden="true" />
+                  </Button>
                 </div>
               </div>
-
-              <div class="deal-tray-actions">
-                {#if hasAnySelection}
-                  <Button size="sm" tone="ghost" onclick={clearBuilder}>Clear</Button>
-                {/if}
-                <Button
-                  size="sm"
-                  tone="secondary"
-                  loading={countersBusy}
-                  disabled={!hasCompleteSides || !deadline.open || controller.busy}
-                  title={!deadline.open
-                    ? 'Trade window locked'
-                    : hasCompleteSides
-                      ? 'Ask rival offices for counter-packages'
-                      : 'Pick pieces on both sides first'}
-                  onclick={openCountersDialog}
-                >
-                  <Sparkles size={14} aria-hidden="true" /> Ask counters
-                  {#if counters !== null && countersKey === proposalFingerprint}
-                    <span class="counters-count inline-grid place-items-center rounded-full hs-type-micro font-extrabold tabular-nums"
-                      >{counters.length}</span
-                    >
-                  {/if}
-                </Button>
-                <Button
-                  size="sm"
-                  tone="primary"
-                  disabled={!hasAnySelection || partnerTeam === null || controller.busy}
-                  loading={controller.busy}
-                  title={verdict.canExecute ? undefined : 'Review blockers before executing'}
-                  onclick={openBuilderDeal}
-                >
-                  {#if verdict.canExecute}
-                    {editingOfferId !== null ? 'Send counter' : 'Execute trade'}
-                  {:else}
-                    Review deal
-                  {/if}
-                  <ArrowRight size={13} aria-hidden="true" />
-                </Button>
-              </div>
-            </div>
-          </section>
+            </section>
+          {/if}
 
           {#if editingOfferId !== null}
             <Alert tone="warning" title="Counter in progress">
@@ -900,75 +959,87 @@
           <!-- Phone deal bar: the board stacks ~800px per team column, so
                the tray's actions (hidden on phones below) mirror here as
                a sticky bottom bar that follows the thumb. The tray above
-               keeps the full verdict detail. -->
-          <div
-            class="deal-tray deal-bar-mobile"
-            data-tone={verdict.tone}
-            role="region"
-            aria-label="Current trade package actions"
-            use:trackStickyControlHeight
-          >
-            <div class="deal-tray-verdict deal-bar-mobile-verdict">
-              <span class="deal-tray-verdict-icon" aria-hidden="true">
-                {#if verdict.tone === 'approved'}
-                  <CheckCircle2 size={16} aria-hidden="true" />
-                {:else if verdict.tone === 'declined'}
-                  <XCircle size={16} aria-hidden="true" />
-                {:else if verdict.tone === 'illegal' || verdict.tone === 'error'}
-                  <CircleAlert size={16} aria-hidden="true" />
-                {:else if verdict.tone === 'locked'}
-                  <Lock size={15} aria-hidden="true" />
-                {:else if verdict.tone === 'pending'}
-                  <RefreshCw size={15} class="animate-spin" aria-hidden="true" />
-                {:else}
-                  <Scale size={15} aria-hidden="true" />
-                {/if}
-              </span>
-              <strong>{verdict.label}</strong>
-            </div>
-            <div class="deal-bar-mobile-actions">
-              {#if hasAnySelection}
-                <Button size="sm" tone="ghost" onclick={clearBuilder}>Clear</Button>
-              {/if}
-              <Button
-                size="sm"
-                tone="secondary"
-                loading={countersBusy}
-                disabled={!hasCompleteSides || !deadline.open || controller.busy}
-                onclick={openCountersDialog}
-              >
-                <Sparkles size={14} aria-hidden="true" /> Ask counters
-                {#if counters !== null && countersKey === proposalFingerprint}
-                  <span class="counters-count inline-grid place-items-center rounded-full hs-type-micro font-extrabold tabular-nums"
-                    >{counters.length}</span
+               keeps the full verdict detail. Hidden until the first piece
+               is picked — an empty deal needs no bar. -->
+          {#if verdict.tone !== 'empty'}
+            <div
+              class="deal-tray deal-bar-mobile"
+              data-tone={verdict.tone}
+              role="region"
+              aria-label="Current trade package actions"
+              use:trackStickyControlHeight
+            >
+              <div class="deal-tray-verdict deal-bar-mobile-verdict">
+                <span class="deal-tray-verdict-icon" aria-hidden="true">
+                  {#if verdict.tone === 'approved'}
+                    <CheckCircle2 size={16} aria-hidden="true" />
+                  {:else if verdict.tone === 'declined'}
+                    <XCircle size={16} aria-hidden="true" />
+                  {:else if verdict.tone === 'illegal' || verdict.tone === 'error'}
+                    <CircleAlert size={16} aria-hidden="true" />
+                  {:else if verdict.tone === 'locked'}
+                    <Lock size={15} aria-hidden="true" />
+                  {:else if verdict.tone === 'pending'}
+                    <RefreshCw size={15} class="animate-spin" aria-hidden="true" />
+                  {:else}
+                    <Scale size={15} aria-hidden="true" />
+                  {/if}
+                </span>
+                <strong>{verdict.label}</strong>
+              </div>
+              <div class="deal-bar-mobile-actions">
+                {#if hasAnySelection}
+                  <Button
+                    size="sm"
+                    tone="ghost"
+                    disabled={lastToggle === null}
+                    aria-label="Undo last trade piece change"
+                    onclick={undoLastToggle}
                   >
+                    <Undo2 size={13} aria-hidden="true" />
+                  </Button>
+                  <Button size="sm" tone="ghost" onclick={clearBuilder}>Clear</Button>
                 {/if}
-              </Button>
-              <Button
-                size="sm"
-                tone="primary"
-                disabled={!hasAnySelection || partnerTeam === null || controller.busy}
-                loading={controller.busy}
-                onclick={openBuilderDeal}
-              >
-                {#if verdict.canExecute}
-                  {editingOfferId !== null ? 'Send counter' : 'Execute trade'}
-                {:else}
-                  Review deal
+                {#if hasCompleteSides}
+                  <Button
+                    size="sm"
+                    tone="secondary"
+                    loading={countersBusy}
+                    disabled={!deadline.open || controller.busy}
+                    onclick={openCountersDialog}
+                  >
+                    <Sparkles size={14} aria-hidden="true" /> Ask counters
+                    {#if counters !== null && countersKey === proposalFingerprint}
+                      <span class="counters-count inline-grid place-items-center rounded-full hs-type-micro font-extrabold tabular-nums"
+                        >{counters.length}</span
+                      >
+                    {/if}
+                  </Button>
                 {/if}
-                <ArrowRight size={13} aria-hidden="true" />
-              </Button>
+                <Button
+                  size="sm"
+                  tone="primary"
+                  disabled={!hasAnySelection || partnerTeam === null || controller.busy}
+                  loading={controller.busy}
+                  onclick={openBuilderDeal}
+                >
+                  {#if verdict.canExecute}
+                    {editingOfferId !== null ? 'Send counter' : 'Execute trade'}
+                  {:else}
+                    Review deal
+                  {/if}
+                  <ArrowRight size={13} aria-hidden="true" />
+                </Button>
+              </div>
             </div>
-          </div>
+          {/if}
         </div>
       {:else if view === 'shop'}
         <div class="hs-grid-safe grid min-w-0 gap-4">
           <Panel as="section" padding="md" class="hs-glass hs-glass-rim trade-shop-panel grid min-w-0 gap-4">
             <div class="trade-shop-head">
               <div class="min-w-0">
-                <p class="hs-kicker">Shop the market</p>
-                <h3 class="trade-section-title font-extrabold uppercase">Put a piece on the block</h3>
-                <p class="trade-section-copy">Pick one player or draft asset and let rival front offices build their best legal offers.</p>
+                <h3 class="trade-section-title font-extrabold uppercase">Shop a player</h3>
               </div>
               <div class="trade-shop-summary" aria-label="Shop pool summary">
                 <span><strong>{userRoster.length}</strong> players</span>

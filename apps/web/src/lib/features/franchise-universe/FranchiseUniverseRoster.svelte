@@ -18,6 +18,7 @@
   import { revealTabPanel } from './universe-motion.js';
   import { formatPositions } from '#lib/player-positions.js';
   import { deadlineStatusOf, formatMoneyForScenario, userRosterOf, userTeamOf } from './universe-presentation.js';
+  import { isRecord, pickEnum, readViewPrefs, viewPrefKey, writeViewPrefs } from './universe-view-prefs.js';
 
   let { run }: { run: UniverseState } = $props();
 
@@ -39,7 +40,17 @@
 
   const slotCounts = $derived(rosterCountsForTeam(run, run.userTeamId));
   const flavorByPlayerId = $derived(flavorMapOf(run, projectionByPlayerId));
-  let columnPreset = $state<'overview' | 'production' | 'contracts' | 'development' | 'health'>('overview');
+  type RosterColumnPreset = 'overview' | 'production' | 'contracts' | 'development' | 'health';
+  const ROSTER_COLUMN_PRESETS: readonly RosterColumnPreset[] = ['overview', 'production', 'contracts', 'development', 'health'];
+  const rosterPrefs = readViewPrefs<{ columnPreset: RosterColumnPreset }>(
+    viewPrefKey('roster-columns'),
+    { columnPreset: 'overview' },
+    (raw) => (isRecord(raw) ? { columnPreset: pickEnum(raw.columnPreset, ROSTER_COLUMN_PRESETS, 'overview') } : null),
+  );
+  let columnPreset = $state<RosterColumnPreset>(rosterPrefs.columnPreset);
+  $effect(() => {
+    writeViewPrefs(viewPrefKey('roster-columns'), { columnPreset });
+  });
   const productionByPlayerId = $derived.by(() => {
     const map = new Map<string, { pointsPerGame: number; reboundsPerGame: number; assistsPerGame: number }>();
     for (const player of roster) {
@@ -140,12 +151,12 @@
     <div class="hs-enter min-w-0">
       {#if rosterView === 'roster'}
         <div role="tabpanel" id="hs-roster-view-panel-roster" aria-labelledby="hs-roster-view-tab-roster" class="hs-tab-panel min-w-0">
-          <Panel as="section" padding="sm" class="hs-glass grid gap-3">
+          <Panel as="section" padding="sm" class="hs-glass grid min-w-0 max-w-full gap-3">
             <h2 class="sr-only">{team.displayName} roster</h2>
 
             {#if selectedPlayer !== null}
               <div class="hs-roster-workspace">
-                <div class="grid min-w-0 content-start gap-2">
+                <div class="grid min-w-0 max-w-full content-start gap-2">
                   <SegmentedControl
                     label="Roster columns"
                     value={columnPreset}

@@ -117,6 +117,8 @@
 
 <style>
   .roster-list {
+    max-width: 100%;
+    min-width: 0;
     overflow: hidden;
     border: 1px solid var(--ui-line, rgb(255 255 255 / 0.11));
     border-radius: 0.4rem;
@@ -169,6 +171,7 @@
 
   .roster-rows {
     display: grid;
+    min-width: 0;
     gap: 0.375rem;
     margin: 0;
     padding: 0.375rem;

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import './styles/player-profile.css';
   import type { UniverseCareerStatLine, UniverseGameSummary, UniversePlayer, UniverseState } from '@hoop-rush/data-contracts';
@@ -68,6 +69,8 @@
     projectedMinutes = null,
     tierLabel = null,
     tierHighlight = false,
+    initialTab = 'overview',
+    onTabChange = undefined,
   }: {
     run: UniverseState;
     player: UniversePlayer;
@@ -77,6 +80,9 @@
     projectedMinutes?: number | null;
     tierLabel?: string | null;
     tierHighlight?: boolean;
+    /** Tab to open on; dialog hosts pass the last-used tab so switching players keeps your place. */
+    initialTab?: ProfileTab;
+    onTabChange?: ((tab: ProfileTab) => void) | undefined;
   } = $props();
 
   const scenarioId = $derived(run.header.scenarioId);
@@ -146,6 +152,21 @@
     ),
   );
   const showSummary = $derived(!flavor.summary.startsWith('No standout'));
+  // The portrait tier badge already says Starter/Reserve and the contract
+  // strip below carries Bird rights / option type — don't repeat them as
+  // hero tags and chips.
+  const heroTags = $derived(
+    tags.filter(
+      (tag) =>
+        !['Bird rights', 'Team option', 'Player option'].includes(tag.label) &&
+        !(resolvedTierLabel !== null && (tag.label === 'Starter' || tag.label === 'Reserve')),
+    ),
+  );
+  const heroChips = $derived(
+    flavor.chips.filter(
+      (chip) => !heroTags.some((tag) => tag.label === chip.label) && !['Bird rights', 'Team option', 'Player option'].includes(chip.label),
+    ),
+  );
   type ProfileTab = 'overview' | 'stats' | 'career' | 'development' | 'attributes';
   let statScope = $state<'regular' | 'playoffs'>('regular');
   const statLineOf = (line: { readonly regular: UniverseCareerStatLine | null; readonly playoffs: UniverseCareerStatLine | null }) =>
@@ -159,7 +180,10 @@
     { value: 'playmaking', label: 'Playmaking' },
     { value: 'two-way', label: 'Two-way' },
   ];
-  let profileTab = $state<ProfileTab>('overview');
+  let profileTab = $state<ProfileTab>(untrack(() => initialTab));
+  $effect(() => {
+    onTabChange?.(profileTab);
+  });
   let developmentView = $state<PlayerProfileDevelopmentView>('overview');
 
   function selectDevelopmentView(next: PlayerProfileDevelopmentView): void {
@@ -239,10 +263,7 @@
       {/if}
 
       <p class="hs-profile-archetype">
-        {flavor.archetype}{#if flavor.optionTell !== null}
-          <span class="hs-profile-archetype-sep" aria-hidden="true">·</span>
-          {flavor.optionTell}
-        {/if}
+        {flavor.archetype}
       </p>
 
       <h2 class="flex min-w-0 flex-col m-0 font-display font-extrabold uppercase">
@@ -281,10 +302,10 @@
         {#if developmentFocus}
           <span class="hs-profile-tag" data-tone="gold">Development focus</span>
         {/if}
-        {#each tags as tag (tag.label)}
+        {#each heroTags as tag (tag.label)}
           <span class="hs-profile-tag" data-tone={tag.tone ?? 'neutral'}>{tag.label}</span>
         {/each}
-        {#each flavor.chips as chip (chip.label)}
+        {#each heroChips as chip (chip.label)}
           <span class="hs-profile-tag" data-tone={chip.tone}>{chip.label}</span>
         {/each}
         <button
@@ -366,43 +387,43 @@
           </p>
         {/if}
       {/if}
-      <div class="hs-profile-contract-mini" aria-label="Contract summary">
-        <dl class="hs-profile-facts hs-profile-facts-compact">
-          {#each contract.rows as row (row.key)}
-            <div>
-              <dt>{row.label}</dt>
-              <dd>{row.value}</dd>
-            </div>
+    </div>
+    <div class="hs-profile-contract-mini hs-profile-contract-strip" aria-label="Contract summary">
+      <dl class="hs-profile-facts hs-profile-facts-compact">
+        {#each contract.rows as row (row.key)}
+          <div>
+            <dt>{row.label}</dt>
+            <dd>{row.value}</dd>
+          </div>
+        {/each}
+      </dl>
+      {#if flavor.contractTells.length > 0}
+        <div class="hs-profile-contract-tells" aria-label="Contract notes">
+          {#each flavor.contractTells as tell (tell)}
+            <span class="hs-profile-tag">{tell}</span>
           {/each}
-        </dl>
-        {#if flavor.contractTells.length > 0}
-          <div class="hs-profile-contract-tells" aria-label="Contract notes">
-            {#each flavor.contractTells as tell (tell)}
-              <span class="hs-profile-tag">{tell}</span>
-            {/each}
-          </div>
-        {/if}
-        {#if contract.schedule.length > 0}
-          <div class="hs-profile-schedule" aria-label="Salary by year">
-            <span class="hs-profile-schedule-label text-[var(--hs-muted)] font-mono font-bold uppercase">Salary by year</span>
-            {#each contract.schedule as chip (chip.key)}
-              <span
-                class="hs-profile-schedule-chip inline-flex items-baseline rounded-full text-[var(--hs-muted)] font-mono hs-type-label font-bold whitespace-nowrap"
-                data-current={chip.isCurrent ? 'true' : undefined}
-              >
-                <span class="hs-profile-schedule-year text-[var(--hs-dim)] font-bold">{chip.label}</span>
-                {chip.value}
-              </span>
-            {/each}
-            {#if contract.raiseLabel !== null}
-              <span
-                class="hs-profile-schedule-chip inline-flex items-baseline rounded-full text-[var(--hs-muted)] font-mono hs-type-label font-bold whitespace-nowrap"
-                data-raise="true">{contract.raiseLabel}</span
-              >
-            {/if}
-          </div>
-        {/if}
-      </div>
+        </div>
+      {/if}
+      {#if contract.schedule.length > 0}
+        <div class="hs-profile-schedule" aria-label="Salary by year">
+          <span class="hs-profile-schedule-label text-[var(--hs-muted)] font-mono font-bold uppercase">Salary by year</span>
+          {#each contract.schedule as chip (chip.key)}
+            <span
+              class="hs-profile-schedule-chip inline-flex items-baseline rounded-full text-[var(--hs-muted)] font-mono hs-type-label font-bold whitespace-nowrap"
+              data-current={chip.isCurrent ? 'true' : undefined}
+            >
+              <span class="hs-profile-schedule-year text-[var(--hs-dim)] font-bold">{chip.label}</span>
+              {chip.value}
+            </span>
+          {/each}
+          {#if contract.raiseLabel !== null}
+            <span
+              class="hs-profile-schedule-chip inline-flex items-baseline rounded-full text-[var(--hs-muted)] font-mono hs-type-label font-bold whitespace-nowrap"
+              data-raise="true">{contract.raiseLabel}</span
+            >
+          {/if}
+        </div>
+      {/if}
     </div>
   </header>
 
@@ -440,11 +461,10 @@
 
   <div class="hs-profile-body" role="tabpanel" id={`hs-profile-panel-${profileTab}`} aria-labelledby={`hs-profile-tab-${profileTab}`}>
     {#if profileTab === 'overview'}
-      <section class="hs-profile-panel hs-profile-production" aria-label="Season production">
+      <section class="hs-profile-panel hs-profile-production" aria-label="Season averages">
         <header class="hs-profile-panel-head">
           <div>
-            <p class="hs-kicker">Season production</p>
-            <h3 class="hs-profile-panel-title text-[var(--hs-ink)] font-display font-extrabold uppercase">Per-game output</h3>
+            <h3 class="hs-profile-panel-title text-[var(--hs-ink)] font-display font-extrabold uppercase">Season averages</h3>
           </div>
           <span class="hs-profile-panel-meta">
             {#if production !== null}
@@ -547,11 +567,10 @@
         {/if}
       </section>
 
-      <section class="hs-profile-panel hs-profile-outlook" aria-label="Career outlook">
+      <section class="hs-profile-panel hs-profile-outlook" aria-label="Development">
         <header class="hs-profile-panel-head">
           <div>
-            <p class="hs-kicker">Career outlook</p>
-            <h3 class="hs-profile-panel-title text-[var(--hs-ink)] font-display font-extrabold uppercase">Development &amp; ceiling</h3>
+            <h3 class="hs-profile-panel-title text-[var(--hs-ink)] font-display font-extrabold uppercase">Development</h3>
           </div>
           {#if outlook.potentialGap > 0}
             <span class="hs-profile-panel-meta" data-tone="positive">
@@ -735,7 +754,6 @@
       <section class="hs-profile-panel hs-profile-stats" aria-label="Season-by-season stats">
         <header class="hs-profile-panel-head">
           <div>
-            <p class="hs-kicker">{statScope === 'regular' ? 'Regular season' : 'Playoffs'} · season by season</p>
             <h3 class="hs-profile-panel-title text-[var(--hs-ink)] font-display font-extrabold uppercase">Stats</h3>
           </div>
           <div class="hs-profile-stats-scope" role="group" aria-label="Stats scope">
@@ -838,7 +856,6 @@
       <section class="hs-profile-panel hs-profile-career" aria-label="Career accomplishments and milestones">
         <header class="hs-profile-panel-head">
           <div>
-            <p class="hs-kicker">Career accomplishments</p>
             <h3 class="hs-profile-panel-title text-[var(--hs-ink)] font-display font-extrabold uppercase">Honors &amp; milestones</h3>
           </div>
           {#if achievements.headline !== ''}
@@ -891,7 +908,6 @@
           <section class="hs-profile-panel hs-profile-development" aria-label="Development overview">
             <header class="hs-profile-panel-head">
               <div>
-                <p class="hs-kicker">Development history</p>
                 <h3 class="hs-profile-panel-title text-[var(--hs-ink)] font-display font-extrabold uppercase">Career overview</h3>
               </div>
               <span
@@ -936,7 +952,6 @@
 
             <aside class="hs-profile-dev-factors" aria-label="Development drivers">
               <div class="hs-profile-dev-factors-head">
-                <p class="hs-kicker">Development drivers</p>
                 <h4 class="hs-profile-dev-factors-title m-0 text-[var(--hs-ink)] font-display font-extrabold uppercase">
                   What shapes growth
                 </h4>
@@ -1137,7 +1152,6 @@
       <section class="hs-profile-panel hs-profile-ratings" aria-label="Attribute ratings">
         <header class="hs-profile-panel-head">
           <div>
-            <p class="hs-kicker">Attribute ratings</p>
             <h3 class="hs-profile-panel-title text-[var(--hs-ink)] font-display font-extrabold uppercase">Full skill set</h3>
           </div>
           <span class="hs-profile-panel-meta">0–100 scale</span>

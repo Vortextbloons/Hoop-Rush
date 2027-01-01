@@ -156,7 +156,9 @@
       <p class="font-display text-base leading-[1.2] font-extrabold tracking-tight tabular-nums sm:text-xl">
         {formatMillions(card.salaryDollars)}
       </p>
-      <CapStatusBadge {status} shortLabel={capStatusShortLabel(status)} class="shrink-0 px-1.5 py-0.5 text-[11px]" />
+      {#if status !== 'under-cap'}
+        <CapStatusBadge {status} shortLabel={capStatusShortLabel(status)} class="shrink-0 px-1.5 py-0.5 text-[11px]" />
+      {/if}
     </div>
     {#if entry.signing.legal && entry.signing.projectedPayroll !== null}
       <p class="mt-1 font-mono text-[11px] leading-snug text-muted-foreground">

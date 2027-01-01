@@ -192,8 +192,10 @@
         <div class="spotlight-production">
           <div class="spotlight-detail-head">
             <div class="spotlight-detail-titles">
-              <p class="spotlight-kicker">{production.sectionKicker ?? 'Season production'}</p>
-              <h4>{production.sectionTitle ?? 'Per-game output'}</h4>
+              {#if production.sectionKicker !== undefined && production.sectionKicker !== ''}
+                <p class="spotlight-kicker">{production.sectionKicker}</p>
+              {/if}
+              <h4>{production.sectionTitle ?? 'Season averages'}</h4>
             </div>
             <span class="spotlight-detail-meta">{production.meta}</span>
           </div>

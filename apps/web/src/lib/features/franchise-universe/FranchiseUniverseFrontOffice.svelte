@@ -232,19 +232,23 @@
       inset 0 1px 0 rgb(255 255 255 / 0.28),
       0 12px 26px -12px color-mix(in oklab, var(--hs-rim) 75%, transparent);
   }
-  /* Phones: the three office sections as equal thirds, full width, instead
-     of a shrink-wrapped pill row floating at the left. */
+  /* Phones: natural-width tabs in one swipeable row. Equal thirds squeezed
+     "Contracts & cap" / the offseason label into unreadable truncations. */
   @media (max-width: 639px) {
     .hs-fo-sections :global(.ui-tabs) {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      display: flex;
       width: 100%;
+      max-width: 100%;
+      overflow-x: auto;
+      scrollbar-width: thin;
     }
     .hs-fo-sections :global(.ui-tab) {
+      flex: none;
       min-height: 3rem;
-      padding-inline: 0.4rem;
-      font-size: 0.82rem;
+      padding-inline: 0.85rem;
+      font-size: 0.85rem;
       line-height: 1.15;
+      white-space: nowrap;
     }
   }
 </style>

@@ -43,7 +43,7 @@
     { x: 97, delay: 130, duration: 1850, rotate: 240, drift: -12, tone: 'team' },
   ] as const;
 
-  let { run }: { run: UniverseState } = $props();
+  let { run, showCalendar = true }: { run: UniverseState; showCalendar?: boolean } = $props();
 
   const controller = useUniverseController();
 
@@ -253,6 +253,7 @@
       onStop={controller.batchSimulating ? () => controller.requestStopSimulation() : undefined}
       stopRequested={controller.simStopRequested}
       stopLabel="Pause"
+      {showCalendar}
     >
       {#snippet headerLead()}
         {#if nextAwayTeam !== null && nextHomeTeam !== null}

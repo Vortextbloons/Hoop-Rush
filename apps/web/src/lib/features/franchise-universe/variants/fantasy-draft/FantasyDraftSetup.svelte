@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { ArrowRight, Check, RotateCcw, X } from '@lucide/svelte';
+  import { ArrowRight, Check, RotateCcw, Shuffle, Sparkles, Undo2, X } from '@lucide/svelte';
   import {
     OFFSEASON_CAP_LINE_DOLLARS,
     franchiseAbbreviation,
@@ -9,6 +9,7 @@
     seasonKeySchema,
   } from '@hoop-rush/data-contracts';
   import { formatMillions, oneDecimal } from '#lib/format.js';
+  import CourtCanvas from '#lib/components/basketball/CourtCanvas.svelte';
   import DraftActionBar from '#lib/components/basketball/draft/DraftActionBar.svelte';
   import DraftProspectRow from '#lib/components/basketball/draft/DraftProspectRow.svelte';
   import DraftTeamPlate from '#lib/components/basketball/draft/DraftTeamPlate.svelte';
@@ -26,6 +27,7 @@
   import {
     FANTASY_DRAFT_REQUIRED_PICKS,
     FANTASY_DRAFT_SLOTS,
+    completeFantasyPicks,
     fantasySlotPoolCounts,
     filterFantasyPool,
     summarizeFantasySelection,
@@ -56,6 +58,7 @@
   let positionFilter = $state<FantasyDraftPositionFilter>('all');
   let playersRequest = 0;
   let clearOpen = $state(false);
+  let draftNotice = $state<string | null>(null);
 
   const teams = $derived(seasons.find((s) => s.seasonKey === seasonKey)?.teams ?? []);
   const selectedTeam = $derived.by((): UniverseSetupTeam | null => {
@@ -68,6 +71,8 @@
   const payrollKnown = $derived(summary.picked.length > 0 && summary.picked.every((player) => player.salaryDollars !== undefined));
   const overCapLine = $derived(payrollKnown && pickedPayroll > OFFSEASON_CAP_LINE_DOLLARS);
   const starterIds = $derived(new Set(summary.previewStarters.map((p) => p.playerId)));
+  const starterBySlot = $derived(summary.previewStarters);
+  const benchPlayers = $derived(summary.picked.filter((player) => !starterIds.has(player.playerId)));
   const poolCounts = $derived(fantasySlotPoolCounts(players));
   const filtered = $derived(filterFantasyPool(players, query, positionFilter));
   const visiblePlayers = $derived(filtered.slice(0, VISIBLE_LIMIT));
@@ -101,6 +106,7 @@
     const request = (playersRequest += 1);
     players = [];
     pickedIds = [];
+    draftNotice = null;
     if (key.length === 0) return;
     playersLoading = true;
     playersError = null;
@@ -160,11 +166,54 @@
   }
 
   function toggle(playerId: string): void {
+    draftNotice = null;
     pickedIds = toggleFantasyPick(pickedIds, playerId);
   }
 
   function isPicked(playerId: string): boolean {
     return pickedIds.includes(playerId);
+  }
+
+  function undoPick(): void {
+    if (pickedIds.length === 0) return;
+    draftNotice = null;
+    pickedIds = pickedIds.slice(0, -1);
+  }
+
+  function autoFill(): void {
+    if (players.length === 0 || controller.busy) return;
+    const preference = filterFantasyPool(players, '', 'all');
+    const completed = completeFantasyPicks(players, pickedIds, preference);
+    if (completed.length === pickedIds.length) {
+      draftNotice = 'No legal completion found in this pool — adjust your picks or try another season.';
+      return;
+    }
+    pickedIds = completed;
+    draftNotice = 'Roster completed with the best available players for your spots.';
+  }
+
+  function randomTeam(): void {
+    if (players.length === 0 || controller.busy) return;
+    const shuffled = [...players];
+    for (let index = shuffled.length - 1; index > 0; index -= 1) {
+      const swap = Math.floor(Math.random() * (index + 1));
+      const held = shuffled[index];
+      const other = shuffled[swap];
+      if (held !== undefined && other !== undefined) {
+        shuffled[index] = other;
+        shuffled[swap] = held;
+      }
+    }
+    const completed = completeFantasyPicks(players, pickedIds, shuffled);
+    if (completed.length === pickedIds.length && pickedIds.length < FANTASY_DRAFT_REQUIRED_PICKS) {
+      draftNotice = 'No legal completion found in this pool — adjust your picks or try another season.';
+      return;
+    }
+    pickedIds = completed;
+    draftNotice =
+      pickedIds.length > 0 && summary.picked.length > 0
+        ? 'Random legal twelve built around your current picks.'
+        : 'Random legal twelve drafted.';
   }
 
   function start(): void {
@@ -182,11 +231,6 @@
 </script>
 
 <div class="grid gap-4">
-  <p class="hs-body m-0 max-w-[62ch]">
-    Pick a season and team, then draft {FANTASY_DRAFT_REQUIRED_PICKS} players from that year onto your roster. Field a legal five from playable
-    positions — the sim runs your twelve, ungraded, on your own clock.
-  </p>
-
   {#if loading}
     <LoadingState variant="skeleton" lines={4} title="Loading seasons" />
   {:else if loadError !== null || seasons.length === 0}
@@ -211,7 +255,7 @@
       </Select>
     </div>
 
-    <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_19rem]">
+    <div class="hs-fantasy-workspace">
       <section class="grid min-w-0 gap-3" aria-label="Season player pool">
         <FilterBar
           bind:search={query}
@@ -225,6 +269,24 @@
           value={positionFilter}
           onchange={(next) => (positionFilter = next)}
         />
+
+        {#if pickedIds.length > 0}
+          <div class="hs-fantasy-strip lg:hidden" aria-label="Drafted so far">
+            <span class="hs-fantasy-strip-count">{pickedIds.length}/{FANTASY_DRAFT_REQUIRED_PICKS}</span>
+            {#each summary.picked as player (player.playerId)}
+              <button
+                type="button"
+                class="hs-fantasy-chip"
+                aria-label={`Remove ${player.displayName}`}
+                onclick={() => toggle(player.playerId)}
+              >
+                {player.displayName} · {player.overall}
+                <X size={12} aria-hidden="true" />
+              </button>
+            {/each}
+          </div>
+        {/if}
+
         {#if playersLoading}
           <LoadingState variant="skeleton" lines={4} title="Loading players" />
         {:else if playersError !== null}
@@ -241,7 +303,7 @@
             surface="none"
           />
         {:else}
-          <ul class="hs-fantasy-pool grid max-h-[24rem] gap-2 overflow-y-auto pr-1" aria-label="Available players">
+          <ul class="hs-fantasy-pool grid gap-2 overflow-y-auto pr-1" aria-label="Available players">
             {#each visiblePlayers as player (player.playerId)}
               <li>
                 <DraftProspectRow
@@ -293,7 +355,7 @@
         {/if}
       </section>
 
-      <Panel as="section" padding="sm" class="grid gap-3" aria-label="Your twelve">
+      <Panel as="section" padding="sm" class="hs-fantasy-side grid content-start gap-3" aria-label="Your twelve">
         {#if selectedTeam}
           <div class="hs-fantasy-team-head">
             <DraftTeamPlate size="lg" dark={isDarkLogoTeam(selectedTeam.teamId)}>
@@ -309,14 +371,72 @@
             </span>
           </div>
         {/if}
-        <div class="flex flex-wrap items-center gap-2">
-          <h3 class="hs-num m-0 text-base font-extrabold">Your twelve</h3>
-          <Badge tone={summary.complete ? 'positive' : 'neutral'}>
-            {pickedIds.length} / {FANTASY_DRAFT_REQUIRED_PICKS}
-          </Badge>
+
+        <div class="hs-fantasy-summary" aria-label="Draft summary">
+          <span class="hs-fantasy-summary-item">
+            <strong>{pickedIds.length}/{FANTASY_DRAFT_REQUIRED_PICKS}</strong> picks
+          </span>
           {#if summary.averageOverall !== null}
-            <Badge tone="accent">Avg {oneDecimal(summary.averageOverall)}</Badge>
+            <span class="hs-fantasy-summary-item"><strong>{oneDecimal(summary.averageOverall)}</strong> avg</span>
           {/if}
+          {#if payrollKnown}
+            <span class="hs-fantasy-summary-item" data-warn={overCapLine ? 'true' : undefined}>
+              <strong>{formatMillions(pickedPayroll)}</strong> / {formatMillions(OFFSEASON_CAP_LINE_DOLLARS)} cap line
+            </span>
+          {/if}
+        </div>
+        {#if overCapLine}
+          <p class="m-0 hs-type-label font-semibold text-[var(--hs-bad)]" role="note">
+            Over the cap line — apron trade limits and frozen-pick rules will apply all season.
+          </p>
+        {/if}
+        {#if summary.missingSlots.length > 0 && pickedIds.length > 0}
+          <p class="hs-fantasy-missing m-0" role="note">
+            No pick covers: <strong>{summary.missingSlots.join(', ')}</strong>
+          </p>
+        {/if}
+        {#if draftNotice !== null}
+          <p class="hs-fantasy-notice m-0" role="status">{draftNotice}</p>
+        {/if}
+
+        <CourtCanvas
+          ariaLabel="Drafted starting five on the court"
+          style="--court-min-height: 230px; --court-min-height-sm: 270px; --court-min-height-lg: 300px"
+        >
+          {#snippet slot({ index, label })}
+            {@const starter = starterBySlot[index]}
+            {@const slotName = FANTASY_DRAFT_SLOTS[index] ?? label}
+            {@const slotMissing = FANTASY_DRAFT_SLOTS[index] !== undefined && summary.missingSlots.includes(FANTASY_DRAFT_SLOTS[index])}
+            {#if starter !== undefined}
+              <button
+                type="button"
+                class="hs-fantasy-slot"
+                aria-label={`${slotName}: ${starter.displayName}, overall ${starter.overall}. Remove pick.`}
+                onclick={() => toggle(starter.playerId)}
+              >
+                <span class="hs-fantasy-slot-pos">{slotName}</span>
+                <span class="hs-fantasy-slot-name">{starter.displayName}</span>
+                <span class="hs-fantasy-slot-ovr">{starter.overall}</span>
+              </button>
+            {:else}
+              <span class="hs-fantasy-slot hs-fantasy-slot-empty" data-missing={slotMissing ? 'true' : undefined}>
+                <span class="hs-fantasy-slot-pos">{slotName}</span>
+                <span class="hs-fantasy-slot-open">Open</span>
+              </span>
+            {/if}
+          {/snippet}
+        </CourtCanvas>
+
+        <div class="hs-fantasy-actions">
+          <Button size="sm" tone="secondary" disabled={pickedIds.length === 0 || controller.busy} onclick={undoPick}>
+            <Undo2 size={14} aria-hidden="true" /> Undo
+          </Button>
+          <Button size="sm" tone="secondary" disabled={players.length === 0 || controller.busy} onclick={autoFill}>
+            <Sparkles size={14} aria-hidden="true" /> Auto-fill
+          </Button>
+          <Button size="sm" tone="secondary" disabled={players.length === 0 || controller.busy} onclick={randomTeam}>
+            <Shuffle size={14} aria-hidden="true" /> Random legal
+          </Button>
           {#if pickedIds.length > 0}
             <Button size="sm" tone="ghost" onclick={() => (clearOpen = true)}>
               <RotateCcw size={14} aria-hidden="true" /> Clear
@@ -324,59 +444,39 @@
           {/if}
         </div>
 
-        {#if payrollKnown}
-          <div class="grid gap-1" aria-label="Projected payroll">
-            <p class="hs-mono-num m-0 hs-type-label text-[var(--hs-muted)]">
-              Drafted payroll <strong class="text-[var(--hs-ink)]">
-                {formatMillions(pickedPayroll)}
-              </strong>
-              · Cap line {formatMillions(OFFSEASON_CAP_LINE_DOLLARS)}
-            </p>
-            {#if overCapLine}
-              <p class="m-0 hs-type-label font-semibold text-[var(--hs-bad)]" role="note">
-                Over the cap line — apron trade limits and frozen-pick rules will apply all season.
-              </p>
-            {/if}
-          </div>
-        {/if}
-
-        {#if summary.picked.length > 0}
-          <div class="grid gap-1.5" aria-label="Position coverage">
-            {#each FANTASY_DRAFT_SLOTS as slot (slot)}
-              <div class="flex items-center gap-2 hs-type-ui">
-                <span class="hs-mono-num w-8 font-bold">{slot}</span>
-                <span class="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full" style="background: var(--hs-surface-2)" aria-hidden="true">
-                  <span
-                    class="block h-full rounded-full"
-                    style={`width: ${String(Math.min(100, summary.coverage[slot] * 34))}%; background: ${summary.coverage[slot] > 0 ? 'var(--hs-select)' : 'transparent'}`}
-                  ></span>
-                </span>
-                <span class="hs-mono-num w-16 text-right text-[var(--hs-muted)]">
-                  {summary.coverage[slot] > 0 ? `×${summary.coverage[slot]}` : 'missing'}
-                </span>
-              </div>
-            {/each}
-          </div>
-        {/if}
         {#if summary.picked.length === 0}
-          <p class="hs-body m-0">Tap any player in the pool to draft them here.</p>
+          <p class="hs-body m-0">Tap any player in the pool to draft them onto the court.</p>
         {:else}
-          <ul class="grid gap-1.5" aria-label="Drafted players">
-            {#each summary.picked as player (player.playerId)}
-              <li>
-                <DraftProspectRow title={player.displayName}>
-                  {#snippet meta()}
-                    {slotLabel(player)} · {player.overall}{starterIds.has(player.playerId) ? ' · starting five preview' : ''}
-                  {/snippet}
-                  {#snippet trailing()}
-                    <Button size="sm" tone="ghost" aria-label={`Remove ${player.displayName}`} onclick={() => toggle(player.playerId)}>
-                      <X size={14} aria-hidden="true" />
-                    </Button>
-                  {/snippet}
-                </DraftProspectRow>
-              </li>
+          <h4 class="hs-fantasy-bench-title m-0">Bench</h4>
+          {#if benchPlayers.length === 0}
+            <p class="m-0 hs-type-label text-[var(--hs-muted)]">
+              No bench yet — five starters placed, {FANTASY_DRAFT_REQUIRED_PICKS - 5} spots to fill.
+            </p>
+          {:else}
+            <ul class="grid gap-1.5" aria-label="Bench players">
+              {#each benchPlayers as player (player.playerId)}
+                <li>
+                  <DraftProspectRow title={player.displayName}>
+                    {#snippet meta()}
+                      {slotLabel(player)} · {player.overall}
+                    {/snippet}
+                    {#snippet trailing()}
+                      <Button size="sm" tone="ghost" aria-label={`Remove ${player.displayName}`} onclick={() => toggle(player.playerId)}>
+                        <X size={14} aria-hidden="true" />
+                      </Button>
+                    {/snippet}
+                  </DraftProspectRow>
+                </li>
+              {/each}
+            </ul>
+          {/if}
+          <div class="flex flex-wrap gap-1.5" aria-label="Position coverage">
+            {#each FANTASY_DRAFT_SLOTS as slot (slot)}
+              <Badge tone={summary.coverage[slot] > 0 ? 'positive' : 'negative'}>
+                {slot} ×{summary.coverage[slot]}
+              </Badge>
             {/each}
-          </ul>
+          </div>
         {/if}
       </Panel>
     </div>
@@ -403,10 +503,32 @@
   onConfirm={() => {
     clearOpen = false;
     pickedIds = [];
+    draftNotice = null;
   }}
 />
 
 <style>
+  .hs-fantasy-workspace {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+  @media (min-width: 1024px) {
+    .hs-fantasy-workspace {
+      grid-template-columns: minmax(0, 1.9fr) minmax(19rem, 1fr);
+    }
+    .hs-fantasy-side {
+      position: sticky;
+      top: 0.75rem;
+    }
+    .hs-fantasy-pool {
+      max-height: calc(100dvh - 15rem);
+    }
+  }
+  .hs-fantasy-pool {
+    max-height: 24rem;
+  }
   .hs-fantasy-team-head {
     display: flex;
     align-items: center;
@@ -414,6 +536,135 @@
     min-width: 0;
     padding-bottom: 0.7rem;
     border-bottom: 1px solid var(--hs-line-soft);
+  }
+  .hs-fantasy-summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 1.1rem;
+    align-items: baseline;
+  }
+  .hs-fantasy-summary-item {
+    font-family: var(--hs-font-mono);
+    font-size: 0.78rem;
+    color: var(--hs-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .hs-fantasy-summary-item strong {
+    font-family: var(--hs-font-display);
+    font-size: 1.25rem;
+    font-weight: 800;
+    color: var(--hs-ink);
+  }
+  .hs-fantasy-summary-item[data-warn='true'] strong {
+    color: var(--hs-bad-ink);
+  }
+  .hs-fantasy-missing {
+    font-size: 0.82rem;
+    color: var(--hs-warn-ink);
+  }
+  .hs-fantasy-notice {
+    font-size: 0.82rem;
+    color: var(--hs-good-ink);
+  }
+  .hs-fantasy-slot {
+    display: grid;
+    justify-items: center;
+    gap: 0.1rem;
+    min-width: 3.4rem;
+    max-width: 5.2rem;
+    padding: 0.35rem 0.45rem;
+    border: 1px solid rgb(8 10 14 / 0.55);
+    border-radius: 0.45rem;
+    background: rgb(8 10 14 / 0.78);
+    color: var(--hs-ink);
+    font: inherit;
+    text-align: center;
+    cursor: pointer;
+  }
+  .hs-fantasy-slot:hover {
+    border-color: var(--hs-select);
+  }
+  .hs-fantasy-slot:focus-visible {
+    outline: 2px solid var(--hs-select);
+    outline-offset: 1px;
+  }
+  .hs-fantasy-slot-empty {
+    cursor: default;
+    border-style: dashed;
+    background: rgb(8 10 14 / 0.5);
+    color: var(--hs-muted);
+  }
+  .hs-fantasy-slot-empty[data-missing='true'] {
+    border-color: var(--hs-bad);
+    color: var(--hs-bad-ink);
+  }
+  .hs-fantasy-slot-pos {
+    font-family: var(--hs-font-mono);
+    font-size: 0.62rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    color: var(--hs-rim-text);
+  }
+  .hs-fantasy-slot-name {
+    overflow: hidden;
+    max-width: 100%;
+    font-size: 0.72rem;
+    font-weight: 700;
+    line-height: 1.15;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .hs-fantasy-slot-ovr {
+    font-family: var(--hs-font-display);
+    font-size: 1rem;
+    font-weight: 800;
+    line-height: 1;
+  }
+  .hs-fantasy-slot-open {
+    font-size: 0.72rem;
+    font-weight: 700;
+  }
+  .hs-fantasy-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+  .hs-fantasy-bench-title {
+    font-family: var(--hs-font-display);
+    font-size: 0.95rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--hs-ink);
+  }
+  .hs-fantasy-strip {
+    display: flex;
+    gap: 0.4rem;
+    align-items: center;
+    overflow-x: auto;
+    padding-bottom: 0.2rem;
+  }
+  .hs-fantasy-strip-count {
+    flex: none;
+    font-family: var(--hs-font-display);
+    font-weight: 800;
+    color: var(--hs-ink);
+  }
+  .hs-fantasy-chip {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 0.3rem;
+    min-height: 2.4rem;
+    padding: 0.35rem 0.6rem;
+    border: 1px solid var(--hs-line-strong);
+    border-radius: 999px;
+    background: rgb(8 10 14 / 0.6);
+    color: var(--hs-ink);
+    font: inherit;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
   }
   /* Phones: the pool scrolls in a viewport-relative window so the
      "Your twelve" panel and Start button stay within easy reach. */

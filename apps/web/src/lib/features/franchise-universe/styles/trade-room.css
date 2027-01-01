@@ -678,3 +678,19 @@
   font-size: 0.76rem;
   line-height: 1.45;
 }
+
+/* Phones go straight to the builder: the market pulse promo, metric tiles,
+   and rival-GM strategy paragraph are desktop context, not preconditions
+   for picking the first player. The board columns carry payroll and the
+   partner intel headline chip still shows. */
+@media (max-width: 639px) {
+  .warroom-pulse-grid {
+    display: none;
+  }
+  .trade-intel-lines {
+    display: none;
+  }
+  .warroom-title {
+    font-size: 1.6rem;
+  }
+}

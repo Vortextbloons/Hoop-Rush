@@ -12,6 +12,31 @@
   }
 }
 
+.hs-preset-save summary {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  padding: 0.4rem 0.75rem;
+  border: 1px solid var(--hs-line, rgb(243 241 235 / 0.14));
+  border-radius: 999px;
+  color: var(--hs-muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  list-style: none;
+}
+.hs-preset-save summary::-webkit-details-marker {
+  display: none;
+}
+.hs-preset-save summary:hover {
+  color: var(--hs-ink);
+}
+.hs-preset-save[open] summary {
+  color: var(--hs-ink);
+  border-color: var(--hs-line-strong, rgb(243 241 235 / 0.3));
+}
+
 .hs-rot-presets {
   display: inline-flex;
   flex-wrap: wrap;
@@ -622,4 +647,145 @@
   .hs-plan-savebar-actions > :first-child {
     display: none;
   }
+}
+
+/* Development featured growth target + intensity indicators */
+.hs-dev-featured {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.8rem;
+  align-items: center;
+  min-width: 0;
+  padding: 0.9rem 1rem;
+  border: 1px solid color-mix(in oklab, var(--hs-rim) 40%, var(--hs-line));
+  border-radius: var(--hs-radius);
+  background:
+    radial-gradient(75% 110% at 0% 0%, color-mix(in oklab, var(--hs-rim) 15%, transparent) 0%, transparent 62%), var(--hs-surface-well);
+}
+@media (min-width: 760px) {
+  .hs-dev-featured {
+    grid-template-columns: 7.5rem minmax(0, 1fr) auto;
+  }
+}
+.hs-dev-featured-art {
+  display: grid;
+  place-items: end center;
+  width: 7.5rem;
+  height: 8.5rem;
+  overflow: hidden;
+  border-radius: 0.5rem;
+  background: radial-gradient(70% 90% at 50% 100%, color-mix(in oklab, var(--hs-rim) 24%, transparent) 0%, transparent 72%);
+}
+.hs-dev-featured-art :global(.player-portrait) {
+  height: 100%;
+}
+.hs-dev-featured-body {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+}
+.hs-dev-featured-label {
+  font-family: var(--hs-font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--hs-rim-text);
+}
+.hs-dev-featured-name {
+  overflow: hidden;
+  font-family: var(--hs-font-display);
+  font-size: clamp(1.5rem, 3vw, 2.1rem);
+  font-weight: 800;
+  line-height: 1;
+  text-transform: uppercase;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--hs-ink);
+}
+.hs-dev-featured-meta {
+  font-family: var(--hs-font-mono);
+  font-size: 0.75rem;
+  color: var(--hs-muted);
+}
+.hs-dev-featured-skills {
+  display: grid;
+  gap: 0.4rem 1.2rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  margin-top: 0.3rem;
+}
+.hs-dev-skill {
+  display: grid;
+  gap: 0.18rem;
+  min-width: 0;
+}
+.hs-dev-skill-label {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--hs-font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--hs-muted);
+}
+.hs-dev-skill-label strong {
+  color: var(--hs-ink);
+}
+.hs-dev-featured-pot {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+.hs-dev-featured-pot strong {
+  font-family: var(--hs-font-display);
+  font-size: 2.2rem;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--hs-ink);
+  font-variant-numeric: tabular-nums;
+}
+.hs-dev-featured-pot small {
+  margin-left: 0.25rem;
+  font-family: var(--hs-font-mono);
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  color: var(--hs-muted);
+}
+.hs-dev-featured-arrow {
+  font-size: 1.3rem;
+  color: var(--hs-rim-text);
+}
+.hs-dev-filterchips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.hs-intensity-rows {
+  display: grid;
+  gap: 0.25rem;
+  margin-top: 0.3rem;
+}
+.hs-intensity-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--hs-font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--hs-muted);
+}
+.hs-intensity-dots {
+  display: inline-flex;
+  gap: 0.2rem;
+}
+.hs-intensity-dots i {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 999px;
+  background: rgb(243 241 235 / 0.14);
+}
+.hs-intensity-dots i[data-on='true'] {
+  background: var(--hs-select);
 }

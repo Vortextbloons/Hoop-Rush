@@ -35,15 +35,14 @@
   }
 
   const historyTabOptions = [
-    { value: 'awards' as const, label: 'Past winners', badge: null },
+    { value: 'awards' as const, label: 'Awards', badge: null },
     { value: 'legacy' as const, label: 'Legacy', badge: null },
   ];
 </script>
 
 <div class="hs-grid-safe grid w-full min-w-0 max-w-full gap-4">
   <header class="min-w-0">
-    <p class="hs-kicker">Franchise history · {run.seasonKey}</p>
-    <h2 class="hs-title m-0 mt-0.5">History</h2>
+    <h2 class="hs-title m-0">History</h2>
   </header>
 
   <div class="hs-history-tabs">

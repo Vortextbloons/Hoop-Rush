@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { UniversePlayer } from '@hoop-rush/data-contracts';
-  import { ArrowLeftRight, IdCard } from '@lucide/svelte';
+  import { ArrowLeftRight, IdCard, SlidersHorizontal, Star } from '@lucide/svelte';
+  import { useUniverseController } from './universe-context.js';
   import PlayerSpotlight from '#lib/components/basketball/PlayerSpotlight.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
@@ -13,6 +14,9 @@
   import { optionTypeLabel, appearanceWithTeamJersey } from './universe-presentation.js';
   import { playerNameParts, rosterSlotLabelOf } from './universe-roster-presenter.js';
   import type { UniversePlayerFlavor } from './universe-flavor.js';
+
+  const controller = useUniverseController();
+  const watched = $derived(controller.isWatchedPlayer(player.playerId));
 
   let {
     player,
@@ -138,8 +142,7 @@
       return {
         meta: 'No games played',
         headline: [],
-        sectionKicker: 'Season production',
-        sectionTitle: 'Per-game output',
+        sectionTitle: 'Season averages',
         emptyTitle: 'No games played yet',
         emptyCopy: `Season averages appear after tip-off. Projected for ${projectedMinutes} minutes per game.`,
       };
@@ -149,8 +152,7 @@
       headline: info.headline,
       secondary: info.secondary,
       splits: info.shooting,
-      sectionKicker: 'Season production',
-      sectionTitle: 'Per-game output',
+      sectionTitle: 'Season averages',
       emptyTitle: 'No games played yet',
       emptyCopy: `Season averages appear after tip-off. Projected for ${projectedMinutes} minutes per game.`,
     };
@@ -237,6 +239,24 @@
       onclick={onShop}
     >
       <ArrowLeftRight size={15} aria-hidden="true" /> Shop player
+    </Button>
+    <Button
+      tone="secondary"
+      size="sm"
+      aria-pressed={watched}
+      title={watched ? `Stop watching ${player.displayName}` : `Watch ${player.displayName} — sim pauses can flag his rumor buzz`}
+      onclick={() => controller.toggleWatchedPlayer(player.playerId)}
+    >
+      <Star size={15} aria-hidden="true" fill={watched ? 'currentColor' : 'none'} />
+      {watched ? 'Watching' : 'Watch'}
+    </Button>
+    <Button
+      tone="secondary"
+      size="sm"
+      title="Open Coaching to adjust minutes or set the development focus"
+      onclick={() => controller.setTab('coaching')}
+    >
+      <SlidersHorizontal size={15} aria-hidden="true" /> Adjust minutes
     </Button>
   {/snippet}
 

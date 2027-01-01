@@ -82,7 +82,7 @@
 
   const scopeHeading = $derived(
     scope === 'players'
-      ? 'Player leaders'
+      ? 'Leaders'
       : scope === 'rookies'
         ? 'Rookie watch'
         : scope === 'sophomores'
@@ -262,8 +262,7 @@
   <Panel as="section" padding="md" class="hs-glass hs-leader-controls">
     <div class="hs-leader-controls-top flex flex-wrap items-center justify-between gap-3">
       <div class="min-w-0">
-        <p class="hs-kicker">League leaders · {run.seasonKey}</p>
-        <h3 class="hs-heading m-0 mt-0.5">{scopeHeading}</h3>
+        <h3 class="hs-heading m-0">{scopeHeading}</h3>
       </div>
       <SegmentedControl label="Leaderboard scope" value={scope} onchange={changeScope} options={scopeOptions} />
     </div>

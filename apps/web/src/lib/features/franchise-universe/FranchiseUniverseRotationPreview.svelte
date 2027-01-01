@@ -42,4 +42,4 @@
   });
 </script>
 
-<RotationPreview {model} targetTotal={240} kicker="Game plan preview" title="What the sim will run" />
+<RotationPreview {model} targetTotal={240} title="Rotation preview" />

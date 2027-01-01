@@ -3,6 +3,7 @@ import { universeScheduleForState } from '@hoop-rush/engine';
 import { buildSeasonCalendarModel, type SeasonCalendarGame, type SeasonCalendarMonth } from '#lib/components/basketball/season-calendar.ts';
 import { formatSeasonShortDateFromDate, seasonCalendarDateFromKey } from '#lib/season-calendar-dates.js';
 import { teamIdentityOf } from './universe-presentation.ts';
+import { rebuildRushPresentationFor } from './variants/rebuild-rush/rebuild-rush-presentation.js';
 
 /**
  * One regular-season slot in the shared season-calendar shape, plus the
@@ -89,6 +90,10 @@ function overtimeLabel(overtimePeriods: number): string | null {
 export function buildUniverseCalendar(state: UniverseState): UniverseCalendarModel {
   const fixtures = cachedUserFixturesOf(state);
   const teamById = new Map<string, FranchiseUniverseTeam>(state.teams.map((team) => [team.teamId, team]));
+  const rivalryTeamId =
+    state.challenge === undefined
+      ? null
+      : (rebuildRushPresentationFor(state.challenge.scenarioId, state.challenge.contentVersion)?.rivalry?.teamId ?? null);
 
   const regularSummaries = state.season.games.filter((game) => game.phase === 'regular');
   const byGameId = new Map<string, UniverseGameSummary>();
@@ -133,13 +138,15 @@ export function buildUniverseCalendar(state: UniverseState): UniverseCalendarMod
 
     const opponentWins = winsByTeam.get(fixture.opponentTeamId) ?? 0;
     const opponentLosses = lossesByTeam.get(fixture.opponentTeamId) ?? 0;
-    const detailLabel = `${opponentAbbreviation} ${String(opponentWins)}–${String(opponentLosses)}`;
+    const isRivalry = rivalryTeamId !== null && fixture.opponentTeamId === rivalryTeamId;
+    const detailLabel = `${isRivalry ? '★ ' : ''}${opponentAbbreviation} ${String(opponentWins)}–${String(opponentLosses)}`;
 
     const gameOfSeason = `Game ${String(fixture.slot)} of ${String(totalGames)}`;
+    const rivalryNote = isRivalry ? ' · Rivalry game' : '';
     const tooltip =
       playedGame !== null && userPoints !== null && opponentPoints !== null
-        ? `${dateLabel} · ${venuePrefix} ${opponentDisplayName} · ${result === 'win' ? 'W' : 'L'} ${String(userPoints)}–${String(opponentPoints)}${otLabel === null ? '' : ` · ${otLabel}`} · ${gameOfSeason}`
-        : `${dateLabel} · ${venuePrefix} ${opponentDisplayName} · ${gameOfSeason}${isNextGame ? ' · Next game' : ''} · ${opponentDisplayName} ${String(opponentWins)}–${String(opponentLosses)} so far`;
+        ? `${dateLabel} · ${venuePrefix} ${opponentDisplayName} · ${result === 'win' ? 'W' : 'L'} ${String(userPoints)}–${String(opponentPoints)}${otLabel === null ? '' : ` · ${otLabel}`} · ${gameOfSeason}${rivalryNote}`
+        : `${dateLabel} · ${venuePrefix} ${opponentDisplayName} · ${gameOfSeason}${isNextGame ? ' · Next game' : ''} · ${opponentDisplayName} ${String(opponentWins)}–${String(opponentLosses)} so far${rivalryNote}`;
 
     return {
       date,

@@ -36,7 +36,7 @@
 
   const controller = useUniverseController();
 
-  type WireFilter = 'all' | 'following' | WirePersona;
+  type WireFilter = 'all' | 'following' | 'my-team' | WirePersona;
 
   function openPlayerByName(playerName: string): void {
     controller.openPlayerByName(playerName);
@@ -79,11 +79,13 @@
   let rumorsExpanded = $state(false);
   let following = $state<ReadonlySet<WirePersona>>(loadFollowing());
   let draft = $state('');
+  let composerOpen = $state(false);
   let localPosts = $state<WireFeedPost[]>([...loadLocalWirePosts(run.runId)]);
   let localCounter = $state(0);
 
   const teamById = $derived(teamMapOf(run.teams));
   const userTeam = $derived(teamOf(teamById, run.userTeamId));
+  const rosterNames = $derived(new Set(run.players.filter((p) => p.teamId === run.userTeamId).map((p) => p.displayName)));
   const feed = $derived(controller.wireFeed);
   const wireLoading = $derived(controller.queryLoading['wireFeed'] === true);
   const wireError = $derived(controller.queryErrors['wireFeed'] ?? null);
@@ -109,6 +111,10 @@
   const filteredFeedPosts = $derived.by(() => {
     let posts = allPosts;
     if (filter === 'following') posts = posts.filter((post) => following.has(post.persona));
+    else if (filter === 'my-team')
+      posts = posts.filter(
+        (post) => post.teamName === userTeam.displayName || (post.playerName !== null && rosterNames.has(post.playerName)),
+      );
     else if (filter !== 'all') posts = posts.filter((post) => post.persona === filter);
     const activeTopic = topic;
     if (activeTopic !== null) {
@@ -118,7 +124,7 @@
   });
   const visibleFeedPosts = $derived(expanded ? filteredFeedPosts : filteredFeedPosts.slice(0, 5));
   const visibleLocalPosts = $derived.by(() => {
-    if (filter !== 'all' && filter !== 'petty-fan' && filter !== 'following') return [];
+    if (filter !== 'all' && filter !== 'petty-fan' && filter !== 'following' && filter !== 'my-team') return [];
     const activeTopic = topic;
     if (activeTopic !== null) {
       return localPosts.filter((post) => matchesTopic(post, activeTopic));
@@ -169,6 +175,7 @@
     ];
     saveLocalWirePosts(run.runId, localPosts);
     draft = '';
+    composerOpen = false;
     filter = 'all';
     topic = null;
   }
@@ -199,42 +206,53 @@
         </Button>
       </div>
 
-      <!-- Composer -->
-      <form
-        class="hs-wire-composer"
-        onsubmit={(event) => {
-          event.preventDefault();
-          postToWire();
-        }}
-      >
-        <FranchiseUniverseWireAvatar team={userTeam} seasonKey={run.seasonKey} initials={userTeam.abbreviation.slice(0, 2)} size="lg" />
-        <div class="min-w-0 flex-1">
-          <label class="hs-wire-composer-label text-[var(--hs-muted)] hs-type-label font-bold" for="hs-wire-composer-input">
-            Say it for the timeline…
-          </label>
-          <textarea
-            id="hs-wire-composer-input"
-            class="hs-wire-composer-input"
-            rows="2"
-            maxlength="280"
-            placeholder="Hot take, trade rumour, or victory lap — the Wire is listening."
-            bind:value={draft}></textarea>
-          <div class="flex flex-wrap items-center gap-2">
-            <span class="text-[var(--hs-dim)] hs-type-micro">Saved with this franchise.</span>
-            <span class="ml-auto flex items-center gap-2">
-              <span
-                class="hs-wire-composer-count text-[var(--hs-muted)] font-mono hs-type-micro tabular-nums"
-                data-over={draft.trim().length > 260 ? 'true' : undefined}
-              >
-                {280 - draft.trim().length}
-              </span>
-              <Button size="sm" type="submit" disabled={draft.trim().length === 0}>
-                <Send size={13} aria-hidden="true" /> Post
-              </Button>
-            </span>
-          </div>
+      <!-- Composer: collapsed to a single Post action until used, so the
+           first headline is visible on arrival. -->
+      {#if !composerOpen}
+        <div class="hs-wire-composer hs-wire-composer-collapsed">
+          <FranchiseUniverseWireAvatar team={userTeam} seasonKey={run.seasonKey} initials={userTeam.abbreviation.slice(0, 2)} size="lg" />
+          <Button size="sm" tone="secondary" class="flex-1" onclick={() => (composerOpen = true)}>
+            <Send size={13} aria-hidden="true" /> Post to the Wire
+          </Button>
         </div>
-      </form>
+      {:else}
+        <form
+          class="hs-wire-composer"
+          onsubmit={(event) => {
+            event.preventDefault();
+            postToWire();
+          }}
+        >
+          <FranchiseUniverseWireAvatar team={userTeam} seasonKey={run.seasonKey} initials={userTeam.abbreviation.slice(0, 2)} size="lg" />
+          <div class="min-w-0 flex-1">
+            <label class="hs-wire-composer-label text-[var(--hs-muted)] hs-type-label font-bold" for="hs-wire-composer-input">
+              Say it for the timeline…
+            </label>
+            <textarea
+              id="hs-wire-composer-input"
+              class="hs-wire-composer-input"
+              rows="2"
+              maxlength="280"
+              placeholder="Hot take, trade rumour, or victory lap — the Wire is listening."
+              bind:value={draft}></textarea>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-[var(--hs-dim)] hs-type-micro">Saved with this franchise.</span>
+              <span class="ml-auto flex items-center gap-2">
+                <Button size="sm" tone="ghost" type="button" onclick={() => (composerOpen = false)}>Cancel</Button>
+                <span
+                  class="hs-wire-composer-count text-[var(--hs-muted)] font-mono hs-type-micro tabular-nums"
+                  data-over={draft.trim().length > 260 ? 'true' : undefined}
+                >
+                  {280 - draft.trim().length}
+                </span>
+                <Button size="sm" type="submit" disabled={draft.trim().length === 0}>
+                  <Send size={13} aria-hidden="true" /> Post
+                </Button>
+              </span>
+            </div>
+          </div>
+        </form>
+      {/if}
 
       <!-- Persona filters -->
       {#if feedPersonas.length > 1}
@@ -246,6 +264,15 @@
             onclick={() => (filter = 'all')}
           >
             For you <span>{allPosts.length}</span>
+          </Button>
+          <Button
+            variant="chip"
+            data-active={filter === 'my-team' ? 'true' : undefined}
+            aria-pressed={filter === 'my-team'}
+            onclick={() => (filter = 'my-team')}
+          >
+            My team
+            <span>{allPosts.filter((post) => post.teamName === userTeam.displayName).length + localPosts.length}</span>
           </Button>
           {#if following.size > 0}
             <Button
@@ -646,6 +673,9 @@
     align-items: flex-start;
     gap: 0.6rem;
     padding: 0.15rem 0.1rem;
+  }
+  .hs-wire-composer-collapsed {
+    align-items: center;
   }
   .hs-wire-composer-label {
     display: block;

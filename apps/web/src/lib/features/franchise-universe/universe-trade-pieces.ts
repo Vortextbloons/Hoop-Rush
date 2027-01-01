@@ -83,7 +83,7 @@ export function tradeMarketWindowOf(input: {
   if (slot >= deadline - 13) {
     return { key: 'ramp-up', label: 'Ramp-up', detail: 'Buyers and sellers are starting to blink first.' };
   }
-  return { key: 'quiet-early', label: 'Quiet early market', detail: 'Feelers and rumors — real frameworks take shape later.' };
+  return { key: 'quiet-early', label: 'Quiet early market', detail: 'Rival offices are still feeling each other out.' };
 }
 
 export function incomingOfferExpiryLabel(offer: { readonly expiresSlot: number | null; readonly marketWindow: string }): string {

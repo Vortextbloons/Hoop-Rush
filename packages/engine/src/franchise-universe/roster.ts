@@ -23,6 +23,7 @@ import { universePatienceAfterTeamMove } from './patience.ts';
 import { universeLedgerEntryId } from './seeds.ts';
 import { compareIds, seasonKeyForYear } from './util.ts';
 import { isRebuildRushProtectedPlayer, rebuildRushProtectedPlayerRejection } from './variants/rebuild-rush/protection.ts';
+import { rebuildRushSigningRestrictionRejection, rebuildRushWaiverRestrictionRejection } from './variants/rebuild-rush/restrictions.ts';
 
 /**
  * Roster-slot rules for Hot Seat: 12-15 standard slots (an active 10-day
@@ -287,6 +288,8 @@ export function waivePlayerFromTeam(input: {
   if (teamId === state.userTeamId) {
     const protectionMessage = rebuildRushProtectedPlayerRejection(state, playerId, 'waive');
     if (protectionMessage !== null) throw new Error(`hot seat roster: ${protectionMessage}`);
+    const waiverRejection = rebuildRushWaiverRestrictionRejection(state, playerId);
+    if (waiverRejection !== null) throw new Error(`hot seat roster: ${waiverRejection.message}`);
   }
   const terms = buyoutTermsFor(player, negotiated, state);
   const baseKey = `${teamId}:${playerId}:${String(state.buyouts.length)}:${String(state.revision)}`;
@@ -403,6 +406,23 @@ export function signFreeAgentToTeam(input: {
       : contractKind === 'ten-day'
         ? universeTenDaySalaryDollarsForState(state)
         : universeTwoWaySalaryDollarsForState(state);
+  if (teamId === state.userTeamId) {
+    const userHealth = state.season.health[teamId]?.players ?? {};
+    const healthyCount = state.players.filter(
+      (entry) =>
+        entry.teamId === teamId &&
+        (userHealth[entry.playerId]?.injuryGamesRemaining ?? 0) <= 0 &&
+        userHealth[entry.playerId]?.careerEnding !== true,
+    ).length;
+    const emergencyReplacement = counts.standardSlotsUsed < UNIVERSE_MIN_ROSTER_SIZE || healthyCount < 8;
+    if (!emergencyReplacement) {
+      const signingRejection = rebuildRushSigningRestrictionRejection(state, player, {
+        isExternal: true,
+        salaryDollars: nextSalaryDollars,
+      });
+      if (signingRejection !== null) throw new Error(`hot seat roster: ${signingRejection.message}`);
+    }
+  }
   const hardCapMessage = universeHardCapViolationMessage(state, teamId, universeTeamPayrollDollars(state, teamId) + nextSalaryDollars);
   if (hardCapMessage !== null) throw new Error(`hot seat roster: ${hardCapMessage}`);
   let expiresAtSlot: number | null = null;

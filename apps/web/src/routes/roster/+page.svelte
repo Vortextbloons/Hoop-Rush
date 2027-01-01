@@ -74,13 +74,47 @@
   let playoffProfiles = $state.raw<SeasonPlayoffProfiles | null>(null);
   let liteActive = $state(false);
   const pageSize = $derived(liteActive ? LITE_PAGE_SIZE : DEFAULT_PAGE_SIZE);
-  let franchiseId = $state('');
-  let eraId = $state('');
-  let positionFilter = $state<'PG' | 'SG' | 'SF' | 'PF' | 'C' | null>(null);
-  let searchInput = $state('');
-  let search = $state('');
-  let sortId = $state<RosterSortId>('none');
-  let sortDir = $state<RosterSortDirection>('asc');
+  // Restore last visit's filters/sort/search (view-only, never saved data).
+  const ROSTER_PREFS_KEY = 'hoop-rush.roster.prefs.v1';
+  interface RosterPrefs {
+    franchiseId: string;
+    eraId: string;
+    positionFilter: 'PG' | 'SG' | 'SF' | 'PF' | 'C' | null;
+    searchInput: string;
+    sortId: RosterSortId;
+    sortDir: RosterSortDirection;
+  }
+  function readRosterPrefs(): RosterPrefs | null {
+    try {
+      if (typeof localStorage === 'undefined') return null;
+      const raw = localStorage.getItem(ROSTER_PREFS_KEY);
+      if (raw === null) return null;
+      const parsed: unknown = JSON.parse(raw);
+      if (typeof parsed !== 'object' || parsed === null) return null;
+      const record = parsed as Record<string, unknown>;
+      const str = (value: unknown): string => (typeof value === 'string' ? value.slice(0, 128) : '');
+      const pos = record.positionFilter;
+      const sort = record.sortId;
+      return {
+        franchiseId: str(record.franchiseId),
+        eraId: str(record.eraId),
+        positionFilter: pos === 'PG' || pos === 'SG' || pos === 'SF' || pos === 'PF' || pos === 'C' ? pos : null,
+        searchInput: str(record.searchInput),
+        sortId: SORT_OPTIONS.some((opt) => opt.id === sort) ? (sort as RosterSortId) : 'none',
+        sortDir: record.sortDir === 'desc' ? 'desc' : 'asc',
+      };
+    } catch {
+      return null;
+    }
+  }
+  const rosterPrefs = readRosterPrefs();
+  let franchiseId = $state(rosterPrefs?.franchiseId ?? '');
+  let eraId = $state(rosterPrefs?.eraId ?? '');
+  let positionFilter = $state<'PG' | 'SG' | 'SF' | 'PF' | 'C' | null>(rosterPrefs?.positionFilter ?? null);
+  let searchInput = $state(rosterPrefs?.searchInput ?? '');
+  let search = $state(rosterPrefs?.searchInput ?? '');
+  let sortId = $state<RosterSortId>(rosterPrefs?.sortId ?? 'none');
+  let sortDir = $state<RosterSortDirection>(rosterPrefs?.sortDir ?? 'asc');
   let visibleCount = $state(DEFAULT_PAGE_SIZE);
   let dialogKey = $state<string | null>(null);
   let compareKeys = $state<string[]>([]);
@@ -101,6 +135,26 @@
       search = raw;
     }, SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timeout);
+  });
+  $effect(() => {
+    try {
+      localStorage.setItem(
+        ROSTER_PREFS_KEY,
+        JSON.stringify({ franchiseId, eraId, positionFilter, searchInput, sortId, sortDir } satisfies RosterPrefs),
+      );
+    } catch {
+      // View prefs are best-effort.
+    }
+  });
+  // Drop restored franchise/era ids the manifest no longer offers.
+  $effect(() => {
+    if (manifest === null) return;
+    if (franchiseId !== '' && !manifest.modernFranchiseSlots.some((slot) => slot.franchiseId === franchiseId)) {
+      franchiseId = '';
+    }
+    if (eraId !== '' && !manifest.eras.some((era) => era.eraId === eraId)) {
+      eraId = '';
+    }
   });
   function rowKey(entry: { playerId: string; franchiseId: string; eraId: string; seasonKey: string }): string {
     return `${entry.playerId}/${entry.franchiseId}/${entry.eraId}/${entry.seasonKey}`;

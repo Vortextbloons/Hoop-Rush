@@ -14,7 +14,6 @@ import {
   type RebuildRushSnapshotPick,
   type RebuildRushTimelineEntry,
   type SeasonKey,
-  type RebuildRushRestrictionDefinition,
   type RebuildRushRivalrySeason,
   type UniversePlayer,
   type UniverseSeasonArchive,
@@ -23,6 +22,7 @@ import {
 import { computeUniverseStandings } from '../../projections.ts';
 import { buildUniverseCapSummary } from '../../insights.ts';
 import { rebuildRushDraftInfoForPlayer, buildRebuildRushRestrictionStatuses, rebuildRushRosterIsLegal } from './restrictions.ts';
+import { rebuildRushDefinitionForState } from './catalog.ts';
 import { universeRegularStatsRows, universeRegularStatsStintRows } from '../../stats-rows.ts';
 import { buildUniverseAwardsView } from '../../awards.ts';
 import { seriesWinnerOf, winsNeededForBestOf } from '../../../league/playoffs.ts';
@@ -443,9 +443,8 @@ function bestSingleGameStat(
   state: UniverseState,
   targetIds: ReadonlySet<string>,
   stat: 'points' | 'rebounds' | 'assists',
-): { readonly best: number; readonly count: number; readonly seasonKey: SeasonKey | null } {
+): { readonly best: number; readonly seasonKey: SeasonKey | null } {
   let best = 0;
-  let count = 0;
   let seasonKey: SeasonKey | null = null;
   for (const game of state.season.games) {
     for (const line of game.boxScore ?? []) {
@@ -457,7 +456,7 @@ function bestSingleGameStat(
       }
     }
   }
-  return { best, count, seasonKey };
+  return { best, seasonKey };
 }
 
 function countDoubleDoubles(
@@ -1463,7 +1462,8 @@ export function rebuildRushDefersCompletion(
   state: UniverseState,
   definition?: Pick<RebuildRushScenarioDefinition, 'completion'> | null,
 ): boolean {
-  if (definition?.completion === 'immediate') return false;
+  const resolved = definition === undefined ? (state.challenge === undefined ? null : rebuildRushDefinitionForState(state)) : definition;
+  if (resolved?.completion === 'immediate') return false;
   if (state.phase === 'regular-season') return true;
   if (state.phase !== 'playoffs') return false;
   return state.playoffs === null || state.playoffs.championTeamId === null;

@@ -98,6 +98,25 @@ export function recordRebuildRushTradeAudit(
 ): void {
   const challenge = state.challenge;
   if (challenge === undefined || challenge.frozenResult !== null) return;
+  const completedTrade =
+    command.type === 'execute-hot-seat-trade' ||
+    command.type === 'edit-hot-seat-incoming-offer' ||
+    command.type === 'execute-hot-seat-draft-trade' ||
+    command.type === 'execute-hot-seat-sign-and-trade' ||
+    (command.type === 'respond-hot-seat-incoming-offer' && command.action === 'accept');
+  // Automated incoming-offer acceptance can execute a trade inside a
+  // non-trade command, so count every newly added user trade-ledger row as
+  // well. Draft-night and sign-and-trade moves that bypass the ledger still
+  // count through their explicit command type.
+  const priorLedgerTrades = previous.gmLedger.filter((entry) => entry.kind === 'trade' && entry.seasonKey === state.seasonKey).length;
+  const currentLedgerTrades = state.gmLedger.filter((entry) => entry.kind === 'trade' && entry.seasonKey === state.seasonKey).length;
+  const ledgerDelta = Math.max(0, currentLedgerTrades - priorLedgerTrades);
+  const completedTradeDelta = ledgerDelta > 0 ? ledgerDelta : completedTrade ? 1 : 0;
+  if (completedTradeDelta > 0) {
+    const stored = challenge.completedTradesBySeason?.[state.seasonKey];
+    const trades = (challenge.completedTradesBySeason ??= {});
+    trades[state.seasonKey] = (stored ?? priorLedgerTrades) + completedTradeDelta;
+  }
   let outgoing: { readonly playerIds: readonly string[]; readonly assetIds: readonly string[] } | null = null;
   if ('proposal' in command) {
     outgoing = proposalOutgoingForUser(state, command.proposal);
@@ -108,18 +127,6 @@ export function recordRebuildRushTradeAudit(
     outgoing = { playerIds: command.outgoingPlayerIds, assetIds: command.outgoingAssetIds };
   }
   if (outgoing === null) return;
-  const completedTrade =
-    command.type === 'execute-hot-seat-trade' ||
-    command.type === 'edit-hot-seat-incoming-offer' ||
-    command.type === 'execute-hot-seat-draft-trade' ||
-    command.type === 'execute-hot-seat-sign-and-trade' ||
-    (command.type === 'respond-hot-seat-incoming-offer' && command.action === 'accept');
-  if (completedTrade) {
-    const stored = challenge.completedTradesBySeason?.[state.seasonKey];
-    const priorLedgerTrades = previous.gmLedger.filter((entry) => entry.kind === 'trade' && entry.seasonKey === state.seasonKey).length;
-    const trades = (challenge.completedTradesBySeason ??= {});
-    trades[state.seasonKey] = (stored ?? priorLedgerTrades) + 1;
-  }
   const audit = challenge.tradeAudit ?? { firstRoundPickTraded: false, cleanBadContractPlayers: [] };
   const assets = outgoing.assetIds
     .map((id) => state.draftAssets.find((asset) => asset.pickId === id))

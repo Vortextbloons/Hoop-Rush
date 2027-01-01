@@ -277,6 +277,14 @@ export function buildSeasonCalendarBoard(options: {
 
   const requestedMonths = new Set(options.months.map((month) => month.key));
   const monthAnchors: Record<string, string> = {};
+  // Anchor each month to its first *game* cell when one exists: on narrow
+  // layouts off-day cells are hidden (`display: none`), so an anchor on an
+  // off-day measured at 0×0 and month jumps/highlights landed on the wrong
+  // month. Months without games fall back to their first cell.
+  for (const cell of cells) {
+    if (!requestedMonths.has(cell.monthKey) || monthAnchors[cell.monthKey] !== undefined) continue;
+    if (cell.kind === 'game') monthAnchors[cell.monthKey] = cell.key;
+  }
   for (const cell of cells) {
     if (!requestedMonths.has(cell.monthKey) || monthAnchors[cell.monthKey] !== undefined) continue;
     monthAnchors[cell.monthKey] = cell.key;

@@ -29,52 +29,54 @@
   const spinning = $derived(pending && verdict.tone === 'pending');
 </script>
 
-<div class="trade-verdict-bar" data-tone={verdict.tone}>
-  <span class="trade-verdict-icon" aria-hidden="true">
-    {#if verdict.tone === 'approved'}
-      <CheckCircle2 size={21} strokeWidth={2.3} />
-    {:else if verdict.tone === 'declined'}
-      <XCircle size={21} strokeWidth={2.3} />
-    {:else if verdict.tone === 'illegal' || verdict.tone === 'error'}
-      <CircleAlert size={21} strokeWidth={2.3} />
-    {:else if verdict.tone === 'locked'}
-      <Lock size={20} strokeWidth={2.3} />
-    {:else if verdict.tone === 'pending'}
-      <span class={['trade-spin-wrap', { 'trade-spin-wrap-active': spinning }]}>
-        <RefreshCw size={20} strokeWidth={2.3} />
-      </span>
-    {:else if verdict.tone === 'empty'}
-      <Scale size={20} strokeWidth={2.2} />
-    {:else}
-      <CircleAlert size={20} strokeWidth={2.2} />
+{#if verdict.tone !== 'empty'}
+  <div class="trade-verdict-bar" data-tone={verdict.tone}>
+    <span class="trade-verdict-icon" aria-hidden="true">
+      {#if verdict.tone === 'approved'}
+        <CheckCircle2 size={21} strokeWidth={2.3} />
+      {:else if verdict.tone === 'declined'}
+        <XCircle size={21} strokeWidth={2.3} />
+      {:else if verdict.tone === 'illegal' || verdict.tone === 'error'}
+        <CircleAlert size={21} strokeWidth={2.3} />
+      {:else if verdict.tone === 'locked'}
+        <Lock size={20} strokeWidth={2.3} />
+      {:else if verdict.tone === 'pending'}
+        <span class={['trade-spin-wrap', { 'trade-spin-wrap-active': spinning }]}>
+          <RefreshCw size={20} strokeWidth={2.3} />
+        </span>
+      {:else if verdict.tone === 'empty'}
+        <Scale size={20} strokeWidth={2.2} />
+      {:else}
+        <CircleAlert size={20} strokeWidth={2.2} />
+      {/if}
+    </span>
+    <div class="trade-verdict-copy" role="status" aria-live="polite">
+      <strong>{verdict.label}</strong>
+      <p>{verdict.detail}</p>
+      {#if reasons.length > 0}
+        <ul class="trade-verdict-reasons">
+          {#each reasons as reason (reason)}
+            <li>{reason}</li>
+          {/each}
+        </ul>
+      {/if}
+      {@render children?.()}
+    </div>
+    {#if actionLabel !== null && onAction !== undefined}
+      <Button
+        tone="primary"
+        class="trade-verdict-action"
+        data-ready={verdict.canExecute ? 'true' : 'false'}
+        disabled={actionDisabled || busy || !verdict.canExecute}
+        title={actionTitle}
+        loading={busy}
+        onclick={onAction}
+      >
+        {actionLabel}
+      </Button>
     {/if}
-  </span>
-  <div class="trade-verdict-copy" role="status" aria-live="polite">
-    <strong>{verdict.label}</strong>
-    <p>{verdict.detail}</p>
-    {#if reasons.length > 0}
-      <ul class="trade-verdict-reasons">
-        {#each reasons as reason (reason)}
-          <li>{reason}</li>
-        {/each}
-      </ul>
-    {/if}
-    {@render children?.()}
   </div>
-  {#if actionLabel !== null && onAction !== undefined}
-    <Button
-      tone="primary"
-      class="trade-verdict-action"
-      data-ready={verdict.canExecute ? 'true' : 'false'}
-      disabled={actionDisabled || busy || !verdict.canExecute}
-      title={actionTitle}
-      loading={busy}
-      onclick={onAction}
-    >
-      {actionLabel}
-    </Button>
-  {/if}
-</div>
+{/if}
 
 <style>
   .trade-verdict-bar {

@@ -239,11 +239,9 @@
             <div class="rr-bonus-card" data-earned={bonus.earned ? 'true' : undefined} data-status={bonus.status}>
               <div class="flex items-baseline justify-between gap-2">
                 <strong>{definition?.label ?? bonus.id}</strong>
-                <span class="hs-mono-num"
-                  >{bonus.earned
-                    ? `Earned +${String(bonus.points)}`
-                    : `${bonusStatusLabel(bonus.status)} · ${String(bonus.points)} pts`}</span
-                >
+                <span class="hs-mono-num">
+                  {bonus.earned ? `Earned +${String(bonus.points)}` : `${bonusStatusLabel(bonus.status)} · ${String(bonus.points)} pts`}
+                </span>
               </div>
               <p class="m-0">{definition?.description ?? bonus.detail}</p>
             </div>
@@ -381,11 +379,9 @@
             <div class="rr-bonus-card" data-earned={bonus.earned ? 'true' : undefined} data-status={bonus.status}>
               <div class="flex items-baseline justify-between gap-2">
                 <strong>{definition?.label ?? bonus.id}</strong>
-                <span class="hs-mono-num"
-                  >{bonus.earned
-                    ? `Earned +${String(bonus.points)}`
-                    : `${bonusStatusLabel(bonus.status)} · ${String(bonus.points)} pts`}</span
-                >
+                <span class="hs-mono-num">
+                  {bonus.earned ? `Earned +${String(bonus.points)}` : `${bonusStatusLabel(bonus.status)} · ${String(bonus.points)} pts`}
+                </span>
               </div>
               <p class="m-0">{definition?.description}</p>
               <p class="m-0 rr-evidence">{bonus.detail}</p>
@@ -443,24 +439,24 @@
           <div class="rr-compare-table">
             <div class="rr-compare-head"><span>Measure</span><span>Start</span><span>Now</span></div>
             <div>
-              <span>Payroll</span><span>${(tracker.baseline.payrollDollars / 1_000_000).toFixed(1)}M</span><span
-                >${(currentSnapshot.payrollDollars / 1_000_000).toFixed(1)}M</span
-              >
+              <span>Payroll</span><span>${(tracker.baseline.payrollDollars / 1_000_000).toFixed(1)}M</span><span>
+                ${(currentSnapshot.payrollDollars / 1_000_000).toFixed(1)}M
+              </span>
             </div>
             <div>
-              <span>Cap space</span><span>${(tracker.baseline.capSpaceDollars / 1_000_000).toFixed(1)}M</span><span
-                >${(currentSnapshot.capSpaceDollars / 1_000_000).toFixed(1)}M</span
-              >
+              <span>Cap space</span><span>${(tracker.baseline.capSpaceDollars / 1_000_000).toFixed(1)}M</span><span>
+                ${(currentSnapshot.capSpaceDollars / 1_000_000).toFixed(1)}M
+              </span>
             </div>
             <div>
-              <span>Average OVR</span><span>{tracker.baseline.averageOverall.toFixed(1)}</span><span
-                >{currentSnapshot.averageOverall.toFixed(1)}</span
-              >
+              <span>Average OVR</span><span>{tracker.baseline.averageOverall.toFixed(1)}</span><span>
+                {currentSnapshot.averageOverall.toFixed(1)}
+              </span>
             </div>
             <div>
-              <span>Future firsts owned</span><span>{tracker.baseline.firstRoundPickCount}</span><span
-                >{currentSnapshot.firstRoundPickCount}</span
-              >
+              <span>Future firsts owned</span><span>{tracker.baseline.firstRoundPickCount}</span><span>
+                {currentSnapshot.firstRoundPickCount}
+              </span>
             </div>
             <div><span>Record / stage</span><span>{tracker.baseline.seasonKey}</span><span>{currentPlayoffLine}</span></div>
           </div>

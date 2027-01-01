@@ -8,10 +8,15 @@
 .hs-profile-hero {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(12.5rem, 15.5rem) minmax(0, 1fr) auto;
+  /* Identity owns the flexible center column; the rating column is fixed
+     width so contract/rating content can never starve the name (the old
+     `auto` column grew with the contract mini and crushed surnames at
+     tablet widths). Portrait is capped short so the header stays a
+     header, not a full screen. */
+  grid-template-columns: minmax(9.5rem, 13rem) minmax(0, 1fr) 10.5rem;
   align-items: stretch;
-  gap: 1.1rem 1.5rem;
-  padding: 1.5rem 1.75rem;
+  gap: 1rem 1.5rem;
+  padding: 1.25rem 1.5rem;
   overflow: hidden;
   border-bottom: 1px solid var(--hs-line);
   background:
@@ -31,7 +36,7 @@
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  min-height: 17rem;
+  min-height: 12.5rem;
   overflow: hidden;
   border: 1px solid rgb(243 241 235 / 0.14);
   border-bottom: 3px solid var(--team-primary);
@@ -68,7 +73,7 @@
   z-index: 1;
   display: flex;
   width: 100%;
-  height: 16.4rem;
+  height: 11.8rem;
   align-items: flex-end;
   justify-content: center;
   padding-bottom: 0.3rem;
@@ -125,11 +130,15 @@
   letter-spacing: 0.065em;
 }
 .hs-profile-surname {
-  overflow-wrap: anywhere;
+  /* Never split a surname mid-word (DANIEL / S). Hyphenated names may
+     still break at the hyphen; long single words shrink via the clamp
+     floor instead of wrapping a letter at a time. */
+  overflow-wrap: normal;
+  hyphens: auto;
   color: var(--hs-ink);
-  font-size: clamp(2.8rem, 5.4vw, 4.8rem);
+  font-size: clamp(1.9rem, 3.4vw, 3.1rem);
   letter-spacing: -0.022em;
-  line-height: 0.84;
+  line-height: 0.9;
   text-shadow: 0 12px 28px rgb(0 0 0 / 0.5);
 }
 .hs-profile-nickname {
@@ -238,19 +247,19 @@
   align-self: start;
   justify-items: end;
   gap: 0.8rem;
-  min-width: 11.5rem;
-  padding-top: 1.4rem;
+  min-width: 0;
+  padding-top: 0.6rem;
   padding-right: 0.35rem;
-  padding-left: 1.4rem;
+  padding-left: 1rem;
   border-left: 1px solid var(--hs-line-soft);
 }
 .hs-profile-ovr .ui-rating-ring[data-size='lg'] {
-  width: 9.5rem;
-  height: 9.5rem;
+  width: 7.25rem;
+  height: 7.25rem;
   padding: 0.5rem;
 }
 .hs-profile-ovr .ui-rating-ring[data-size='lg'] strong {
-  font-size: 3.6rem;
+  font-size: 2.7rem;
 }
 /* Contract details fill the rating column's empty space under the
      OVR ring — stacked label/value rows, no added page height. */
@@ -289,9 +298,47 @@
   padding: 0.18rem 0.55rem;
   font-size: 0.72rem;
 }
-@media (max-width: 720px) {
-  .hs-profile-contract-mini {
+/* Contract strip: full-width row under the hero identity/rating columns,
+   so salary/term/option facts stay visible without consuming surname or
+   scouting-report width. Facts flow in one compact row on wide heroes. */
+.hs-profile-contract-mini.hs-profile-contract-strip {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.45rem 1.25rem;
+  margin-top: 0;
+  padding-top: 0.7rem;
+}
+.hs-profile-contract-strip .hs-profile-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.25rem;
+}
+.hs-profile-contract-strip .hs-profile-facts > div {
+  padding: 0;
+  border-bottom: 0;
+}
+.hs-profile-contract-strip .hs-profile-schedule {
+  margin-top: 0;
+}
+/* Tablet band (721–1080px): portrait + identity on row one, rating as a
+   horizontal band below — surnames keep the full flexible column instead
+   of the ~110px the old auto rating column left at 1024px. */
+@media (max-width: 1080px) {
+  .hs-profile-hero {
+    grid-template-columns: minmax(8.5rem, 11rem) minmax(0, 1fr);
+    padding: 1.1rem 1.15rem;
+  }
+  .hs-profile-rating {
     grid-column: 1 / -1;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    justify-items: start;
+    padding-top: 0.8rem;
+    padding-left: 0;
+    border-left: 0;
+    border-top: 1px solid var(--hs-line-soft);
   }
 }
 .hs-profile-body {
@@ -1297,10 +1344,10 @@
     padding: 0.95rem;
   }
   .hs-profile-portrait {
-    min-height: 11rem;
+    min-height: 9.5rem;
   }
   .hs-profile-cutout {
-    height: 10.5rem;
+    height: 9rem;
   }
   .hs-profile-rating {
     grid-template-columns: auto minmax(0, 1fr);
@@ -1350,10 +1397,24 @@
 }
 .hs-profile-watch {
   display: inline-flex;
+  min-height: 2rem;
   align-items: center;
   gap: 0.3rem;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--hs-line);
+  border-radius: 999px;
+  background: rgb(243 241 235 / 0.06);
+  color: var(--hs-ink);
   cursor: pointer;
   font: inherit;
+  font-weight: 700;
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease;
+}
+.hs-profile-watch:hover {
+  border-color: var(--hs-line-strong);
+  background: rgb(243 241 235 / 0.12);
 }
 .hs-profile-watch[data-watched='true'] {
   color: var(--hs-rim-text);

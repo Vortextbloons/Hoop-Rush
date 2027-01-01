@@ -51,7 +51,13 @@
   );
 </script>
 
-<article class="h-card" style:--card-color={HAVOC_TIER_COLORS[card.tier]} data-havoc-card={card.cardId} data-havoc-tier={card.tier}>
+<article
+  id={`havoc-card-${card.cardId}`}
+  class="h-card"
+  style:--card-color={HAVOC_TIER_COLORS[card.tier]}
+  data-havoc-card={card.cardId}
+  data-havoc-tier={card.tier}
+>
   <header class="h-card-top">
     <span class="h-eyebrow">{card.slot} · {card.source.originalOverall} OVR</span><RarityTierBadge tier={card.tier} />
   </header>
@@ -203,5 +209,10 @@
     padding: 3px;
     background: var(--color-foreground);
     border-radius: 7px;
+  }
+  @media (max-width: 760px) {
+    .h-card-portrait {
+      height: 120px;
+    }
   }
 </style>

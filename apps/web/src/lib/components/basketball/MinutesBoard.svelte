@@ -1,7 +1,7 @@
 <script lang="ts">
   import Button from '#lib/components/ui/Button.svelte';
   import { onDestroy, type Snippet } from 'svelte';
-  import { Lock, LockOpen, Minus, Plus, RefreshCw } from '@lucide/svelte';
+  import { Lock, LockOpen, Minus, Plus, RefreshCw, Undo2 } from '@lucide/svelte';
   import type { MinutesBoardGroup, MinutesBoardRow } from '#lib/ui/player-view.js';
   import Meter from '../ui/Meter.svelte';
   import Panel from '../ui/Panel.svelte';
@@ -20,7 +20,6 @@
     MINUTES_HOLD_DELAY_MS,
     MINUTES_HOLD_REPEAT_MS,
     minutesBudgetSegments,
-    minutesScaleMarks,
     steppedMinutes,
     summarizeMinutesBoard,
   } from './minutes-board.js';
@@ -83,8 +82,6 @@
 
   const budgetSegments = $derived(minutesBudgetSegments(groups, groupTotals, totalMinutes, remainingMinutes, budgetTotal));
 
-  const scaleMarks = $derived(minutesScaleMarks(maxPerPlayer));
-
   let draggingId = $state<string | null>(null);
 
   let announcedStatus = $state('');
@@ -129,11 +126,45 @@
     return clampMinutes(value, maxPerPlayer);
   }
 
+  // Undo-last-adjustment: each committed change (step, typed value, slider
+  // drag) records the player's previous minutes. A press-and-hold repeat
+  // coalesces into one entry via holdRecorded.
+  let undoStack = $state<readonly { readonly id: string; readonly prev: number }[]>([]);
+  let holdRecorded = false;
+
+  function pushUndo(id: string, prev: number): void {
+    const top = undoStack.at(-1);
+    if (top !== undefined && top.id === id && top.prev === prev) return;
+    undoStack = [...undoStack.slice(-49), { id, prev }];
+  }
+
+  function undoLast(): void {
+    const top = undoStack.at(-1);
+    if (top === undefined) return;
+    undoStack = undoStack.slice(0, -1);
+    onMinutes(top.id, top.prev);
+  }
+
+  let sliderStart: { readonly id: string; readonly prev: number } | null = null;
+  function beginSlider(row: MinutesBoardRow): void {
+    if (sliderStart?.id !== row.id) sliderStart = { id: row.id, prev: row.minutes };
+  }
+  function commitSlider(row: MinutesBoardRow): void {
+    if (sliderStart?.id === row.id && sliderStart.prev !== row.minutes) pushUndo(row.id, sliderStart.prev);
+    sliderStart = null;
+  }
+
   function stepRow(playerId: string, delta: number): void {
     const row = allRows.find((candidate) => candidate.id === playerId);
     if (row === undefined || isMinutesRowDisabled(row, disabled)) return;
     const next = steppedMinutes(row.minutes, delta, maxPerPlayer);
-    if (next !== row.minutes) onMinutes(row.id, next);
+    if (next !== row.minutes) {
+      if (!holdRecorded) {
+        pushUndo(row.id, row.minutes);
+        holdRecorded = true;
+      }
+      onMinutes(row.id, next);
+    }
   }
 
   let holdTimeout: ReturnType<typeof setTimeout> | undefined = undefined;
@@ -154,6 +185,7 @@
   function stopHold(): void {
     const wasRepeating = holdInterval !== undefined;
     clearHoldTimers();
+    holdRecorded = false;
     if (wasRepeating) {
       suppressUntil = performance.now() + MINUTES_CLICK_SUPPRESS_MS;
     }
@@ -162,6 +194,7 @@
   function startHold(playerId: string, delta: number, event: PointerEvent): void {
     if (!isPrimaryHoldPointer(event.pointerType, event.button)) return;
     clearHoldTimers();
+    holdRecorded = false;
     holdTimeout = setTimeout(() => {
       stepRow(playerId, delta);
       holdInterval = setInterval(() => stepRow(playerId, delta), MINUTES_HOLD_REPEAT_MS);
@@ -174,6 +207,7 @@
       return;
     }
     stepRow(playerId, delta);
+    holdRecorded = false;
   }
 
   onDestroy(clearHoldTimers);
@@ -225,6 +259,17 @@
             {lockedLabel}
           </span>
         {/if}
+        <Button
+          variant="surface"
+          class="min-undo"
+          disabled={disabled || undoStack.length === 0}
+          title={undoStack.length === 0 ? 'No minutes change to undo' : 'Undo the last minutes change'}
+          aria-label="Undo last minutes change"
+          onclick={undoLast}
+        >
+          <Undo2 size={14} aria-hidden="true" />
+          Undo
+        </Button>
         {#if onAutoBalance !== null}
           <Button
             variant="surface"
@@ -271,13 +316,8 @@
                 <span class="min-group-pct">{groupStat?.pct ?? 0}%</span>
               {/if}
             </span>
-            {#if showSlider}
-              <div class="min-scale" aria-hidden="true">
-                {#each scaleMarks as mark, markIndex (mark)}
-                  <span>{mark}{markIndex === scaleMarks.length - 1 ? 'm' : ''}</span>
-                {/each}
-              </div>
-            {/if}
+            <!-- No numeric scale in the group head: it never lined up with
+                 the slider tracks below, which carry their own ticks. -->
           {/snippet}
         </SectionHeading>
 
@@ -407,7 +447,9 @@
                           onblur={(event) => {
                             const raw = event.currentTarget.valueAsNumber;
                             if (Number.isFinite(raw)) {
-                              onMinutes(row.id, clampValue(raw));
+                              const next = clampValue(raw);
+                              if (next !== row.minutes) pushUndo(row.id, row.minutes);
+                              onMinutes(row.id, next);
                             } else {
                               event.currentTarget.value = String(row.minutes);
                             }
@@ -491,15 +533,22 @@
                       disabled={controlsDisabled}
                       aria-label={`Minutes slider for ${row.name}`}
                       aria-valuetext={`${String(row.minutes)} minutes`}
-                      onpointerdown={() => (draggingId = row.id)}
+                      onpointerdown={() => {
+                        draggingId = row.id;
+                        beginSlider(row);
+                      }}
+                      onfocus={() => beginSlider(row)}
                       onpointerup={() => {
                         if (draggingId === row.id) draggingId = null;
+                        commitSlider(row);
                       }}
                       onpointercancel={() => {
                         if (draggingId === row.id) draggingId = null;
+                        commitSlider(row);
                       }}
                       onblur={() => {
                         if (draggingId === row.id) draggingId = null;
+                        commitSlider(row);
                       }}
                       oninput={(event) => onMinutes(row.id, clampValue(event.currentTarget.valueAsNumber))}
                     />
@@ -866,17 +915,6 @@
     font-weight: 600;
   }
 
-  .min-scale {
-    display: flex;
-    justify-content: space-between;
-    width: clamp(9rem, 32%, 15rem);
-    color: var(--ui-dim, #818a9a);
-    font-family: var(--ui-font-mono, var(--font-mono));
-    font-size: 0.72rem;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-  }
-
   /* ------------------------------------------------------------------------ */
   /* Space-efficient BIG-portrait horizontal box                              */
   /* ------------------------------------------------------------------------ */
@@ -1046,6 +1084,13 @@
     gap: 0.32rem;
   }
 
+  /* OVR ring pinned to the end of the identity column so rings align in a
+     straight column down the board instead of chasing name lengths. */
+  .row-name-line :global(.ui-rating-ring) {
+    flex: none;
+    margin-left: auto;
+  }
+
   .min-slot {
     display: inline-flex;
     flex: none;
@@ -1064,6 +1109,7 @@
   }
 
   .min-name {
+    min-width: 0;
     overflow: hidden;
     color: var(--ui-ink, #f3f1eb);
     font-family: var(--ui-font-display, var(--font-display));

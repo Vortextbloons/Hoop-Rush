@@ -13,8 +13,8 @@
     players,
     startingFive,
     slotLabels = ['PG', 'SG', 'SF', 'PF', 'C'],
-    kicker = 'Starting five',
-    title = 'Who starts tonight?',
+    kicker = '',
+    title = 'Starting five',
     description = '',
     emptySlotLabel = 'Open slot',
     injuredNote = 'auto-replaced in the game plan',
@@ -75,13 +75,13 @@
 <section class={['lineup-slots-section', className]} aria-label="Starting five">
   <div class="lineup-head">
     <div class="lineup-head-left">
-      <p class="lineup-kicker">{kicker}</p>
+      {#if kicker !== ''}
+        <p class="lineup-kicker">{kicker}</p>
+      {/if}
       <h3 class="lineup-title">{title}</h3>
     </div>
     {#if description !== ''}
       <p class="lineup-description">{description}</p>
-    {:else}
-      <p class="lineup-description">Click any starter card to swap.</p>
     {/if}
   </div>
 

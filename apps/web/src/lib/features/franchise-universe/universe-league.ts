@@ -18,7 +18,7 @@ import { trueShootingRate } from '@hoop-rush/engine';
  * legacy deep links only: leaders now live under Stats and news is the
  * permanent Wire surface, so neither gets a League tab anymore.
  */
-export type LeagueSection = 'standings' | 'players' | 'leaders' | 'playoffs' | 'news';
+export type LeagueSection = 'standings' | 'players' | 'leaders' | 'playoffs' | 'news' | 'schedule';
 
 export type HistorySection = 'awards' | 'legacy';
 

@@ -5,7 +5,6 @@ import {
   UNIVERSE_MINUTE_TOTAL,
   UNIVERSE_STARTING_FIVE_SIZE,
   UNIVERSE_TWO_WAY_MAX,
-  type FranchiseId,
   type RebuildRushRestrictionDefinition,
   type RebuildRushScenarioDefinition,
   type SeasonKey,
@@ -505,7 +504,7 @@ export function applyRebuildRushRotationSafeguards(state: UniverseState, definit
   }
   if (requiredStarters.size === 0 && requiredMinutes.size === 0) return false;
   const previousStarters = (state.coaching.startingFive ?? []).map(String);
-  let startingFive = previousStarters.filter((playerId) => rosterIds.has(playerId));
+  const startingFive = previousStarters.filter((playerId) => rosterIds.has(playerId));
   const ensureStartersFilled = (): void => {
     for (const player of roster) {
       if (startingFive.length >= UNIVERSE_STARTING_FIVE_SIZE) break;

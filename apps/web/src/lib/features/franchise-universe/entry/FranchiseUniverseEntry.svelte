@@ -10,7 +10,6 @@
     Clock3,
     Dices,
     Flame,
-    Layers3,
     Search,
     ShieldCheck,
     SlidersHorizontal,
@@ -58,7 +57,6 @@
     sameUniverseSetupTeam,
     selectedTeamFor,
     slotCountsByKind,
-    STAGE_LABELS,
     teamNameHintForSetup,
     teamsForSeason,
     VARIANT_CARDS,
@@ -67,7 +65,7 @@
   } from './universe-entry-model.js';
   import UniverseSettingsDialog from '../settings/UniverseSettingsDialog.svelte';
   import { UNIVERSE_AUTOMATION_PRESETS, type UniverseAutomationPresetId } from '@hoop-rush/data-contracts';
-  import { UNIVERSE_KINDS, UNIVERSE_KIND_BLURBS, UNIVERSE_KIND_LABELS, resolveSaveName, validateUniverseSetup } from './universe-setup.js';
+  import { UNIVERSE_KINDS, UNIVERSE_KIND_LABELS, resolveSaveName, validateUniverseSetup } from './universe-setup.js';
   import type { UniverseKind, UniverseSetupTeam, UniverseStartingSeason } from './universe-types.js';
 
   let { controller, initialVariant = null }: { controller: UniverseController; initialVariant?: UniverseKind | null } = $props();
@@ -76,6 +74,16 @@
   const APP_ICON_URL = staticAsset('app-icon-96.png');
 
   let variant = $state<UniverseKind>(untrack(() => initialVariant) ?? 'franchise');
+  // Landing view: returning players (Saves / back-to-shelf) open straight
+  // into the save manager; the creator is one tap away. First-timers with
+  // no saves land on setup. The effect flips only until the player chooses.
+  let entryView = $state<'new' | 'saves'>('new');
+  let entryViewTouched = false;
+  $effect(() => {
+    if (!entryViewTouched && !controller.slotsLoading && controller.slots.length > 0) {
+      entryView = 'saves';
+    }
+  });
   let saveName = $state('');
   /** Pending Universe Settings for the next save; discarded when setup is left. */
   let pendingUniverseSettings = $state<UniverseSettings>(defaultUniverseSettings());
@@ -234,449 +242,470 @@
   data-variant={variant}
   style={teamVars(featuredTeam?.teamId)}
 >
-  <header class="fu-hero" aria-labelledby="fu-hero-heading">
-    <div class="fu-hero-art" style:background-image={`url("${HERO_ART_URL}")`} aria-hidden="true"></div>
-    <div class="fu-hero-shade" aria-hidden="true"></div>
-
-    <div class="fu-hero-copy">
-      <div class="fu-hero-topline">
-        <span
-          class="fu-hero-brand inline-flex items-center gap-2 text-[var(--hs-ink)] font-display hs-type-subhead font-extrabold leading-none uppercase"
-        >
-          <img src={APP_ICON_URL} alt="" width="28" height="28" />
-          Hoop Rush
-        </span>
-        <span class="fu-hero-mark inline-flex items-center hs-type-label font-bold uppercase"> 3 ways to play </span>
+  {#if entryView === 'saves'}
+    <header class="fu-saves-first" aria-labelledby="fu-saves-first-heading">
+      <div class="min-w-0">
+        <h1 id="fu-saves-first-heading" class="fu-hero-title m-0 text-[var(--hs-ink)] font-display font-extrabold uppercase">
+          {FRANCHISE_UNIVERSE_NAME}
+        </h1>
+        <p class="m-0 mt-1 text-sm text-[var(--hs-muted)]">
+          {controller.slots.length} saved {controller.slots.length === 1 ? 'franchise' : 'franchises'}
+        </p>
       </div>
-      <h1 id="fu-hero-heading" class="fu-hero-title m-0 text-[var(--hs-ink)] font-display font-extrabold uppercase">
-        {FRANCHISE_UNIVERSE_NAME}
-      </h1>
-      <p class="fu-hero-lede">
-        Pick any era. Take any team. Build the front office, take on a Rebuild Rush disaster, or draft a dream roster — every run gets its
-        own save slot.
-      </p>
-      <ul class="fu-hero-pills" aria-label="Franchise Universe at a glance">
-        <li><Users size={14} aria-hidden="true" /> 30 franchises</li>
-        <li><Layers3 size={14} aria-hidden="true" /> 3 game styles</li>
-        <li><ShieldCheck size={14} aria-hidden="true" /> Every run gets its own slot</li>
-      </ul>
-    </div>
-
-    <aside
-      class="fu-spotlight"
-      style={teamVars(featuredTeam?.teamId)}
-      aria-label={featuredTeam === null ? 'Featured franchise' : `Featured franchise: ${featuredTeam.name}, ${featuredTeam.seasonKey}`}
-    >
-      {#if featuredTeam !== null}
-        {@const abbreviation = franchiseAbbreviation(featuredTeam.teamId)}
-        <span class="fu-spotlight-watermark font-display font-extrabold" aria-hidden="true">
-          {abbreviation}
-        </span>
-        <div class="fu-spotlight-top flex flex-wrap items-center justify-between gap-2 w-full">
-          <span class="fu-spotlight-kicker inline-flex items-center text-[var(--hs-muted)] hs-type-label font-bold uppercase">
-            <Trophy size={12} aria-hidden="true" /> In the spotlight
-          </span>
-          <span class="fu-spotlight-kind hs-type-label font-bold">
-            {UNIVERSE_KIND_LABELS[variant]}
-          </span>
-        </div>
-        <div class="fu-spotlight-crest" data-plate={isDarkLogoTeam(featuredTeam.teamId) ? 'true' : undefined}>
-          <TeamLogo
-            franchiseId={featuredTeam.teamId}
-            team={teamIdentityFor(featuredTeam.teamId)}
-            seasonKey={featuredTeam.seasonKey}
-            size="hero"
-            eager
-          />
-        </div>
-        <div class="fu-spotlight-copy">
-          <h2>{featuredTeam.name}</h2>
-          <p>{featuredTeam.seasonKey} · {featuredDetail}</p>
-        </div>
-        <div class="fu-spotlight-colors" aria-hidden="true">
-          <span></span><span></span>
-        </div>
-      {:else}
-        <div class="fu-spotlight-empty">
-          <span class="fu-spotlight-crest fu-spotlight-crest-empty">
-            <Trophy size={30} aria-hidden="true" />
-          </span>
-          <div class="fu-spotlight-copy">
-            <h2>{FRANCHISE_UNIVERSE_NAME}</h2>
-            <p>Pick a season and team to light up your colors.</p>
-          </div>
-        </div>
-      {/if}
-    </aside>
-  </header>
-
-  {#if controller.error !== null}
-    <Alert tone="danger" title="Something went wrong">
-      {controller.error}
-    </Alert>
-  {/if}
-  {#if startError !== null}
-    <Alert tone="danger" title="Could not start that run">{startError}</Alert>
-  {/if}
-
-  <section class="grid gap-3" aria-labelledby="fu-variants-heading">
-    <div class="fu-section-head">
-      <div>
-        <p class="hs-label m-0">Choose your path</p>
-        <h2 id="fu-variants-heading" class="fu-section-title text-[var(--hs-ink)] font-display font-extrabold uppercase">
-          Three ways to run a franchise
-        </h2>
-      </div>
-      <span class="fu-section-note text-[var(--hs-dim)] hs-type-ui"> Switch anytime — saved runs stay untouched. </span>
-    </div>
-    <CardGrid columns={3} mobile={1} gap="sm">
-      {#each UNIVERSE_KINDS as kind (kind)}
-        {@const meta = VARIANT_CARDS[kind]}
-        {@const count = slotCountByKind[kind]}
-        <div class="fu-variant-slot grid min-w-0" data-kind={kind}>
-          <ModeCard
-            title={UNIVERSE_KIND_LABELS[kind]}
-            description={meta.blurb}
-            cta={variant === kind ? 'Selected' : 'Choose'}
-            facts={meta.facts.map((label) => ({ label }))}
-            progress={count > 0 ? `${count} saved ${count === 1 ? 'run' : 'runs'}` : null}
-            selected={variant === kind}
-            onclick={() => selectVariant(kind)}
-            class="fu-variant-card"
-          >
-            {#snippet icon()}
-              {@render variantIcon(kind, 20)}
-            {/snippet}
-          </ModeCard>
-        </div>
-      {/each}
-    </CardGrid>
-  </section>
-
-  <section class="fu-stage" data-variant={variant} aria-label={`${UNIVERSE_KIND_LABELS[variant]} setup`}>
-    <header class="fu-stage-head">
-      <div class="fu-stage-heading">
-        <span class="fu-stage-icon" aria-hidden="true">
-          {@render variantIcon(variant, 22)}
-        </span>
-        <div class="min-w-0">
-          <p class="fu-stage-kicker m-0 hs-type-label font-bold uppercase">
-            {STAGE_LABELS[variant]}
-          </p>
-          <h2 class="fu-stage-title text-[var(--hs-ink)] font-display font-extrabold uppercase">
-            {VARIANT_CARDS[variant].stageTitle}
-          </h2>
-        </div>
-      </div>
-      <TextField
-        label="Save name"
-        bind:value={saveName}
-        placeholder="e.g. Thunder rebuild"
-        hint="Leave blank and we'll name it from your setup. New runs open a fresh slot."
-        maxlength={48}
-        disabled={controller.busy}
-      />
+      <Button
+        tone="primary"
+        onclick={() => {
+          entryViewTouched = true;
+          entryView = 'new';
+        }}
+      >
+        New franchise <ArrowRight size={15} aria-hidden="true" />
+      </Button>
     </header>
+    <FranchiseUniverseSaveList {controller} />
+  {:else}
+    <header class="fu-hero" aria-labelledby="fu-hero-heading">
+      <div class="fu-hero-art" style:background-image={`url("${HERO_ART_URL}")`} aria-hidden="true"></div>
+      <div class="fu-hero-shade" aria-hidden="true"></div>
 
-    <div class="fu-options">
-      {#if variant !== 'hot-seat'}
-        <Button
-          variant="surface"
-          class="fu-settings-trigger"
-          disabled={controller.busy}
-          aria-haspopup="dialog"
-          onclick={() => (universeSettingsOpen = true)}
-        >
-          <span class="fu-settings-trigger-icon" aria-hidden="true">
-            <SlidersHorizontal size={17} />
+      <div class="fu-hero-copy">
+        <div class="fu-hero-topline">
+          <span
+            class="fu-hero-brand inline-flex items-center gap-2 text-[var(--hs-ink)] font-display hs-type-subhead font-extrabold leading-none uppercase"
+          >
+            <img src={APP_ICON_URL} alt="" width="28" height="28" />
+            Hoop Rush
           </span>
-          <span class="fu-settings-trigger-copy">
-            <span class="fu-settings-trigger-kicker hs-type-label font-bold uppercase">Universe settings</span>
-            <strong>
-              {universeSettingsChanged === 0
-                ? 'Default rules'
-                : `${String(universeSettingsChanged)} setting${universeSettingsChanged === 1 ? '' : 's'} changed`}
-            </strong>
-            <span class="fu-settings-trigger-sub">
-              {historyDriftLabel} · Injuries {pendingUniverseSettings.injuryFrequency}% · Offers {pendingUniverseSettings.incomingTradeOffers ===
-              50
-                ? 'normal'
-                : pendingUniverseSettings.incomingTradeOffers === 0
-                  ? 'quiet'
-                  : pendingUniverseSettings.incomingTradeOffers === 100
-                    ? 'up to 4×'
-                    : 'custom'}
-            </span>
-          </span>
-          <ChevronRight size={17} class="fu-settings-trigger-chevron" aria-hidden="true" />
-        </Button>
-      {:else}
-        <div class="fu-locked-rules">
-          <SlidersHorizontal size={17} aria-hidden="true" />
-          <div>
-            <span class="fu-settings-trigger-kicker hs-type-label font-bold uppercase">Locked gameplay modifiers</span>
-            <strong>Each scenario owns its league rules</strong>
-            <span class="fu-settings-trigger-sub">Inspect the full preset in the challenge briefing — sliders cannot be edited.</span>
-          </div>
-        </div>
-      {/if}
-      <SegmentedControl
-        label="Sim style"
-        value={controller.simPreference}
-        options={[
-          { value: 'stepped', label: 'Stepped + replays' },
-          { value: 'quick', label: 'Quick sim' },
-        ]}
-        onchange={(next) => controller.setSimPreference(next)}
-      />
-      <SegmentedControl
-        label="Staff help"
-        value={pendingAutomationPreset}
-        options={UNIVERSE_AUTOMATION_PRESETS.map((preset) => ({ value: preset.id, label: preset.label }))}
-        onchange={(next) => (pendingAutomationPreset = next)}
-      />
-    </div>
-
-    <div class="fu-stage-body">
-      {#if variant === 'franchise'}
-        <div class="fu-franchise">
-          <div class="fu-franchise-intro">
-            <div class="min-w-0">
-              <h3 class="fu-block-title text-[var(--hs-ink)] font-display font-extrabold leading-none uppercase">Pick your era and team</h3>
-              <p class="hs-body m-0 max-w-[64ch]">{UNIVERSE_KIND_BLURBS.franchise}</p>
-            </div>
-            <div class="fu-chip-row" aria-label="Franchise rules">
-              <span class="fu-meta-chip inline-flex items-center text-[var(--hs-muted)] hs-type-label font-semibold whitespace-nowrap">
-                <ShieldCheck size={14} aria-hidden="true" /> Ungraded
-              </span>
-              <span class="fu-meta-chip inline-flex items-center text-[var(--hs-muted)] hs-type-label font-semibold whitespace-nowrap">
-                <Clock3 size={14} aria-hidden="true" /> Your clock
-              </span>
-              <span class="fu-meta-chip inline-flex items-center text-[var(--hs-muted)] hs-type-label font-semibold whitespace-nowrap">
-                <Archive size={14} aria-hidden="true" /> Every season
-              </span>
-            </div>
-          </div>
-
-          {#if seasonsLoading}
-            <div class="fu-stage-state">
-              <LoadingState variant="skeleton" lines={4} title="Loading seasons" />
-            </div>
-          {:else if seasonsError !== null || seasons.length === 0}
-            <EmptyState
-              kind="error"
-              title="Seasons could not be loaded"
-              message={seasonsError ?? 'No starting seasons are available yet.'}
-              retry={() => void loadSeasons()}
-              retryLabel="Reload seasons"
-            />
-          {:else}
-            <div class="fu-franchise-grid">
-              <div class="fu-picker">
-                <div class="fu-picker-controls">
-                  <Select
-                    label="Season"
-                    value={seasonKey}
-                    disabled={controller.busy}
-                    hint={`${seasons.length} real ${seasons.length === 1 ? 'season' : 'seasons'} available`}
-                    onchange={(event) => onSeasonChange(event.currentTarget.value)}
-                  >
-                    {#each [...seasons].reverse() as season (season.seasonKey)}
-                      <option value={season.seasonKey}>{season.seasonKey}</option>
-                    {/each}
-                  </Select>
-                  <TextField
-                    label="Find a team"
-                    type="search"
-                    bind:value={teamQuery}
-                    placeholder="Search team or abbreviation"
-                    disabled={controller.busy}
-                  >
-                    {#snippet leading()}
-                      <Search size={15} aria-hidden="true" />
-                    {/snippet}
-                  </TextField>
-                </div>
-
-                <div class="fu-team-grid-head">
-                  <span class="fu-team-grid-label text-[var(--hs-ink)] hs-type-ui font-bold"> Choose a franchise </span>
-                  <span class="text-[var(--hs-dim)] hs-type-label tabular-nums font-semibold">
-                    {filteredTeams.length} of {teams.length} teams
-                  </span>
-                </div>
-
-                {#if filteredTeams.length === 0}
-                  <EmptyState title="No teams match that search" message="Try a city, nickname, or abbreviation." surface="none">
-                    {#snippet actions()}
-                      <Button size="sm" tone="secondary" onclick={() => (teamQuery = '')}>Clear search</Button>
-                    {/snippet}
-                  </EmptyState>
-                {:else}
-                  <CardGrid
-                    columns={4}
-                    mobile={2}
-                    gap="sm"
-                    class="fu-team-grid max-h-[24.5rem] overflow-y-auto p-0.5"
-                    role="group"
-                    aria-label={`Teams in ${seasonKey}`}
-                  >
-                    {#each filteredTeams as team (team.teamId)}
-                      {@const selected = team.teamId === userTeamId}
-                      {@const abbreviation = franchiseAbbreviation(team.teamId)}
-                      <DraftProspectRow
-                        title={teamNickname(team.name)}
-                        titleClass="font-display hs-type-subhead uppercase"
-                        active={selected}
-                        aria-pressed={selected}
-                        aria-label={`${team.name}, ${abbreviation}`}
-                        style={teamVars(team.teamId)}
-                        disabled={controller.busy}
-                        onclick={() => (userTeamId = team.teamId)}
-                      >
-                        {#snippet leading()}
-                          <DraftTeamPlate dark={isDarkLogoTeam(team.teamId)}>
-                            <TeamLogo franchiseId={team.teamId} team={teamIdentityFor(team.teamId)} {seasonKey} size="sm" />
-                          </DraftTeamPlate>
-                        {/snippet}
-                        {#snippet meta()}{abbreviation}{team.topOverall != null ? ` · ${String(team.topOverall)}` : ''}{/snippet}
-                        {#snippet trailing()}
-                          {#if selected}
-                            <span class="fu-team-check" aria-hidden="true">
-                              <Check size={12} strokeWidth={3} />
-                            </span>
-                          {/if}
-                        {/snippet}
-                      </DraftProspectRow>
-                    {/each}
-                  </CardGrid>
-                {/if}
-              </div>
-
-              <aside class="fu-preview" style={teamVars(userTeamId)} aria-label="Your franchise">
-                {#if selectedTeam !== null}
-                  {@const abbreviation = franchiseAbbreviation(selectedTeam.teamId)}
-                  <span class="fu-preview-watermark font-display font-extrabold" aria-hidden="true">
-                    {abbreviation}
-                  </span>
-                  <div class="fu-preview-top flex items-center justify-between gap-2">
-                    <span class="fu-preview-kicker text-[var(--hs-muted)] hs-type-label font-bold uppercase"> Your franchise </span>
-                    <span class="fu-preview-season hs-type-label font-bold tabular-nums">
-                      {seasonKey}
-                    </span>
-                  </div>
-                  <div class="fu-preview-crest" data-plate={isDarkLogoTeam(selectedTeam.teamId) ? 'true' : undefined}>
-                    <TeamLogo franchiseId={selectedTeam.teamId} team={teamIdentityFor(selectedTeam.teamId)} {seasonKey} size="hero" eager />
-                  </div>
-                  <div class="fu-preview-name">
-                    <h3>{selectedTeam.name}</h3>
-                    <p>{abbreviation} · {seasonKey}</p>
-                  </div>
-                  <div class="fu-preview-colors" aria-hidden="true">
-                    <span></span><span></span>
-                  </div>
-                  <dl class="fu-preview-facts">
-                    <div>
-                      <dt><ShieldCheck size={14} aria-hidden="true" /> Grading</dt>
-                      <dd>Ungraded · no script</dd>
-                    </div>
-                    <div>
-                      <dt><Clock3 size={14} aria-hidden="true" /> Clock</dt>
-                      <dd>Run every season</dd>
-                    </div>
-                    {#if selectedTeam.starPlayerName}
-                      <div>
-                        <dt><Star size={14} aria-hidden="true" /> Star</dt>
-                        <dd>
-                          {selectedTeam.starPlayerName}{selectedTeam.topOverall != null ? ` · ${String(selectedTeam.topOverall)} OVR` : ''}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt><Users size={14} aria-hidden="true" /> Core</dt>
-                        <dd>
-                          Top-5 avg {selectedTeam.coreOverall != null ? String(selectedTeam.coreOverall) : '—'} OVR
-                        </dd>
-                      </div>
-                    {/if}
-                    <div>
-                      <dt><Archive size={14} aria-hidden="true" /> Saves</dt>
-                      <dd>Fresh slot per run</dd>
-                    </div>
-                  </dl>
-                  <p class="fu-preview-save m-0 text-[var(--hs-muted)] hs-type-label" aria-live="polite">
-                    {#if hasCustomSaveName}
-                      Saves as <strong>{previewSaveName}</strong>
-                    {:else}
-                      Will save as <strong>{previewSaveName}</strong>
-                    {/if}
-                  </p>
-                  {#snippet startIcon()}
-                    <ArrowRight size={17} aria-hidden="true" />
-                  {/snippet}
-                  <DraftActionBar
-                    align="start"
-                    primaryWidth="100%"
-                    class="fu-start-btn"
-                    hint={franchiseStartReason}
-                    primary={{
-                      label: 'Start franchise',
-                      icon: startIcon,
-                      loading: controller.busy,
-                      disabled: !canStartFranchise,
-                      onclick: startFranchise,
-                    }}
-                  />
-                {:else}
-                  <div class="fu-preview-empty grid text-center">
-                    <Trophy size={26} aria-hidden="true" />
-                    <p>Pick a team to preview your franchise.</p>
-                  </div>
-                {/if}
-              </aside>
-            </div>
+          {#if controller.slots.length > 0}
+            <Button
+              size="sm"
+              tone="secondary"
+              onclick={() => {
+                entryViewTouched = true;
+                entryView = 'saves';
+              }}
+            >
+              Saved franchises ({controller.slots.length})
+            </Button>
           {/if}
         </div>
-      {:else if variant === 'hot-seat'}
-        <RebuildRushEntry
-          selectedId={isRebuildRushScenario(controller.selectedScenarioId) ? controller.selectedScenarioId : 'start-with-nothing'}
-          records={controller.records}
-          slots={controller.slots}
-          busy={controller.busy}
-          onSelect={(id) => controller.selectScenario(id)}
-          onStart={(id) =>
-            void handleStart({ kind: 'hot-seat', scenarioId: id }, undefined, rebuildRushPresentationFor(id)?.definition.team.teamName)}
-          onResume={(slot) => void controller.selectSlot(slot.runId)}
-        />
-      {:else}
-        <FantasyDraftSetup {controller} onstart={startFromSetupComponent} onteamchange={handleFantasyTeamChange} />
-      {/if}
-    </div>
-  </section>
+        <h1 id="fu-hero-heading" class="fu-hero-title m-0 text-[var(--hs-ink)] font-display font-extrabold uppercase">
+          {FRANCHISE_UNIVERSE_NAME}
+        </h1>
+        <p class="fu-hero-lede">Any era. Any team. Franchise, Rebuild Rush, or Fantasy Draft.</p>
+      </div>
 
-  <!-- Phone/tablet primary action: the preview aside's Start button sits
+      <aside
+        class="fu-spotlight"
+        style={teamVars(featuredTeam?.teamId)}
+        aria-label={featuredTeam === null ? 'Featured franchise' : `Featured franchise: ${featuredTeam.name}, ${featuredTeam.seasonKey}`}
+      >
+        {#if featuredTeam !== null}
+          {@const abbreviation = franchiseAbbreviation(featuredTeam.teamId)}
+          <span class="fu-spotlight-watermark font-display font-extrabold" aria-hidden="true">
+            {abbreviation}
+          </span>
+          <div class="fu-spotlight-top flex flex-wrap items-center justify-between gap-2 w-full">
+            <span class="fu-spotlight-kicker inline-flex items-center text-[var(--hs-muted)] hs-type-label font-bold uppercase">
+              <Trophy size={12} aria-hidden="true" /> In the spotlight
+            </span>
+            <span class="fu-spotlight-kind hs-type-label font-bold">
+              {UNIVERSE_KIND_LABELS[variant]}
+            </span>
+          </div>
+          <div class="fu-spotlight-crest" data-plate={isDarkLogoTeam(featuredTeam.teamId) ? 'true' : undefined}>
+            <TeamLogo
+              franchiseId={featuredTeam.teamId}
+              team={teamIdentityFor(featuredTeam.teamId)}
+              seasonKey={featuredTeam.seasonKey}
+              size="hero"
+              eager
+            />
+          </div>
+          <div class="fu-spotlight-copy">
+            <h2>{featuredTeam.name}</h2>
+            <p>{featuredTeam.seasonKey} · {featuredDetail}</p>
+          </div>
+          <div class="fu-spotlight-colors" aria-hidden="true">
+            <span></span><span></span>
+          </div>
+        {:else}
+          <div class="fu-spotlight-empty">
+            <span class="fu-spotlight-crest fu-spotlight-crest-empty">
+              <Trophy size={30} aria-hidden="true" />
+            </span>
+            <div class="fu-spotlight-copy">
+              <h2>{FRANCHISE_UNIVERSE_NAME}</h2>
+              <p>Pick a season and team to light up your colors.</p>
+            </div>
+          </div>
+        {/if}
+      </aside>
+    </header>
+
+    {#if controller.error !== null}
+      <Alert tone="danger" title="Something went wrong">
+        {controller.error}
+      </Alert>
+    {/if}
+    {#if startError !== null}
+      <Alert tone="danger" title="Could not start that run">{startError}</Alert>
+    {/if}
+
+    <section class="grid gap-3" aria-labelledby="fu-variants-heading">
+      <div class="fu-section-head">
+        <h2 id="fu-variants-heading" class="fu-section-title text-[var(--hs-ink)] font-display font-extrabold uppercase">
+          Choose your mode
+        </h2>
+      </div>
+      <CardGrid columns={3} mobile={1} gap="sm">
+        {#each UNIVERSE_KINDS as kind (kind)}
+          {@const meta = VARIANT_CARDS[kind]}
+          {@const count = slotCountByKind[kind]}
+          <div class="fu-variant-slot grid min-w-0" data-kind={kind}>
+            <ModeCard
+              title={UNIVERSE_KIND_LABELS[kind]}
+              description={meta.blurb}
+              cta={variant === kind ? 'Selected' : 'Choose'}
+              facts={meta.facts.map((label) => ({ label }))}
+              progress={count > 0 ? `${count} saved ${count === 1 ? 'run' : 'runs'}` : null}
+              selected={variant === kind}
+              onclick={() => selectVariant(kind)}
+              class="fu-variant-card"
+            >
+              {#snippet icon()}
+                {@render variantIcon(kind, 20)}
+              {/snippet}
+            </ModeCard>
+          </div>
+        {/each}
+      </CardGrid>
+    </section>
+
+    <section class="fu-stage" data-variant={variant} aria-label={`${UNIVERSE_KIND_LABELS[variant]} setup`}>
+      <header class="fu-stage-head">
+        <div class="fu-stage-heading">
+          <span class="fu-stage-icon" aria-hidden="true">
+            {@render variantIcon(variant, 22)}
+          </span>
+          <div class="min-w-0">
+            <h2 class="fu-stage-title text-[var(--hs-ink)] font-display font-extrabold uppercase">
+              {VARIANT_CARDS[variant].stageTitle}
+            </h2>
+          </div>
+        </div>
+        <TextField
+          label="Save name"
+          bind:value={saveName}
+          placeholder="e.g. Thunder rebuild"
+          hint="Leave blank and we'll name it from your setup. New runs open a fresh slot."
+          maxlength={48}
+          disabled={controller.busy}
+        />
+      </header>
+
+      <div class="fu-options">
+        {#if variant !== 'hot-seat'}
+          <Button
+            variant="surface"
+            class="fu-settings-trigger"
+            disabled={controller.busy}
+            aria-haspopup="dialog"
+            onclick={() => (universeSettingsOpen = true)}
+          >
+            <span class="fu-settings-trigger-icon" aria-hidden="true">
+              <SlidersHorizontal size={17} />
+            </span>
+            <span class="fu-settings-trigger-copy">
+              <span class="fu-settings-trigger-kicker hs-type-label font-bold uppercase">Universe settings</span>
+              <strong>
+                {universeSettingsChanged === 0
+                  ? 'Default rules'
+                  : `${String(universeSettingsChanged)} setting${universeSettingsChanged === 1 ? '' : 's'} changed`}
+              </strong>
+              <span class="fu-settings-trigger-sub">
+                {historyDriftLabel} · Injuries {pendingUniverseSettings.injuryFrequency}% · Offers {pendingUniverseSettings.incomingTradeOffers ===
+                50
+                  ? 'normal'
+                  : pendingUniverseSettings.incomingTradeOffers === 0
+                    ? 'quiet'
+                    : pendingUniverseSettings.incomingTradeOffers === 100
+                      ? 'up to 4×'
+                      : 'custom'}
+              </span>
+            </span>
+            <ChevronRight size={17} class="fu-settings-trigger-chevron" aria-hidden="true" />
+          </Button>
+        {:else}
+          <div class="fu-locked-rules">
+            <SlidersHorizontal size={17} aria-hidden="true" />
+            <div>
+              <span class="fu-settings-trigger-kicker hs-type-label font-bold uppercase">Locked gameplay modifiers</span>
+              <strong>Each scenario owns its league rules</strong>
+              <span class="fu-settings-trigger-sub">Inspect the full preset in the challenge briefing — sliders cannot be edited.</span>
+            </div>
+          </div>
+        {/if}
+        <SegmentedControl
+          label="Sim style"
+          value={controller.simPreference}
+          options={[
+            { value: 'stepped', label: 'Stepped + replays' },
+            { value: 'quick', label: 'Quick sim' },
+          ]}
+          onchange={(next) => controller.setSimPreference(next)}
+        />
+        <SegmentedControl
+          label="Staff help"
+          value={pendingAutomationPreset}
+          options={UNIVERSE_AUTOMATION_PRESETS.map((preset) => ({ value: preset.id, label: preset.label }))}
+          onchange={(next) => (pendingAutomationPreset = next)}
+        />
+      </div>
+
+      <div class="fu-stage-body">
+        {#if variant === 'franchise'}
+          <div class="fu-franchise">
+            {#if seasonsLoading}
+              <div class="fu-stage-state">
+                <LoadingState variant="skeleton" lines={4} title="Loading seasons" />
+              </div>
+            {:else if seasonsError !== null || seasons.length === 0}
+              <EmptyState
+                kind="error"
+                title="Seasons could not be loaded"
+                message={seasonsError ?? 'No starting seasons are available yet.'}
+                retry={() => void loadSeasons()}
+                retryLabel="Reload seasons"
+              />
+            {:else}
+              <div class="fu-franchise-grid">
+                <div class="fu-picker">
+                  <div class="fu-picker-controls">
+                    <Select
+                      label="Season"
+                      value={seasonKey}
+                      disabled={controller.busy}
+                      hint={`${seasons.length} real ${seasons.length === 1 ? 'season' : 'seasons'} available`}
+                      onchange={(event) => onSeasonChange(event.currentTarget.value)}
+                    >
+                      {#each [...seasons].reverse() as season (season.seasonKey)}
+                        <option value={season.seasonKey}>{season.seasonKey}</option>
+                      {/each}
+                    </Select>
+                    <TextField
+                      label="Find a team"
+                      type="search"
+                      bind:value={teamQuery}
+                      placeholder="Search team or abbreviation"
+                      disabled={controller.busy}
+                    >
+                      {#snippet leading()}
+                        <Search size={15} aria-hidden="true" />
+                      {/snippet}
+                    </TextField>
+                    <Button
+                      variant="surface"
+                      disabled={controller.busy || filteredTeams.length === 0}
+                      title="Pick a random team"
+                      onclick={() => {
+                        const pool = filteredTeams;
+                        const pick = pool[Math.floor(Math.random() * pool.length)];
+                        if (pick !== undefined) userTeamId = pick.teamId;
+                      }}
+                    >
+                      <Dices size={15} aria-hidden="true" /> Random
+                    </Button>
+                  </div>
+
+                  <div class="fu-team-grid-head">
+                    <span class="fu-team-grid-label text-[var(--hs-ink)] hs-type-ui font-bold"> Choose a franchise </span>
+                    <span class="text-[var(--hs-dim)] hs-type-label tabular-nums font-semibold">
+                      {filteredTeams.length} of {teams.length} teams
+                    </span>
+                  </div>
+
+                  {#if filteredTeams.length === 0}
+                    <EmptyState title="No teams match that search" message="Try a city, nickname, or abbreviation." surface="none">
+                      {#snippet actions()}
+                        <Button size="sm" tone="secondary" onclick={() => (teamQuery = '')}>Clear search</Button>
+                      {/snippet}
+                    </EmptyState>
+                  {:else}
+                    <CardGrid
+                      columns={4}
+                      mobile={2}
+                      gap="sm"
+                      class="fu-team-grid max-h-[24.5rem] overflow-y-auto p-0.5"
+                      role="group"
+                      aria-label={`Teams in ${seasonKey}`}
+                    >
+                      {#each filteredTeams as team (team.teamId)}
+                        {@const selected = team.teamId === userTeamId}
+                        {@const abbreviation = franchiseAbbreviation(team.teamId)}
+                        <DraftProspectRow
+                          title={teamNickname(team.name)}
+                          titleClass="font-display hs-type-subhead uppercase"
+                          active={selected}
+                          aria-pressed={selected}
+                          aria-label={`${team.name}, ${abbreviation}`}
+                          style={teamVars(team.teamId)}
+                          disabled={controller.busy}
+                          onclick={() => (userTeamId = team.teamId)}
+                        >
+                          {#snippet leading()}
+                            <DraftTeamPlate dark={isDarkLogoTeam(team.teamId)}>
+                              <TeamLogo franchiseId={team.teamId} team={teamIdentityFor(team.teamId)} {seasonKey} size="sm" />
+                            </DraftTeamPlate>
+                          {/snippet}
+                          {#snippet meta()}{abbreviation}{team.topOverall != null ? ` · ${String(team.topOverall)}` : ''}{/snippet}
+                          {#snippet trailing()}
+                            {#if selected}
+                              <span class="fu-team-check" aria-hidden="true">
+                                <Check size={12} strokeWidth={3} />
+                              </span>
+                            {/if}
+                          {/snippet}
+                        </DraftProspectRow>
+                      {/each}
+                    </CardGrid>
+                  {/if}
+                </div>
+
+                <aside class="fu-preview" style={teamVars(userTeamId)} aria-label="Your franchise">
+                  {#if selectedTeam !== null}
+                    {@const abbreviation = franchiseAbbreviation(selectedTeam.teamId)}
+                    <span class="fu-preview-watermark font-display font-extrabold" aria-hidden="true">
+                      {abbreviation}
+                    </span>
+                    <div class="fu-preview-top flex items-center justify-between gap-2">
+                      <span class="fu-preview-kicker text-[var(--hs-muted)] hs-type-label font-bold uppercase"> Your franchise </span>
+                      <span class="fu-preview-season hs-type-label font-bold tabular-nums">
+                        {seasonKey}
+                      </span>
+                    </div>
+                    <div class="fu-preview-crest" data-plate={isDarkLogoTeam(selectedTeam.teamId) ? 'true' : undefined}>
+                      <TeamLogo
+                        franchiseId={selectedTeam.teamId}
+                        team={teamIdentityFor(selectedTeam.teamId)}
+                        {seasonKey}
+                        size="hero"
+                        eager
+                      />
+                    </div>
+                    <div class="fu-preview-name">
+                      <h3>{selectedTeam.name}</h3>
+                      <p>{abbreviation} · {seasonKey}</p>
+                    </div>
+                    <div class="fu-preview-colors" aria-hidden="true">
+                      <span></span><span></span>
+                    </div>
+                    <dl class="fu-preview-facts">
+                      <div>
+                        <dt><ShieldCheck size={14} aria-hidden="true" /> Grading</dt>
+                        <dd>Ungraded · no script</dd>
+                      </div>
+                      <div>
+                        <dt><Clock3 size={14} aria-hidden="true" /> Clock</dt>
+                        <dd>Run every season</dd>
+                      </div>
+                      {#if selectedTeam.starPlayerName}
+                        <div>
+                          <dt><Star size={14} aria-hidden="true" /> Star</dt>
+                          <dd>
+                            {selectedTeam.starPlayerName}{selectedTeam.topOverall != null
+                              ? ` · ${String(selectedTeam.topOverall)} OVR`
+                              : ''}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt><Users size={14} aria-hidden="true" /> Core</dt>
+                          <dd>
+                            Top-5 avg {selectedTeam.coreOverall != null ? String(selectedTeam.coreOverall) : '—'} OVR
+                          </dd>
+                        </div>
+                      {/if}
+                      <div>
+                        <dt><Archive size={14} aria-hidden="true" /> Saves</dt>
+                        <dd>Fresh slot per run</dd>
+                      </div>
+                    </dl>
+                    <p class="fu-preview-save m-0 text-[var(--hs-muted)] hs-type-label" aria-live="polite">
+                      {#if hasCustomSaveName}
+                        Saves as <strong>{previewSaveName}</strong>
+                      {:else}
+                        Will save as <strong>{previewSaveName}</strong>
+                      {/if}
+                    </p>
+                    {#snippet startIcon()}
+                      <ArrowRight size={17} aria-hidden="true" />
+                    {/snippet}
+                    <DraftActionBar
+                      align="start"
+                      primaryWidth="100%"
+                      class="fu-start-btn"
+                      hint={franchiseStartReason}
+                      primary={{
+                        label: 'Start franchise',
+                        icon: startIcon,
+                        loading: controller.busy,
+                        disabled: !canStartFranchise,
+                        onclick: startFranchise,
+                      }}
+                    />
+                  {:else}
+                    <div class="fu-preview-empty grid text-center">
+                      <Trophy size={26} aria-hidden="true" />
+                      <p>Pick a team to preview your franchise.</p>
+                    </div>
+                  {/if}
+                </aside>
+              </div>
+            {/if}
+          </div>
+        {:else if variant === 'hot-seat'}
+          <RebuildRushEntry
+            selectedId={isRebuildRushScenario(controller.selectedScenarioId) ? controller.selectedScenarioId : 'start-with-nothing'}
+            records={controller.records}
+            slots={controller.slots}
+            busy={controller.busy}
+            onSelect={(id) => controller.selectScenario(id)}
+            onStart={(id) =>
+              void handleStart({ kind: 'hot-seat', scenarioId: id }, undefined, rebuildRushPresentationFor(id)?.definition.team.teamName)}
+            onResume={(slot) => void controller.selectSlot(slot.runId)}
+          />
+        {:else}
+          <FantasyDraftSetup {controller} onstart={startFromSetupComponent} onteamchange={handleFantasyTeamChange} />
+        {/if}
+      </div>
+    </section>
+
+    <!-- Phone/tablet primary action: the preview aside's Start button sits
        below a long team grid on stacked layouts, so mirror it in a sticky
        bar at the stage's end. The aside copy is hidden at these widths
        (display:none also removes it from the accessibility tree). -->
-  {#if variant === 'franchise' && selectedTeam !== null}
-    {#snippet startIconMobile()}
-      <ArrowRight size={17} aria-hidden="true" />
-    {/snippet}
-    <div class="fu-mobile-startbar">
-      <DraftActionBar
-        align="start"
-        primaryWidth="100%"
-        hint={franchiseStartReason}
-        primary={{
-          label: 'Start franchise',
-          icon: startIconMobile,
-          loading: controller.busy,
-          disabled: !canStartFranchise,
-          onclick: startFranchise,
-        }}
-      />
-    </div>
-  {/if}
+    {#if variant === 'franchise' && selectedTeam !== null}
+      {#snippet startIconMobile()}
+        <ArrowRight size={17} aria-hidden="true" />
+      {/snippet}
+      <div class="fu-mobile-startbar">
+        <DraftActionBar
+          align="start"
+          primaryWidth="100%"
+          hint={franchiseStartReason}
+          primary={{
+            label: 'Start franchise',
+            icon: startIconMobile,
+            loading: controller.busy,
+            disabled: !canStartFranchise,
+            onclick: startFranchise,
+          }}
+        />
+      </div>
+    {/if}
 
-  <FranchiseUniverseSaveList {controller} />
+    <FranchiseUniverseSaveList {controller} />
+  {/if}
 
   <UniverseSettingsDialog
     open={universeSettingsOpen}

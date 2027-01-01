@@ -33,11 +33,8 @@
 
 <div class="hs-grid-safe grid w-full min-w-0 max-w-full gap-4">
   <header class="min-w-0">
-    <p class="hs-kicker">League performance · {run.seasonKey}</p>
-    <h2 class="hs-title m-0 mt-0.5">Stats</h2>
+    <h2 class="hs-title m-0">Stats</h2>
   </header>
-
-  <FranchiseUniverseRecordWatch {run} />
 
   <div class="hs-stats-tabs">
     <Tabs
@@ -49,8 +46,8 @@
       idPrefix="hs-stats"
       options={[
         { value: 'leaders', label: 'Leaders', badge: null },
-        { value: 'records', label: 'Record book', badge: null },
-        { value: 'awards', label: 'Award races', badge: null },
+        { value: 'records', label: 'Records', badge: null },
+        { value: 'awards', label: 'Awards', badge: null },
       ]}
     />
   </div>
@@ -67,7 +64,10 @@
             }}
           />
         {:else if section === 'records'}
-          <FranchiseUniverseRecordBook {run} highlightCategory={recordCategory} />
+          <div class="grid min-w-0 gap-4">
+            <FranchiseUniverseRecordWatch {run} />
+            <FranchiseUniverseRecordBook {run} highlightCategory={recordCategory} />
+          </div>
         {:else}
           <FranchiseUniverseAwards {run} />
         {/if}

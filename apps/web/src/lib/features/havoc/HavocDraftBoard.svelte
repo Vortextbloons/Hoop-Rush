@@ -5,7 +5,7 @@
   import HavocDraftCard from './HavocDraftCard.svelte';
   import HavocLineupLock from './HavocLineupLock.svelte';
   import { havocLineupSlotsFromPicks } from '@hoop-rush/application/havoc';
-  import { havocOwnedExclusiveMutationIds } from './havoc-presentation';
+  import { havocOwnedExclusiveMutationIds, mutationNameOf, HAVOC_TIER_COLORS } from './havoc-presentation';
   import Button from '#lib/components/ui/Button.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   let {
@@ -66,6 +66,20 @@
         </Button>
       </div>
     </div>
+    <!-- Mobile comparison strip: OVR + powers for all three candidates at
+         a glance, each jumping to its full card (the cards stack a screen
+         apart on phones, so without this you compare from memory). -->
+    <nav class="h-candidate-strip" aria-label="Compare candidates">
+      {#each draft.cards as card (card.cardId)}
+        <a href={`#havoc-card-${card.cardId}`} class="h-candidate-chip" style:--card-color={HAVOC_TIER_COLORS[card.tier]}>
+          <span class="h-candidate-name">{card.source.displayName.split(' ').at(-1)}</span>
+          <span class="h-candidate-meta">{card.source.originalOverall} OVR · {card.mutations.length} powers</span>
+          <span class="h-candidate-powers">
+            {#each card.mutations as entry (entry.mutationId)}<span>{mutationNameOf(entry.mutationId)}</span>{/each}
+          </span>
+        </a>
+      {/each}
+    </nav>
     <section aria-label="Current offer">
       <ul class="h-cards">
         {#each draft.cards as card (card.cardId)}<li class="flex min-w-0">

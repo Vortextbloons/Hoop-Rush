@@ -88,6 +88,10 @@
     const threshold = container.getBoundingClientRect().top + stickyHeaderOffset(container) + 4;
     let current = '';
     for (const anchor of container.querySelectorAll<HTMLElement>('[data-month-anchor]')) {
+      // Hidden off-day cells (phones) have no boxes; treating their 0×0
+      // rect as "already passed" highlighted the last month of the season
+      // before any scrolling happened.
+      if (anchor.getClientRects().length === 0) continue;
       if (anchor.getBoundingClientRect().top <= threshold) {
         current = anchor.dataset.monthAnchor ?? current;
       } else {
@@ -100,7 +104,13 @@
   function jumpToMonth(monthKey: string): void {
     const container = viewport;
     if (container === null) return;
-    const anchor = queryMonthAnchor(container, monthKey);
+    let anchor = queryMonthAnchor(container, monthKey);
+    if (anchor !== null && anchor.getClientRects().length === 0) anchor = null;
+    if (anchor === null) {
+      // Fall back to the first visible game in the month.
+      const firstGame = games.find((game) => game.monthKey === monthKey);
+      anchor = firstGame === undefined ? null : queryGame(container, firstGame.key);
+    }
     if (anchor === null) return;
     const top =
       container.scrollTop + (anchor.getBoundingClientRect().top - container.getBoundingClientRect().top) - stickyHeaderOffset(container);

@@ -79,7 +79,15 @@
     );
   }
 
+  // Before a single game is played every team is tied 0–0: seeds are the
+  // raw ordering, not a picture. Say so plainly instead of celebrating a
+  // zero-game conference lead or a playoff berth nobody has earned.
+  const seasonStarted = $derived([...east, ...west].some((row) => row.wins + row.losses > 0));
+
   function pictureLine(context: CutoffContext): string {
+    if (!seasonStarted) {
+      return "Season hasn't started yet";
+    }
     if (context.gamesBehindLeader !== null && context.gamesBehindLeader <= 0) {
       return 'Top of the conference';
     }
@@ -102,7 +110,11 @@
 {#snippet conferencePanel(label: string, rows: readonly UniverseStandingRowView[], panelClass: string)}
   <FranchiseUniverseSectionPanel padding="sm" class={['hs-glass hs-standings-panel', panelClass]} title={label}>
     {#snippet actions()}
-      <span class="text-xs text-[var(--hs-muted)]">Top {NBA_CONFERENCE_PLAYOFF_TEAMS} qualify</span>
+      {#if seasonStarted}
+        <span class="text-xs text-[var(--hs-muted)]">Top {NBA_CONFERENCE_PLAYOFF_TEAMS} qualify</span>
+      {:else}
+        <span class="text-xs text-[var(--hs-muted)]">Preseason</span>
+      {/if}
     {/snippet}
     {#if rows.length === 0}
       <p class="m-0 py-3 text-sm text-[var(--hs-muted)]">No standings yet this season.</p>
@@ -121,7 +133,9 @@
             key: 'gb',
             label: 'GB',
             value: (row) =>
-              leader !== undefined && row.seed !== 1 ? ((leader.wins - row.wins + (row.losses - leader.losses)) / 2).toFixed(1) : '—',
+              seasonStarted && leader !== undefined && row.seed !== 1
+                ? ((leader.wins - row.wins + (row.losses - leader.losses)) / 2).toFixed(1)
+                : '—',
           },
           {
             key: 'streak',
@@ -153,13 +167,13 @@
         <TeamLogo team={teamIdentityOf(team)} seasonKey={run.seasonKey} size="sm" />
       </span>
       <span class="min-w-0 flex-1 text-left">
-        <span class="hs-kicker block">Your picture · {run.seasonKey}</span>
+        <span class="hs-kicker block">{seasonStarted ? 'Your picture' : 'Preseason outlook'} · {run.seasonKey}</span>
         <strong class="hs-picture-name font-display font-extrabold uppercase truncate">
-          #{context.row.seed}
-          {team.displayName}
+          {#if seasonStarted}#{context.row.seed}
+          {/if}{team.displayName}
         </strong>
         <span class="block text-xs text-[var(--hs-muted)]">
-          {pictureLine(context)}{#if userTell !== null}
+          {pictureLine(context)}{#if seasonStarted && userTell !== null}
             · {userTell}
           {/if}
         </span>
@@ -172,9 +186,13 @@
         </span>
         <span class="flex items-center justify-end gap-1.5">
           <Badge tone={streakToneOf(context.row.streak)}>{formatStreak(context.row.streak)}</Badge>
-          <Badge tone={context.inPlayoffs ? 'positive' : 'neutral'}>
-            {context.inPlayoffs ? 'In playoffs' : 'Out'}
-          </Badge>
+          {#if seasonStarted}
+            <Badge tone={context.inPlayoffs ? 'positive' : 'neutral'}>
+              {context.inPlayoffs ? 'In playoffs' : 'Out'}
+            </Badge>
+          {:else}
+            <Badge tone="neutral">Preseason</Badge>
+          {/if}
         </span>
       </span>
       <ChevronRight size={18} class="hs-row-chevron shrink-0" aria-hidden="true" />
@@ -192,6 +210,11 @@
       ]}
       size="md"
     />
+    {#if mobileConference !== userTeam.conference}
+      <Button size="sm" tone="secondary" class="mt-2 w-full" onclick={() => (mobileConference = userTeam.conference)}>
+        Jump to {userTeam.abbreviation}
+      </Button>
+    {/if}
   </div>
 
   {#key mobileConference}

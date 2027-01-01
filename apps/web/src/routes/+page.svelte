@@ -25,6 +25,7 @@
   const modes = homeModes();
   const tabModes = [...modes].sort((a, b) => (a.discovery.navigationOrder ?? 99) - (b.discovery.navigationOrder ?? 99));
   let selectedId = $state(tabModes[0]?.id ?? '');
+  let tabTouched = false;
   let manifest = $state<HoopRushManifest | null>(null);
   let recent = $state.raw<CompletedRunIndex[]>([]);
   let savedEntries = $state.raw<Record<string, ModeResumeEntry>>({});
@@ -58,7 +59,23 @@
             persistence.challengeRepository.listCompletedRuns(3),
           ]);
           if (cancelled) return;
-          if (entries.status === 'fulfilled') savedEntries = entries.value;
+          if (entries.status === 'fulfilled') {
+            savedEntries = entries.value;
+            // Returning players land on the mode with a run in progress
+            // (then the most recent completed run), not the first tab.
+            if (!tabTouched) {
+              const inProgress = tabModes.find((mode) => {
+                const saved = entries.value[mode.id];
+                return saved !== undefined && !saved.completed;
+              });
+              const recentMode =
+                completed.status === 'fulfilled' && completed.value.length > 0
+                  ? tabModes.find((mode) => mode.id === completed.value[0]?.mode)
+                  : undefined;
+              const preferred = inProgress ?? recentMode;
+              if (preferred !== undefined) selectedId = preferred.id;
+            }
+          }
           // Surface a failed resume check instead of letting modes look
           // save-less: missing shortcuts must not read as "no saved runs".
           if (entries.status === 'rejected' || completed.status === 'rejected') {
@@ -121,9 +138,18 @@
     return path ? staticAsset(`/${path}`) : null;
   });
   function selectMode(modeId: string): void {
+    tabTouched = true;
     selectedId = modeId;
     const mode = tabModes.find((entry) => entry.id === modeId);
     if (mode?.solo) warmPlayersIndexForMode(mode.solo.href);
+    // Keep the active tab visible in the mobile chip strip without
+    // scrolling the page itself.
+    const strip = document.querySelector<HTMLElement>('.home-tabs');
+    const tab = document.querySelector<HTMLElement>(`[data-home-tab="${CSS.escape(modeId)}"]`);
+    if (strip !== null && tab !== null) {
+      const delta = tab.getBoundingClientRect().left - strip.getBoundingClientRect().left;
+      strip.scrollTo({ left: strip.scrollLeft + delta - (strip.clientWidth - tab.clientWidth) / 2, behavior: 'smooth' });
+    }
   }
   function onTabKeydown(event: KeyboardEvent): void {
     const keys = ['ArrowRight', 'ArrowLeft', 'Home', 'End'];
@@ -605,6 +631,16 @@
   :global(.home-card-history) {
     color: var(--color-muted-foreground);
     white-space: nowrap;
+  }
+
+  /* All-modes cards stay scannable: two lines max (the hero above carries
+     the full description + artwork for the selected mode). */
+  .home-column :global(.ui-mode-card-description) {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
   }
 
   :global(.home-card-history:hover) {

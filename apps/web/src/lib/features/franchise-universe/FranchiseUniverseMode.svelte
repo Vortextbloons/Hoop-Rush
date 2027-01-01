@@ -207,7 +207,7 @@
             >
               {#snippet header()}
                 <div class="min-w-0">
-                  <p class="m-0 text-xs font-semibold text-[var(--hs-muted)]">Gamecast · read-only replay</p>
+                  <p class="m-0 text-xs font-semibold text-[var(--hs-muted)]">Replay</p>
                   <h3 class="m-0 font-display text-xl leading-tight font-extrabold break-words uppercase sm:text-2xl">
                     {playback.label}
                   </h3>
