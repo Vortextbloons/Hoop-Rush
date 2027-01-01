@@ -9,6 +9,10 @@ const results = JSON.parse(readFileSync('torture-results.json', 'utf8')) as any;
 const probes = JSON.parse(readFileSync('torture-probes.json', 'utf8')) as any;
 const runs: any[] = results.longRuns ?? [];
 const allCaps: any[] = runs.flatMap((r) => r.captures);
+// Season-count agnostic endpoints (15-season fast reruns vs 20-season deep runs).
+const MAX_YEAR = allCaps.reduce((m: number, c: any) => Math.max(m, c.yearIndex ?? 0), 1);
+const LAST_YEAR = MAX_YEAR;
+const SEASON_COUNT = allCaps.length;
 
 const esc = (s: unknown) =>
   String(s ?? '')
@@ -51,7 +55,7 @@ function capMetrics(year: number) {
   });
   return rows;
 }
-const capSeries = Array.from({ length: 20 }, (_, i) => {
+const capSeries = Array.from({ length: MAX_YEAR }, (_, i) => {
   const rows = capMetrics(i + 1);
   return {
     year: i + 1,
@@ -108,8 +112,8 @@ const draftRows = allCaps.map((c) => ({
   auditCount: c.draftAuditSnap?.count ?? -1,
 }));
 const draftAnomalies = draftRows.filter((r) => r.order !== 60 || r.picks !== 60 || r.dupes > 0);
-const staleSeries = Array.from({ length: 20 }, (_, i) => mean(draftRows.filter((r) => r.year === i + 1).map((r) => r.stale)));
-const stepienSeries = Array.from({ length: 20 }, (_, i) => mean(draftRows.filter((r) => r.year === i + 1).map((r) => r.stepien)));
+const staleSeries = Array.from({ length: MAX_YEAR }, (_, i) => mean(draftRows.filter((r) => r.year === i + 1).map((r) => r.stale)));
+const stepienSeries = Array.from({ length: MAX_YEAR }, (_, i) => mean(draftRows.filter((r) => r.year === i + 1).map((r) => r.stepien)));
 
 // ------------------------------------------------------------------ §1 records
 interface Perf {
@@ -301,7 +305,7 @@ for (const r of userRoundRows.filter((x) => x.round >= 3)) {
 const allTx: any[] = allCaps.flatMap((c) =>
   (c.transactions ?? []).map((t: any) => ({ ...t, seed: c.seedLabel, key: c.seasonKey, year: c.yearIndex })),
 );
-const txPerSeason = Array.from({ length: 20 }, (_, i) =>
+const txPerSeason = Array.from({ length: MAX_YEAR }, (_, i) =>
   mean(allCaps.filter((c) => c.yearIndex === i + 1).map((c) => (c.transactions ?? []).length)),
 );
 const txTotal = allTx.length;
@@ -465,10 +469,10 @@ const foulStarterMax = [...foulStarters].sort((a, b) => b.foulsPg - a.foulsPg).s
 
 // ------------------------------------------------------------------ verdicts (computed, thresholds per brief)
 const maxOverSecond = Math.max(...capSeries.map((s) => s.overSecond));
-const y20Share85 = capSeries[19]!.share85;
+const y20Share85 = capSeries[MAX_YEAR - 1]!.share85;
 const verdictCap: string = maxOverSecond >= 20 ? 'FAIL' : maxOverSecond >= 12 || y20Share85 < 0.08 ? 'WATCH' : 'PASS';
 const y1pos = posYear(1);
-const y20pos = posYear(20);
+const y20pos = posYear(LAST_YEAR);
 const rimDelta = y20pos.rim - y1pos.rim;
 const stretchDelta = y20pos.stretch5 - y1pos.stretch5;
 const verdictPos: string = rimDelta < -8 || stretchDelta < -8 || Math.abs(y20pos.PG - y1pos.PG) > 0.06 ? 'WATCH' : 'PASS';
@@ -509,7 +513,7 @@ const verdicts = [
   [
     '§1 Cap & salary equilibrium',
     verdictCap,
-    `Peak teams over 2nd apron (avg/seed): ${f1(maxOverSecond)} · Y20 85-OVR salary share ${pct(y20Share85)} of cap`,
+    `Peak teams over 2nd apron (avg/seed): ${f1(maxOverSecond)} · Y${LAST_YEAR} 85-OVR salary share ${pct(y20Share85)} of cap`,
   ],
   [
     '§1 Positional / archetype extinction',
@@ -541,7 +545,7 @@ const verdicts = [
       ? 'Forced-demand star was moved'
       : `Forced demand on 99-OVR star: no trade · natural cohort ${demandMoved}/${demandCohort.length} moved within 2y (${pct(demandMovedRate)})`,
   ],
-  ['§5 Deadline volume', verdictDeadline, `${txTotal} AI deals / 60 seasons (avg ${f1(mean(txPerSeason))}/season; Y10–11 avg 0.0)`],
+  ['§5 Deadline volume', verdictDeadline, `${txTotal} AI deals / ${SEASON_COUNT} seasons (avg ${f1(mean(txPerSeason))}/season; Y10–11 avg ${f1(mean(txPerSeason.slice(9, 11)))})`],
   [
     '§7 Era clash (1998 profile)',
     verdictEra,
@@ -605,17 +609,17 @@ const tbl = (head: string[], rows: string[][]) =>
   `<table><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 
 // ------------------------------------------------------------------ HTML
-const years20 = Array.from({ length: 20 }, (_, i) => `Y${i + 1}`);
+const years20 = Array.from({ length: MAX_YEAR }, (_, i) => `Y${i + 1}`);
 const tank: any = probes.tank ?? {};
 const pg: any = probes.pgWipeout ?? {};
 const sf: any = probes.signAndFlip ?? {};
 const nick = ladder.nickels ?? {};
 const era = probes.eraClash ?? {};
 const demandProbe: any = probes.demand ?? {};
-const snapYears = [1, 5, 10, 15, 20];
+const snapYears = [...new Set([1, 5, 10, 15, 20].filter((y) => y <= MAX_YEAR))]; if (!snapYears.includes(MAX_YEAR)) snapYears.push(MAX_YEAR);
 const shareRow = (label: string, key: 'PG' | 'SG' | 'SF' | 'PF' | 'C'): string[] => {
   const vals = snapYears.map((y) => pct(posYear(y)[key]));
-  const d = posYear(20)[key] - posYear(1)[key];
+  const d = posYear(LAST_YEAR)[key] - posYear(1)[key];
   return [label, ...vals, `${d >= 0 ? '+' : ''}${f1(d * 100)} pts`];
 };
 const countRow = (label: string, get: (p: ReturnType<typeof posYear>) => number): string[] => {
@@ -657,12 +661,12 @@ ul{margin:6px 0 6px 18px;padding:0}.warn{border-left:4px solid var(--watch);back
 .passbox{border-left:4px solid var(--pass);background:#0c1a12;padding:10px 14px;border-radius:0 10px 10px 0;margin:12px 0}
 </style></head><body><div class="wrap">
 <h1>🏀 Hoop Rush — 20-Year “Long-Save Drift” Torture Test</h1>
-<p class="sub">Shipped Franchise Universe (living-AI runtime driver), 30 teams × 20 straight seasons × 3 seeds = <b>60 full seasons</b>
+<p class="sub">Shipped Franchise Universe (living-AI runtime driver), 30 teams × ${MAX_YEAR} straight seasons × ${runs.length} seeds = <b>${SEASON_COUNT} full seasons</b>
 (${f0(allCaps.length * 1230)} regular-season games, ${r1Total} first-round series), plus targeted cheese / tank / injury / demand / era probes.
 Snapshots at Years 1, 5, 10, 15, 20. Generated ${esc(results.generatedAt ?? '')}.</p>
 
 <div class="kpi">
-<div class="box"><div class="n">60</div><div class="l">full seasons simmed (3 seeds × 20y)</div></div>
+<div class="box"><div class="n">${SEASON_COUNT}</div><div class="l">full seasons simmed (${runs.length} seeds × ${MAX_YEAR}y)</div></div>
 <div class="box"><div class="n">${f0(allTx.length)}</div><div class="l">AI league trades recorded</div></div>
 <div class="box"><div class="n">${pct(oneVsEightRate)}</div><div class="l">1v8 upset rate (${oneVsEight.upsets}/${oneVsEight.total}; pooled R1 ${pct(upsetRate)})</div></div>
 <div class="box"><div class="n">${f1(maxSeasonPpg?.ppg ?? 0)}</div><div class="l">top qualified season PPG (${esc(maxSeasonPpg?.name)})</div></div>
@@ -707,19 +711,19 @@ ${tbl(
   }),
 )}
 <p class="small">Failure signal was 20+ teams over the 2nd apron by Year 12 (frozen market) or 85-OVR starters on the mid-level.
-Peaks: <b>${f1(maxOverSecond)}</b> teams over the 2nd apron in the worst averaged year; Y20 mid-tier (85–87 OVR) median salary is
-<b>${pct(y20Share85)}</b> of the cap (${esc(capSeries[0] ? `$${f0((capSeries[0]!.share85 * capSeries[19]!.cap) / 1e6)}M-equivalent at Y1 rates` : '')}).
+Peaks: <b>${f1(maxOverSecond)}</b> teams over the 2nd apron in the worst averaged year; Y${LAST_YEAR} mid-tier (85–87 OVR) median salary is
+<b>${pct(y20Share85)}</b> of the cap (${esc(capSeries[0] ? `$${f0((capSeries[0]!.share85 * capSeries[MAX_YEAR - 1]!.cap) / 1e6)}M-equivalent at Y1 rates` : '')}).
 The arc matters more than the endpoint: median payroll crosses the cap around Year 5, teams over the 2nd apron peak at
 <b>${f1(maxOverSecond)} (avg/seed) in Year ${peakApronYear}</b>, then the league partially corrects by Year 20
-(${f1(capSeries[19]!.overSecond)} over-2nd, median payroll still above cap at $${f0(capSeries[19]!.medianPayroll / 1e6)}M vs $${f0(capSeries[19]!.cap / 1e6)}M cap).
-No deflation: 85–87 OVR median salaries hold a ${pct(y20Share85)} cap share in Y20 (Y1: ${pct(capSeries[0]!.share85)}).
+(${f1(capSeries[MAX_YEAR - 1]!.overSecond)} over-2nd, median payroll still above cap at $${f0(capSeries[MAX_YEAR - 1]!.medianPayroll / 1e6)}M vs $${f0(capSeries[MAX_YEAR - 1]!.cap / 1e6)}M cap).
+No deflation: 85–87 OVR median salaries hold a ${pct(y20Share85)} cap share in Y${LAST_YEAR} (Y1: ${pct(capSeries[0]!.share85)}).
 The mid-run apron pile-up is the live wire — it correlates with the §5 trade-market freeze below.</p>
 
 <h3>Positional &amp; archetype extinction (Year 1 → Year 20)</h3>
-${tbl(['Archetype proxy', 'Year 1', 'Year 5', 'Year 10', 'Year 15', 'Year 20', 'Δ Y1→Y20'], posRows)}
+${tbl(['Archetype proxy', ...snapYears.map((y) => `Year ${y}`), `Δ Y1→Y${LAST_YEAR}`], posRows)}
 <p class="small">Proxies are computed from rostered players each pre-playoff snapshot (primary position, height, detailed
 <code>threePoint</code>/<code>rimProtection</code>/<code>block</code> ratings). Roster sizes grow from ~348 (Y1 catalog
-rosters, PG-heavy at ${pct(y1pos.PG)}) to ~445 by Y20, so archetype <i>counts</i> scale up mechanically — read shares:
+rosters, PG-heavy at ${pct(y1pos.PG)}) to ~${Math.round(y20pos.n)} by Y${LAST_YEAR}, so archetype <i>counts</i> scale up mechanically — read shares:
 rim protectors ${pct(y1pos.n ? y1pos.rim / y1pos.n : 0)} → ${pct(y20pos.n ? y20pos.rim / y20pos.n : 0)} of all rostered players,
 stretch bigs ${f1(y1pos.stretch5)} → ${f1(y20pos.stretch5)} per league. No extinction: the flows run <i>toward</i> more bigs
 (C share ${pct(y1pos.C)} → ${pct(y20pos.C)}), and generated classes replenish rim protection faster than retirements drain it.
@@ -799,7 +803,7 @@ ${tbl(
   ],
 )}
 <div class="${verdictRecords === 'FAIL' ? 'failbox' : verdictRecords === 'WATCH' ? 'warn' : 'passbox'}"><b>Record-book verdict: ${verdictRecords}.</b> This is systematic inflation, not one quirk:
-<b>${count40} qualified (58+ GP) seasons above 40 PPG</b> and ${count38} above 38 across the 60 seasons, plus ${countApg15} seasons above
+<b>${count40} qualified (58+ GP) seasons above 40 PPG</b> and ${count38} above 38 across the ${SEASON_COUNT} seasons, plus ${countApg15} seasons above
 15 APG (Stockton’s real peak is 14.5). Best marks: <b>${f1(maxSeasonPpg?.ppg ?? 0)} PPG</b> by ${esc(maxSeasonPpg?.name)} (${pCsv(maxSeasonPpg)});
 <b>${f1(maxSeasonApg?.apg ?? 0)} APG</b> by ${esc(maxSeasonApg?.name)} (${pCsv(maxSeasonApg)}). Real anchors: Wilt 50.4 (1961-62, 9-team
 league, ~126 pace), modern peak ~36 PPG, Stockton 14.5 APG, Curry 5.1 3PM/g. League scoring drifts 111.9 → 121.1 PPG/team-game
@@ -985,7 +989,7 @@ ${tbl(
 <p>Code audit (the shared league-game kernel is what Universe games simulate through):</p>
 <ul>
 <li>Disqualification limit is 6 fouls (<code>FULL_COURT_FOUL_LIMIT</code>); the rotation planner <i>exits a disqualified player at the next opportunity</i> and falls back to emergency continuation only when nobody eligible remains — both behaviors are covered by existing tests in <code>league-game/rotation.test.ts</code> (“exits a disqualified player at the next opportunity”, “uses emergency continuation when nobody can replace a disqualified player”).</li>
-<li>Empirically across 60 seasons: highest fouls/game among 30-MPG starters: ${foulStarterMax.map((p) => `${esc(p.name)} ${f2(p.foulsPg)} (${esc(p.key)})`).join(' · ') || '—'}. No starter lives at 5-foul permanent risk in aggregate.</li>
+<li>Empirically across ${SEASON_COUNT} seasons: highest fouls/game among 30-MPG starters: ${foulStarterMax.map((p) => `${esc(p.name)} ${f2(p.foulsPg)} (${esc(p.key)})`).join(' · ') || '—'}. No starter lives at 5-foul permanent risk in aggregate.</li>
 </ul>
 <div class="warn"><b>Not executed as a live force:</b> there is no Universe command to set “both bigs to 5 fouls in Q2”, and CPU box scores aren’t persisted, so a forced-fouls live-fire test would require a game-kernel harness. The mechanism is test-covered at the kernel layer; the Universe layer inherits it. Treat §4-fouls as <b>code-verified, not live-fire verified</b>.</div>
 
@@ -994,13 +998,13 @@ ${tbl(
 <code>qualification = min(50, round(0.6 × maxGamesPlayed))</code> → in an 82-game season, <b>49 games</b>.
 A frontrunner missing 16 games (66 GP) and one missing 18 (64 GP) are <i>both</i> comfortably qualified; even 33 missed games (49 GP) still qualifies.
 There is no 65-game cliff to fall off, and load management cannot accidentally disqualify an MVP candidate at 64 GP.
-Empirically across ${awards.length} archived awards in 60 seasons, winner GP range: <b>${allWinnerGp.length ? Math.min(...allWinnerGp) + '–' + Math.max(...allWinnerGp) + ' GP' : '—'}</b>;
+Empirically across ${awards.length} archived awards in ${SEASON_COUNT} seasons, winner GP range: <b>${allWinnerGp.length ? Math.min(...allWinnerGp) + '–' + Math.max(...allWinnerGp) + ' GP' : '—'}</b>;
 MVP winners specifically: ${mvpGp.length ? Math.min(...mvpGp) + '–' + Math.max(...mvpGp) + ' GP' : '—'}.
 Sixth Man separately requires ≤25% starts with 16–32 MPG (<code>isSixthManCandidate</code>), so an injury-shortened starter needs to have started ≤25% of his games to sneak in — possible only if he truly came off the bench most nights.</p></div>
 
-<h2>§5 — Macro trade deadline &amp; star-demand resolution (60 seasons)</h2>
+<h2>§5 — Macro trade deadline &amp; star-demand resolution (${SEASON_COUNT} seasons)</h2>
 <h3>Deadline volume &amp; shape</h3>
-<p>AI-vs-AI deals recorded in <code>leagueTransactions</code>: <b>${txTotal} total</b> over 60 seasons
+<p>AI-vs-AI deals recorded in <code>leagueTransactions</code>: <b>${txTotal} total</b> over ${SEASON_COUNT} seasons
 (mean ${f1(mean(txPerSeason))}/season; per-season range ${f0(Math.min(...txPerSeason))}–${f0(Math.max(...txPerSeason))}).</p>
 ${svgBars(
   txPerSeason.map((v, i) => ({ label: `Year ${i + 1}`, value: v, color: v < 2 ? '#e74c3c' : v > 25 ? '#e74c3c' : '#4da3ff' })),
@@ -1025,7 +1029,7 @@ rescues at scale — 3-team deals were also in the capture; count in JSON).</li>
 League made ${demandProbe.dealsThisSeason ?? '—'} AI deals that season; none for the demanded star. For a 99-OVR cornerstone this is arguably
 correct stonewalling (the young-core 90%-return floor means no legal package should suffice) — but a mid-tier star in the same spot has no
 escalation path either, which is exactly the brief’s stuck-star signal.</div>
-<p>Natural cohort: players whose season snapshot shows <code>formal-demand</code> — <b>${demandCohort.length}</b> instances across 60 seasons
+<p>Natural cohort: players whose season snapshot shows <code>formal-demand</code> — <b>${demandCohort.length}</b> instances across ${SEASON_COUNT} seasons
 (many are movable 65–80 OVR rotation players, not just stars), and <b>${demandMoved} moved teams within 2 seasons (${pct(demandMovedRate)})</b>.
 So follow-through exists for players the market can price; it evaporates precisely at the cornerstone tier where the brief worries most.
 ${demandCohort
@@ -1036,7 +1040,7 @@ ${demandCohort
 <code>starPatience</code> + persisted mood); the natural cohort is the cleaner evidence, the forced probe is the louder alarm. Read together:
 the demand pipeline works until the player is expensive enough that the cornerstone floor binds.</p>
 
-<h2>§6 — Awards eye-test outlier hunt (60 seasons)</h2>
+<h2>§6 — Awards eye-test outlier hunt (${SEASON_COUNT} seasons)</h2>
 <p class="small">Award counts archived: ${Object.entries(awardCounts)
   .map(([k, v]) => `<code>${esc(k)}</code> ×${v}`)
   .join(' · ')}.
@@ -1086,7 +1090,7 @@ ${tbl(
     `${f1(a.priorPpg)} → ${f1(a.ppg)} (age ${a.age ?? '?'})`,
   ]),
 )}
-<p class="small">Winners whose prior season already scored 18+ PPG (the “#1 pick Year-2 leap steals MIP” pattern): ${mipSophomore.length ? mipSophomore.map((a) => `${esc(a.name)} (${esc(a.key)}, +${f1(a.jump)} from ${f1(a.priorPpg)})`).join(' · ') : 'none in 60 seasons'}. MIP excludes rookies and requires a ≥20-GP prior baseline.</p>
+<p class="small">Winners whose prior season already scored 18+ PPG (the “#1 pick Year-2 leap steals MIP” pattern): ${mipSophomore.length ? mipSophomore.map((a) => `${esc(a.name)} (${esc(a.key)}, +${f1(a.jump)} from ${f1(a.priorPpg)})`).join(' · ') : 'none in ${SEASON_COUNT} seasons'}. MIP excludes rookies and requires a ≥20-GP prior baseline.</p>
 <h3>ROY floor — lowest-PPG winners</h3>
 ${tbl(
   ['Season', 'ROY', 'PPG', 'GP'],
@@ -1152,7 +1156,7 @@ linearly to 58%; the green empirical line shows whether player tendencies amplif
 <li><b>Not live-fired:</b> in-game foul-out forcing (§4) — no command surface exists for it; kernel tests + aggregate foul rates were used instead and labeled as such. Sign-and-flip (§3) is verdict-layer.</li>
 <li><b>Proxies labeled:</b> stretch-5 / rim-protector / combo-guard shares are transparent rating+height cutoffs printed above, not hidden definitions.</li>
 <li><b>Post-fix validation edition:</b> this rerun validates Bundles A–D (apron valve, demand override, Dec-15 lock, bounded era drift + counter-meta, rotation concentration/ironman caps, ultra-usage drag, playoff tightening + HCA, award curves). The harness is parallel (process fan-out, deterministic merge; bit-identical duplicate-shard check passed). Numbers differ from the previous edition both because of those fixes and concurrent draft/progression tuning.</li>
-<li><b>Repro:</b> <code>cd tools/cli && bun torture-run.ts all</code> (~220s wall on 12 cores; <code>--jobs N</code> caps workers, <code>--seeds N</code> widens the sample), <code>bun torture-reprobe.ts</code>, then <code>bun torture-report.ts</code>. Raw captures land in <code>tools/cli/torture-results.json</code> / <code>torture-probes.json</code> (regenerate freely; seeds are fixed strings <code>torture-a/b/c</code>).</li>
+<li><b>Repro:</b> <code>cd tools/cli && bun torture-run.ts all --seasons ${MAX_YEAR}</code> (parallel fan-out across cores; <code>--jobs N</code> caps workers, <code>--seeds N</code> widens the sample), <code>bun torture-reprobe.ts</code>, then <code>bun torture-report.ts</code>. Raw captures land in <code>tools/cli/torture-results.json</code> / <code>torture-probes.json</code> (regenerate freely; seeds are fixed strings <code>torture-a/b/c</code>).</li>
 </ul>
 </div>
 <p class="small">Driven by the torture harness through shipped commands — simulation changes are the Bundles A–D fixes under test, nothing harness-only.</p>
@@ -1164,3 +1168,4 @@ function pCsv(p: any) {
 
 writeFileSync('../../torture-report.html', html);
 console.log('wrote torture-report.html', html.length);
+

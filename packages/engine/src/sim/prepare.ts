@@ -61,8 +61,15 @@ export interface TeamPrepOptions {
   talentCompression?: number;
 }
 
-/** Fraction of anchor make-% deviation from league mean retained in league prep. */
-export const LEAGUE_TALENT_COMPRESSION = 0.6;
+/**
+ * Fraction of anchor make-% deviation from league mean retained in league
+ * prep. Tightened in steps (0.6 → 0.55 → 0.45) against calibrate-league:
+ * the 0.55 step left 20+ blowouts at ~32% (real NBA band 19–23%), so a
+ * further gain compression pulls average margin and blowout rate down
+ * while leaving mean scoring untouched (deviations compress toward the
+ * league targets, the targets themselves unchanged).
+ */
+export const LEAGUE_TALENT_COMPRESSION = 0.45;
 
 interface CompressedPlayerCacheEntry {
   readonly keep: number;

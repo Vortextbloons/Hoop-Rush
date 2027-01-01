@@ -95,7 +95,6 @@ function buildLeague(): UniverseState {
 }
 
 function shopAiProposals(state: UniverseState, touchingUser: boolean, limit: number) {
-  const index = toTradeLeagueIndex(state);
   const aiPlayers = [...state.players]
     .filter((player) => player.teamId !== state.userTeamId)
     .sort((a, b) => b.summaryRatings.overallRating - a.summaryRatings.overallRating);
@@ -104,10 +103,16 @@ function shopAiProposals(state: UniverseState, touchingUser: boolean, limit: num
     proposal: ReturnType<typeof shopTradePlayer>[number]['proposal'];
     partnerTeamId: string;
   }> = [];
+  let validationState = state;
   const seenCandidates = new Set<string>();
-  for (const candidate of aiPlayers) {
+  for (const originalCandidate of aiPlayers) {
     if (foundList.length >= limit) break;
-    if (seenCandidates.has(candidate.playerId)) continue;
+    if (seenCandidates.has(originalCandidate.playerId)) continue;
+    // Re-shop from the evolving validation state each round: offers from
+    // the original index go stale once an accepted framework moves players.
+    const candidate = validationState.players.find((player) => player.playerId === originalCandidate.playerId) ?? originalCandidate;
+    if ((candidate.teamId as string) === (state.userTeamId as string)) continue;
+    const index = toTradeLeagueIndex(validationState);
     let offers: ReturnType<typeof shopTradePlayer> = [];
     try {
       offers = shopTradePlayer(index, candidate.teamId, candidate.playerId, { maxOffers: 3 });
@@ -118,10 +123,15 @@ function shopAiProposals(state: UniverseState, touchingUser: boolean, limit: num
       const touchesUser = offer.proposal.sides.some((side) => side.teamId === state.userTeamId);
       if (touchesUser !== touchingUser) continue;
       // The rumor close runs the full AI gate stack; only return a
-      // framework that actually passes it (validated on a clone).
+      // framework that actually passes it. Validation runs against an
+      // evolving clone (accepted frameworks applied in order) so the
+      // returned set is mutually executable in sequence — independent
+      // clones can return overlapping frameworks whose later closes go
+      // stale once an earlier close moves the shared player.
       if (!touchingUser) {
-        const clone = structuredClone(state);
+        const clone = structuredClone(validationState);
         if (!_executeAiTrade(clone, offer.proposal, 20, 'test')) continue;
+        validationState = clone;
       }
       seenCandidates.add(candidate.playerId);
       foundList.push({ candidate, proposal: offer.proposal, partnerTeamId: offer.partnerTeamId });

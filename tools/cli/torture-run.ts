@@ -241,7 +241,7 @@ interface SeasonCapture {
   players: ReturnType<typeof positionSnapshot>;
   regLines: Line[];
   cumLines: Line[];
-  regularAgg: { homeWins: number; total: number };
+  regularAgg: { homeWins: number; total: number; blow20: number; blow30: number };
   playoffGames: Array<Record<string, unknown>>;
   playoffSeries: Array<Record<string, unknown>>;
   userBoxByRound: Array<Record<string, unknown>>;
@@ -291,7 +291,12 @@ function runLongSeason(driver: Driver, seedLabel: string, yearIndex: number, see
     const rows = (s.season.regularPlayerStats ?? s.season.playerStats) as readonly unknown[];
     cap.regLines = linesFrom(s, rows);
     const reg = s.season.games.filter((g) => g.phase === 'regular');
-    cap.regularAgg = { homeWins: reg.filter((g) => g.homePoints > g.awayPoints).length, total: reg.length };
+    cap.regularAgg = {
+      homeWins: reg.filter((g) => g.homePoints > g.awayPoints).length,
+      total: reg.length,
+      blow20: reg.filter((g) => Math.abs(g.homePoints - g.awayPoints) >= 20).length,
+      blow30: reg.filter((g) => Math.abs(g.homePoints - g.awayPoints) >= 30).length,
+    };
     const fga = cap.regLines.reduce((v, l) => v + l.fga, 0);
     const tpa = cap.regLines.reduce((v, l) => v + l.tpa, 0);
     cap.league3par = fga ? r2(tpa / fga) : 0;
