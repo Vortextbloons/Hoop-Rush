@@ -60,22 +60,39 @@ export function computeUniverseStandings(
   return result;
 }
 
+/** Roster-strength win projection (top-5 average → wins), clamped like the creation-time estimator. */
+function rosterProjectedWins(state: UniverseState, teamId: string): number {
+  const top5 = state.players
+    .filter((player) => (player.teamId as string) === teamId)
+    .map((player) => player.summaryRatings.overallRating)
+    .sort((a, b) => b - a)
+    .slice(0, 5);
+  if (top5.length === 0) return 41;
+  const average = top5.reduce((sum, value) => sum + value, 0) / top5.length;
+  return clamp(Math.round(41 + (average - 82) * 2), 18, 68);
+}
+
 function projectedTeamRecord(
   state: UniverseState,
   teamId: string,
   standingsByTeam: ReadonlyMap<string, LeagueStandingRow>,
 ): { wins: number; losses: number } {
+  // Preseason projections seed from roster strength blended with last
+  // season's record, then transition smoothly to actual win pace over the
+  // first 20 games — so Day-1 pick/swap pricing differentiates contenders
+  // from tankers instead of projecting everyone at 41 wins. (Trade
+  // snapshot only; displayed standings stay games-based.)
+  const archived = state.history[state.history.length - 1]?.standings.find((row) => row.teamId === teamId);
+  const rosterWins = rosterProjectedWins(state, teamId);
+  const baseWins = archived !== undefined ? Math.round((clamp(archived.wins, 0, 82) + rosterWins) / 2) : rosterWins;
   const current = standingsByTeam.get(teamId);
   if (current !== undefined && current.gamesPlayed > 0) {
-    const wins = Math.round((current.wins / current.gamesPlayed) * 82);
-    const clampedWins = clamp(wins, 0, 82);
-    return { wins: clampedWins, losses: 82 - clampedWins };
+    const paceWins = Math.round((current.wins / current.gamesPlayed) * 82);
+    const weight = Math.min(1, current.gamesPlayed / 20);
+    const wins = clamp(Math.round(baseWins * (1 - weight) + paceWins * weight), 0, 82);
+    return { wins, losses: 82 - wins };
   }
-  const archived = state.history[state.history.length - 1]?.standings.find((row) => row.teamId === teamId);
-  if (archived !== undefined) {
-    return { wins: clamp(archived.wins, 0, 82), losses: clamp(82 - archived.wins, 0, 82) };
-  }
-  return { wins: 41, losses: 41 };
+  return { wins: baseWins, losses: 82 - baseWins };
 }
 
 export function toTradeLeagueSnapshot(state: UniverseState): TradeLeagueSnapshot {
@@ -137,6 +154,10 @@ export function toTradeLeagueSnapshot(state: UniverseState): TradeLeagueSnapshot
         durabilityRating: clamp(Math.round(player.durability.rating), 0, 100),
         ...(impact === undefined || impact === null ? {} : { impactIndex: clamp(impact, -25, 25) }),
         ...(player.demandStage === undefined ? {} : { demandStage: player.demandStage }),
+        primaryPosition: player.positions.primary,
+        ...((state.season.health[player.teamId]?.players[player.playerId]?.injuryGamesRemaining ?? 0) > 0
+          ? { injuryGamesRemaining: state.season.health[player.teamId]!.players[player.playerId]!.injuryGamesRemaining }
+          : {}),
         contract: {
           salaryDollars: player.contract.salaryDollars,
           yearsRemaining: player.contract.yearsRemaining,

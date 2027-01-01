@@ -234,7 +234,11 @@ function contractComponents(player: TradePlayer, seasonYear: number): ContractCo
     player.potentialOverall !== undefined && player.potentialOverall > player.overall
       ? overallTradeValue(player.potentialOverall) - overallTradeValue(player.overall)
       : 0;
-  const upsideValue = Math.min(Math.max(0, ceilingGap) * upsideAgeDiscount(player.age), baseOnCourt * 0.6);
+  // Aging-vet floor strip: end-of-bench veterans (28+, sub-72 OVR) carry no
+  // potential premium — otherwise their phantom ceiling value lets humans
+  // dump bad money for free instead of attaching real draft capital.
+  const upsideValue =
+    player.age >= 28 && player.overall < 72 ? 0 : Math.min(Math.max(0, ceilingGap) * upsideAgeDiscount(player.age), baseOnCourt * 0.6);
   const durability = player.durabilityRating;
   const durabilityMultiplier =
     durability === undefined ? 1 : durability >= 85 ? 1.05 : durability >= 72 ? 1 : durability >= 60 ? 0.94 : durability >= 50 ? 0.87 : 0.8;
@@ -352,6 +356,32 @@ export function playerBaseTradeValue(player: TradePlayer, seasonYear: number): n
   return roundTradeValue(value);
 }
 
+/**
+ * Injury discount by buyer timeline × contract control (real front-office
+ * logic, not a flat penalty):
+ * - expiring + season-ending injury → ~0 for everyone (pure salary relief);
+ * - win-now buyers facing a long absence → steep (capped at 0.45);
+ * - tank/rebuild buyers of a young player with 2+ years left → light
+ *   medical haircut only (buying low on an injured cornerstone is smart,
+ *   and sitting him helps their lottery odds);
+ * - everyone else scales with games remaining.
+ * Absent injury fields (legacy/Cap Rush snapshots) → neutral 1.
+ */
+export function injuryValueMultiplier(player: TradePlayer, personality: TradeGmPersonality): number {
+  const games = player.injuryGamesRemaining ?? 0;
+  if (games <= 0) return 1;
+  const seasonEnding = games >= 50;
+  if (seasonEnding && player.contract.yearsRemaining <= 1) return 0.05;
+  let multiplier = seasonEnding ? 0.35 : games >= 25 ? 0.6 : games >= 10 ? 0.8 : 0.9;
+  if (personality === 'tank-commander' && player.age <= 27 && player.contract.yearsRemaining >= 2) {
+    multiplier = Math.max(multiplier, 0.85);
+  }
+  if (personality === 'win-now-desperate' && games >= 25) {
+    multiplier = Math.min(multiplier, 0.45);
+  }
+  return multiplier;
+}
+
 export function playerTradeValue(index: TradeLeagueIndex, playerId: string, evaluatingTeamId: string): number {
   const cacheKey = `${evaluatingTeamId}:${playerId}`;
   const cached = index.playerValueCache.get(cacheKey);
@@ -362,7 +392,7 @@ export function playerTradeValue(index: TradeLeagueIndex, playerId: string, eval
   const weights = TRADE_GM_WEIGHTS[personality];
   const components = contractComponents(player, index.snapshot.seasonYear);
   const onCourt = components.onCourtBase * contractFlexibilityMultiplier(player) * personalityOnCourtMultiplier(personality, player);
-  let total = onCourt + components.contractValue * weights.contractSensitivity;
+  let total = (onCourt + components.contractValue * weights.contractSensitivity) * injuryValueMultiplier(player, personality);
   if (personality === 'chaos-gm') {
     total *= chaosTradeMultiplier(index.seed, evaluatingTeamId, `player:${player.playerId}`);
   }
@@ -506,7 +536,9 @@ export function neutralPackageTradeValue(index: TradeLeagueIndex, refs: TradeAss
 }
 
 export function isImmediateStarter(player: TradePlayer): boolean {
-  return player.overall >= 78;
+  // A player still weeks away from returning is not an immediate starter
+  // for a desperate buyer's win-now calculus.
+  return player.overall >= 78 && (player.injuryGamesRemaining ?? 0) < 10;
 }
 
 export function isAgingStar(player: TradePlayer): boolean {

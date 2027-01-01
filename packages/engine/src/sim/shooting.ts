@@ -131,10 +131,11 @@ export function contestPenalty(defender: SimulationPlayer, zone: ShotZone, respo
   }
   // Below-pivot defenders blow rotations harder: the ratio steepens under
   // the pivot (above-pivot reads unchanged) so weak defenders cost visibly
-  // more than average ones concede.
+  // more than average ones concede. Softened 1.3 → 1.12: at 1.3 the penalty
+  // stacked with weakness retention into 30%+ blowout rates.
   const pivotRatio =
     ((contest - ENGINE_CONSTANTS.contestRatioPivot) / ENGINE_CONSTANTS.contestRatioRange) *
-    (contest < ENGINE_CONSTANTS.contestRatioPivot ? 1.3 : 1);
+    (contest < ENGINE_CONSTANTS.contestRatioPivot ? 1.12 : 1);
   const ratio = Math.min(1, Math.max(ENGINE_CONSTANTS.contestMin / ENGINE_CONSTANTS.contestMax, pivotRatio));
   const perimeterSlotScale =
     responsibilitySlot === undefined ? 1 : positionDefenseOf(defender.ratings, positionOfSlot(responsibilitySlot)).perimeterContestScale;

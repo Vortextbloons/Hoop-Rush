@@ -83,8 +83,11 @@ function compressedPlayerFor(player: SimulationPlayer, keep: number, profile: Er
   // deviations keep of their strength, so the 65-75 overall dead zone
   // separates on court: reliable rotation players clearly outplay deep-bench
   // fillers instead of compression flattening both toward league average.
+  // Softened from the original 0.55 bonus (0.82 effective retention at the
+  // 0.6 league keep) to 0.25 (~0.70 effective): 82% retention triple-punished
+  // bad rosters into 2-win extremes and 30%+ blowout rates.
   const toward = (value: number, league: number): number => {
-    const keepHere = value < league ? keep + (1 - keep) * 0.55 : keep;
+    const keepHere = value < league ? keep + (1 - keep) * 0.25 : keep;
     return league + (value - league) * keepHere;
   };
   const anchors =

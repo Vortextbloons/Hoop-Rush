@@ -75,7 +75,8 @@ export function rawSkillSummaryFor(input: {
  * Assist credit tapers past ~6 APG (per-36) and turnovers are charged in
  * full, so assist volume alone can't inflate past true impact.
  */
-export function performanceOverallOf(stats: UniversePlayerSeasonStats | undefined): number | null {
+/** Raw performance value before anchor mapping (league-relative normalization input). */
+export function performanceValueOf(stats: UniversePlayerSeasonStats | undefined): number | null {
   if (stats === undefined || stats.gamesPlayed <= 0) return null;
   const involvement = stats.fga + stats.fta + stats.assists + stats.rebounds + stats.steals + stats.blocks + stats.turnovers;
   if (involvement <= 0) return null;
@@ -97,8 +98,56 @@ export function performanceOverallOf(stats: UniversePlayerSeasonStats | undefine
   const spg = (stats.steals / games) * scale;
   const bpg = (stats.blocks / games) * scale;
   const tov = (stats.turnovers / games) * scale;
-  const value = 0.6 * ppg + 0.4 * efficiencyAboveAverage + 0.8 * assistCredit + 0.18 * rpg + 1.2 * spg + 1.5 * bpg - 0.6 * tov;
+  return 0.6 * ppg + 0.4 * efficiencyAboveAverage + 0.8 * assistCredit + 0.18 * rpg + 1.2 * spg + 1.5 * bpg - 0.6 * tov;
+}
+
+export interface LeaguePerformanceContext {
+  readonly meanValue: number;
+  readonly sdValue: number;
+}
+
+/**
+ * Reference league distribution for relative grading: a league-season whose
+ * qualified population matches these moments grades identically to the
+ * absolute anchors; hotter league-wide environments (more PPG/pace for
+ * everyone) no longer lift every performance grade together.
+ */
+const PERFORMANCE_LEAGUE_MEAN = 13;
+const PERFORMANCE_LEAGUE_SD = 6.5;
+
+/** League mean/SD of raw performance values over qualified (≥20 GP) rows. */
+export function leaguePerformanceContextOf(rows: Iterable<UniversePlayerSeasonStats>): LeaguePerformanceContext | undefined {
+  const values: number[] = [];
+  for (const row of rows) {
+    if (row.gamesPlayed < 20) continue;
+    const value = performanceValueOf(row);
+    if (value !== null) values.push(value);
+  }
+  if (values.length < 30) return undefined;
+  const mean = values.reduce((sum, v) => sum + v, 0) / values.length;
+  const variance = values.reduce((sum, v) => sum + (v - mean) * (v - mean), 0) / values.length;
+  const sd = Math.sqrt(variance);
+  return sd > 0 ? { meanValue: mean, sdValue: sd } : undefined;
+}
+
+export function performanceOverallOf(
+  stats: UniversePlayerSeasonStats | undefined,
+  leagueContext?: LeaguePerformanceContext,
+): number | null {
+  const rawValue = performanceValueOf(stats);
+  if (rawValue === null || stats === undefined) return null;
+  let value = rawValue;
+  if (leagueContext !== undefined) {
+    const z = clamp((rawValue - leagueContext.meanValue) / leagueContext.sdValue, -3, 3.5);
+    value = PERFORMANCE_LEAGUE_MEAN + z * PERFORMANCE_LEAGUE_SD;
+  }
   const baseOverall = interpolateAnchors(PERFORMANCE_ANCHORS, value);
+  const games = stats.gamesPlayed;
+  const mpg = stats.seconds > 0 ? stats.seconds / 60 / games : 0;
+  const rawScale = mpg > 0 ? clamp(36 / mpg, 0.78, 2.4) : 1;
+  const scale = mpg > 0 && mpg < 16 ? 1 + (rawScale - 1) * 0.7 : rawScale;
+  const ppg = (stats.points / games) * scale;
+  const tsa = trueShootingAttempts((stats.fga / games) * scale, (stats.fta / games) * scale);
   const tsPct = tsa > 1e-9 ? ppg / (2 * tsa) : 0;
   const loadBonus = clamp((mpg - 30) / 8, 0, 1) * 2 * clamp((tsPct - 0.5) / 0.06, 0, 1);
   return clamp(Math.round(baseOverall + loadBonus), 0, 100);
@@ -189,6 +238,8 @@ interface OverallEvaluationInput {
   readonly previousReview?: UniverseOverallReview | undefined;
   /** Ability carried from the previous evaluation (progression anchors skill delta 1:1 to OVR pace). */
   readonly abilityOverride?: number | undefined;
+  /** League-relative performance grading context (see leaguePerformanceContextOf). */
+  readonly leaguePerformance?: LeaguePerformanceContext | undefined;
   readonly offenseAbilityOverride?: number | undefined;
   readonly defenseAbilityOverride?: number | undefined;
 }
@@ -219,7 +270,7 @@ interface OverallEvaluationResult {
 export function evaluateUniverseOverall(input: OverallEvaluationInput): OverallEvaluationResult {
   const group = positionGroupForPlayable(input.positions);
   const abilitySummary = summaryRatingsOfRatings(input.ratings, input.tendencies, undefined, group);
-  const performance = performanceOverallOf(input.stats);
+  const performance = performanceOverallOf(input.stats, input.leaguePerformance);
   const freshImpact = impactOverallOf(input.impactIndex);
   const impact =
     freshImpact ??
@@ -400,6 +451,7 @@ export function reviewUniverseSeasonOveralls(
 ): number {
   const statsByPlayer = new Map(universeRegularStatsRows(state).map((row) => [row.playerId, row] as const));
   if (statsByPlayer.size === 0) return 0;
+  const leaguePerformance = leaguePerformanceContextOf(statsByPlayer.values());
   const step = options?.minGamesStep ?? 10;
   const slot = options?.slot ?? state.season.completedRegularSlots;
   const midseasonMark = options?.includeImpact === true && slot === UNIVERSE_MIDSEASON_IMPACT_SLOT;
@@ -457,6 +509,7 @@ export function reviewUniverseSeasonOveralls(
       abilityOverride: currentAbilityForPlayer(player),
       offenseAbilityOverride: player.summaryRatings.offenseRating,
       defenseAbilityOverride: player.summaryRatings.defenseRating,
+      ...(leaguePerformance === undefined ? {} : { leaguePerformance }),
       ...(sameSeasonReview === undefined ? {} : { previousReview: sameSeasonReview }),
     });
     applyOverallEvaluation(player, result);

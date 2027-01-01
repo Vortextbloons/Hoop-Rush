@@ -59,8 +59,9 @@ export function turnoverProbability(
   // Below-neutral ball security is charged harder than above-neutral
   // security is rewarded, so weak handlers' mistakes separate from
   // replacement-level ones instead of both sitting near league average.
+  // Softened 1.35 → 1.15 alongside the contest/retention softening.
   const handlingTerm =
-    (handling - c.turnoverNeutralHandling) * c.turnoverHandlingWeight * (handling < c.turnoverNeutralHandling ? 1.35 : 1);
+    (handling - c.turnoverNeutralHandling) * c.turnoverHandlingWeight * (handling < c.turnoverNeutralHandling ? 1.15 : 1);
   const totalRate =
     eraBase * (1 - observedBlend) +
     tendencyPerTrip * observedBlend +

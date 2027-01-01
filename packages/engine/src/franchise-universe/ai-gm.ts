@@ -124,7 +124,9 @@ export function runProactiveAiTrades(
   const dealRng = createRng(`${baseSeed}:deals`);
   const offerRng = createRng(`${baseSeed}:offers`);
   const execRng = createRng(`${baseSeed}:execute`);
-  const dailyCap = window === 'deadline-week' ? 3 : window === 'ramp-up' ? 2 : 1;
+  // Deadline-week pulse: slots 49–55 run hotter than the January ramp so
+  // the February deadline feels like an event (calendar-pulse audit).
+  const dailyCap = window === 'deadline-week' ? 4 : window === 'ramp-up' ? 2 : 1;
   let tradesExecuted = 0;
   let rumorsCreated = 0;
   let offersCreated = 0;
@@ -197,7 +199,7 @@ export function runProactiveAiTrades(
       }
       const openCap = window === 'deadline-week' ? 4 : window === 'ramp-up' ? 3 : 2;
       const openCount = state.tradeRumors.filter((rumor) => rumor.status === 'open' && rumor.seasonKey === state.seasonKey).length;
-      const rumorChance = window === 'deadline-week' ? 0.5 : window === 'ramp-up' ? 0.3 : 0.12;
+      const rumorChance = window === 'deadline-week' ? 0.6 : window === 'ramp-up' ? 0.3 : 0.12;
       if (slot < deadline && openCount < openCap && rumorRng.chance(rumorChance)) {
         const candidates = _preferFreshCandidates(_marketCandidates(state, rumorRng, includeUserTeamAsAi), state, slot);
         if (candidates.length > 0) {
@@ -223,7 +225,7 @@ export function runProactiveAiTrades(
 
   const openCap = window === 'deadline-week' ? 4 : window === 'ramp-up' ? 3 : 2;
   const openCount = state.tradeRumors.filter((rumor) => rumor.status === 'open' && rumor.seasonKey === state.seasonKey).length;
-  const rumorChance = window === 'deadline-week' ? 0.55 : window === 'ramp-up' ? 0.38 : 0.2;
+  const rumorChance = window === 'deadline-week' ? 0.65 : window === 'ramp-up' ? 0.38 : 0.2;
   if ((slot === deadline || rumorRng.chance(rumorChance)) && openCount < openCap) {
     const candidates = _preferFreshCandidates(_marketCandidates(state, rumorRng, includeUserTeamAsAi), state, slot);
     if (candidates.length > 0) {
@@ -273,7 +275,7 @@ export function runProactiveAiTrades(
   }
 
   const seasonDeals = state.leagueTransactions.filter((entry) => entry.seasonKey === state.seasonKey && entry.slot !== null).length;
-  const directChance = window === 'deadline-week' ? 0.45 : window === 'ramp-up' ? 0.24 : 0.06;
+  const directChance = window === 'deadline-week' ? 0.6 : window === 'ramp-up' ? 0.24 : 0.06;
   const shouldTryDirect = (slot === deadline && tradesExecuted === 0) || (directChance > 0 && dealRng.chance(directChance));
   if (shouldTryDirect && tradesExecuted < dailyCap && seasonDeals < 14) {
     const candidates = _preferFreshCandidates(_marketCandidates(state, dealRng, includeUserTeamAsAi), state, slot);

@@ -1,4 +1,4 @@
-import type { TradeDraftAsset, TradeOffer, TradeProposal } from '@hoop-rush/data-contracts';
+import type { TradeDraftAsset, TradeOffer, TradePlayer, TradeProposal } from '@hoop-rush/data-contracts';
 import { canonicalJson, fnv1a32, franchiseIdSchema, hex32, tradeOfferSchema } from '@hoop-rush/data-contracts';
 import { compareIds } from '../domain/math.ts';
 import { evaluateTeamTradeSide } from './gm.ts';
@@ -400,6 +400,28 @@ function sortedOffers(state: VariantSearchState, limit: number): TradeOffer[] {
   return candidates.slice(0, limit).map((candidate) => tradeOfferSchema.parse(candidate.offer));
 }
 
+/**
+ * Position-depth fit for shopped players: a partner that already starts an
+ * equal-caliber player at the target's primary position is skipped —
+ * unless the target is a clear tier upgrade (+5 OVR over their incumbent),
+ * can slide to another playable position where the partner is thin
+ * (<68 OVR best), or is a cheap bench-spark rental (≤$3.5M, ≤76 OVR).
+ * Smart fit, not a rigid lock: value-driven star consolidations and
+ * smallball slides still surface.
+ */
+function partnerDepthCompatible(index: TradeLeagueIndex, targetPlayer: TradePlayer, partnerTeamId: string): boolean {
+  const roster = index.playersByTeam.get(partnerTeamId) ?? [];
+  const bestAt = (position: string): number =>
+    Math.max(0, ...roster.filter((player) => player.positions.includes(position as never)).map((player) => player.overall));
+  const primary = targetPlayer.primaryPosition ?? targetPlayer.positions[0] ?? 'SF';
+  const partnerBest = bestAt(primary);
+  if (partnerBest < targetPlayer.overall - 4) return true;
+  if (targetPlayer.overall >= partnerBest + 5) return true;
+  if (targetPlayer.positions.some((position) => position !== primary && bestAt(position) < 68)) return true;
+  if (targetPlayer.contract.salaryDollars <= 3_500_000 && targetPlayer.overall <= 76) return true;
+  return false;
+}
+
 export function findTradeOffers(index: TradeLeagueIndex, target: TradeShopTarget, options: TradeFinderOptions = {}): TradeOffer[] {
   validateTarget(index, target);
   if (target.kind === 'player') {
@@ -411,8 +433,10 @@ export function findTradeOffers(index: TradeLeagueIndex, target: TradeShopTarget
   }
   const limit = Math.max(1, Math.min(TRADE_FINDER_DEFAULT_MAX_OFFERS, options.maxOffers ?? TRADE_FINDER_DEFAULT_MAX_OFFERS));
   const filterPartner = options.filterPartner;
+  const depthTarget = target.kind === 'player' ? index.playerById.get(target.playerId) : undefined;
   const partners = [...index.teams]
     .filter((team) => team.teamId !== target.teamId && (filterPartner === undefined || filterPartner(team.teamId)))
+    .filter((team) => depthTarget === undefined || partnerDepthCompatible(index, depthTarget, team.teamId))
     .sort((left, right) => compareIds(left.teamId, right.teamId));
   const partnerData = new Map<string, PartnerBundle>();
   for (const partner of partners) {

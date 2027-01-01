@@ -38,6 +38,14 @@ export const tradePlayerSchema = z.object({
   durabilityRating: z.number().int().min(0).max(100).optional(),
   impactIndex: z.number().min(-25).max(25).optional(),
   demandStage: universeDemandStageSchema.optional(),
+  /** Primary position (playable list alone loses it); absent on legacy snapshots. */
+  primaryPosition: positionSchema.optional(),
+  /**
+   * Games remaining on the current injury (Franchise Universe health record;
+   * absent = healthy/neural for legacy snapshots). Drives injury-aware
+   * valuation discounts by buyer timeline and contract control.
+   */
+  injuryGamesRemaining: z.number().int().min(0).max(200).optional(),
 });
 export type TradePlayer = z.infer<typeof tradePlayerSchema>;
 

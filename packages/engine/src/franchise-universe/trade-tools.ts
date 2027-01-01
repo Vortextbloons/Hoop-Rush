@@ -48,10 +48,14 @@ interface UniverseTradeStandards {
  * rivals stomach lopsided returns, strict holds every deal near fair value.
  */
 export function universeTradeStandardsForValue(value: number): UniverseTradeStandards {
+  // Recalibrated poles (torture slider sweep: loose was accepting ~88% of
+  // fair deals, strict only ~16%): loose tightens to an active-but-real
+  // market (~60–65% fair-deal acceptance), strict loosens enough that
+  // legitimate win-wins still close (~22–28%). Neutral (50) is unchanged.
   return {
-    gainRatioLimit: interpolateUniverseSlider(value, 2.5, UNIVERSE_TRADE_GAIN_RATIO_LIMIT, 1.25),
-    neutralMinRatio: interpolateUniverseSlider(value, 0.65, UNIVERSE_AI_TRADE_NEUTRAL_MIN_RATIO, 0.93),
-    neutralMaxRatio: interpolateUniverseSlider(value, 1.45, UNIVERSE_AI_TRADE_NEUTRAL_MAX_RATIO, 1.1),
+    gainRatioLimit: interpolateUniverseSlider(value, 1.75, UNIVERSE_TRADE_GAIN_RATIO_LIMIT, 1.38),
+    neutralMinRatio: interpolateUniverseSlider(value, 0.8, UNIVERSE_AI_TRADE_NEUTRAL_MIN_RATIO, 0.9),
+    neutralMaxRatio: interpolateUniverseSlider(value, 1.32, UNIVERSE_AI_TRADE_NEUTRAL_MAX_RATIO, 1.14),
   };
 }
 

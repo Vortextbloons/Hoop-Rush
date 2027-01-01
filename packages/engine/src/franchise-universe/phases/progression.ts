@@ -25,7 +25,14 @@ import {
   type GrowthFamily,
 } from '../../progression/index.ts';
 import { trueShootingAttempts, trueShootingRate } from '../../basketball/statistics/metrics.ts';
-import { currentAbilityForPlayer, evaluateUniverseOverall, priorQualifyingSeasonsOf, rawSkillSummaryFor } from '../overall.ts';
+import {
+  currentAbilityForPlayer,
+  evaluateUniverseOverall,
+  leaguePerformanceContextOf,
+  priorQualifyingSeasonsOf,
+  rawSkillSummaryFor,
+  type LeaguePerformanceContext,
+} from '../overall.ts';
 import { createRng } from '../../sim/rng.ts';
 import { minutesBaselineOf } from '../../league/rotation.ts';
 import { buildUniverseAwardsView, ensureUniverseAwardsLocks, universeRegularStatsRows } from '../awards.ts';
@@ -458,6 +465,15 @@ function controlledChaosRatingShift(input: {
       shift = -rng.nextInt(2, 5);
       targeted = true;
     }
+  } else if (age >= 27 && age <= 31 && player.summaryRatings.overallRating < 84) {
+    // Mid-career maintenance: role players losing minutes or efficiency
+    // slide a point (targeted at signature skills) instead of camping in
+    // the low-80s until the 32+ aging cliff below.
+    const losingRole = minutesPerGame < 20 || efficiencyTerm < -0.2;
+    if (losingRole && rng.next() < (minutesPerGame < 14 ? 0.55 : 0.4)) {
+      shift = -1;
+      targeted = true;
+    }
   } else if (age >= 32) {
     // Realistic mid-30s aging slide + occasional cliff year; Ageless Ironmen
     // resist the worst of it, low durability / bigs feel it sooner.
@@ -655,6 +671,65 @@ function leagueTalentThermostat(players: readonly UniversePlayer[]): LeagueTalen
     elite90Count: elite90,
     growthScale,
   };
+}
+
+/**
+ * Post-learning league talent thermostat: runs AFTER all per-player
+ * progression + ability-anchor learning for the season. When the rostered
+ * league's elite density exceeds Year-1-catalog rails (~26.5% at 80+ OVR,
+ * ~3.4% at 90+), every rating compresses toward its league mean by the
+ * smallest factor that restores the rails — so 80+/90+ populations stay
+ * scarce the way a real 30-team league's are, instead of compounding
+ * upward year over year. Downward-only; thin leagues are untouched (the
+ * growth-scale thermostat above handles loosening).
+ */
+const TALENT_THERMOSTAT_80_SHARE = 0.265;
+const TALENT_THERMOSTAT_90_SHARE = 0.034;
+
+function applyLeagueTalentThermostat(players: readonly UniversePlayer[]): void {
+  if (players.length === 0) return;
+  const overalls = players.map((p) => p.summaryRatings.overallRating);
+  const mean = overalls.reduce((a, b) => a + b, 0) / overalls.length;
+  const meetsRails = (k: number): boolean => {
+    let n80 = 0;
+    let n90 = 0;
+    for (const ovr of overalls) {
+      const scaled = mean + (ovr - mean) * k;
+      if (scaled >= 80) n80 += 1;
+      if (scaled >= 90) n90 += 1;
+    }
+    return n80 / players.length <= TALENT_THERMOSTAT_80_SHARE && n90 / players.length <= TALENT_THERMOSTAT_90_SHARE;
+  };
+  if (meetsRails(1)) return;
+  let lo = 0.5;
+  let hi = 1;
+  for (let iter = 0; iter < 24; iter += 1) {
+    const mid = (lo + hi) / 2;
+    if (meetsRails(mid)) hi = mid;
+    else lo = mid;
+  }
+  const k = hi;
+  if (k >= 0.999) return;
+  const keys = Object.keys(players[0]!.detailedRatings) as (keyof UniversePlayer['detailedRatings'])[];
+  const keyMeans = new Map<string, number>();
+  for (const key of keys) {
+    keyMeans.set(key, players.reduce((sum, p) => sum + (p.detailedRatings[key] as number), 0) / players.length);
+  }
+  const offMean = players.reduce((s, p) => s + p.summaryRatings.offenseRating, 0) / players.length;
+  const defMean = players.reduce((s, p) => s + p.summaryRatings.defenseRating, 0) / players.length;
+  const scaleToward = (value: number, center: number): number => clamp(Math.round(center + (value - center) * k), 0, 100);
+  for (const player of players) {
+    const scaled: Record<string, number> = {};
+    for (const key of keys) {
+      scaled[key] = scaleToward(player.detailedRatings[key] as number, keyMeans.get(key) ?? 0);
+    }
+    player.detailedRatings = scaled as UniversePlayer['detailedRatings'];
+    player.summaryRatings = {
+      overallRating: scaleToward(player.summaryRatings.overallRating, mean),
+      offenseRating: scaleToward(player.summaryRatings.offenseRating, offMean),
+      defenseRating: scaleToward(player.summaryRatings.defenseRating, defMean),
+    };
+  }
 }
 
 /** Scales positive family growth (touch squeeze, wrong environment, lost
@@ -985,6 +1060,8 @@ function finishProgressionYear(input: {
   readonly actualMpg: number | null;
   readonly recordDevelopmentHistory: boolean;
   readonly breakoutSeason?: boolean;
+  /** League-relative performance grading context for the offseason review. */
+  readonly leaguePerformance?: LeaguePerformanceContext;
 }):
   | { readonly kind: 'retired'; readonly retirement: UniverseRetirementRecord }
   | { readonly kind: 'progressed'; readonly player: UniversePlayer } {
@@ -1027,6 +1104,7 @@ function finishProgressionYear(input: {
     abilityOverride: Math.round(abilityAfter),
     offenseAbilityOverride: Math.round(offenseAfter),
     defenseAbilityOverride: Math.round(defenseAfter),
+    ...(input.leaguePerformance === undefined ? {} : { leaguePerformance: input.leaguePerformance }),
   });
   const finalOverall = review.overall;
   const nextDurability = { ...player.durability, rating: clamp(Math.round(player.durability.rating - input.durabilityLoss), 45, 95) };
@@ -1109,6 +1187,10 @@ export function advanceUniverseProgression(
   ensureUniverseAwardsLocks(state);
   const regularStatsRows = universeRegularStatsRows(state);
   const regularStatsByPlayer = new Map(regularStatsRows.map((row) => [row.playerId, row] as const));
+  // League-relative performance grading: this season's qualified population
+  // defines the mean/SD, so environment-wide scoring inflation cannot lift
+  // every performance grade (and ability anchor) together.
+  const leaguePerformance = leaguePerformanceContextOf(regularStatsByPlayer.values());
   // Permanent career accounting: fold the completed season (exact regular
   // and playoff lines, honors, championship) into every pool player's
   // durable totals exactly once, before progression can retire anyone.
@@ -1468,6 +1550,7 @@ export function advanceUniverseProgression(
       actualMpg: regularStats !== undefined && regularStats.gamesPlayed > 0 ? minutesPerGame : null,
       recordDevelopmentHistory: true,
       breakoutSeason: chaos.deltaApplied >= 2,
+      ...(leaguePerformance === undefined ? {} : { leaguePerformance }),
     });
     if (finished.kind === 'retired') {
       retirements.push(finished.retirement);
@@ -1477,6 +1560,9 @@ export function advanceUniverseProgression(
     nextPlayers.push(finished.player);
   }
   state.players = nextPlayers.sort((left, right) => compareIds(left.playerId, right.playerId));
+  // Post-learning thermostat: compress elite density back to catalog rails
+  // after every per-player update above has landed (see applyLeagueTalentThermostat).
+  applyLeagueTalentThermostat(state.players);
   // Age, regress/develop, and retire unsigned free agents so the pool never
   // freezes veterans at their release-day age or overall.
   const nextFreeAgents: UniversePlayer[] = [];
