@@ -8,6 +8,13 @@ export const UNIVERSE_STATE_SCHEMA_VERSION = 1 as const;
  */
 export const UNIVERSE_DRAFT_CLASS_VERSION = 'hot-seat-draft-class-v3' as const;
 export const UNIVERSE_DRAFT_CLASS_VERSION_PREVIOUS = 'hot-seat-draft-class-v2' as const;
+/**
+ * The pre-audit generator (legacy attribute scale, pre-audit scouting fog).
+ * Drafts already underway when the calibrated overhaul landed keep
+ * generating and scouting under this version until they finish; saves
+ * predating class versioning resolve to it.
+ */
+export const UNIVERSE_DRAFT_CLASS_VERSION_LEGACY = 'hot-seat-draft-class-v1' as const;
 export const UNIVERSE_TRADE_DEADLINE_SLOT = 52 as const;
 /** Standard (NBA) roster slots: every team carries 12-15 standard players. */
 export const UNIVERSE_MIN_ROSTER_SIZE = 12 as const;

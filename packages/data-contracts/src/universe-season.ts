@@ -6,7 +6,11 @@ import { lotteryRevealEntrySchema, pickConveyanceSchema, resolvedLotteryPickSche
 import { leaguePlayoffFinishSchema, leaguePlayoffSeriesSchema } from './league-playoffs.ts';
 import { UNIVERSE_MAX_INJURY_GAMES, universeInjurySeveritySchema, universeRecentLoadSchema } from './universe-health.ts';
 import { _assetIdSchema, _idString, _nonnegativeInt, _shortName } from './universe-core.ts';
-import { UNIVERSE_DRAFT_CLASS_VERSION, UNIVERSE_DRAFT_CLASS_VERSION_PREVIOUS } from './universe-versions.ts';
+import {
+  UNIVERSE_DRAFT_CLASS_VERSION,
+  UNIVERSE_DRAFT_CLASS_VERSION_PREVIOUS,
+  UNIVERSE_DRAFT_CLASS_VERSION_LEGACY,
+} from './universe-versions.ts';
 import { universeProspectSchema } from './universe-roster.ts';
 import {
   universeAwardWinnerSchema,
@@ -114,10 +118,13 @@ export const universeDraftStateSchema = z
     classSeed: seedSchema,
     /**
      * Generator version this class was started under. Absent on saves from
-     * before class versioning; those resolve to the previous curve so the
-     * board the user scouted is the board that stays.
+     * before class versioning — those drafts were underway under the
+     * pre-audit generator, so they resolve to the legacy version and keep
+     * generating/scouting exactly as the user last saw them.
      */
-    classVersion: z.enum([UNIVERSE_DRAFT_CLASS_VERSION_PREVIOUS, UNIVERSE_DRAFT_CLASS_VERSION]).optional(),
+    classVersion: z
+      .enum([UNIVERSE_DRAFT_CLASS_VERSION_LEGACY, UNIVERSE_DRAFT_CLASS_VERSION_PREVIOUS, UNIVERSE_DRAFT_CLASS_VERSION])
+      .optional(),
     scoutingLevel: scoutingLevelSchema,
     lottery: universeLotteryResultSchema,
     order: z.array(universeDraftOrderSlotSchema).min(2).max(60),
@@ -125,6 +132,13 @@ export const universeDraftStateSchema = z
     completed: z.boolean(),
     lotteryRevealCount: z.number().int().min(0).max(14).optional(),
     workoutProspectIds: z.array(_assetIdSchema).max(3).optional(),
+    /**
+     * Each CPU team's persisted full-workout targets for this draft. A
+     * team's budget is cumulative across the whole draft (like the user's
+     * persisted workout budget): selections are made once, against the
+     * board as it stood, and never refreshed as prospects come off it.
+     */
+    cpuWorkoutsByTeam: z.record(_idString, z.array(_assetIdSchema).max(5)).optional(),
     summerLeagueInviteIds: z.array(_assetIdSchema).max(10).optional(),
     summerLeagueLines: z.array(universeSummerLeagueLineSchema).max(10).optional(),
     udfaSignedProspectIds: z.array(_assetIdSchema).max(3).optional(),
@@ -152,9 +166,10 @@ export const universeDraftStateSchema = z
   })
   .transform((draft) => ({
     ...draft,
-    classVersion: draft.classVersion ?? UNIVERSE_DRAFT_CLASS_VERSION_PREVIOUS,
+    classVersion: draft.classVersion ?? UNIVERSE_DRAFT_CLASS_VERSION_LEGACY,
     lotteryRevealCount: draft.lotteryRevealCount ?? draft.lottery.reveal.length,
     workoutProspectIds: draft.workoutProspectIds ?? [],
+    cpuWorkoutsByTeam: draft.cpuWorkoutsByTeam ?? {},
     summerLeagueInviteIds: draft.summerLeagueInviteIds ?? [],
     summerLeagueLines: draft.summerLeagueLines ?? [],
     udfaSignedProspectIds: draft.udfaSignedProspectIds ?? [],

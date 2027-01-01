@@ -2,6 +2,8 @@ import {
   CORE_RATING_KEYS,
   UNIVERSE_PLAYER_RATING_MODEL_VERSION,
   PROGRESSION_TENDENCY_KEYS,
+  expandSimulationRatings,
+  spacingWeightForEra,
   PROSPECT_REGIONS,
   SEASON_DURABILITY_VERSION,
   SEASON_STAMINA_VERSION,
@@ -25,7 +27,13 @@ import {
   type SimulationTendencies,
 } from '@hoop-rush/data-contracts';
 import { assignProgressionTrajectory } from '../progression/index.ts';
-import { applyWeaknessesToCoreRatings, attributeCenterForOverall, calibrateRatingsToOverall, extendCoreRatings } from '../skill-splits.ts';
+import {
+  applyWeaknessesToCoreRatings,
+  attributeCenterForOverall,
+  calibrateRatingsToOverall,
+  extendCoreRatings,
+  ratingPositionGroupFor,
+} from '../skill-splits.ts';
 import { abilitySummaryFor } from './overall.ts';
 import { archetypeLabelFor, shadesOfCompsFor } from '../draft-lab/scouting.ts';
 import { clamp, round1, round2 } from '../domain/math.ts';
@@ -34,6 +42,7 @@ import { progressionTrajectoryForArc } from '../prospect-gen/adapters.ts';
 import {
   BASE_REGION_WEIGHTS,
   CLASS_THEME_DEFINITIONS,
+  HIDDEN_ARCS,
   MOCK_BLOODLINE_ARCHIVE,
   ORIGIN_PATH_DEFINITIONS,
   PRIMARY_SKILL_PHRASES,
@@ -288,6 +297,166 @@ function buildTendencies(input: {
   return next as unknown as SimulationTendencies;
 }
 
+/**
+ * Pre-audit prospect generation, replicated exactly for drafts that were
+ * already underway when the calibrated overhaul landed (class v1). Every
+ * formula, coefficient and RNG draw below reproduces the generator those
+ * boards were scouted under: attributes centered on the target overall,
+ * 70-anchored tendency coefficients, a uniform summary-gap shift, the
+ * truncated 55/45 summary blend, and the original hidden-arc weights and
+ * floor spreads. Extended ratings equal their core parents, as they did
+ * when only the 18 core ratings existed.
+ */
+function legacySummaryOf(input: {
+  readonly ratings: SimulationRatings;
+  readonly tendencies: SimulationTendencies;
+  readonly positions: readonly Position[];
+}): { overall: number; offense: number; defense: number } {
+  const ratings = input.ratings;
+  const tendencies = input.tendencies;
+  const group = ratingPositionGroupFor(input.positions);
+  const spacingWeight = spacingWeightForEra(undefined);
+  const threeShare = 0.16 * spacingWeight;
+  const redistributed = 0.16 - threeShare;
+  const truncRating = (value: number): number => Math.max(0, Math.min(100, Math.trunc(value)));
+  const turnoverSecurity = 0.5 * ratings.ballHandling + 0.5 * (100 - Math.max(0, Math.min(100, (tendencies.turnoverRate - 5) * 5)));
+  const offense =
+    (0.16 + redistributed / 2) * ratings.insideScoring +
+    threeShare * ratings.threePoint +
+    (0.1 + redistributed / 2) * ratings.midrange +
+    0.08 * ratings.freeThrow +
+    0.15 * ratings.ballHandling +
+    0.13 * ratings.passing +
+    0.1 * turnoverSecurity +
+    0.08 * ratings.offensiveIq +
+    0.04 * ratings.offensiveRebound;
+  const foulDiscipline = Math.max(0, Math.min(100, 100 - tendencies.foulRate * 8));
+  const perimeterShare = group === 'C' ? 0.14 : group === 'F' ? 0.19 : 0.24;
+  const interiorShare = group === 'C' ? 0.32 : group === 'F' ? 0.27 : 0.22;
+  const defense =
+    perimeterShare * ratings.perimeterDefense +
+    interiorShare * ratings.interiorDefense +
+    0.18 * ratings.defensiveIq +
+    0.1 * ratings.steal +
+    0.1 * ratings.block +
+    0.1 * ratings.defensiveRebound +
+    0.06 * foulDiscipline;
+  const offenseRating = truncRating(offense);
+  const defenseRating = truncRating(defense);
+  return { overall: truncRating(0.55 * offenseRating + 0.45 * defenseRating), offense: offenseRating, defense: defenseRating };
+}
+
+function buildLegacyCoreRatings(input: {
+  readonly overall: number;
+  readonly primary: Position;
+  readonly seed: Seed;
+  readonly extras?: RatingBuildExtras;
+}): Record<CoreRatingKey, number> {
+  const rng = createRng(`${input.seed}:ratings:${input.primary}`);
+  const offsets = POSITION_RATING_OFFSETS[input.primary];
+  const extras = input.extras ?? {};
+  const pathDef = extras.originPath ? ORIGIN_PATH_DEFINITIONS[extras.originPath] : undefined;
+  const themeDef = extras.theme ? CLASS_THEME_DEFINITIONS[extras.theme] : undefined;
+  const raw = {} as Record<CoreRatingKey, number>;
+  for (const key of CORE_RATING_KEYS) {
+    const offset = offsets[key] ?? 0;
+    const jitter = (rng.next() * 2 - 1) * 5;
+    const emphasized =
+      (extras.emphasis?.ratingDelta[key] ?? 0) +
+      (pathDef?.ratingDelta[key] ?? 0) +
+      (themeDef?.ratingDelta[key] ?? 0) +
+      (extras.bloodlineRatingDelta?.[key] ?? 0) +
+      (extras.isUnicorn === true ? (UNICORN_RATING_DELTA[key] ?? 0) : 0);
+    raw[key] = clampRating(input.overall + offset + emphasized + jitter);
+  }
+  return raw;
+}
+
+function buildLegacyTendencies(input: {
+  readonly overall: number;
+  readonly primary: Position;
+  readonly ratings: Readonly<Record<CoreRatingKey, number>>;
+  readonly seed: Seed;
+  readonly extras?: RatingBuildExtras;
+}): SimulationTendencies {
+  const rng = createRng(`${input.seed}:tendencies:${input.primary}`);
+  const extras = input.extras ?? {};
+  const pathDef = extras.originPath ? ORIGIN_PATH_DEFINITIONS[extras.originPath] : undefined;
+  const themeDef = extras.theme ? CLASS_THEME_DEFINITIONS[extras.theme] : undefined;
+  const base = POSITION_TENDENCY_BASE[input.primary];
+  const ratings = input.ratings;
+  const next: Record<string, number> = {};
+  for (const key of PROGRESSION_TENDENCY_KEYS) {
+    let adjusted =
+      base[key] +
+      (pathDef?.tendencyDelta[key] ?? 0) +
+      (themeDef?.tendencyDelta[key] ?? 0) +
+      (extras.emphasis?.tendencyDelta[key] ?? 0) +
+      (extras.bloodlineTendencyDelta?.[key] ?? 0) +
+      (rng.next() * 2 - 1) * 3;
+    if (extras.isUnicorn === true) {
+      if (key === 'usageRate') adjusted += 3;
+      if (key === 'passRate') adjusted += 3;
+      if (key === 'transitionRate') adjusted += 2;
+      if (key === 'spotUpRate') adjusted += 2;
+      if (key === 'threePointRate') adjusted += 2;
+    }
+    if (key === 'passRate') adjusted += (ratings.passing - 70) * 0.18;
+    if (key === 'threePointRate') adjusted += (ratings.threePoint - 70) * 0.22;
+    if (key === 'driveRate') adjusted += (ratings.speed + ratings.ballHandling - 140) * 0.08;
+    if (key === 'usageRate') adjusted += (input.overall - 70) * 0.22;
+    if (key === 'stealAttemptRate') adjusted += (ratings.steal - 70) * 0.1;
+    if (key === 'blockAttemptRate') adjusted += (ratings.block - 70) * 0.1;
+    if (key === 'crashOffensiveGlassRate') adjusted += (ratings.offensiveRebound - 70) * 0.12;
+    if (key === 'turnoverRate') adjusted += (70 - ratings.ballHandling) * 0.08;
+    next[key] = round2(clamp(adjusted, 0, 100));
+  }
+  return next as unknown as SimulationTendencies;
+}
+
+function buildLegacyProspectRatings(input: {
+  readonly overall: number;
+  readonly primary: Position;
+  readonly playable: readonly Position[];
+  readonly seed: Seed;
+  readonly extras?: RatingBuildExtras;
+}): {
+  readonly detailedRatings: SimulationRatings;
+  readonly tendencies: SimulationTendencies;
+  readonly summary: { overall: number; offense: number; defense: number };
+} {
+  const core = buildLegacyCoreRatings({ overall: input.overall, primary: input.primary, seed: input.seed, extras: input.extras });
+  const tendencies = buildLegacyTendencies({
+    overall: input.overall,
+    primary: input.primary,
+    ratings: core,
+    seed: input.seed,
+    extras: input.extras,
+  });
+  const builtSummary = legacySummaryOf({ ratings: expandSimulationRatings(core), tendencies, positions: input.playable });
+  const summaryGap = input.overall - builtSummary.overall;
+  const shifted = {} as Record<CoreRatingKey, number>;
+  for (const key of CORE_RATING_KEYS) {
+    shifted[key] = clampRating(core[key] + summaryGap);
+  }
+  const detailedRatings = expandSimulationRatings(shifted);
+  const summary = legacySummaryOf({ ratings: detailedRatings, tendencies, positions: input.playable });
+  return { detailedRatings, tendencies, summary };
+}
+
+function chooseLegacyHiddenArc(rng: ReturnType<typeof createRng>, path: ProspectOriginPath, isUnicorn: boolean): ProspectHiddenArc {
+  const weights = HIDDEN_ARCS.map((arc) => {
+    const base = ORIGIN_PATH_DEFINITIONS[path].arcWeights[arc];
+    if (isUnicorn) {
+      if (arc === 'Prodigy') return base + 60;
+      if (arc === 'Ageless Ironman') return base + 10;
+      if (arc === 'Flash in the Pan' || arc === 'Boom-or-Bust') return base * 0.25;
+    }
+    return base;
+  });
+  return rng.weightedPick(HIDDEN_ARCS, weights);
+}
+
 function skillsOf(ratings: SimulationRatings) {
   return {
     shooting: clampRating(ratings.threePoint * 0.45 + ratings.midrange * 0.3 + ratings.freeThrow * 0.25),
@@ -395,6 +564,7 @@ export function createSyntheticUniversePlayer(input: SyntheticPlayerInput): Univ
     summaryRatings: { overallRating: summary.overall, offenseRating: summary.offense, defenseRating: summary.defense },
     detailedRatings,
     ratingModelVersion: UNIVERSE_PLAYER_RATING_MODEL_VERSION,
+    ratingProvenance: 'generated',
     tendencies,
     stamina,
     durability,
@@ -500,13 +670,13 @@ export function createUniverseProspect(input: {
   /** Ordinary-slot target shift (see draftClassQualityOffsetFor); unicorns ignore it. */
   readonly qualityOffset?: number;
   /**
-   * Starting-quality curve revision. Revision 2 (current drafts) lowers
-   * ordinary rookie floors by slot and lets some top prospects enter as
-   * raw projects; revision 1 is the curve drafts already started under a
-   * saved classVersion were scouted against, so in-progress boards never
-   * silently reroll.
+   * Generator revision. Revision 2 (current drafts) lowers ordinary
+   * rookie floors by slot and lets some top prospects enter as raw
+   * projects; revision 1 is the first calibrated curve; revision 0 is
+   * the pre-audit generator, kept exact for drafts already underway when
+   * the overhaul landed so their boards never silently reroll.
    */
-  readonly startingQualityRevision?: 1 | 2;
+  readonly startingQualityRevision?: 0 | 1 | 2;
   /** Threaded class-level name/nickname uniqueness state (see createUniverseProspectClass). */
   readonly buildState?: ProspectClassBuildState;
   /** Name-only retry counter: same player, next name candidate. */
@@ -611,24 +781,36 @@ export function createUniverseProspect(input: {
   const bodyRng = createRng(seededRngSeed(input.profileSeed, 'body', input.draftYear, input.index));
   const body = buildProspectBody({ rng: bodyRng, primaryPosition, originPath, theme, isUnicorn });
   const playable = body.playablePositions;
-  const builtRatings = buildRatings({
-    overall: targetOverall,
-    positions: playable,
-    primary: primaryPosition,
-    seed: input.profileSeed,
-    extras: ratingExtras,
-  });
-  const tendencies = buildTendencies({
-    overall: targetOverall,
-    primary: primaryPosition,
-    ratings: builtRatings,
-    seed: input.profileSeed,
-    extras: ratingExtras,
-  });
+  // Revision 0 (pre-audit drafts already underway) builds and anchors the
+  // profile with the exact pre-audit formulas; current revisions build on
+  // the calibrated scale and anchor to the displayed target.
+  const legacyBuild =
+    qualityRevision === 0
+      ? buildLegacyProspectRatings({
+          overall: targetOverall,
+          primary: primaryPosition,
+          playable,
+          seed: input.profileSeed,
+          extras: ratingExtras,
+        })
+      : null;
+  const builtRatings =
+    legacyBuild?.detailedRatings ??
+    buildRatings({ overall: targetOverall, positions: playable, primary: primaryPosition, seed: input.profileSeed, extras: ratingExtras });
+  const tendencies =
+    legacyBuild?.tendencies ??
+    buildTendencies({
+      overall: targetOverall,
+      primary: primaryPosition,
+      ratings: builtRatings,
+      seed: input.profileSeed,
+      extras: ratingExtras,
+    });
   // Anchor the generated profile to its class-position target on the
   // displayed overall scale while keeping the real skill spread/weaknesses.
-  const detailedRatings = calibrateRatingsToOverall({ ratings: builtRatings, tendencies, positions: playable, targetOverall });
-  const summary = abilitySummaryFor({ ratings: detailedRatings, tendencies, positions: playable });
+  const detailedRatings =
+    legacyBuild?.detailedRatings ?? calibrateRatingsToOverall({ ratings: builtRatings, tendencies, positions: playable, targetOverall });
+  const summary = legacyBuild?.summary ?? abilitySummaryFor({ ratings: detailedRatings, tendencies, positions: playable });
   const trueOverall = clamp(summary.overall, 40, 99);
   const skills = skillsOf(detailedRatings);
   const compArchetype = archetypeLabelFor(primaryPosition, skills);
@@ -653,12 +835,24 @@ export function createUniverseProspect(input: {
 
   // Story: arc, floor/ceiling (origin-shaped), origin detail, bio, flags.
   const storyRng = createRng(seededRngSeed(input.profileSeed, 'story', input.draftYear, input.index));
-  const hiddenArc = chooseHiddenArc(storyRng, originPath, isUnicorn, input.index < 5);
+  // Revision 0 keeps the pre-audit arc weights and floor spreads (unicorn
+  // floors were near-locks then); the story RNG draws line up either way.
+  const hiddenArc =
+    qualityRevision === 0
+      ? chooseLegacyHiddenArc(storyRng, originPath, isUnicorn)
+      : chooseHiddenArc(storyRng, originPath, isUnicorn, input.index < 5);
   // High picks carry real bust risk: their floor is no longer a near-lock
   // starter. Unicorns keep the widest outcome band, top-five picks widen too.
-  const baseFloorSpread = isUnicorn ? storyRng.nextInt(12, 20) : storyRng.nextInt(pathDef.floorSpread[0], pathDef.floorSpread[1]);
-  const topPickFloorBump = input.index < 3 ? 4 : input.index < 5 ? 3 : input.index < 14 ? 2 : 0;
-  const floorSpread = clamp(baseFloorSpread + topPickFloorBump, 3, 30);
+  const baseFloorSpread =
+    qualityRevision === 0
+      ? isUnicorn
+        ? 2 + storyRng.nextInt(0, 2)
+        : storyRng.nextInt(pathDef.floorSpread[0], pathDef.floorSpread[1])
+      : isUnicorn
+        ? storyRng.nextInt(12, 20)
+        : storyRng.nextInt(pathDef.floorSpread[0], pathDef.floorSpread[1]);
+  const topPickFloorBump = qualityRevision === 0 ? 0 : input.index < 3 ? 4 : input.index < 5 ? 3 : input.index < 14 ? 2 : 0;
+  const floorSpread = qualityRevision === 0 ? baseFloorSpread : clamp(baseFloorSpread + topPickFloorBump, 3, 30);
   let ceilingSpread = isUnicorn ? 3 + storyRng.nextInt(0, 4) : storyRng.nextInt(pathDef.ceilingSpread[0], pathDef.ceilingSpread[1]);
   if (input.index < 5) ceilingSpread += 2;
   else if (input.index < 14) ceilingSpread += 1;
@@ -807,7 +1001,7 @@ export function createUniverseProspectClass(input: {
   readonly startIndex?: number;
   readonly buildState?: ProspectClassBuildState;
   readonly qualityOffset?: number;
-  readonly startingQualityRevision?: 1 | 2;
+  readonly startingQualityRevision?: 0 | 1 | 2;
 }): UniverseProspect[] {
   const count = input.count ?? universeProspectCount();
   const startIndex = input.startIndex ?? 0;
@@ -842,7 +1036,7 @@ export function createUniverseUdfaProspects(input: {
   readonly profileSeedFor: (index: number) => Seed;
   readonly takenNames?: ReadonlySet<string>;
   readonly qualityOffset?: number;
-  readonly startingQualityRevision?: 1 | 2;
+  readonly startingQualityRevision?: 0 | 1 | 2;
 }): UniverseProspect[] {
   const count = input.count ?? 15;
   return createUniverseProspectClass({

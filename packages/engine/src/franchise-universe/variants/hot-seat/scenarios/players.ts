@@ -160,6 +160,7 @@ export function toUniverseHistoricalPlayer(
     detailedRatings: player.detailedRatings,
     // Catalog attributes already live on the calibrated scale.
     ratingModelVersion: UNIVERSE_PLAYER_RATING_MODEL_VERSION,
+    ratingProvenance: 'historical-catalog',
     tendencies: player.tendencies,
     stamina: player.stamina,
     durability: player.durability,

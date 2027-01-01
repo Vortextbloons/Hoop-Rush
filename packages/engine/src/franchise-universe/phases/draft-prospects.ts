@@ -1,4 +1,9 @@
-import { PORTRAIT_REGION_BUCKETS, UNIVERSE_DRAFT_CLASS_VERSION, portraitDeckStateSchema } from '@hoop-rush/data-contracts';
+import {
+  PORTRAIT_REGION_BUCKETS,
+  UNIVERSE_DRAFT_CLASS_VERSION,
+  UNIVERSE_DRAFT_CLASS_VERSION_PREVIOUS,
+  portraitDeckStateSchema,
+} from '@hoop-rush/data-contracts';
 import type {
   DraftProspect,
   UniverseProspect,
@@ -183,6 +188,18 @@ export function generateUniverseProspects(
   // a live edit could never safely reroll a scouted class). Historical
   // classes ignore it inside the adapter; fully generated classes shift.
   const qualityOffset = draftClassQualityOffsetFor(resolveUniverseSettings(state).values.draftClassQuality);
+  // A started draft keeps the generator it was stamped with — including
+  // the pre-audit generator for drafts underway when versioning landed
+  // (their saves carry no stamp, which the schema resolves to legacy). A
+  // class that has not started yet uses the current generator.
+  const startingQualityRevision: 0 | 1 | 2 =
+    state.draft?.draftYear === draftYear
+      ? state.draft.classVersion === UNIVERSE_DRAFT_CLASS_VERSION
+        ? 2
+        : state.draft.classVersion === UNIVERSE_DRAFT_CLASS_VERSION_PREVIOUS
+          ? 1
+          : 0
+      : 2;
   if (historicalCatalog !== undefined) {
     const excluded = new Set<string>(state.players.map((player) => player.playerId as string));
     const historical = buildHistoricalDraftClass({
@@ -190,6 +207,7 @@ export function generateUniverseProspects(
       draftYear,
       runSeed: state.runSeed,
       excludePlayerIds: excluded,
+      startingQualityRevision,
       ...(qualityOffset === 0 ? {} : { qualityOffset }),
     });
     const identityByName = historicalIdentityByProspectName(historicalCatalog, draftYear, excluded);
@@ -212,11 +230,6 @@ export function generateUniverseProspects(
   const takenLeagueNames = [...state.players, ...state.freeAgentPlayers]
     .filter((player) => player.draftYear !== draftYear)
     .map((player) => player.displayName);
-  // A started draft keeps the curve it was stamped with; a class that has
-  // not started yet uses the current curve. (Pre-versioning saves resolve
-  // to the previous revision inside the draft schema transform.)
-  const startingQualityRevision: 1 | 2 =
-    state.draft?.draftYear === draftYear && state.draft.classVersion !== UNIVERSE_DRAFT_CLASS_VERSION ? 1 : 2;
   return _withDealtPortraits(
     state,
     draftYear,

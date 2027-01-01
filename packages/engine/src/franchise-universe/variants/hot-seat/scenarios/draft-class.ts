@@ -1,5 +1,7 @@
 import {
+  CORE_RATING_KEYS,
   REQUIRED_RATING_KEYS,
+  expandSimulationRatings,
   rawSkillScoreForOverall,
   rawSummaryRatingsOfRatings,
   type UniverseProspect,
@@ -100,7 +102,24 @@ function growthCreditForOffset(offset: number): number {
  * preserving the player's rating shape (strengths and weaknesses) while
  * shifting the level to the blended estimate.
  */
-function adjustedRatings(player: UniverseHistoricalPlayer, targetOverall: number, rng: ReturnType<typeof createRng>): SimulationRatings {
+function adjustedRatings(
+  player: UniverseHistoricalPlayer,
+  targetOverall: number,
+  rng: ReturnType<typeof createRng>,
+  legacy = false,
+): SimulationRatings {
+  if (legacy) {
+    // Pre-audit centring, exact for drafts already underway: shape around
+    // the stored overall on the legacy scale, extended ratings mirroring
+    // their core parents as they did when only 18 ratings existed.
+    const identityOverall = player.summaryRatings.overallRating;
+    const core: Record<string, number> = {};
+    for (const key of CORE_RATING_KEYS) {
+      const centred = targetOverall + (player.detailedRatings[key] - identityOverall) * 0.9;
+      core[key] = Math.round(clamp(centred + rng.nextInt(-2, 2), 20, 99));
+    }
+    return expandSimulationRatings(core as never);
+  }
   const group = ratingPositionGroupFor(player.positions.playable);
   const identityRaw = rawSummaryRatingsOfRatings(player.detailedRatings, player.tendencies, undefined, group).overallRating;
   const targetRaw = rawSkillScoreForOverall(targetOverall, group);
@@ -137,6 +156,12 @@ export interface BuildHistoricalDraftClassInput {
    * historical classes keep their real prospects and their filler exactly.
    */
   readonly qualityOffset?: number;
+  /**
+   * Generator revision for synthetic filler prospects (and, at revision 0,
+   * the pre-audit rating centring for real members). Revision 0 keeps
+   * already-started legacy drafts byte-identical to what was scouted.
+   */
+  readonly startingQualityRevision?: 0 | 1 | 2;
 }
 
 const LATE_DEBUT_OVERRIDES: Readonly<Record<string, { readonly draftYear: number; readonly draftPick: number }>> = {
@@ -285,7 +310,7 @@ export function buildHistoricalDraftClass(input: BuildHistoricalDraftClassInput)
     if (uncertainty > 0.6) floorRoom += 3;
     else if (uncertainty > 0.3) floorRoom += 1;
     floorRoom = clamp(floorRoom, 3, 11);
-    const detailedRatings = adjustedRatings(player, trueOverall, rng);
+    const detailedRatings = adjustedRatings(player, trueOverall, rng, input.startingQualityRevision === 0);
     const skills = skillsOf(detailedRatings);
     usedNames.add(player.displayName);
     const summaryShift = trueOverall - player.summaryRatings.overallRating;
@@ -353,6 +378,7 @@ export function buildHistoricalDraftClass(input: BuildHistoricalDraftClassInput)
       classSeed,
       profileSeed,
       buildState: attemptState,
+      ...(input.startingQualityRevision === undefined ? {} : { startingQualityRevision: input.startingQualityRevision }),
       ...(fillerQualityOffset === 0 ? {} : { qualityOffset: fillerQualityOffset }),
     });
     let guard = 0;
@@ -366,6 +392,7 @@ export function buildHistoricalDraftClass(input: BuildHistoricalDraftClassInput)
         profileSeed,
         buildState: attemptState,
         nameAttempt: guard,
+        ...(input.startingQualityRevision === undefined ? {} : { startingQualityRevision: input.startingQualityRevision }),
         ...(fillerQualityOffset === 0 ? {} : { qualityOffset: fillerQualityOffset }),
       });
     }

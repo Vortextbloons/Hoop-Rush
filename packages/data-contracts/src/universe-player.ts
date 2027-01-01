@@ -28,6 +28,17 @@ import { ratingPositionGroupOf, shiftRatingsToDisplayedOverall, summaryRatingsOf
  */
 export const UNIVERSE_PLAYER_RATING_MODEL_VERSION = 2 as const;
 
+/**
+ * Where a player's attributes came from. Catalog imports were always built
+ * on the calibrated scale (their canonical overall and their mapped ability
+ * legitimately differ by a few points), so rating-model migration must
+ * never shift them; only generated players built on the legacy scale
+ * (attributes centered on their overall) are recalibrated.
+ */
+export const UNIVERSE_PLAYER_RATING_PROVENANCES = ['historical-catalog', 'generated'] as const;
+export type UniversePlayerRatingProvenance = (typeof UNIVERSE_PLAYER_RATING_PROVENANCES)[number];
+export const universePlayerRatingProvenanceSchema = z.enum(UNIVERSE_PLAYER_RATING_PROVENANCES);
+
 export const universeContractOptionTypeSchema = z.enum(['none', 'team', 'player', 'early-termination']);
 export const universeContractSchema = z.object({
   salaryDollars: _nonnegativeInt,
@@ -261,6 +272,13 @@ export const universePlayerSchema = z.object({
    * to their stored overall on load (see migrateUniversePlayerRatingModel).
    */
   ratingModelVersion: z.number().int().min(1).max(UNIVERSE_PLAYER_RATING_MODEL_VERSION).optional(),
+  /**
+   * Attribute provenance (catalog import vs generated). Absent on saves
+   * from before provenance was recorded; migration infers it from anchors
+   * and the player-id scheme, then stamps it (see
+   * migrateUniversePlayerRatingModel).
+   */
+  ratingProvenance: universePlayerRatingProvenanceSchema.optional(),
   tendencies: simulationTendenciesSchema,
   stamina: seasonDraftCandidateStaminaSchema,
   durability: seasonDraftCandidateDurabilitySchema,
@@ -320,19 +338,43 @@ export function ratingModelTargetOverallFor(player: Pick<UniversePlayer, 'summar
 }
 
 /**
- * Recalibrate a pre-calibration (unversioned) player's attributes onto the
- * current rating model, preserving the overall he already displayed (his
- * evaluated ability when a review exists), his potential, peak and history.
- * Imported historical players were always on the calibrated scale, so for
- * them the mapped ability already agrees with the stored overall and this
- * is a no-op; generated players from older saves are shifted uniformly,
- * which keeps their relative strengths, weaknesses and split deltas. A
- * shifted player is stamped with the current version so the migration runs
- * exactly once; unshifted players are returned untouched (and unversioned)
- * so schema round-trips stay byte-identical for data already on scale.
+ * Provenance for a player whose record predates the explicit field.
+ * Catalog imports always carry their simulation anchors (the packaged
+ * catalog does so for every record), and synthetic players are minted
+ * under the `hs-` id scheme while catalog ids are not — together those
+ * two signals separate the populations reliably. The mapped-vs-stored
+ * overall gap does *not*: canonical catalog overalls legitimately sit
+ * several points from their mapped ability on roughly half of all
+ * historical records, so deviation alone would rewrite imported players.
+ */
+export function ratingProvenanceForPlayer(
+  player: Pick<UniversePlayer, 'anchors' | 'reconstructedThreePoint' | 'playerId' | 'ratingProvenance'>,
+): UniversePlayerRatingProvenance {
+  if (player.ratingProvenance !== undefined) return player.ratingProvenance;
+  if (player.anchors !== undefined || player.reconstructedThreePoint !== undefined) return 'historical-catalog';
+  return String(player.playerId).startsWith('hs-') ? 'generated' : 'historical-catalog';
+}
+
+/**
+ * Bring a pre-calibration player's record onto the current rating model.
+ * Historical-catalog players are stamped compatible and never shifted —
+ * a fresh import of the same player is stamped at creation, so attribute
+ * identity must not depend on whether the record arrived via a save.
+ * Generated players are shifted uniformly onto the overall they already
+ * displayed (their evaluated ability when a review exists), preserving
+ * relative strengths, weaknesses, split deltas, potential, peak and
+ * history. Every classified player is stamped (version + provenance) so
+ * later development drift can never make an already-compatible player
+ * suddenly eligible for migration on a reload.
  */
 export function migrateUniversePlayerRatingModel(player: UniversePlayer): UniversePlayer {
-  if (player.ratingModelVersion === UNIVERSE_PLAYER_RATING_MODEL_VERSION) return player;
+  const provenance = ratingProvenanceForPlayer(player);
+  if (player.ratingModelVersion === UNIVERSE_PLAYER_RATING_MODEL_VERSION && player.ratingProvenance !== undefined) {
+    return player;
+  }
+  if (provenance === 'historical-catalog') {
+    return { ...player, ratingModelVersion: UNIVERSE_PLAYER_RATING_MODEL_VERSION, ratingProvenance: provenance };
+  }
   const targetOverall = ratingModelTargetOverallFor(player);
   const mapped = summaryRatingsOfRatings(
     player.detailedRatings,
@@ -340,7 +382,9 @@ export function migrateUniversePlayerRatingModel(player: UniversePlayer): Univer
     undefined,
     ratingPositionGroupOf(player.positions.playable),
   ).overallRating;
-  if (Math.abs(mapped - targetOverall) <= 2) return player;
+  if (Math.abs(mapped - targetOverall) <= 2) {
+    return { ...player, ratingModelVersion: UNIVERSE_PLAYER_RATING_MODEL_VERSION, ratingProvenance: provenance };
+  }
   return {
     ...player,
     detailedRatings: shiftRatingsToDisplayedOverall({
@@ -350,5 +394,6 @@ export function migrateUniversePlayerRatingModel(player: UniversePlayer): Univer
       targetOverall,
     }),
     ratingModelVersion: UNIVERSE_PLAYER_RATING_MODEL_VERSION,
+    ratingProvenance: provenance,
   };
 }

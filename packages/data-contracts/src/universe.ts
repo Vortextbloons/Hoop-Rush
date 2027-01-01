@@ -342,6 +342,7 @@ export {
   universeStatusSchema,
   UNIVERSE_DRAFT_CLASS_VERSION,
   UNIVERSE_DRAFT_CLASS_VERSION_PREVIOUS,
+  UNIVERSE_DRAFT_CLASS_VERSION_LEGACY,
   UNIVERSE_DRAFT_WORKOUT_LIMIT,
   UNIVERSE_MAX_HISTORY_SEASONS,
   UNIVERSE_MAX_ROSTER_SIZE,
@@ -382,8 +383,11 @@ export {
   universeDemandStageSchema,
   universePlayerSchema,
   UNIVERSE_PLAYER_RATING_MODEL_VERSION,
+  UNIVERSE_PLAYER_RATING_PROVENANCES,
+  universePlayerRatingProvenanceSchema,
   migrateUniversePlayerRatingModel,
   ratingModelTargetOverallFor,
+  ratingProvenanceForPlayer,
 } from './universe-player.ts';
 export type {
   UniverseContract,
@@ -400,6 +404,7 @@ export type {
   UniverseDemandStage,
   UniversePlayer,
   UniverseRosterSlot,
+  UniversePlayerRatingProvenance,
 } from './universe-player.ts';
 export {
   universeBuyoutSchema,

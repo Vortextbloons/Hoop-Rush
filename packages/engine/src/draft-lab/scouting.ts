@@ -15,6 +15,44 @@ interface FogProfile {
   missMax: number;
 }
 
+/**
+ * Pre-audit fog, kept exact for drafts already underway when scouting was
+ * retuned: sharper centres, elite prospects shielded from misses, and a
+ * capped miss size for 90+ talent. New drafts never use this table.
+ */
+const FOG_LEGACY_BY_LEVEL: Record<ScoutingLevel, FogProfile> = {
+  unscouted: {
+    centreNoise: 6,
+    extraHalfWidth: 4,
+    trueSpreadFactor: 0.65,
+    minHalfWidth: 5,
+    skillNoise: 9,
+    missChance: 0.12,
+    missMin: 4,
+    missMax: 7,
+  },
+  basic: {
+    centreNoise: 3,
+    extraHalfWidth: 2,
+    trueSpreadFactor: 0.48,
+    minHalfWidth: 3,
+    skillNoise: 5,
+    missChance: 0.06,
+    missMin: 3,
+    missMax: 5,
+  },
+  'full-workout': {
+    centreNoise: 1,
+    extraHalfWidth: 1,
+    trueSpreadFactor: 0.35,
+    minHalfWidth: 2,
+    skillNoise: 2,
+    missChance: 0.04,
+    missMin: 2,
+    missMax: 4,
+  },
+};
+
 const FOG_BY_LEVEL: Record<ScoutingLevel, FogProfile> = {
   unscouted: {
     centreNoise: 8,
@@ -198,22 +236,40 @@ function blurbFor(primaryPosition: Position, compLabel: string, scoutedSkills: P
   return `${compLabel} (${primaryPosition}) — ${STRENGTH_CLAUSES[strongest]}. Swing skill: ${SKILL_SINGULAR[weakest]}.`;
 }
 
-export function scoutProspect(prospect: DraftProspect, scoutingLevel: ScoutingLevel, rng: Rng): ScoutedProspect {
+export function scoutProspect(
+  prospect: DraftProspect,
+  scoutingLevel: ScoutingLevel,
+  rng: Rng,
+  options?: { readonly legacyFog?: boolean },
+): ScoutedProspect {
   if (prospect.trueFloorOverall > prospect.trueOverall || prospect.trueOverall > prospect.trueCeilingOverall) {
     throw new Error(`scoutProspect: prospect ${prospect.prospectId} has inconsistent true ratings`);
   }
-  const fog = FOG_BY_LEVEL[scoutingLevel];
+  const legacyFog = options?.legacyFog === true;
+  const fog = legacyFog ? FOG_LEGACY_BY_LEVEL[scoutingLevel] : FOG_BY_LEVEL[scoutingLevel];
   const trueHalfWidth = (prospect.trueCeilingOverall - prospect.trueFloorOverall) / 2;
   const halfWidth = Math.max(fog.minHalfWidth, Math.round(trueHalfWidth * fog.trueSpreadFactor + fog.extraHalfWidth));
   const missRoll = rng.next();
   let scoutedOverall: number;
   let skillBias = 0;
-  // High-end prospects are not shielded from scouting error: projection
-  // misses happen to top recruits too, widening the boom/bust uncertainty.
-  const eliteMissFactor = prospect.trueOverall >= 90 ? 1.15 : prospect.trueOverall >= 86 ? 1.05 : 1;
+  // Current fog does not shield high-end prospects from scouting error:
+  // projection misses happen to top recruits too. The legacy fog shielded
+  // elites (and capped their miss size), which underway legacy drafts keep.
+  const eliteMissFactor = legacyFog
+    ? prospect.trueOverall >= 90
+      ? 0.35
+      : prospect.trueOverall >= 86
+        ? 0.6
+        : 1
+    : prospect.trueOverall >= 90
+      ? 1.15
+      : prospect.trueOverall >= 86
+        ? 1.05
+        : 1;
   if (missRoll < fog.missChance * eliteMissFactor) {
     const direction = rng.next() < 0.5 ? -1 : 1;
-    const extraMiss = fog.missMin + Math.floor(rng.next() * (fog.missMax - fog.missMin + 1));
+    const missMax = legacyFog && prospect.trueOverall >= 90 ? Math.max(fog.missMin, Math.min(fog.missMax, fog.missMin + 1)) : fog.missMax;
+    const extraMiss = fog.missMin + Math.floor(rng.next() * (missMax - fog.missMin + 1));
     const overallDelta = direction * (halfWidth + extraMiss);
     scoutedOverall = clampOverall(prospect.trueOverall + overallDelta);
     skillBias = Math.round(overallDelta * 0.55);

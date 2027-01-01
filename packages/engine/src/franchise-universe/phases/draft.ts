@@ -1,8 +1,10 @@
 import {
   slotGroupOf,
   UNIVERSE_DRAFT_CLASS_VERSION,
+  UNIVERSE_DRAFT_CLASS_VERSION_LEGACY,
   UNIVERSE_DRAFT_WORKOUT_LIMIT,
   UNIVERSE_PLAYER_RATING_MODEL_VERSION,
+  migrateUniversePlayerRatingModel,
   UNIVERSE_MAX_ROSTER_SIZE,
   UNIVERSE_SUMMER_LEAGUE_INVITE_LIMIT,
   UNIVERSE_TWO_WAY_MAX,
@@ -354,9 +356,13 @@ function cpuRosterCoreOverall(state: UniverseState, teamId: string): number {
  * at full sharpness, the same way the user spends a bounded workout budget
  * — they do not get a full-workout read on the entire remaining board.
  * Analytics-driven offices run a slightly larger operation; everyone else
- * matches the user's budget. The budget is spent where a team's board and
- * roster needs point: the highest basic-scouted prospects, nudged toward
- * the thinnest position groups on the roster.
+ * matches the user's budget. Selections are made once per team per draft
+ * and persisted on the draft state, so the budget is cumulative across
+ * every pick the team makes (recomputing targets from each shrinking
+ * board would quietly evaluate far more prospects than the budget
+ * allows). The budget is spent where a team's board and roster needs
+ * point: the highest basic-scouted prospects, nudged toward the thinnest
+ * position groups on the roster, at the moment the team first engages.
  */
 export function _cpuWorkoutBudgetFor(personality: string | undefined): number {
   return personality === 'analytics-lab' ? 5 : UNIVERSE_DRAFT_WORKOUT_LIMIT;
@@ -364,10 +370,13 @@ export function _cpuWorkoutBudgetFor(personality: string | undefined): number {
 
 export function _cpuWorkoutProspectIdsFor(input: {
   readonly state: UniverseState;
+  readonly draft: UniverseDraftState;
   readonly teamId: string;
   readonly remaining: readonly UniverseProspect[];
   readonly basicScoutedOverallById: ReadonlyMap<string, number>;
 }): ReadonlySet<string> {
+  const persisted = input.draft.cpuWorkoutsByTeam?.[input.teamId];
+  if (persisted !== undefined) return new Set(persisted);
   const team = input.state.teams.find((entry) => entry.teamId === input.teamId);
   const budget = _cpuWorkoutBudgetFor(team?.gmPersonality);
   const groupCounts: Record<string, number> = { G: 0, F: 0, C: 0 };
@@ -390,7 +399,9 @@ export function _cpuWorkoutProspectIdsFor(input: {
       compareIds(left.prospectId, right.prospectId)
     );
   });
-  return new Set(ranked.slice(0, budget).map((prospect) => prospect.prospectId));
+  const selectedIds = ranked.slice(0, budget).map((prospect) => prospect.prospectId);
+  input.draft.cpuWorkoutsByTeam = { ...(input.draft.cpuWorkoutsByTeam ?? {}), [input.teamId]: selectedIds };
+  return new Set(selectedIds);
 }
 
 /**
@@ -436,30 +447,43 @@ function maybeCpuTradeUpForSlot(
   })[0];
   if (buyerSlot === undefined) return;
   const buyerTeam = state.teams.find((team) => team.teamId === buyerSlot.teamId);
-  // The buyer reads the board at basic sharpness and spends its bounded
-  // workout budget on its top targets — not a full-workout read on everyone.
+  const legacyDraft = draft.classVersion === UNIVERSE_DRAFT_CLASS_VERSION_LEGACY;
+  // Legacy drafts keep their pre-audit read: lottery/analytics buyers got
+  // a full-workout board. Current drafts read at basic sharpness and spend
+  // the buyer's persisted cumulative workout budget on its top targets.
   const buyerBasics = remainingProspects.map((prospect) =>
     scoutProspect(
       _prospectToDraftProspect(prospect),
       'basic',
       createRng(`${scoutingSeed}:ai-board:${buyerSlot.teamId}:${prospect.prospectId}`),
+      { legacyFog: legacyDraft },
     ),
   );
-  const buyerWorkoutIds = _cpuWorkoutProspectIdsFor({
-    state,
-    teamId: buyerSlot.teamId,
-    remaining: remainingProspects,
-    basicScoutedOverallById: new Map(buyerBasics.map((scouted) => [scouted.prospectId, scouted.scoutedOverall] as const)),
-  });
   const buyerBasicById = new Map(buyerBasics.map((scouted) => [scouted.prospectId, scouted.scoutedOverall] as const));
+  const buyerWorkoutIds = legacyDraft
+    ? new Set<string>()
+    : _cpuWorkoutProspectIdsFor({
+        state,
+        draft,
+        teamId: buyerSlot.teamId,
+        remaining: remainingProspects,
+        basicScoutedOverallById: buyerBasicById,
+      });
   const buyerBestScoutedOverall = remainingProspects.reduce((best, prospect) => {
-    const scoutedOverall = buyerWorkoutIds.has(prospect.prospectId)
+    const scoutedOverall = legacyDraft
       ? scoutProspect(
           _prospectToDraftProspect(prospect),
-          'full-workout',
+          buyerTeam?.gmPersonality === 'analytics-lab' || slot.pickNumber <= 14 ? 'full-workout' : 'basic',
           createRng(`${scoutingSeed}:ai-board:${buyerSlot.teamId}:${prospect.prospectId}`),
+          { legacyFog: true },
         ).scoutedOverall
-      : (buyerBasicById.get(prospect.prospectId) ?? 0);
+      : buyerWorkoutIds.has(prospect.prospectId)
+        ? scoutProspect(
+            _prospectToDraftProspect(prospect),
+            'full-workout',
+            createRng(`${scoutingSeed}:ai-board:${buyerSlot.teamId}:${prospect.prospectId}`),
+          ).scoutedOverall
+        : (buyerBasicById.get(prospect.prospectId) ?? 0);
     return Math.max(best, scoutedOverall);
   }, 0);
   if (buyerBestScoutedOverall < 77) return;
@@ -558,6 +582,10 @@ function advanceDraftWithAutoPicks(
   // as manual picks read it. Per-pick seeds keep the result identical
   // regardless of how the caller batches slots around the user's picks.
   const workoutIds = new Set(draft.workoutProspectIds);
+  // Legacy drafts keep their pre-audit reads end to end: the old fog for
+  // every board, and the old whole-board CPU levels (lottery/analytics
+  // full-workout) instead of the cumulative workout budget.
+  const legacyDraft = draft.classVersion === UNIVERSE_DRAFT_CLASS_VERSION_LEGACY;
   for (const slot of slotsToRun) {
     // A contender picking just behind this CPU slot may trade up for the
     // falling talent before the pick is made (rewrites slot.teamId).
@@ -569,8 +597,21 @@ function advanceDraftWithAutoPicks(
     if (isUserSlot) {
       board = remaining.map((prospect) => {
         const level = workoutIds.has(prospect.prospectId) ? 'full-workout' : draft.scoutingLevel;
-        return scoutProspect(_prospectToDraftProspect(prospect), level, createRng(`${scoutingSeed}:scouting:${prospect.prospectId}`));
+        return scoutProspect(_prospectToDraftProspect(prospect), level, createRng(`${scoutingSeed}:scouting:${prospect.prospectId}`), {
+          legacyFog: legacyDraft,
+        });
       });
+    } else if (legacyDraft) {
+      const team = state.teams.find((entry) => entry.teamId === slot.teamId);
+      const level: 'basic' | 'full-workout' = team?.gmPersonality === 'analytics-lab' || slot.pickNumber <= 14 ? 'full-workout' : 'basic';
+      board = remaining.map((prospect) =>
+        scoutProspect(
+          _prospectToDraftProspect(prospect),
+          level,
+          createRng(`${scoutingSeed}:ai-board:${slot.teamId}:${prospect.prospectId}`),
+          { legacyFog: true },
+        ),
+      );
     } else {
       const basics = remaining.map((prospect) =>
         scoutProspect(
@@ -581,6 +622,7 @@ function advanceDraftWithAutoPicks(
       );
       const cpuWorkoutIds = _cpuWorkoutProspectIdsFor({
         state,
+        draft,
         teamId: slot.teamId,
         remaining,
         basicScoutedOverallById: new Map(basics.map((scouted) => [scouted.prospectId, scouted.scoutedOverall] as const)),
@@ -897,7 +939,8 @@ function signUndraftedProspect(
       defenseRating: prospect.summaryRatings.defenseRating,
     },
     detailedRatings: prospect.detailedRatings,
-    ratingModelVersion: UNIVERSE_PLAYER_RATING_MODEL_VERSION,
+    ...(draft.classVersion === UNIVERSE_DRAFT_CLASS_VERSION_LEGACY ? {} : { ratingModelVersion: UNIVERSE_PLAYER_RATING_MODEL_VERSION }),
+    ratingProvenance: prospect.historicalPlayerId === undefined ? 'generated' : 'historical-catalog',
     tendencies: prospect.tendencies,
     stamina: prospect.stamina,
     durability: prospect.durability,
@@ -943,7 +986,11 @@ function signUndraftedProspect(
     const reason = twoWayEligibilityReason(player);
     if (reason !== null) throw new Error(`hot seat draft: ${reason}`);
   }
-  state.players.push(player);
+  // Legacy-class signees are recalibrated onto the current model at
+  // signing (to the overall the legacy board displayed); stamped players
+  // pass through untouched.
+  const signedPlayer = migrateUniversePlayerRatingModel(player);
+  state.players.push(signedPlayer);
   state.players.sort((left, right) => compareIds(left.playerId, right.playerId));
   draft.udfaSignedProspectIds.push(prospect.prospectId);
   const team = state.teams.find((entry) => entry.teamId === state.userTeamId);
@@ -966,7 +1013,7 @@ function signUndraftedProspect(
       320,
     ),
   });
-  return { player, signedCount: draft.udfaSignedProspectIds.length, contractKind };
+  return { player: signedPlayer, signedCount: draft.udfaSignedProspectIds.length, contractKind };
 }
 
 export { generateUniverseProspects } from './draft-prospects.ts';

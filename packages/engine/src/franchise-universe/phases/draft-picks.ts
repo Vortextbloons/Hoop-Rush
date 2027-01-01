@@ -1,6 +1,8 @@
 import {
+  UNIVERSE_DRAFT_CLASS_VERSION_LEGACY,
   UNIVERSE_MAX_ROSTER_SIZE,
   UNIVERSE_PLAYER_RATING_MODEL_VERSION,
+  migrateUniversePlayerRatingModel,
   playerVersionId as makePlayerVersionId,
 } from '@hoop-rush/data-contracts';
 import type {
@@ -111,7 +113,11 @@ function graduateProspect(
     weightLbs: prospect.weightLbs,
     summaryRatings: prospect.summaryRatings,
     detailedRatings: prospect.detailedRatings,
-    ratingModelVersion: UNIVERSE_PLAYER_RATING_MODEL_VERSION,
+    // Legacy-class graduates keep their pre-audit attributes unversioned
+    // here; _completeDraft recalibrates them onto the current model (to
+    // the overall the legacy board displayed) immediately after creation.
+    ...(draft.classVersion === UNIVERSE_DRAFT_CLASS_VERSION_LEGACY ? {} : { ratingModelVersion: UNIVERSE_PLAYER_RATING_MODEL_VERSION }),
+    ratingProvenance: prospect.historicalPlayerId === undefined ? 'generated' : 'historical-catalog',
     tendencies: prospect.tendencies,
     stamina: prospect.stamina,
     durability: prospect.durability,
@@ -170,7 +176,10 @@ export function _completeDraft(state: UniverseState, draft: UniverseDraftState, 
     const playerId = (prospect.historicalPlayerId ?? prospect.prospectId) as PlayerId;
     const existing = state.players.find((player) => player.playerId === pick.prospectId || player.playerId === playerId);
     if (existing !== undefined) continue;
-    state.players.push(graduateProspect(state, draft, pick, prospect));
+    // No-op for stamped graduates; recalibrates legacy-class graduates
+    // (and stamps their provenance) so no rostered player stays on the
+    // old attribute scale after draft night.
+    state.players.push(migrateUniversePlayerRatingModel(graduateProspect(state, draft, pick, prospect)));
   }
   const usedPickIds = new Set(draft.order.map((slot) => slot.pickId));
   state.draftAssets = state.draftAssets.filter((asset) => {

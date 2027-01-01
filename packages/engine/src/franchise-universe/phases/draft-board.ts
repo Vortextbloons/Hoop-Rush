@@ -1,4 +1,10 @@
-import { UNIVERSE_UDFA_POOL_SIZE, UNIVERSE_DRAFT_CLASS_VERSION, OFFSEASON_CAP_BASE_SEASON_YEAR } from '@hoop-rush/data-contracts';
+import {
+  UNIVERSE_UDFA_POOL_SIZE,
+  UNIVERSE_DRAFT_CLASS_VERSION,
+  UNIVERSE_DRAFT_CLASS_VERSION_LEGACY,
+  UNIVERSE_DRAFT_CLASS_VERSION_PREVIOUS,
+  OFFSEASON_CAP_BASE_SEASON_YEAR,
+} from '@hoop-rush/data-contracts';
 import type {
   UniverseDraftState,
   UniverseProspect,
@@ -33,12 +39,15 @@ export function _scoutingBoardOf(
   const prospects = generateUniverseProspects(state, draft.draftYear, draft.classSeed, historicalCatalog);
   const workoutIds = new Set(draft.workoutProspectIds);
   const scoutingSeed = universeScoutingSeed(state.runSeed, draft.draftYear);
+  // Legacy drafts keep the fog they were scouted under, bit for bit.
+  const legacyFog = draft.classVersion === UNIVERSE_DRAFT_CLASS_VERSION_LEGACY;
   const scouted = prospects
     .map((prospect) =>
       scoutProspect(
         _prospectToDraftProspect(prospect),
         workoutIds.has(prospect.prospectId) ? 'full-workout' : draft.scoutingLevel,
         createRng(`${scoutingSeed}:scouting:${prospect.prospectId}`),
+        { legacyFog },
       ),
     )
     .sort(
@@ -60,7 +69,9 @@ export function _scoutingBoardOf(
   const udfaProspects = generateUniverseUdfaProspects(state, historicalCatalog);
   const udfaScouted = udfaProspects
     .map((prospect) =>
-      scoutProspect(_prospectToDraftProspect(prospect), 'basic', createRng(`${scoutingSeed}:scouting:${prospect.prospectId}`)),
+      scoutProspect(_prospectToDraftProspect(prospect), 'basic', createRng(`${scoutingSeed}:scouting:${prospect.prospectId}`), {
+        legacyFog,
+      }),
     )
     .sort((left, right) => right.scoutedOverall - left.scoutedOverall || compareIds(left.prospectId, right.prospectId));
   const udfaReports = udfaProspects.map((prospect) =>
@@ -113,7 +124,8 @@ function buildUniverseUdfaPool(state: UniverseState, historicalCatalog?: Univers
     ...generateUniverseProspects(state, draft.draftYear, draft.classSeed, historicalCatalog).map((prospect) => prospect.displayName),
   ]);
   const qualityOffset = draftClassQualityOffsetFor(resolveUniverseSettings(state).values.draftClassQuality);
-  const startingQualityRevision: 1 | 2 = draft.classVersion !== UNIVERSE_DRAFT_CLASS_VERSION ? 1 : 2;
+  const startingQualityRevision: 0 | 1 | 2 =
+    draft.classVersion === UNIVERSE_DRAFT_CLASS_VERSION ? 2 : draft.classVersion === UNIVERSE_DRAFT_CLASS_VERSION_PREVIOUS ? 1 : 0;
   const pool = createUniverseUdfaProspects({
     draftYear: draft.draftYear,
     classSeed: draft.classSeed,

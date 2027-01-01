@@ -1,13 +1,16 @@
 import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
 import {
   CORE_RATING_KEYS,
   UNIVERSE_DRAFT_CLASS_VERSION,
+  UNIVERSE_DRAFT_CLASS_VERSION_LEGACY,
   UNIVERSE_DRAFT_CLASS_VERSION_PREVIOUS,
   UNIVERSE_PLAYER_RATING_MODEL_VERSION,
   franchiseIdSchema,
   migrateUniversePlayerRatingModel,
   playerIdSchema,
   playerVersionId,
+  ratingProvenanceForPlayer,
   seedFromString,
   seedSchema,
   summaryRatingsOfRatings,
@@ -21,10 +24,17 @@ import { createRng } from '../sim/rng.ts';
 import { neutralPackageTradeValue } from '../trade/valuation.ts';
 import { _maybeCreateIncomingOffer } from './ai-gm-rumors.ts';
 import { abilitySummaryFor, evaluateUniverseOverall, reviewUniverseSeasonOveralls } from './overall.ts';
-import { createSyntheticUniversePlayer, createUniverseProspect, createUniverseProspectClass } from './player-factory.ts';
+import {
+  createSyntheticUniversePlayer,
+  createUniverseProspect,
+  createUniverseProspectClass,
+  newProspectClassBuildState,
+} from './player-factory.ts';
 import { _cpuWorkoutBudgetFor, _cpuWorkoutProspectIdsFor } from './phases/draft.ts';
+import { _scoutingBoardOf } from './phases/draft-board.ts';
 import { generateUniverseProspects } from './phases/draft-prospects.ts';
 import { toTradeLeagueIndex } from './projections.ts';
+import { universeDraftClassSeed, universeProspectProfileSeed, universeScoutingSeed } from './seeds.ts';
 import { createUniverseBaseState } from './state.ts';
 import { seasonKeyForYear } from './util.ts';
 
@@ -36,7 +46,7 @@ function testSeed(label: string): Seed {
 }
 
 function syntheticPlayer(label: string, overall: number, primary: UniversePlayer['positions']['primary'] = 'SF'): UniversePlayer {
-  const playerId = playerIdSchema.parse(`p-${label}`);
+  const playerId = playerIdSchema.parse(`hs-${label}`);
   return createSyntheticUniversePlayer({
     playerId,
     playerVersionId: playerVersionId(playerId, 'team-test' as never, 'hot-seat', seasonKeyForYear(2026)),
@@ -108,6 +118,7 @@ describe('legacy rating-model migration', () => {
       ...fresh,
       detailedRatings: legacyRatings,
       ratingModelVersion: undefined,
+      ratingProvenance: undefined,
       potentialOverall: 93,
       peakOverall: 88,
       developmentHistory: [
@@ -140,12 +151,85 @@ describe('legacy rating-model migration', () => {
     expect(migrateUniversePlayerRatingModel(migrated)).toBe(migrated);
   });
 
-  test('an already-calibrated player without a version stamp is left byte-identical', () => {
+  test('an already-calibrated generated player is stamped compatible without a rating change', () => {
     const fresh = syntheticPlayer('on-scale', 76, 'PF');
-    const unstamped: UniversePlayer = { ...fresh, ratingModelVersion: undefined };
+    const unstamped: UniversePlayer = { ...fresh, ratingModelVersion: undefined, ratingProvenance: undefined };
     const result = migrateUniversePlayerRatingModel(unstamped);
-    expect(result).toBe(unstamped);
     expect(result.detailedRatings).toEqual(fresh.detailedRatings);
+    expect(result.ratingModelVersion).toBe(UNIVERSE_PLAYER_RATING_MODEL_VERSION);
+    expect(result.ratingProvenance).toBe('generated');
+    // Stamped now: later development drift can never re-trigger migration.
+    expect(migrateUniversePlayerRatingModel(result)).toBe(result);
+  });
+
+  test('a historical-catalog player is never shifted, however far mapped ability sits from stored overall', () => {
+    const fresh = syntheticPlayer('catalog-like', 63, 'SF');
+    const shiftedRatings = Object.fromEntries(
+      Object.entries(fresh.detailedRatings).map(([key, value]) => [key, Math.min(99, Math.round(value + 9))]),
+    ) as UniversePlayer['detailedRatings'];
+    const historical: UniversePlayer = {
+      ...fresh,
+      playerId: playerIdSchema.parse('p-2052'),
+      detailedRatings: shiftedRatings,
+      ratingModelVersion: undefined,
+      ratingProvenance: undefined,
+      anchors: {} as never,
+    };
+    expect(ratingProvenanceForPlayer(historical)).toBe('historical-catalog');
+    const result = migrateUniversePlayerRatingModel(historical);
+    expect(result.detailedRatings).toEqual(shiftedRatings);
+    expect(result.ratingModelVersion).toBe(UNIVERSE_PLAYER_RATING_MODEL_VERSION);
+    expect(result.ratingProvenance).toBe('historical-catalog');
+    // The identical profile with a generated id *is* recalibrated.
+    const generatedTwin: UniversePlayer = { ...historical, playerId: playerIdSchema.parse('hs-2027-p001'), anchors: undefined };
+    expect(ratingProvenanceForPlayer(generatedTwin)).toBe('generated');
+    const migratedTwin = migrateUniversePlayerRatingModel(generatedTwin);
+    expect(migratedTwin.detailedRatings).not.toEqual(shiftedRatings);
+    expect(summaryRatingsOfRatings(migratedTwin.detailedRatings, migratedTwin.tendencies, undefined, 'F').overallRating).toBe(
+      generatedTwin.summaryRatings.overallRating,
+    );
+  });
+
+  test('packaged catalog records are classified historical and pass through migration untouched', () => {
+    const catalogUrl = new URL('../../../../apps/web/static/data/franchise-universe/catalog.json', import.meta.url);
+    const catalog = JSON.parse(readFileSync(catalogUrl, 'utf8')) as {
+      seasons: Record<string, { teams: { roster: Record<string, unknown>[] }[] }>;
+    };
+    let checked = 0;
+    let shifted = 0;
+    for (const season of Object.values(catalog.seasons)) {
+      for (const team of season.teams) {
+        for (const record of team.roster) {
+          if (checked >= 400) break;
+          checked += 1;
+          const player = {
+            ...record,
+            playerVersionId: 'pv-test',
+            teamId: 'team-test',
+            age: 25,
+            heightInches: null,
+            weightLbs: null,
+            isRookie: false,
+            draftYear: null,
+            trajectory: 'Standard',
+            peakOverall: 70,
+            potentialOverall: 70,
+            starPatience: 50,
+            contract: { salaryDollars: 1, yearsRemaining: 1, optionType: 'none', rookieScale: false, birdRights: false },
+            ratingModelVersion: undefined,
+            ratingProvenance: undefined,
+          } as unknown as UniversePlayer;
+          const migrated = migrateUniversePlayerRatingModel(player);
+          expect(migrated.ratingProvenance).toBe('historical-catalog');
+          if (migrated.detailedRatings !== player.detailedRatings) shifted += 1;
+          expect(migrated.detailedRatings).toEqual(player.detailedRatings);
+        }
+        if (checked >= 400) break;
+      }
+      if (checked >= 400) break;
+    }
+    expect(checked).toBe(400);
+    expect(shifted).toBe(0);
   });
 
   test('state schema parse migrates legacy roster players on load', () => {
@@ -165,6 +249,7 @@ describe('legacy rating-model migration', () => {
         Object.entries(legacyBase.detailedRatings).map(([key, value]) => [key, Math.min(99, Math.round(value + 16))]),
       ) as UniversePlayer['detailedRatings'],
       ratingModelVersion: undefined,
+      ratingProvenance: undefined,
     };
     const teammate = { ...syntheticPlayer('state-mate', 79, 'C'), teamId: userTeamId };
     const rival = { ...syntheticPlayer('state-rival', 83, 'SF'), teamId: alphaTeamId };
@@ -426,6 +511,117 @@ describe('draft starting-quality revision', () => {
   });
 });
 
+describe('pre-audit draft preservation', () => {
+  // Independent oracle for the pre-audit scouting calculation (fog table,
+  // elite shielding and miss cap as shipped before the overhaul), driven
+  // by the same per-prospect seeds the draft board uses.
+  const PRE_AUDIT_FOG = {
+    basic: { centreNoise: 3, extraHalfWidth: 2, trueSpreadFactor: 0.48, minHalfWidth: 3, missChance: 0.06, missMin: 3, missMax: 5 },
+    'full-workout': {
+      centreNoise: 1,
+      extraHalfWidth: 1,
+      trueSpreadFactor: 0.35,
+      minHalfWidth: 2,
+      missChance: 0.04,
+      missMin: 2,
+      missMax: 4,
+    },
+  } as const;
+  function preAuditScoutedOverall(
+    prospect: { trueOverall: number; trueFloorOverall: number; trueCeilingOverall: number },
+    level: keyof typeof PRE_AUDIT_FOG,
+    rng: ReturnType<typeof createRng>,
+  ): number {
+    const fog = PRE_AUDIT_FOG[level];
+    const clampOverall = (value: number): number => Math.max(40, Math.min(99, value));
+    const halfWidth = Math.max(
+      fog.minHalfWidth,
+      Math.round(((prospect.trueCeilingOverall - prospect.trueFloorOverall) / 2) * fog.trueSpreadFactor + fog.extraHalfWidth),
+    );
+    const missRoll = rng.next();
+    const eliteMissFactor = prospect.trueOverall >= 90 ? 0.35 : prospect.trueOverall >= 86 ? 0.6 : 1;
+    if (missRoll < fog.missChance * eliteMissFactor) {
+      const direction = rng.next() < 0.5 ? -1 : 1;
+      const missMax = prospect.trueOverall >= 90 ? Math.max(fog.missMin, Math.min(fog.missMax, fog.missMin + 1)) : fog.missMax;
+      const extraMiss = fog.missMin + Math.floor(rng.next() * (missMax - fog.missMin + 1));
+      return clampOverall(Math.round(prospect.trueOverall + direction * (halfWidth + extraMiss)));
+    }
+    return clampOverall(Math.round(prospect.trueOverall + (rng.next() * 2 - 1) * fog.centreNoise));
+  }
+
+  test('a legacy-stamped draft regenerates the revision-0 board and scouted estimates exactly', () => {
+    const draftYear = 2027;
+    const classSeed = universeDraftClassSeed(RUN_SEED, draftYear);
+    const direct = createUniverseProspectClass({
+      draftYear,
+      classSeed,
+      profileSeedFor: (index) => universeProspectProfileSeed(RUN_SEED, draftYear, String(index)),
+      buildState: newProspectClassBuildState(),
+      startingQualityRevision: 0,
+    });
+    const workoutIds = direct.slice(0, 3).map((prospect) => prospect.prospectId);
+    const draft = {
+      draftYear,
+      classSeed,
+      classVersion: UNIVERSE_DRAFT_CLASS_VERSION_LEGACY,
+      scoutingLevel: 'basic',
+      lottery: { reveal: [] },
+      order: [],
+      picks: [],
+      completed: false,
+      lotteryRevealCount: 0,
+      workoutProspectIds: workoutIds,
+    } as never;
+    const state = { runSeed: RUN_SEED, seasonYear: 2026, players: [], freeAgentPlayers: [], teams: [], draft } as never;
+    const board = _scoutingBoardOf(state, draft);
+    expect(board.prospects).toHaveLength(direct.length);
+    for (const [index, prospect] of board.prospects.entries()) {
+      const expected = direct[index]!;
+      expect(prospect.trueOverall).toBe(expected.trueOverall);
+      expect(prospect.trueFloorOverall).toBe(expected.trueFloorOverall);
+      expect(prospect.trueCeilingOverall).toBe(expected.trueCeilingOverall);
+      expect(prospect.skills).toEqual(expected.skills);
+      expect(prospect.detailedRatings).toEqual(expected.detailedRatings);
+      expect(prospect.tendencies).toEqual(expected.tendencies);
+      expect(prospect.hiddenArc).toBe(expected.hiddenArc);
+    }
+    const scoutingSeed = universeScoutingSeed(RUN_SEED, draftYear);
+    const byId = new Map(direct.map((prospect) => [prospect.prospectId, prospect] as const));
+    for (const scouted of board.scouted) {
+      const prospect = byId.get(scouted.prospectId)!;
+      const level = workoutIds.includes(scouted.prospectId) ? 'full-workout' : 'basic';
+      const oracle = preAuditScoutedOverall(
+        prospect,
+        level as keyof typeof PRE_AUDIT_FOG,
+        createRng(`${scoutingSeed}:scouting:${prospect.prospectId}`),
+      );
+      expect(scouted.scoutedOverall).toBe(oracle);
+    }
+  });
+
+  test('an unstamped started draft resolves to the legacy generator, not the current one', () => {
+    const draftYear = 2027;
+    const classSeed = universeDraftClassSeed(RUN_SEED, draftYear);
+    const direct = createUniverseProspectClass({
+      draftYear,
+      classSeed,
+      profileSeedFor: (index) => universeProspectProfileSeed(RUN_SEED, draftYear, String(index)),
+      buildState: newProspectClassBuildState(),
+      startingQualityRevision: 0,
+    });
+    const state = {
+      runSeed: RUN_SEED,
+      seasonYear: 2026,
+      players: [],
+      freeAgentPlayers: [],
+      teams: [],
+      draft: { draftYear, classSeed },
+    } as never;
+    const generated = generateUniverseProspects(state, draftYear, classSeed);
+    expect(generated.map((prospect) => prospect.trueOverall)).toEqual(direct.map((prospect) => prospect.trueOverall));
+  });
+});
+
 describe('scouting fog calibration', () => {
   test('basic and full-workout error sit in the target bands', () => {
     const errors: Record<'basic' | 'full-workout', number[]> = { basic: [], 'full-workout': [] };
@@ -516,14 +712,18 @@ describe('CPU scouting budget', () => {
     expect(_cpuWorkoutBudgetFor('analytics-lab')).toBe(5);
     expect(_cpuWorkoutBudgetFor('balanced')).toBe(3);
     expect(_cpuWorkoutBudgetFor(undefined)).toBe(3);
+    const balancedDraft = { cpuWorkoutsByTeam: {} } as never;
     const balanced = _cpuWorkoutProspectIdsFor({
       state: cpuState('balanced'),
+      draft: balancedDraft,
       teamId: 'rivals',
       remaining: prospects,
       basicScoutedOverallById: basics,
     });
+    const analyticsDraft = { cpuWorkoutsByTeam: {} } as never;
     const analytics = _cpuWorkoutProspectIdsFor({
       state: cpuState('analytics-lab'),
+      draft: analyticsDraft,
       teamId: 'rivals',
       remaining: prospects,
       basicScoutedOverallById: basics,
@@ -531,6 +731,20 @@ describe('CPU scouting budget', () => {
     expect(balanced.size).toBe(3);
     expect(analytics.size).toBe(5);
     for (const id of balanced) expect(analytics.has(id)).toBe(true);
+    // The budget is cumulative: selections persist on the draft and are
+    // never refreshed, even when the remaining board (and its basic
+    // reads) would now rank different prospects first.
+    const persisted = (balancedDraft as { cpuWorkoutsByTeam: Record<string, string[]> }).cpuWorkoutsByTeam['rivals']!;
+    expect([...persisted].sort()).toEqual([...balanced].sort());
+    const reversedBasics = new Map([...basics.entries()].reverse());
+    const again = _cpuWorkoutProspectIdsFor({
+      state: cpuState('balanced'),
+      draft: balancedDraft,
+      teamId: 'rivals',
+      remaining: [...prospects].reverse(),
+      basicScoutedOverallById: reversedBasics,
+    });
+    expect([...again].sort()).toEqual([...balanced].sort());
   });
 });
 
