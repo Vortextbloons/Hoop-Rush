@@ -545,7 +545,11 @@ const verdicts = [
       ? 'Forced-demand star was moved'
       : `Forced demand on 99-OVR star: no trade · natural cohort ${demandMoved}/${demandCohort.length} moved within 2y (${pct(demandMovedRate)})`,
   ],
-  ['§5 Deadline volume', verdictDeadline, `${txTotal} AI deals / ${SEASON_COUNT} seasons (avg ${f1(mean(txPerSeason))}/season; Y10–11 avg ${f1(mean(txPerSeason.slice(9, 11)))})`],
+  [
+    '§5 Deadline volume',
+    verdictDeadline,
+    `${txTotal} AI deals / ${SEASON_COUNT} seasons (avg ${f1(mean(txPerSeason))}/season; Y10–11 avg ${f1(mean(txPerSeason.slice(9, 11)))})`,
+  ],
   [
     '§7 Era clash (1998 profile)',
     verdictEra,
@@ -616,7 +620,8 @@ const sf: any = probes.signAndFlip ?? {};
 const nick = ladder.nickels ?? {};
 const era = probes.eraClash ?? {};
 const demandProbe: any = probes.demand ?? {};
-const snapYears = [...new Set([1, 5, 10, 15, 20].filter((y) => y <= MAX_YEAR))]; if (!snapYears.includes(MAX_YEAR)) snapYears.push(MAX_YEAR);
+const snapYears = [...new Set([1, 5, 10, 15, 20].filter((y) => y <= MAX_YEAR))];
+if (!snapYears.includes(MAX_YEAR)) snapYears.push(MAX_YEAR);
 const shareRow = (label: string, key: 'PG' | 'SG' | 'SF' | 'PF' | 'C'): string[] => {
   const vals = snapYears.map((y) => pct(posYear(y)[key]));
   const d = posYear(LAST_YEAR)[key] - posYear(1)[key];
@@ -1168,4 +1173,3 @@ function pCsv(p: any) {
 
 writeFileSync('../../torture-report.html', html);
 console.log('wrote torture-report.html', html.length);
-

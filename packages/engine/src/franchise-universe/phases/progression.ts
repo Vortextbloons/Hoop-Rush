@@ -690,26 +690,33 @@ function applyLeagueTalentThermostat(players: readonly UniversePlayer[]): void {
   if (players.length === 0) return;
   const overalls = players.map((p) => p.summaryRatings.overallRating);
   const mean = overalls.reduce((a, b) => a + b, 0) / overalls.length;
+  // Pivot at the catalog-era league mean (~74), NOT the current mean: once
+  // the mean itself drifts to ~80, compressing around it can never restore
+  // the rails (half the league sits above 80 by construction). Anchoring
+  // to a fixed pivot lets the search reach the targets at any drift level.
+  const pivot = Math.min(mean, 74);
   const meetsRails = (k: number): boolean => {
     let n80 = 0;
     let n90 = 0;
     for (const ovr of overalls) {
-      const scaled = mean + (ovr - mean) * k;
+      const scaled = pivot + (ovr - pivot) * k;
       if (scaled >= 80) n80 += 1;
       if (scaled >= 90) n90 += 1;
     }
     return n80 / players.length <= TALENT_THERMOSTAT_80_SHARE && n90 / players.length <= TALENT_THERMOSTAT_90_SHARE;
   };
   if (meetsRails(1)) return;
-  let lo = 0.5;
+  let lo = 0.3;
   let hi = 1;
-  for (let iter = 0; iter < 24; iter += 1) {
+  for (let iter = 0; iter < 28; iter += 1) {
     const mid = (lo + hi) / 2;
     if (meetsRails(mid)) hi = mid;
     else lo = mid;
   }
   const k = hi;
   if (k >= 0.999) return;
+  // Detail ratings scale around each key's own league mean; the summary
+  // overall scales around the fixed pivot so it matches meetsRails above.
   const keys = Object.keys(players[0]!.detailedRatings) as (keyof UniversePlayer['detailedRatings'])[];
   const keyMeans = new Map<string, number>();
   for (const key of keys) {
@@ -725,7 +732,7 @@ function applyLeagueTalentThermostat(players: readonly UniversePlayer[]): void {
     }
     player.detailedRatings = scaled as UniversePlayer['detailedRatings'];
     player.summaryRatings = {
-      overallRating: scaleToward(player.summaryRatings.overallRating, mean),
+      overallRating: scaleToward(player.summaryRatings.overallRating, pivot),
       offenseRating: scaleToward(player.summaryRatings.offenseRating, offMean),
       defenseRating: scaleToward(player.summaryRatings.defenseRating, defMean),
     };

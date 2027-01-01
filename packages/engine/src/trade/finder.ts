@@ -30,6 +30,14 @@ export interface TradeFinderOptions {
   /** Skip partner teams entirely before their trade packages are generated. */
   readonly filterPartner?: (partnerTeamId: string) => boolean;
   /**
+   * Apply the position-depth partner filter (skip teams already starting an
+   * equal-caliber player at the target's primary position, with
+   * tier-upgrade/slide/cheap-spark exceptions). Opt-in: the user-facing
+   * Universe shop enables it; AI-vs-AI market searches leave it off so
+   * league trade volume is not throttled by fit filtering.
+   */
+  readonly depthFilter?: boolean;
+  /**
    * Fast-path filter for callers that only need the candidate's proposal and
    * already-computed partner evaluation. Runs before offer metadata is built,
    * avoiding a second evaluation/legality pass per candidate.
@@ -433,7 +441,7 @@ export function findTradeOffers(index: TradeLeagueIndex, target: TradeShopTarget
   }
   const limit = Math.max(1, Math.min(TRADE_FINDER_DEFAULT_MAX_OFFERS, options.maxOffers ?? TRADE_FINDER_DEFAULT_MAX_OFFERS));
   const filterPartner = options.filterPartner;
-  const depthTarget = target.kind === 'player' ? index.playerById.get(target.playerId) : undefined;
+  const depthTarget = options.depthFilter === true && target.kind === 'player' ? index.playerById.get(target.playerId) : undefined;
   const partners = [...index.teams]
     .filter((team) => team.teamId !== target.teamId && (filterPartner === undefined || filterPartner(team.teamId)))
     .filter((team) => depthTarget === undefined || partnerDepthCompatible(index, depthTarget, team.teamId))

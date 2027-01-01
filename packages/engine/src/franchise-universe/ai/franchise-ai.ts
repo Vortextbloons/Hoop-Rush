@@ -15,6 +15,7 @@ import {
   type TradeProposal,
 } from '@hoop-rush/data-contracts';
 import { allocateMinutes, ensurePositiveMinutes, minutesBaselineOf, pickStarters } from '../../league/rotation.ts';
+import { concentrateAutoMinutes } from '../rotation.ts';
 import type { SeasonScheduleGame } from '../../league/schedule.ts';
 import { createRng } from '../../sim/rng.ts';
 import { shopTradePlayer } from '../../trade/finder.ts';
@@ -1990,7 +1991,18 @@ export function createUniverseFranchiseAiDriver(initialState: UniverseState): Un
       }
       const weights = selected.map((entry) => entry.weight);
       const cap = Math.max(38, Math.min(44, Math.ceil(Math.max(...weights))));
-      const allocation = allocateMinutes(weights, 240, cap);
+      const rawAllocation = allocateMinutes(weights, 240, cap);
+      // Same concentration curve as user/auto rotations: timeline weights
+      // alone leave starters at ~28 MPG actuals (flat 11-man spread).
+      // Rebuild Rush challenge states opt out (authored scenario balance).
+      const allocation =
+        state.challenge === undefined
+          ? concentrateAutoMinutes(
+              rawAllocation,
+              selected.map((entry) => entry.player),
+              state.phase === 'playoffs' ? 'playoffs' : 'regular-season',
+            )
+          : rawAllocation;
       ensurePositiveMinutes(allocation);
       const contenderLoad = plan.timeline === 'all-in-contender' || plan.timeline === 'playoff-hopeful';
       if (contenderLoad) {

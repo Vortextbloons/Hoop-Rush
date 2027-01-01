@@ -113,6 +113,7 @@ function shopTradeTargetWithIndex(
     if (phaseLocked) return [];
     return shopTradePlayer(index, state.userTeamId, target.playerId, {
       maxOffers,
+      depthFilter: true,
       filterCandidate: options.filterCandidate ?? _universeCandidateFilter(state, index),
     });
   }

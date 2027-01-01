@@ -59,7 +59,7 @@ import { resolveUniverseSettings } from '../universe-settings.ts';
 import { universeGameInjurySeed, universeGameSeed } from '../seeds.ts';
 
 import { clamp, compareIds, round1, round2 } from '../util.ts';
-import { applyUniverseReturnMinuteLimits, resolveUniverseRotation } from '../rotation.ts';
+import { applyUniverseReturnMinuteLimits, concentrateAutoMinutes, resolveUniverseRotation } from '../rotation.ts';
 import { moodAdjustedRatings } from '../persisted-morale.ts';
 import { createCoachingRuntimeStats } from '../systems/coaching.ts';
 import { rotationOptionsForState } from '../roster.ts';
@@ -229,6 +229,7 @@ function selectSide(
       phase: state.phase,
       dayOffset,
       twoWayGamesPlayed: rotationOptionsForState(state, teamId).twoWayGamesPlayed,
+      concentrate: state.challenge === undefined,
     });
     for (const playerId of resolution.forcedIds) {
       clearUnavailableForForced(teamHealth.players[playerId]);
@@ -359,7 +360,14 @@ function selectSide(
       };
     }
   }
-  const { selected, allocation } = cpuRotationFor(eligible);
+  const { selected, allocation: cpuAllocation } = cpuRotationFor(eligible);
+  // Universe CPU rotations get the same concentration curve as auto plans
+  // (the shared allocator stays untouched for other modes). Rebuild Rush
+  // challenge states opt out to preserve authored scenario balance.
+  const allocation =
+    state.challenge === undefined
+      ? concentrateAutoMinutes(cpuAllocation, selected, descriptor.phase === 'playoff' ? 'playoffs' : 'regular-season')
+      : cpuAllocation;
   ensurePositiveMinutes(allocation);
   const rawMinuteTargets: Record<string, number> = {};
   selected.forEach((player, index) => {

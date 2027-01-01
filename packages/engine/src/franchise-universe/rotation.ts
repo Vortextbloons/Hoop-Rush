@@ -163,7 +163,7 @@ function normalisedFullPlan(
  * playoffs) keep any single target from becoming a 44+ MPG ironman plan.
  * Players the allocator already zeroed stay zeroed.
  */
-function concentrateAutoMinutes(values: readonly number[], roster: readonly UniversePlayer[], phase?: string): number[] {
+export function concentrateAutoMinutes(values: readonly number[], roster: readonly UniversePlayer[], phase?: string): number[] {
   const playoffs = phase === 'playoffs';
   const rankOf = new Map<string, number>();
   [...roster]
@@ -199,6 +199,7 @@ function automaticMinutes(
   roster: readonly UniversePlayer[],
   developmentPlayerId: string | null | undefined,
   phase?: string,
+  concentrate = true,
 ): Map<string, number> {
   const selection = rotationForPlayers(roster, {
     tiers: autoTiersFor(roster, phase),
@@ -206,6 +207,12 @@ function automaticMinutes(
     ...(developmentPlayerId ? { developmentPlayerId } : {}),
   });
   const values = roster.map((player) => clampUniversePlayerMinutes(selection.minuteTargets[player.playerId] ?? 0));
+  if (!concentrate) {
+    const total = values.reduce((sum, minutes) => sum + minutes, 0);
+    const normalised =
+      total === UNIVERSE_MINUTE_TOTAL ? values : allocateMinutes(values, UNIVERSE_MINUTE_TOTAL, UNIVERSE_MAX_PLAYER_MINUTES);
+    return new Map(roster.map((player, index) => [player.playerId, normalised[index] ?? 0]));
+  }
   const concentrated = concentrateAutoMinutes(values, roster, phase);
   return new Map(roster.map((player, index) => [player.playerId, concentrated[index] ?? 0]));
 }
@@ -498,6 +505,12 @@ export interface UniverseRotationOptions {
   readonly dayOffset?: number | undefined;
   /** Promised-minute floors per player id (staff role promises); medical return limits still win. */
   readonly minuteFloors?: Readonly<Record<string, number>> | undefined;
+  /**
+   * Apply the auto-rotation concentration curve. Default true; Rebuild
+   * Rush challenge states opt out (hand-balanced authored scenarios keep
+   * their seeded identity instead of silently re-balancing).
+   */
+  readonly concentrate?: boolean | undefined;
 }
 
 /** Two-way players who have used every regular-season appearance. */
@@ -562,7 +575,7 @@ export function resolveUniverseRotation(
   } else if (hasTargets) {
     resolvedForAvailable = legacyPinnedMinutes(available, Object.fromEntries(storedEntries), coaching.developmentPlayerId, options?.phase);
   } else {
-    resolvedForAvailable = automaticMinutes(available, coaching.developmentPlayerId, options?.phase);
+    resolvedForAvailable = automaticMinutes(available, coaching.developmentPlayerId, options?.phase, options?.concentrate !== false);
   }
   const starterResult = resolveStarters(roster, available, resolvedForAvailable, coaching.startingFive);
   ensureStartersHaveMinutes(available, resolvedForAvailable, starterResult.starters);
