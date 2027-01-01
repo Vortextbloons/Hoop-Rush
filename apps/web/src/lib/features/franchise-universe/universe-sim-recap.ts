@@ -1,7 +1,6 @@
 import type { UniverseState } from '@hoop-rush/data-contracts';
 import { computeUniverseStandings } from '@hoop-rush/engine';
 import { promiseTrackerForRun } from './universe-promise-tracker.ts';
-import { buildUniverseCalendar } from './universe-calendar.ts';
 
 /**
  * Post-simulation recap: a factual diff between the state before a batch
@@ -49,8 +48,6 @@ export interface UniverseSimRecap {
   readonly seedLine: string | null;
   readonly results: readonly SimRecapResult[];
   readonly playerOfStretch: SimRecapPlayerOfStretch | null;
-  readonly biggestWinLine: string | null;
-  readonly nextGameLine: string | null;
   readonly trending: readonly SimRecapNote[];
   readonly rotation: readonly string[];
   readonly medical: readonly SimRecapNote[];
@@ -280,11 +277,10 @@ export function buildUniverseSimRecap(
   }
 
   // Structured highlights for the visual recap: per-game results, the
-  // stretch's top performer (segment box-score sums), biggest win, and
-  // the next opponent — all from recorded facts in the window.
+  // stretch's top performer (segment box-score sums) — all from recorded
+  // facts in the window.
   const teamAbbrOf = (teamId: string): string =>
     after.teams.find((team) => team.teamId === teamId)?.abbreviation ?? teamId.slice(0, 3).toUpperCase();
-  const userAbbr = teamAbbrOf(after.userTeamId);
   const results: SimRecapResult[] = [...userGames]
     .sort((left, right) => left.slot - right.slot)
     .map((game) => {
@@ -299,14 +295,6 @@ export function buildUniverseSimRecap(
         gameId: game.gameId,
       };
     });
-  const biggestWin = results
-    .filter((result) => result.won)
-    .sort((left, right) => right.userPoints - right.opponentPoints - (left.userPoints - left.opponentPoints))[0];
-  const biggestWinLine =
-    biggestWin === undefined
-      ? null
-      : `Biggest win · ${userAbbr} ${String(biggestWin.userPoints)}–${String(biggestWin.opponentPoints)} ${biggestWin.opponentAbbreviation}`;
-
   const segmentByPlayer = new Map<string, { displayName: string; points: number; rebounds: number; assists: number; games: number }>();
   for (const game of userGames) {
     const seenInGame = new Set<string>();
@@ -343,9 +331,6 @@ export function buildUniverseSimRecap(
     }
   }
 
-  const nextGame = buildUniverseCalendar(after).nextGame;
-  const nextGameLine = nextGame === null ? null : `Next: ${nextGame.isHome === true ? 'vs' : '@'} ${teamAbbrOf(nextGame.opponentTeamId)}`;
-
   return {
     kind: 'sim-recap',
     gamesSimulated: userGames.length,
@@ -354,8 +339,6 @@ export function buildUniverseSimRecap(
     seedLine,
     results,
     playerOfStretch,
-    biggestWinLine,
-    nextGameLine,
     trending: trending.slice(0, 2),
     rotation: rotation.slice(0, 2),
     medical: medical.slice(0, 3),

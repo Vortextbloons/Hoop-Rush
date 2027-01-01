@@ -121,14 +121,46 @@ function defensiveScore(candidate: AwardRow): number {
   );
 }
 
+/**
+ * Sixth Man scoring blends per-game production with per-48 efficiency, so a
+ * low-minute bench scorer is judged on how well he plays his minutes while
+ * the bigger-role bench player still gets credit for carrying more of the
+ * load (the same raw + minute-adjusted blend the MIP race uses). Pure
+ * per-game scoring crowns whoever plays the most starter-level minutes.
+ */
 function sixthManScore(candidate: AwardRow): number {
+  const mpg = perGame(candidate.stats, candidate.stats.seconds) / 60;
+  const per48 = (perGameValue: number): number => (mpg > 0 ? (perGameValue / mpg) * 48 : 0);
+  const ppg = perGame(candidate.stats, candidate.stats.points);
+  const apg = perGame(candidate.stats, candidate.stats.assists);
+  const rpg = perGame(candidate.stats, candidate.stats.rebounds);
+  const gameScore = gameScorePg(candidate.stats);
   return (
-    perGame(candidate.stats, candidate.stats.points) * 1.15 +
-    perGame(candidate.stats, candidate.stats.assists) * 0.8 +
-    perGame(candidate.stats, candidate.stats.rebounds) * 0.5 +
-    gameScorePg(candidate.stats) * 0.6 +
-    candidate.winPct * 5
+    ppg * 0.8 +
+    per48(ppg) * 0.35 +
+    apg * 0.5 +
+    per48(apg) * 0.18 +
+    rpg * 0.3 +
+    per48(rpg) * 0.12 +
+    gameScore * 0.4 +
+    per48(gameScore) * 0.15 +
+    candidate.winPct * 5 +
+    (candidate.impact ?? 0) * 0.3
   );
+}
+
+/**
+ * A Sixth Man candidate must actually live the role: start in at most a
+ * quarter of his games, and average starter-lite minutes — at least 16 MPG
+ * (a real rotation role, not a sparkplug cameo) and at most 32 MPG (above
+ * that he is a starter in all but lineup announcement). Fill-in starters who
+ * merely begin fewer than half their games no longer qualify.
+ */
+function isSixthManCandidate(candidate: AwardRow): boolean {
+  const { gamesPlayed, starts } = candidate.stats;
+  if (gamesPlayed <= 0) return false;
+  const mpg = candidate.stats.seconds / 60 / gamesPlayed;
+  return starts * 4 <= gamesPlayed && mpg >= 16 && mpg <= 32;
 }
 
 function awardWinnerOf(candidate: AwardRow, awardId: string, title: string): UniverseAwardWinner {
@@ -380,7 +412,7 @@ function computeAwardsProjection(state: UniverseState, statsRows: readonly Unive
     emptyReason: 'No qualified rookies yet.',
   });
   const mipRace = buildMipRace(state, qualified);
-  const sixthPool = qualified.filter((candidate) => candidate.stats.starts * 2 < candidate.stats.gamesPlayed);
+  const sixthPool = qualified.filter(isSixthManCandidate);
   const sixthRace = buildRace({
     awardId: 'sixth-man',
     title: AWARD_TITLES.sixth,

@@ -147,8 +147,6 @@ describe('audit §5.1 post-simulation recap', () => {
       seedLine: null,
       results: [],
       playerOfStretch: null,
-      biggestWinLine: null,
-      nextGameLine: null,
       trending: [],
       rotation: [],
       medical: [],

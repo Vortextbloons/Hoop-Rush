@@ -221,14 +221,43 @@ describe('hot seat awards engine', () => {
     expect(rookieRace?.candidates.map((candidate) => candidate.playerId)).toEqual([rookie.playerId]);
     const sixthRace = view.races.find((race) => race.awardId === 'sixth-man');
     const sixthIds = sixthRace?.candidates.map((candidate) => candidate.playerId) ?? [];
-    expect(sixthIds).toContain(boundaryBench.playerId);
-    expect(sixthIds).toContain(bench.playerId);
+    // boundaryBench starts 40 of 82 (49%) — a fill-in starter, not a sixth
+    // man, so the true bench player (0 starts) takes the race.
+    expect(sixthIds).toEqual([bench.playerId]);
+    expect(sixthIds).not.toContain(boundaryBench.playerId);
     expect(sixthIds).not.toContain(starter.playerId);
     expect(sixthIds).not.toContain(equalStarts.playerId);
-    expect(sixthIds[0]).toBe(boundaryBench.playerId);
     const mipRace = view.races.find((race) => race.awardId === 'most-improved');
     expect(mipRace?.candidates).toEqual([]);
     expect(mipRace?.reason).toContain('baseline');
+  });
+
+  test('sixth man voting requires a bench role: few starts and starter-lite minutes', () => {
+    const state = buildLeague();
+    fillsDefaultStats(state);
+    // High-minute near-starter: barely starts, but 37 MPG at 26 PPG must not win a bench award.
+    const heavyMinutes = playerOf(state, 'player-team-05-0');
+    setPlayerStats(state, heavyMinutes, { ppg: 26, starts: 5, mpg: 37 });
+    // Sparkplug cameo: elite per-48 scoring in 12 MPG is not a sixth-man workload.
+    const sparkplug = playerOf(state, 'player-team-05-1');
+    setPlayerStats(state, sparkplug, { ppg: 13, starts: 0, mpg: 12 });
+    // The real thing: never starts, 28 MPG, 20 PPG off the bench.
+    const trueSixth = playerOf(state, 'player-team-05-2');
+    setPlayerStats(state, trueSixth, { ppg: 20, starts: 0, mpg: 28 });
+    // Efficient but smaller role: 24 MPG at 18 PPG — eligible, trails the bigger bench role.
+    const efficientBench = playerOf(state, 'player-team-05-3');
+    setPlayerStats(state, efficientBench, { ppg: 18, starts: 3, mpg: 24 });
+    // Part-time starter: starts half his games.
+    const partTimeStarter = playerOf(state, 'player-team-05-4');
+    setPlayerStats(state, partTimeStarter, { ppg: 24, starts: 41, mpg: 30 });
+
+    const view = buildUniverseAwardsView(state);
+    const sixthIds = view.races.find((race) => race.awardId === 'sixth-man')?.candidates.map((candidate) => candidate.playerId) ?? [];
+    expect(sixthIds[0]).toBe(trueSixth.playerId);
+    expect(sixthIds).toContain(efficientBench.playerId);
+    expect(sixthIds).not.toContain(heavyMinutes.playerId);
+    expect(sixthIds).not.toContain(sparkplug.playerId);
+    expect(sixthIds).not.toContain(partTimeStarter.playerId);
   });
 
   test('voter jitter flips near-tied MVP races across seeds, deterministically per seed', () => {

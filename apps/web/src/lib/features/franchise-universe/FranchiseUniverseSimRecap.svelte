@@ -157,39 +157,37 @@
         </div>
       {/if}
 
-      <div class="hs-recap-highlights">
-        {#if stretchPlayer !== null && recap.playerOfStretch !== null}
-          <div class="hs-recap-player">
-            <span class="hs-recap-portrait">
-              <PlayerPortrait
-                playerId={stretchPlayer.playerId}
-                displayName={stretchPlayer.displayName}
-                appearance={appearanceWithTeamJersey(stretchPlayer)}
-                variant="circle"
-                size="fill"
-              />
-            </span>
-            <span class="min-w-0">
-              <span class="hs-recap-player-label">Player of the stretch</span>
-              <strong class="hs-recap-player-name">{stretchPlayer.displayName}</strong>
-              <span class="hs-recap-player-line">
-                {recap.playerOfStretch.pointsPerGame.toFixed(1)} PTS · {recap.playerOfStretch.reboundsPerGame.toFixed(1)} REB · {recap.playerOfStretch.assistsPerGame.toFixed(
-                  1,
-                )} AST
+      {#if stretchPlayer !== null && recap.playerOfStretch !== null}
+        <div class="hs-recap-player">
+          <span class="hs-recap-portrait">
+            <PlayerPortrait
+              playerId={stretchPlayer.playerId}
+              displayName={stretchPlayer.displayName}
+              appearance={appearanceWithTeamJersey(stretchPlayer)}
+              variant="circle"
+              size="fill"
+            />
+          </span>
+          <span class="min-w-0">
+            <span class="hs-recap-player-label">Player of the stretch</span>
+            <strong class="hs-recap-player-name">{stretchPlayer.displayName}</strong>
+            <span class="hs-recap-stats">
+              <span class="hs-recap-stat">
+                <strong>{recap.playerOfStretch.pointsPerGame.toFixed(1)}</strong>
+                <small>PTS</small>
+              </span>
+              <span class="hs-recap-stat">
+                <strong>{recap.playerOfStretch.reboundsPerGame.toFixed(1)}</strong>
+                <small>REB</small>
+              </span>
+              <span class="hs-recap-stat">
+                <strong>{recap.playerOfStretch.assistsPerGame.toFixed(1)}</strong>
+                <small>AST</small>
               </span>
             </span>
-            <Button size="sm" tone="ghost" onclick={() => controller.openPlayerProfile(stretchPlayer.playerId)}>Profile</Button>
-          </div>
-        {/if}
-        <div class="hs-recap-facts">
-          {#if recap.biggestWinLine !== null}
-            <span>{recap.biggestWinLine}</span>
-          {/if}
-          {#if recap.nextGameLine !== null}
-            <span>{recap.nextGameLine}</span>
-          {/if}
+          </span>
         </div>
-      </div>
+      {/if}
 
       <div class="hs-recap-notes">
         {#if recap.trending.length > 0}
@@ -387,20 +385,31 @@
     outline: 2px solid var(--hs-select);
     outline-offset: 1px;
   }
-  .hs-recap-highlights {
-    display: grid;
-    gap: 0.6rem;
-    grid-template-columns: minmax(0, 1fr);
+  /* Stretch stats as three airy stat blocks: big value, small label. */
+  .hs-recap-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 1.6rem;
+    margin-top: 0.4rem;
   }
-  @media (min-width: 720px) {
-    .hs-recap-highlights {
-      grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-      align-items: center;
-    }
-    .hs-recap-facts {
-      border-left: 1px solid var(--hs-line-soft);
-      padding-left: 1rem;
-    }
+  .hs-recap-stat {
+    display: grid;
+    gap: 0.05rem;
+  }
+  .hs-recap-stat strong {
+    font-family: var(--hs-font-display);
+    font-size: 1.4rem;
+    font-weight: 800;
+    line-height: 1.05;
+    color: var(--hs-ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .hs-recap-stat small {
+    font-family: var(--hs-font-mono);
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: var(--hs-muted);
   }
   /* Flat on the dialog surface like the scorebug — portrait, name, and
      stat line only, no card around them. */
@@ -439,22 +448,6 @@
     text-transform: uppercase;
     overflow-wrap: break-word;
     color: var(--hs-ink);
-  }
-  .hs-recap-player-line {
-    display: block;
-    font-family: var(--hs-font-mono);
-    font-size: 1rem;
-    font-weight: 700;
-    color: var(--hs-ink);
-    font-variant-numeric: tabular-nums;
-  }
-  .hs-recap-facts {
-    display: grid;
-    gap: 0.35rem;
-    font-family: var(--hs-font-mono);
-    font-size: 0.98rem;
-    line-height: 1.45;
-    color: var(--hs-muted);
   }
   .hs-recap-section {
     display: grid;
