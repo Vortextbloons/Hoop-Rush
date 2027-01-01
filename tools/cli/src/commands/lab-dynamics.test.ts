@@ -48,6 +48,21 @@ describe('lab dynamics tiny run', () => {
     }
   });
 
+  test('distinguishes a whole offense swap from changing only the center against Gobert', () => {
+    const { payload, failures } = runDynamicsLab({ games: '4', only: 'G2' });
+    expect(failures).toEqual([]);
+    const comparisons = payload.tests[0]!.comparisons;
+    const fullSwap = comparisons.find((entry) => entry.variantId === 'stretch-five')!;
+    expect(fullSwap.teammateEfgPctPoints.n).toBe(0);
+    expect(fullSwap.swappedSlotPts).toBeNull();
+    for (const id of ['denver-jokic', 'denver-horford']) {
+      const swap = comparisons.find((entry) => entry.variantId === id)!;
+      expect(swap.teammateIds).toHaveLength(4);
+      expect(swap.teammateEfgPctPoints.n).toBe(4);
+      expect(swap.swappedSlotPts?.n).toBe(4);
+    }
+  });
+
   test('odd game counts are rejected (home/away pairing requires even)', () => {
     expect(() => runDynamicsLab({ games: '7', only: 'A' })).toThrow('--games must be an even number');
   });

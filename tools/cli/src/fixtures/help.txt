@@ -338,6 +338,12 @@ Commands:
                          layer only). --seasons 2024-25,2023-24 (comma-separated)
                          --force-ratings       Recompute already-rated seasons
                           --overall-only   Rebuild Overall without changing skills
+  import historical-splits
+                         Train the era-masked extended-split reconstruction
+                         model on modern tracking seasons (default
+                         2013-14..2024-25) and write the artifact to
+                         static data. --seasons 2024-25,2023-24
+                         --holdout-from 2022-23 (default)  --out <path>
   import pools           Build franchise-era pools (spec/02) and update the
                          manifest pool index.
                          --pools lakers/1990s,celtics/1980s  Targets (comma-sep)

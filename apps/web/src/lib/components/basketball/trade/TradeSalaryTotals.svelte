@@ -2,25 +2,51 @@
   import { ArrowRight } from '@lucide/svelte';
   import type { TradeSalaryDeltaTone } from './trade-view.ts';
 
+  export interface TradeSalaryRow {
+    readonly label: string;
+    readonly currentLabel: string;
+    readonly projectedLabel: string;
+    readonly deltaLabel: string;
+    readonly deltaTone: TradeSalaryDeltaTone;
+  }
+
   let {
-    currentLabel,
-    projectedLabel,
-    deltaLabel,
-    deltaTone,
+    currentLabel = '',
+    projectedLabel = '',
+    deltaLabel = '',
+    deltaTone = 'flat',
     heading = null,
     ariaLabel = 'Salary impact',
+    rows = null,
   }: {
-    currentLabel: string;
-    projectedLabel: string;
-    deltaLabel: string;
-    deltaTone: TradeSalaryDeltaTone;
+    currentLabel?: string;
+    projectedLabel?: string;
+    deltaLabel?: string;
+    deltaTone?: TradeSalaryDeltaTone;
     heading?: string | null;
     ariaLabel?: string;
+    /** Multi-team before→after lines (confirm/offer dialogs); wins over the single-line props. */
+    rows?: readonly TradeSalaryRow[] | null;
   } = $props();
 </script>
 
 <div class="trade-totals" aria-label={ariaLabel}>
-  {#if heading !== null}
+  {#if rows !== null}
+    <div class="trade-totals-rows-head" aria-hidden="true">
+      <span>Payroll</span>
+      <span>Before</span>
+      <span>After trade</span>
+    </div>
+    {#each rows as row (row.label)}
+      <div class="trade-totals-row">
+        <strong class="trade-totals-row-label">{row.label}</strong>
+        <span class="trade-totals-row-money">{row.currentLabel}</span>
+        <span class="trade-totals-arrow" aria-hidden="true"><ArrowRight size={12} /></span>
+        <span class="trade-totals-row-money trade-totals-after-strong">{row.projectedLabel}</span>
+        <span class="trade-totals-delta" data-tone={row.deltaTone}>{row.deltaLabel}</span>
+      </div>
+    {/each}
+  {:else if heading !== null}
     <div class="trade-totals-head">
       <span class="trade-totals-heading">{heading}</span>
       <span class="trade-totals-delta" data-tone={deltaTone}>{deltaLabel}</span>
@@ -131,5 +157,49 @@
   .trade-totals-delta[data-tone='flat'] {
     background: rgb(243 241 235 / 0.06);
     color: var(--trade-muted, var(--hs-muted, #a8b0be));
+  }
+  /* Multi-line rows mode (confirm/offer dialogs): compact per-team lines
+     sharing the single-line delta pill above. */
+  .trade-totals-rows-head,
+  .trade-totals-row {
+    display: grid;
+    grid-template-columns: minmax(3.2rem, 0.8fr) auto auto auto auto;
+    align-items: center;
+    gap: 0.45rem;
+    min-width: 0;
+  }
+  .trade-totals-rows-head {
+    color: var(--trade-dim, var(--hs-dim, #8a93a3));
+    font-size: 0.6rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  /* Head labels sit over Team · Before · After; arrow/delta columns have
+     no head label, so offset After past them (matches the FU wrapper). */
+  .trade-totals-rows-head span:nth-child(3) {
+    grid-column: 4;
+  }
+  .trade-totals-row-label {
+    overflow: hidden;
+    color: var(--trade-ink, var(--hs-ink, #f3f1eb));
+    font-size: 0.75rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-overflow: ellipsis;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .trade-totals-row-money {
+    color: var(--trade-muted, var(--hs-muted, #a8b0be));
+    font-family: var(--hs-font-mono, ui-monospace, monospace);
+    font-size: 0.72rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .trade-totals-after-strong {
+    color: var(--trade-ink, var(--hs-ink, #f3f1eb));
+    font-weight: 700;
   }
 </style>

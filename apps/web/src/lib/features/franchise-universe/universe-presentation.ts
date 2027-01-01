@@ -1,4 +1,4 @@
-import type { UniverseState } from '@hoop-rush/data-contracts';
+import type { ProspectPortraitDescriptor, UniverseState } from '@hoop-rush/data-contracts';
 
 export {
   capPresentationForState,
@@ -46,9 +46,31 @@ export {
  * outcome is final (completed, fired, or continued) can open its report; the
  * legacy `next-season-setup` completion path stays covered as well.
  */
-export function canOpenFrozenReport(run: Pick<UniverseState, 'phase' | 'status' | 'frozenOutcome'>): boolean {
+export function canOpenFrozenReport(
+  run: Pick<UniverseState, 'phase' | 'status' | 'frozenOutcome'> & { readonly challenge?: UniverseState['challenge'] },
+): boolean {
+  if (run.challenge !== undefined) {
+    return run.challenge.frozenResult !== null && (run.status === 'completed' || run.status === 'continued');
+  }
   if (run.frozenOutcome === null) return false;
   return run.status === 'completed' || run.status === 'fired' || run.status === 'continued' || run.phase === 'next-season-setup';
+}
+
+/**
+ * Dealt portrait-deck descriptors for generated (non-historical) players,
+ * keyed by playerId. Historical players carry no descriptor and resolve
+ * through shared-art photos instead, so they are absent from the map.
+ * Rows that only know a playerId (awards, leaders, records, progression)
+ * pass `portraitByPlayerIdOf(run).get(playerId)` as the portrait
+ * `descriptor` so generated players keep their dealt face everywhere,
+ * not just where a full UniversePlayer is in scope.
+ */
+export function portraitByPlayerIdOf(run: Pick<UniverseState, 'players'>): ReadonlyMap<string, ProspectPortraitDescriptor> {
+  const byPlayerId = new Map<string, ProspectPortraitDescriptor>();
+  for (const player of run.players) {
+    if (player.portrait !== undefined) byPlayerId.set(player.playerId, player.portrait);
+  }
+  return byPlayerId;
 }
 
 export {

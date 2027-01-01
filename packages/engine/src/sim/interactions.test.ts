@@ -524,42 +524,50 @@ describe('possession correctness regressions', () => {
 });
 
 describe('interaction-pass accounting', () => {
-  it('keeps full game accounting invariants under the interaction pass', () => {
-    const context = createEngineContext();
-    const result = simulateGame(
-      {
-        schemaVersion: 2,
-        seed: seedSchema.parse(seedFromString('interaction-accounting')),
-        gameNumber: 1,
-        dataVersion: 'fixture-data-v1',
-        profile,
-        home: {
-          teamId: 'home',
-          displayName: 'Home',
-          players: [
-            elitePasser('h1'),
-            shooter('h2', 88, 40),
-            rimRunner('h3'),
-            player({ playerId: 'h4' }),
-            player({ playerId: 'h5', ratings: { ...SIMULATION_RATINGS, block: 95, interiorDefense: 92 } }),
-          ],
-        },
-        away: {
-          teamId: 'away',
-          displayName: 'Away',
-          players: [
-            player({ playerId: 'a1' }),
-            player({ playerId: 'a2' }),
-            shooter('a3', 90, 45),
-            rimRunner('a4'),
-            player({ playerId: 'a5' }),
-          ],
-        },
-      },
-      context,
-    );
-    expect(checkGameResult(result)).toEqual([]);
-  });
+  for (const skill of ['passing', 'threePoint'] as const) {
+    it(`improves the other four players' eFG when only ${skill} rises against a rim protector`, () => {
+      const simulate = createGameBatchSimulator(createEngineContext());
+      const defense = {
+        teamId: 'away',
+        displayName: 'Away',
+        players: [
+          player({ playerId: 'a1' }),
+          player({ playerId: 'a2' }),
+          shooter('a3', 90, 45),
+          rimRunner('a4'),
+          player({ playerId: 'a5', ratings: { ...SIMULATION_RATINGS, block: 95, interiorDefense: 92 } }),
+        ],
+      };
+      const star = skill === 'passing' ? elitePasser('h1') : shooter('h1', 97, 55);
+      const teammates = [shooter('h2', 88, 40), rimRunner('h3'), rimRunner('h4'), player({ playerId: 'h5' })];
+      const strong = { teamId: 'home', displayName: 'Home', players: [star, ...teammates] };
+      const weak = { ...strong, players: [{ ...star, ratings: { ...star.ratings, [skill]: 50 } }, ...teammates] };
+      const lifts: number[] = [];
+      for (let i = 0; i < 1000; i += 1) {
+        const seed = seedSchema.parse(seedFromString(`elevation-${String(i)}`));
+        const atHome = i % 2 === 0;
+        function teammateEfg(team: typeof strong) {
+          const result = simulate({
+            schemaVersion: 2,
+            seed,
+            gameNumber: 1,
+            dataVersion: 'fixture-data-v1',
+            profile,
+            home: atHome ? team : defense,
+            away: atHome ? defense : team,
+          });
+          expect(checkGameResult(result), seed).toEqual([]);
+          const others = (atHome ? result.home : result.away).players.slice(1);
+          const makes = others.reduce((sum, box) => sum + box.fieldGoals.made + 0.5 * box.threes.made, 0);
+          return makes / others.reduce((sum, box) => sum + box.fieldGoals.attempted, 0);
+        }
+        lifts.push(teammateEfg(strong) - teammateEfg(weak));
+      }
+      const mean = lifts.reduce((sum, lift) => sum + lift, 0) / lifts.length;
+      const variance = lifts.reduce((sum, lift) => sum + (lift - mean) ** 2, 0) / (lifts.length - 1);
+      expect(mean).toBeGreaterThan(1.96 * Math.sqrt(variance / lifts.length));
+    }, 30_000);
+  }
 
   // Fixed-five duels opt out of the interaction pass and must keep the
   // legacy (v31) box-score accounting — including missed shooting-foul

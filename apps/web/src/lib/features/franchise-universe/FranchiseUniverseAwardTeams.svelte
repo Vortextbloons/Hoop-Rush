@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { UniverseHonorTeam, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
+  import type { ProspectPortraitDescriptor, UniverseHonorTeam, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
   import { Shield, Sparkles, Star } from '@lucide/svelte';
   import { flip } from 'svelte/animate';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
@@ -23,6 +23,7 @@
     compact = false,
     showAllStars = true,
     showAllLeague = true,
+    portraitByPlayerId = undefined,
   }: {
     allStars?: readonly UniverseAllStarConferenceGroup[];
     allLeagueTeams?: readonly UniverseHonorTeam[];
@@ -35,6 +36,8 @@
     compact?: boolean;
     showAllStars?: boolean;
     showAllLeague?: boolean;
+    /** Generated-player deck portraits by playerId (see portraitByPlayerIdOf). */
+    portraitByPlayerId?: ReadonlyMap<string, ProspectPortraitDescriptor> | undefined;
   } = $props();
 
   const lineupTeams = $derived([...allLeagueTeams, ...otherTeams]);
@@ -87,7 +90,12 @@
                       {['G', 'G', 'F', 'F', 'C'][i] ?? 'S'}
                     </span>
                     <div class="hs-face-sm">
-                      <PlayerPortrait playerId={player.playerId ?? ''} displayName={player.displayName ?? 'Player'} variant="circle" />
+                      <PlayerPortrait
+                        playerId={player.playerId ?? ''}
+                        displayName={player.displayName ?? 'Player'}
+                        descriptor={player.playerId ? portraitByPlayerId?.get(player.playerId) : undefined}
+                        variant="circle"
+                      />
                     </div>
                     <div class="min-w-0 grid gap-0.5">
                       <div class="flex min-w-0 items-baseline gap-1.5">
@@ -128,7 +136,12 @@
                   >
                     <span class="hs-slot-chip grid place-items-center font-mono hs-type-label font-extrabold" data-tier="reserve">R</span>
                     <div class="hs-face-sm">
-                      <PlayerPortrait playerId={player.playerId ?? ''} displayName={player.displayName ?? 'Player'} variant="circle" />
+                      <PlayerPortrait
+                        playerId={player.playerId ?? ''}
+                        displayName={player.displayName ?? 'Player'}
+                        descriptor={player.playerId ? portraitByPlayerId?.get(player.playerId) : undefined}
+                        variant="circle"
+                      />
                     </div>
                     <div class="min-w-0 grid gap-0.5">
                       <div class="flex min-w-0 items-baseline gap-1.5">
@@ -218,7 +231,12 @@
                     {slotLabelForHonorTeam(team, i)}
                   </span>
                   <div class="hs-face-sm">
-                    <PlayerPortrait playerId={player.playerId ?? ''} displayName={player.displayName ?? 'Player'} variant="circle" />
+                    <PlayerPortrait
+                      playerId={player.playerId ?? ''}
+                      displayName={player.displayName ?? 'Player'}
+                      descriptor={player.playerId ? portraitByPlayerId?.get(player.playerId) : undefined}
+                      variant="circle"
+                    />
                   </div>
                   <div class="min-w-0 grid gap-0.5">
                     <div class="flex min-w-0 items-baseline gap-1.5">
@@ -341,7 +359,7 @@
 
   .hs-conf-tag[data-conference='west'] {
     background: rgb(239 68 68 / 0.2);
-    color: #fca5a5;
+    color: var(--hs-bad-ink);
   }
 
   .hs-group-label {

@@ -11,7 +11,9 @@ optional; `withHeaderScenarioId` attaches it after creation and
 revalidates (see `initialize.ts`). `phi-2013` (The Process) is retired:
 it remains in the save-carried id union, mandate alignment, scenario
 rules, and era-economics map so existing saves keep validating and
-scoring, but it is no longer startable (`UNIVERSE_STARTABLE_SCENARIO_IDS`
+scoring, but it is no longer startable (Rebuild Rush ids are the startable
+catalog; legacy ids remain for replay/save compatibility). Historical Hot
+Seat scenarios are retired from new-game selection. (`UNIVERSE_STARTABLE_SCENARIO_IDS`
 in data-contracts gates setup validation; the engine list
 `HOT_SEAT_SCENARIO_IDS` in `types.ts` is the startable list).
 
@@ -93,11 +95,19 @@ import {
   `apps/web/static/data/franchise-universe/catalog.json` via
   `packages/importer/src/franchise-universe/catalog.ts` from local raw NBA data
   (`raw-data/nba/<season>`), mirroring the Rewrite candidate derivation.
-  Seasons: 2012-13..2017-18 and 2023-24..2026-27. Never hand-edited.
+  Seasons: 1960-61..2026-27 (every packaged raw season). Never hand-edited.
 - Raw salaries in source data are overall-band placeholders (e.g. every
   star shows $55M), so they are ignored. Core contracts are researched
   figures per scenario (star deals, rookie-scale years, expirings);
-  remaining players use an era-cap-scaled salary band in `players.ts`.
+  remaining players use the deterministic cap-share estimator in
+  `historical-contract.ts` (steeper rating curve, age/role/minutes,
+  max tiers, pick-based rookie scale, varied lengths/options) and are
+  marked `contractSource: 'estimated'`. Researched deals are marked
+  `'researched'`.
+- Raw draft years are absent before 1999-00. For that era the importer
+  infers `draftYear` from a player's first catalog appearance (picks stay
+  null), so older saves get real future draft-class members instead of
+  entirely synthetic classes.
 - Raw rosters assign traded players to their final team. User-team
   opening-night corrections are explicit roster moves (Harden to OKC and
   Martin/Brewer out; Turner/Hawes to PHI; Terry to BKN and Thornton out).
@@ -149,8 +159,12 @@ emitting a partial catalog:
 - packaged `manifest.json` and `draft-catalog.json` under
   `apps/web/static/data` (override with `HOOP_RUSH_PUBLIC_DATA`);
 - `raw-data/nba/<season>/{roster,teams}.json` for each catalog season
-  plus the prior season's `roster.json` (rookie detection compares
-  against it; override with `HOOP_RUSH_NBA_ROOT`).
+  plus the prior season's `roster.json` where it exists (rookie detection
+  compares against it; the earliest season has no prior file; override
+  with `HOOP_RUSH_NBA_ROOT`).
+- Historical team names/abbreviations come from `franchiseLineage` in
+  the packaged manifest, so old seasons use their era identities (for
+  example St. Louis Hawks, Washington Bullets).
 
 The build returns provenance — the manifest `dataVersion` plus sha256
 hashes of the manifest, the draft catalog, and each season's roster,
@@ -164,10 +178,10 @@ Verifying the packaged catalog does not need the raw sources:
 bun test packages/importer/src/hot-seat/catalog.test.ts
 ```
 
-The packaged-catalog tests check the committed JSON directly (schema
-and catalog versions, `dataVersion` against the packaged manifest, the
-ten seasons, 30 teams per season, unique well-formed rosters,
-historical team names, and the rookie-class corrections above). When
+The packaged catalog checks the committed JSON directly (schema and
+catalog versions, `dataVersion` against the packaged manifest, the 67
+seasons, unique well-formed rosters, era-specific team names, and the
+rookie-class corrections above). When
 the raw sources are present, the same suite additionally rebuilds the
 catalog and requires byte-for-byte equality with the packaged file and
 matching provenance hashes; without them, only that deterministic
@@ -176,12 +190,13 @@ rebuild block is skipped.
 ## Simplified modern rule set (economics)
 
 All historical scenarios simulate in one shared economy:
-`OFFSEASON_CAP_LINE_DOLLARS` ($125M) units. Starting contracts convert
-from actual opening-year dollars by `capLine / realOpeningCap`
-(2012-13: $58.044M → ×2.153; 2013-14: $58.679M → ×2.130;
-2023-24: $136.021M → ×0.919), rounded to
-$100k, preserving payroll/cap ratios (2013 Nets ≈1.83× cap in both
-units). Source specs in definitions stay in actual dollars;
+`OFFSEASON_CAP_LINE_DOLLARS` ($125M) units. Researched scenario specs
+convert from actual opening-year dollars by `capLine / realOpeningCap`
+(2012-13: $58.044M -> x2.153; 2013-14: $58.679M -> x2.130;
+2023-24: $136.021M -> x0.919), rounded to
+$100k, preserving payroll/cap ratios (2013 Nets ~1.83x cap in both
+units). Estimated contracts apply cap-share directly to the same $125M
+opening cap, so all eras share one modernized economy. Source specs in definitions stay in actual dollars;
 `hotSeatDisplayDollars` converts back for presentation throughout, and
 `universeSimulationDollars` is its inverse. Without a scenarioId both
 helpers are identity (amounts already in simulation units).

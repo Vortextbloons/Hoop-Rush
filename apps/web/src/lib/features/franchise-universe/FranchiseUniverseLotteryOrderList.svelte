@@ -153,14 +153,14 @@
   }
 
   .hs-lot-result-move[data-dir='up'] {
-    color: #7ee2a8;
+    color: var(--hs-good-ink);
   }
 
   .hs-lot-result-move[data-dir='down'] {
-    color: #fca5a5;
+    color: var(--hs-bad-ink);
   }
 
-  @media (max-width: 640px) {
+  @media (max-width: 639px) {
     .hs-lot-results-grid {
       grid-template-columns: minmax(0, 1fr);
     }

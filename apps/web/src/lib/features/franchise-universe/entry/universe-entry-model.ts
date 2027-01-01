@@ -8,6 +8,7 @@ import {
   type UniverseSetup,
 } from '@hoop-rush/data-contracts';
 import { scenarioMetaForId } from '../universe-presentation.js';
+import { rebuildRushPresentationFor } from '../variants/rebuild-rush/rebuild-rush-presentation.js';
 import type { UniverseKind, UniverseSetupTeam, UniverseStartingSeason } from './universe-types.js';
 
 export interface VariantCardMeta {
@@ -23,9 +24,9 @@ export const VARIANT_CARDS: Record<UniverseKind, VariantCardMeta> = {
     stageTitle: 'Build your franchise',
   },
   'hot-seat': {
-    blurb: 'Four pressure-cooker eras. Survive the four-year clock or get fired trying.',
-    facts: ['4-season clock', 'Owner reviews'],
-    stageTitle: 'Take the hot seat',
+    blurb: 'Handcrafted franchise disasters. Rebuild on your own clock and earn a grade out of 100.',
+    facts: ['3 scenarios', 'No deadline'],
+    stageTitle: 'Enter Rebuild Rush',
   },
   'fantasy-draft': {
     blurb: 'Draft twelve players from one season onto your team and run the year.',
@@ -36,7 +37,7 @@ export const VARIANT_CARDS: Record<UniverseKind, VariantCardMeta> = {
 
 export const STAGE_LABELS: Record<UniverseKind, string> = {
   franchise: 'Franchise setup',
-  'hot-seat': 'Hot Seat setup',
+  'hot-seat': 'Rebuild Rush setup',
   'fantasy-draft': 'Fantasy Draft setup',
 };
 
@@ -103,6 +104,14 @@ export function franchiseFeaturedTeamFor(selectedTeam: UniversePickerTeam | null
 }
 
 export function universeFeaturedTeamFor(scenarioId: string | null | undefined): UniverseSetupTeam | null {
+  const rebuild = rebuildRushPresentationFor(scenarioId);
+  if (rebuild !== null) {
+    return {
+      teamId: rebuild.definition.team.teamId,
+      name: rebuild.definition.team.teamName,
+      seasonKey: rebuild.definition.season.seasonKey,
+    };
+  }
   const meta = scenarioMetaForId(scenarioId);
   return meta === null ? null : { teamId: meta.teamId, name: meta.teamName, seasonKey: meta.seasonKey };
 }
@@ -122,8 +131,13 @@ export function featuredDetailFor(variant: UniverseKind, selectedScenarioId: str
   switch (variant) {
     case 'franchise':
       return 'Ungraded · Your clock';
-    case 'hot-seat':
-      return scenarioMetaForId(selectedScenarioId)?.subtitle ?? '4-season clock';
+    case 'hot-seat': {
+      const rebuild = rebuildRushPresentationFor(selectedScenarioId);
+      if (rebuild !== null) {
+        return `${rebuild.definition.difficulty} · ${rebuild.expectedLabel} expected · ${rebuild.eliteLabel} elite`;
+      }
+      return scenarioMetaForId(selectedScenarioId)?.subtitle ?? 'Open-ended challenge';
+    }
     case 'fantasy-draft':
       return 'Draft your twelve · Ungraded';
   }
@@ -154,7 +168,8 @@ export function withUniverseSettingsForSetup(rawSetup: unknown, settings: Univer
 }
 
 export function defaultSeasonSelectionFor(seasons: readonly UniverseStartingSeason[]): UniverseSeasonSelection {
-  return { seasonKey: seasons[0]?.seasonKey ?? '', userTeamId: seasons[0]?.teams[0]?.teamId ?? '' };
+  const latest = seasons[seasons.length - 1];
+  return { seasonKey: latest?.seasonKey ?? '', userTeamId: latest?.teams[0]?.teamId ?? '' };
 }
 
 export function firstTeamIdForSeason(seasons: readonly UniverseStartingSeason[], seasonKey: string): string {

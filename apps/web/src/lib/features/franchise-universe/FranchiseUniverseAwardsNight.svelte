@@ -23,7 +23,7 @@
     type UniverseAwardsView,
   } from './universe-awards.js';
   import { universeAwardsNightReplay } from './universe-awards-night.svelte.js';
-  import { teamColorsOf, userTeamOf } from './universe-presentation.js';
+  import { portraitByPlayerIdOf, teamColorsOf, userTeamOf } from './universe-presentation.js';
   import { identityForTeam, teamMetaFromMap } from './universe-presentation-teams.js';
   import { AWARD_CONFETTI, BURST_SPARKS, ENVELOPE_SPARKS, HIGHLIGHT_CONFETTI, RISING_EMBERS } from './universe-awards-night-fx.js';
 
@@ -48,6 +48,7 @@
   let handledReplayNonce = 0;
 
   const teamById = $derived(teamLookupOf(run));
+  const portraitByPlayerId = $derived(portraitByPlayerIdOf(run));
   const userTeam = $derived(userTeamOf(run));
   const deck = useCeremonyDeck({
     steps: () => presentation?.slides.map((slide) => ({ id: slide.id, label: slide.label, holdMs: awardsNightSlideHoldMs(slide) })) ?? [],
@@ -378,6 +379,7 @@
               <PlayerPortrait
                 playerId={currentSlide.award.playerId ?? ''}
                 displayName={currentSlide.award.displayName ?? 'Winner'}
+                descriptor={currentSlide.award.playerId ? portraitByPlayerId.get(currentSlide.award.playerId) : undefined}
                 variant="cutout"
                 eager
               />
@@ -394,6 +396,7 @@
             <FranchiseUniverseAwardTeams
               allStars={currentSlide.conferences}
               showAllLeague={false}
+              {portraitByPlayerId}
               {teamById}
               userTeamId={run.userTeamId}
               seasonKey={presentation.seasonKey}
@@ -407,6 +410,7 @@
             <FranchiseUniverseAwardTeams
               showAllStars={false}
               allLeagueTeams={currentSlide.teams}
+              {portraitByPlayerId}
               {teamById}
               userTeamId={run.userTeamId}
               seasonKey={presentation.seasonKey}

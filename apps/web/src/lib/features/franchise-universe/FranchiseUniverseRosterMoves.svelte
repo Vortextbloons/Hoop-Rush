@@ -283,7 +283,12 @@
             <li class="hs-agent-card">
               <div class="hs-agent-head">
                 <span class="hs-agent-portrait">
-                  <PlayerPortrait playerId={player.playerId} displayName={player.displayName} variant="circle" />
+                  <PlayerPortrait
+                    playerId={player.playerId}
+                    displayName={player.displayName}
+                    descriptor={player.portrait}
+                    variant="circle"
+                  />
                 </span>
                 <span class="min-w-0 flex-1">
                   <strong class="hs-agent-name font-display font-extrabold text-[var(--hs-ink)] uppercase truncate"
@@ -397,7 +402,7 @@
         <li class="hs-agent-card">
           <div class="hs-agent-head">
             <span class="hs-agent-portrait">
-              <PlayerPortrait playerId={player.playerId} displayName={player.displayName} variant="circle" />
+              <PlayerPortrait playerId={player.playerId} displayName={player.displayName} descriptor={player.portrait} variant="circle" />
             </span>
             <span class="min-w-0 flex-1">
               <strong class="hs-agent-name font-display font-extrabold text-[var(--hs-ink)] uppercase truncate">{player.displayName}</strong
@@ -632,7 +637,7 @@
     padding: 0.85rem 0.95rem;
     border: 1px solid color-mix(in oklab, var(--hs-bad) 55%, transparent);
     border-radius: var(--hs-radius);
-    background: rgb(239 77 77 / 0.1);
+    background: color-mix(in oklab, var(--hs-bad) 10%, transparent);
     color: var(--hs-ink);
   }
 
@@ -652,7 +657,7 @@
     font-family: var(--hs-font-display);
     font-size: 1.6rem;
     font-weight: 800;
-    color: #fca5a5;
+    color: var(--hs-bad-ink);
     font-variant-numeric: tabular-nums;
   }
 

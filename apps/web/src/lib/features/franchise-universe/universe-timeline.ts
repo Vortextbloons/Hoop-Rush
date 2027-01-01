@@ -187,6 +187,25 @@ export function buildUniverseTimeline(state: UniverseState): readonly TimelineEv
         sortKey: base + 200 + index,
       });
     }
+    for (const [index, renewal] of (offseason.protectedRenewals ?? []).entries()) {
+      events.push({
+        id: `protected-renewal:${renewal.playerId}:${String(index)}`,
+        kind: 'extension',
+        seasonKey: state.seasonKey,
+        seasonYear,
+        title: `${renewal.teamName} guarantee ${renewal.displayName}`,
+        detail: renewal.reason,
+        badgeLabel: 'Guaranteed',
+        tone: 'positive',
+        context: `${state.seasonKey} · Contract guarantee`,
+        playerId: renewal.playerId,
+        playerName: renewal.displayName,
+        teamAbbreviation: teamById.get(renewal.teamId)?.abbreviation ?? renewal.teamId.slice(0, 3).toUpperCase(),
+        teamIds: [renewal.teamId],
+        involvesUserTeam: renewal.teamId === state.userTeamId,
+        sortKey: base + 300 + index,
+      });
+    }
   }
 
   return [...events].sort((left, right) => right.sortKey - left.sortKey || right.id.localeCompare(left.id));

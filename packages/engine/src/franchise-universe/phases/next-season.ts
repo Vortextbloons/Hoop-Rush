@@ -21,6 +21,7 @@ import { UNIVERSE_FREE_AGENT_HEALTH_KEY, addPlayerToFreeAgentPool, rosterSlotOf,
 import { expireUniverseIncomingOffers } from '../trade-tools.ts';
 import { emptySeasonState, ensureFutureDraftAssets, syncUniverseCoaching } from '../state.ts';
 import { compareIds, seasonKeyForYear } from '../util.ts';
+import { rebuildRushProtectedPlayers, rebuildRushProtectedRenewalContract } from '../variants/rebuild-rush/protection.ts';
 
 function ageContract(player: UniversePlayer, nextSeasonKey: UniverseState['seasonKey']): UniversePlayer | null {
   if (player.contract.signedSeasonKey === nextSeasonKey) {
@@ -95,6 +96,7 @@ function enforceRosterBounds(
 ): { readonly cutPlayers: UniversePlayer[]; readonly replacementCount: number } {
   const nextPlayers: UniversePlayer[] = [];
   const cutPlayers: UniversePlayer[] = [];
+  const protectedPlayerIds = new Set(rebuildRushProtectedPlayers(state).map((entry) => entry.playerId));
   let replacementCount = 0;
   // Reserve every name already in the league (rosters + unsigned pool) so
   // refill players get plausible names unique across the league.
@@ -139,7 +141,7 @@ function enforceRosterBounds(
           retentionScoreForCut(left, standard, teamPlanTimeline) - retentionScoreForCut(right, standard, teamPlanTimeline) ||
           compareIds(left.playerId, right.playerId),
       );
-      const cut = sorted[0];
+      const cut = sorted.find((player) => !protectedPlayerIds.has(player.playerId));
       if (cut === undefined) break;
       standard = standard.filter((player) => player.playerId !== cut.playerId);
       roster = roster.filter((player) => player.playerId !== cut.playerId);
@@ -152,7 +154,7 @@ function enforceRosterBounds(
           retentionScoreForCut(left, roster, teamPlanTimeline) - retentionScoreForCut(right, roster, teamPlanTimeline) ||
           compareIds(left.playerId, right.playerId),
       );
-      const cut = sorted[0];
+      const cut = sorted.find((player) => !protectedPlayerIds.has(player.playerId));
       if (cut === undefined) break;
       twoWays = twoWays.filter((player) => player.playerId !== cut.playerId);
       roster = roster.filter((player) => player.playerId !== cut.playerId);
@@ -187,10 +189,15 @@ function rollUniverseToNextSeason(state: UniverseState): UniverseRollSummary {
   pruneHardCapLocksForSeason(state, nextSeasonKey);
   const agedPlayers: UniversePlayer[] = [];
   const expiredPlayers: UniversePlayer[] = [];
+  const protectedPlayerIds = new Set(rebuildRushProtectedPlayers(state).map((entry) => entry.playerId));
   for (const player of state.players) {
     const aged = ageContract(player, nextSeasonKey);
     if (aged !== null) agedPlayers.push(aged);
-    else expiredPlayers.push(player);
+    else if (protectedPlayerIds.has(player.playerId)) {
+      // A mandatory retained player's expiring deal rolls over as a one-year
+      // guarantee instead of silently leaving the roster and softlocking the challenge.
+      agedPlayers.push({ ...player, contract: rebuildRushProtectedRenewalContract(player, nextSeasonKey) });
+    } else expiredPlayers.push(player);
   }
   state.players = agedPlayers;
   // Grow scheme fit from the season just played (actual MPG reps) so cores
@@ -344,6 +351,7 @@ export function advanceUniverseNextSeason(state: UniverseState): {
     }
   }
   if (
+    state.challenge === undefined &&
     state.frozenOutcome === null &&
     state.status !== 'continued' &&
     !isUngradedUniverseRun(state) &&

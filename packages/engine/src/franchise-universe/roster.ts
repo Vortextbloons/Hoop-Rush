@@ -22,6 +22,7 @@ import {
 import { universePatienceAfterTeamMove } from './patience.ts';
 import { universeLedgerEntryId } from './seeds.ts';
 import { compareIds, seasonKeyForYear } from './util.ts';
+import { isRebuildRushProtectedPlayer, rebuildRushProtectedPlayerRejection } from './variants/rebuild-rush/protection.ts';
 
 /**
  * Roster-slot rules for Hot Seat: 12-15 standard slots (an active 10-day
@@ -285,6 +286,10 @@ export function waivePlayerFromTeam(input: {
   const player = state.players.find((entry) => entry.playerId === playerId && entry.teamId === teamId);
   if (player === undefined) {
     throw new Error(`hot seat roster: ${playerId} is not on the ${teamId} roster`);
+  }
+  if (teamId === state.userTeamId) {
+    const protectionMessage = rebuildRushProtectedPlayerRejection(state, playerId, 'waive');
+    if (protectionMessage !== null) throw new Error(`hot seat roster: ${protectionMessage}`);
   }
   const terms = buyoutTermsFor(player, negotiated, state);
   const baseKey = `${teamId}:${playerId}:${String(state.buyouts.length)}:${String(state.revision)}`;
@@ -581,7 +586,10 @@ export function processRosterExpirations(state: UniverseState): UniverseExpirati
       rosterSlotOf(player) === 'ten-day' &&
       player.tenDayExpiresAtSlot !== null &&
       player.tenDayExpiresAtSlot !== undefined &&
-      completed >= player.tenDayExpiresAtSlot,
+      completed >= player.tenDayExpiresAtSlot &&
+      // A mandatory retained player cannot be shed by a lapse-of-time expiry
+      // either; his guarantee carries him to the next season roll.
+      !isRebuildRushProtectedPlayer(state, player.playerId),
   );
   const expirations: UniverseExpiration[] = [];
   for (const player of [...expired].sort((a, b) => compareIds(a.playerId, b.playerId))) {

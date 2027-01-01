@@ -30,6 +30,8 @@ import {
 import { getHotSeatScenarioRule, scenarioMandateReachable, type UniverseRunTotals } from './scenario-rules.ts';
 import { universeLedgerEntryId } from '../../seeds.ts';
 import { clamp, round1 } from '../../util.ts';
+import { buildRebuildRushTracker } from '../rebuild-rush/lifecycle.ts';
+import { rebuildRushDefinitionForState } from '../rebuild-rush/catalog.ts';
 
 const SEVERE_FAILURE_SCORE = 35;
 
@@ -436,6 +438,9 @@ export function applyHotSeatPostseasonAssessment(state: UniverseState): { assess
   if (isUngradedUniverseRun(state)) {
     throw new Error(`hot seat: ungraded ${state.variant ?? 'open'} runs do not take seat assessments`);
   }
+  if (state.challenge !== undefined) {
+    throw new Error('hot seat: Rebuild Rush challenges use their objective lifecycle, not seat assessments');
+  }
   const existing = state.seatAssessments.find((entry) => entry.seasonKey === state.seasonKey);
   const assessment = existing ?? buildHotSeatSeatAssessment(state);
   if (existing === undefined) {
@@ -481,6 +486,7 @@ export function applyHotSeatPostseasonAssessment(state: UniverseState): { assess
 
 export function freezeCompletedHotSeatOutcome(state: UniverseState, finalAssessment?: HotSeatSeatAssessment | null): void {
   if (isUngradedUniverseRun(state)) return;
+  if (state.challenge !== undefined) return;
   if (state.frozenOutcome !== null) return;
   if (!historyHasCurrentSeason(state)) archiveUniverseSeason(state);
   const reportCard = buildUniverseReportCard(state);
@@ -507,7 +513,35 @@ export function freezeCompletedHotSeatOutcome(state: UniverseState, finalAssessm
   }
 }
 
+function rebuildRushOutlook(state: UniverseState): HotSeatSeatOutlook | null {
+  const definition = rebuildRushDefinitionForState(state);
+  if (definition === null || state.challenge === undefined) return null;
+  const tracker = buildRebuildRushTracker(state, definition);
+  if (tracker === null) return null;
+  const metCount = tracker.objectives.filter((objective) => objective.met).length;
+  const onTrack = metCount === tracker.objectives.length;
+  return hotSeatSeatOutlookSchema.parse({
+    scenarioId: definition.id,
+    seasonIndex: tracker.seasonsTaken,
+    seasonsRemaining: 0,
+    warningLevel: 0,
+    seatStatus: tracker.frozenResult !== null ? 'safe' : 'safe',
+    expectationLabel: definition.title,
+    expectationDetail: `${String(metCount)} of ${String(tracker.objectives.length)} mandatory objectives met — no season deadline.`,
+    onTrack,
+    headline: onTrack
+      ? `${definition.title}: objectives complete`
+      : `${definition.title}: ${String(metCount)}/${String(tracker.objectives.length)} objectives`,
+    requirements: tracker.objectives.map((objective) => {
+      const objDef = definition.objectives.find((entry) => entry.id === objective.id);
+      return { id: objective.id, label: objDef?.label ?? objective.id, met: objective.met, detail: objective.detail };
+    }),
+  });
+}
+
 export function buildHotSeatSeatOutlook(state: UniverseState): HotSeatSeatOutlook {
+  const rebuildOutlook = rebuildRushOutlook(state);
+  if (rebuildOutlook !== null) return rebuildOutlook;
   const rule = getHotSeatScenarioRule(state.header.scenarioId);
   const totals = collectUniverseRunMetrics(state, { includeCurrentSeason: !historyHasCurrentSeason(state) });
   const previous = state.seatAssessments[state.seatAssessments.length - 1];
@@ -539,7 +573,84 @@ export function buildHotSeatSeatOutlook(state: UniverseState): HotSeatSeatOutloo
   });
 }
 
+function rebuildRushOutcomeView(state: UniverseState): HotSeatOutcomeView | null {
+  const challenge = state.challenge;
+  if (challenge === undefined) return null;
+  const definition = rebuildRushDefinitionForState(state);
+  if (definition === null) return null;
+  const result = challenge.frozenResult;
+  const fallbackReport = buildUniverseReportCard(state);
+  const reportCard =
+    result === null
+      ? fallbackReport
+      : {
+          grade: result.grade,
+          score: result.score,
+          mandateMet: true,
+          headline: `${result.grade} — ${result.gradeTitle}`,
+          summary: `Completed ${definition.title} in ${String(result.seasonsTaken)} season(s) with ${result.score.toFixed(1)} points.`,
+          receipts: result.categories
+            .slice(0, 8)
+            .map((category) => ({
+              id: category.id,
+              label: category.label,
+              detail: category.detail,
+              stat: `${category.points.toFixed(1)}/${String(category.maxPoints)}`,
+            })),
+          scoreBreakdown: result.categories
+            .slice(0, 12)
+            .map((category) => ({
+              id: category.id,
+              label: category.label,
+              points: category.points,
+              detail: category.detail.slice(0, 240),
+            })),
+          mandateEvidence: `${String(result.seasonsTaken)} season(s) · ${result.completedSeasonKey}`,
+        };
+  const after = result?.after ?? null;
+  const finalRoster =
+    after === null
+      ? undefined
+      : after.roster
+          .slice(0, 20)
+          .map((player) => ({
+            playerId: player.playerId,
+            displayName: player.displayName,
+            age: player.age,
+            overall: player.overall,
+            salaryDollars: player.salaryDollars,
+            yearsRemaining: player.yearsRemaining,
+            optionType: 'none' as const,
+            isRookie: false,
+          }));
+  const finalFinancials =
+    after === null
+      ? undefined
+      : {
+          payrollDollars: after.payrollDollars,
+          capSpaceDollars: after.capSpaceDollars,
+          tier: after.tier,
+          expiringPlayerIds: after.roster.filter((player) => player.yearsRemaining === 1).map((player) => player.playerId),
+        };
+  return hotSeatOutcomeViewSchema.parse({
+    frozen: result !== null,
+    graded: state.status !== 'continued',
+    reportCard,
+    frozenOutcome: null,
+    finalAssessment: null,
+    assessments: [],
+    canContinue: result !== null && state.status === 'completed',
+    challenge,
+    challengeResult: result,
+    ...(finalRoster === undefined ? {} : { finalRoster }),
+    ...(finalFinancials === undefined ? {} : { finalFinancials }),
+    ...(result === null ? {} : { finalGrade: result.grade }),
+  });
+}
+
 export function buildHotSeatOutcomeView(state: UniverseState): HotSeatOutcomeView {
+  const challengeView = rebuildRushOutcomeView(state);
+  if (challengeView !== null) return challengeView;
   const reportCard = buildUniverseReportCard(state);
   const lastAssessment =
     state.frozenOutcome?.finalAssessment ??

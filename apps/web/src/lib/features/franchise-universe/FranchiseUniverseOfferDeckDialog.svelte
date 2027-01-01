@@ -172,9 +172,9 @@
     max-height: 92dvh;
     overflow-x: hidden;
     overscroll-behavior: contain;
-    border-color: color-mix(in oklab, var(--hs-rim, #007ac1) 38%, rgb(243 241 235 / 0.18));
+    border-color: color-mix(in oklab, var(--hs-rim) 38%, rgb(243 241 235 / 0.18));
     border-radius: 0.6rem;
-    background: radial-gradient(60% 40% at 0% 0%, color-mix(in oklab, var(--hs-rim, #007ac1) 16%, transparent), transparent 70%), #0b0f16;
+    background: radial-gradient(60% 40% at 0% 0%, color-mix(in oklab, var(--hs-rim) 16%, transparent), transparent 70%), #0b0f16;
     box-shadow:
       0 42px 110px -32px rgb(0 0 0 / 0.96),
       0 0 0 1px rgb(255 255 255 / 0.04);
@@ -258,7 +258,7 @@
   }
 
   .offer-deck-counter {
-    color: var(--hs-muted, #a8b0be);
+    color: var(--hs-muted);
   }
 
   :global(.hs-offer-state) {
@@ -268,13 +268,13 @@
 
   :global(.hs-offer-state-copy) {
     margin: 0;
-    color: var(--hs-muted, #a8b0be);
+    color: var(--hs-muted);
     font-size: 0.88rem;
     line-height: 1.45;
   }
 
   :global(.hs-offer-state-copy strong) {
-    color: var(--hs-ink, #f3f1eb);
+    color: var(--hs-ink);
   }
 
   :global(.hs-offer-state-actions) {
@@ -290,7 +290,7 @@
     justify-content: center;
     gap: 0.4rem;
     margin: 0.7rem 0 0;
-    color: var(--hs-muted, #a8b0be);
+    color: var(--hs-muted);
     font-size: 0.76rem;
   }
 
@@ -298,7 +298,7 @@
     padding: 0;
     border: 0;
     background: none;
-    color: #ffec9e;
+    color: var(--hs-gold-pale);
     font: inherit;
     font-weight: 700;
     text-decoration: underline;

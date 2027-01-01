@@ -8,6 +8,7 @@ import { universeTradeRosterBoundsForPhase } from './trade-tools.ts';
 import { _standardSlotCounts, _twoWayCounts } from './trade-support.ts';
 import { _teamTradeAcceptanceWithIndex } from './trade-acceptance.ts';
 import type { UniverseTeamTradeAcceptance } from './trade-acceptance.ts';
+import { rebuildRushProtectedPlayers } from './variants/rebuild-rush/protection.ts';
 
 export interface UniverseTradeViolation {
   readonly code: string;
@@ -157,6 +158,16 @@ export function _universeTradeVerdictWithIndex(
   const nameOfTeam = (teamId: string): string => state.teams.find((team) => team.teamId === teamId)?.displayName ?? teamId;
   const partnerName = partnerTeamId === null ? 'Partner' : nameOfTeam(partnerTeamId);
   const hardCapViolations = _hardCapViolationsForProposal(state, proposal);
+  const protectedOutgoingViolations =
+    userSide === undefined || partnerSides.length === 0
+      ? []
+      : rebuildRushProtectedPlayers(state)
+          .filter((entry) => userSide.playerIds.some((playerId) => String(playerId) === entry.playerId))
+          .map((entry) => ({
+            code: 'challenge-player-protected',
+            teamId: state.userTeamId as string,
+            message: `${entry.displayName} cannot be traded or otherwise removed while the Rebuild Rush objective “${entry.objectiveLabel}” is active.`,
+          }));
   const refsExist = proposal.sides.every(
     (side) =>
       side.playerIds.every((playerId) => index.playerById.has(playerId)) && side.assetIds.every((assetId) => index.assetById.has(assetId)),
@@ -233,6 +244,9 @@ export function _universeTradeVerdictWithIndex(
   if (rejection === null && sidesMessage !== null) {
     rejection = { code: 'trade-invalid', message: sidesMessage };
   }
+  if (rejection === null && protectedOutgoingViolations[0] !== undefined) {
+    rejection = { code: protectedOutgoingViolations[0].code, message: protectedOutgoingViolations[0].message.slice(0, 320) };
+  }
   if (rejection === null && !legality.legal) {
     rejection = { code: 'trade-illegal', message: legality.violations[0]?.message.slice(0, 320) ?? 'Trade is not legal.' };
   }
@@ -273,6 +287,7 @@ export function _universeTradeVerdictWithIndex(
   addReason(sidesMessage);
   for (const violation of legality.violations) addReason(violation.message);
   for (const violation of hardCapViolations) addReason(violation.message);
+  for (const violation of protectedOutgoingViolations) addReason(violation.message);
   addReason(fleecedMessage);
   addReason(youngCoreMessage);
   addReason(cornerstoneBlock?.message ?? null);
@@ -289,6 +304,13 @@ export function _universeTradeVerdictWithIndex(
   }));
   for (const violation of hardCapViolations) {
     violations.push({ ...violation, message: violation.message.slice(0, 320) });
+  }
+  for (const violation of protectedOutgoingViolations) {
+    violations.push({
+      code: violation.code,
+      teamId: violation.teamId as UniverseState['userTeamId'],
+      message: violation.message.slice(0, 320),
+    });
   }
   if (phaseRejection !== null) {
     violations.push({ code: phaseRejection.code, teamId: null, message: phaseRejection.message.slice(0, 320) });
@@ -334,6 +356,7 @@ export function _universeTradeVerdictWithIndex(
       phaseRejection === null &&
       sidesMessage === null &&
       hardCapViolations.length === 0 &&
+      protectedOutgoingViolations.length === 0 &&
       rosterViolations.length === 0 &&
       twoWayViolations.length === 0,
     genericLegal: legality.legal,

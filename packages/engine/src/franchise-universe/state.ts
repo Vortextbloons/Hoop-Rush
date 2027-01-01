@@ -14,6 +14,7 @@ import {
   type HotSeatMandate,
   type UniversePlayer,
   type HotSeatScenarioId,
+  type UniverseScenarioId,
   type UniverseSeasonState,
   type UniverseState,
   type FranchiseUniverseTeam,
@@ -51,7 +52,7 @@ export interface CreateUniverseBaseStateInput {
   readonly userTeamId: FranchiseId;
   readonly clockYears?: number;
   readonly variant?: UniverseRunVariant;
-  readonly scenarioId?: HotSeatScenarioId;
+  readonly scenarioId?: UniverseScenarioId;
   readonly tradeDeadlineSlot?: number;
   readonly teams: readonly UniverseInitialTeam[];
   readonly players: readonly UniversePlayer[];
@@ -396,7 +397,7 @@ export function createUniverseBaseState(input: CreateUniverseBaseStateInput): Un
     ownerMandate:
       input.ownerMandate ??
       (legacyScenarioRun
-        ? scenarioMandateFor(input.scenarioId)
+        ? scenarioMandateFor(input.scenarioId as HotSeatScenarioId)
         : chooseOwnerMandate({ teams: teamsInitial, players, userTeamId: input.userTeamId, clockYears })),
     stretchBadge: null,
     stretchBadges: [],

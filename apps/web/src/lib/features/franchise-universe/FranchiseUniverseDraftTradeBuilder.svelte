@@ -12,7 +12,7 @@
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import FilterBar from '#lib/components/ui/FilterBar.svelte';
-  import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
+  import Tabs from '#lib/components/ui/Tabs.svelte';
   import Select from '#lib/components/ui/Select.svelte';
   import TradePieceOptionRow from '#lib/components/basketball/trade/TradePieceOptionRow.svelte';
   import TradeSalaryTotals from '#lib/components/basketball/trade/TradeSalaryTotals.svelte';
@@ -434,10 +434,12 @@
 
   <div class="hs-pick-market">
     <div class="hs-market-bar">
-      <SegmentedControl
+      <Tabs
         label="Pick market window"
         value={marketTab}
         onchange={setMarketTab}
+        variant="pill"
+        idPrefix="hs-pick-market"
         options={[
           { value: 'live', label: `This draft · ${pickMarket.live.length}` },
           { value: 'future', label: `Future picks · ${pickMarket.future.length}` },
@@ -493,52 +495,54 @@
       {/if}
     </div>
 
-    {#if marketPicks.length === 0}
-      <p class="hs-market-empty m-0 text-[var(--hs-muted)] hs-type-label text-center">
-        {marketTab === 'live' ? 'No rival picks match this round filter.' : 'No tradeable future picks match these filters.'}
-      </p>
-    {:else}
-      <div class="hs-market-grid">
-        {#each marketPicks as pick (pick.id)}
-          {@const targeted = pickIdIsSelected(pick.id)}
-          <Button
-            variant="surface"
-            class="hs-market-pick"
-            data-targeted={targeted ? 'true' : undefined}
-            style={marketPickStyle(pick)}
-            aria-pressed={targeted}
-            aria-label={marketPickAria(pick)}
-            disabled={controller.busy}
-            onclick={() => targetPick(pick)}
-          >
-            <span class="hs-market-pick-top">
-              <span
-                class="hs-market-pick-badge text-[var(--hs-ink)] font-display hs-type-subhead font-extrabold leading-none whitespace-nowrap"
-                >{marketPickBadge(pick)}</span
-              >
-              <span class="hs-market-pick-logo" aria-hidden="true">
-                <TeamLogo team={teamIdentityFor(pick.teamId)} seasonKey={run.seasonKey} size="xs" />
+    <div role="tabpanel" id={`hs-pick-market-panel-${marketTab}`} aria-labelledby={`hs-pick-market-tab-${marketTab}`}>
+      {#if marketPicks.length === 0}
+        <p class="hs-market-empty m-0 text-[var(--hs-muted)] hs-type-label text-center">
+          {marketTab === 'live' ? 'No rival picks match this round filter.' : 'No tradeable future picks match these filters.'}
+        </p>
+      {:else}
+        <div class="hs-market-grid">
+          {#each marketPicks as pick (pick.id)}
+            {@const targeted = pickIdIsSelected(pick.id)}
+            <Button
+              variant="surface"
+              class="hs-market-pick"
+              data-targeted={targeted ? 'true' : undefined}
+              style={marketPickStyle(pick)}
+              aria-pressed={targeted}
+              aria-label={marketPickAria(pick)}
+              disabled={controller.busy}
+              onclick={() => targetPick(pick)}
+            >
+              <span class="hs-market-pick-top">
+                <span
+                  class="hs-market-pick-badge text-[var(--hs-ink)] font-display hs-type-subhead font-extrabold leading-none whitespace-nowrap"
+                  >{marketPickBadge(pick)}</span
+                >
+                <span class="hs-market-pick-logo" aria-hidden="true">
+                  <TeamLogo team={teamIdentityFor(pick.teamId)} seasonKey={run.seasonKey} size="xs" />
+                </span>
+                <span
+                  class="hs-market-pick-action inline-flex flex-none items-center rounded-full text-[var(--hs-muted)] font-bold whitespace-nowrap"
+                >
+                  {#if targeted}
+                    <Check size={12} strokeWidth={3} aria-hidden="true" />
+                    Targeted
+                  {:else}
+                    <Crosshair size={12} aria-hidden="true" />
+                    Target
+                  {/if}
+                </span>
               </span>
-              <span
-                class="hs-market-pick-action inline-flex flex-none items-center rounded-full text-[var(--hs-muted)] font-bold whitespace-nowrap"
-              >
-                {#if targeted}
-                  <Check size={12} strokeWidth={3} aria-hidden="true" />
-                  Targeted
-                {:else}
-                  <Crosshair size={12} aria-hidden="true" />
-                  Target
-                {/if}
+              <span class="hs-market-pick-body">
+                <strong>{teamNameOf(pick.teamId)}</strong>
+                <span>{marketPickMeta(pick)}</span>
               </span>
-            </span>
-            <span class="hs-market-pick-body">
-              <strong>{teamNameOf(pick.teamId)}</strong>
-              <span>{marketPickMeta(pick)}</span>
-            </span>
-          </Button>
-        {/each}
-      </div>
-    {/if}
+            </Button>
+          {/each}
+        </div>
+      {/if}
+    </div>
   </div>
 
   {#if targetedPick !== null}
@@ -799,14 +803,8 @@
     letter-spacing: 0.05em;
   }
 
-  /* Shared chips at market density (the quick-filter strip goes smaller below). */
-  .hs-market-rounds :global(button.ui-chip),
-  .hs-market-years :global(button.ui-chip),
-  .hs-market-need-pills :global(button.ui-chip) {
-    min-height: 1.75rem;
-    padding: 0.26rem 0.55rem;
-    font-size: 0.64rem;
-  }
+  /* Market chips keep the shared chip height/touch target — no local
+     density override (was 1.75rem, under the 44px touch floor). */
 
   .hs-market-need {
     display: flex;
@@ -865,7 +863,7 @@
   .hs-market-radar-chip span {
     color: var(--hs-muted);
     font-family: var(--hs-font-mono);
-    font-size: 0.58rem;
+    font-size: 0.62rem;
     font-weight: 600;
   }
 
@@ -1110,12 +1108,7 @@
     gap: 0.2rem;
   }
 
-  /* Quick filters stay a touch smaller than the market chips. */
-  .hs-trade-quick :global(button.ui-chip) {
-    min-height: 1.6rem;
-    padding: 0.2rem 0.45rem;
-    font-size: 0.6rem;
-  }
+  /* Quick filters keep the shared chip height (see market chips note). */
 
   .hs-trade-piece-list {
     display: grid;
@@ -1193,11 +1186,14 @@
     .hs-trade-columns {
       grid-template-columns: minmax(0, 1fr);
     }
-    .hs-trade-piece-list {
-      max-height: 12.5rem;
-    }
+    /* Stacked below 700px: the lists flow with the page instead of
+       nesting scroll wells inside the page scroll. */
+    .hs-trade-piece-list,
     .hs-market-grid {
-      max-height: 15rem;
+      max-height: none;
+      overflow: visible;
+      overscroll-behavior: auto;
+      padding-right: 0;
     }
   }
 

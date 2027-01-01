@@ -1,9 +1,10 @@
 <script lang="ts">
-  import type { HotSeatScenarioId } from '@hoop-rush/data-contracts';
+  import type { UniverseScenarioId } from '@hoop-rush/data-contracts';
   import { onMount } from 'svelte';
   import { resolve } from '$app/paths';
-  import { ArrowLeft, CheckCircle2, TriangleAlert, X } from '@lucide/svelte';
+  import { ArrowLeft } from '@lucide/svelte';
   import LiteModeToggle from '#lib/components/LiteModeToggle.svelte';
+  import ActionLink from '#lib/components/ui/ActionLink.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import LoadingState from '#lib/components/ui/LoadingState.svelte';
@@ -11,14 +12,17 @@
   import DialogShell from '#lib/components/DialogShell.svelte';
   import { isPerfEnabled } from '#lib/perf/franchise-perf.js';
   import FranchiseUniverseArenaBackdrop from './FranchiseUniverseArenaBackdrop.svelte';
+  import FranchiseUniverseNotice from './FranchiseUniverseNotice.svelte';
   import FranchiseUniversePerfPanel from './FranchiseUniversePerfPanel.svelte';
   import FranchiseUniverseGamecast from './FranchiseUniverseGamecast.svelte';
   import FranchiseUniverseAwardsNight from './FranchiseUniverseAwardsNight.svelte';
   import FranchiseUniverseHub from './FranchiseUniverseHub.svelte';
   import FranchiseUniverseReport from './FranchiseUniverseReport.svelte';
+  import RebuildRushReport from './variants/rebuild-rush/RebuildRushReport.svelte';
+  import { isRebuildRushScenario, rebuildRushPresentationFor } from './variants/rebuild-rush/rebuild-rush-presentation.js';
   import { UniverseController } from './universe-controller.svelte.js';
   import { provideUniverseController } from './universe-context.js';
-  import { scenarioMetaForId, scenarioMetaOf, themeVarsForScenario } from './universe-presentation.js';
+  import { portraitByPlayerIdOf, scenarioMetaForId, themeVarsForScenario } from './universe-presentation.js';
   import { FRANCHISE_UNIVERSE_NAME } from '#lib/branding.js';
   import FranchiseUniverseEntry from './entry/FranchiseUniverseEntry.svelte';
   import { validateUniverseSetup } from './entry/universe-setup.js';
@@ -57,9 +61,8 @@
     }
   });
 
-  // Accepts the full save-carried union (legacy replay can carry a retired
-  // id); validateUniverseSetup rejects non-startable ids into controller.error.
-  async function startUniverseSlot(scenarioId: HotSeatScenarioId): Promise<void> {
+  // Accepts the full save-carried union (legacy replay can carry a retired id).
+  async function startUniverseSlot(scenarioId: UniverseScenarioId): Promise<void> {
     if (controller === null) return;
     // New runs always create an independent slot (never replace a save).
     const validated = validateUniverseSetup({ kind: 'hot-seat', scenarioId });
@@ -67,7 +70,9 @@
       controller.error = validated.message;
       return;
     }
-    await controller.startUniverse(validated.setup, `${scenarioMetaOf(scenarioId).teamName} — Hot Seat`);
+    const presentation = rebuildRushPresentationFor(scenarioId);
+    const teamName = presentation?.definition.team.teamName ?? scenarioMetaForId(scenarioId)?.teamName ?? 'Rebuild Rush';
+    await controller.startUniverse(validated.setup, `${teamName} — Rebuild Rush`);
   }
 
   const activeRun = $derived(controller?.run ?? null);
@@ -84,6 +89,7 @@
       ? null
       : (activeRun.teams.find((team) => team.teamId === playback.game.result.away.teamId) ?? null),
   );
+  const playbackPortraitByPlayerId = $derived(activeRun === null ? undefined : portraitByPlayerIdOf(activeRun));
 </script>
 
 {#snippet shellFeedback()}
@@ -95,32 +101,7 @@
       {/snippet}
     </Alert>
   {/if}
-  {#if controller?.notice}
-    <div
-      role="status"
-      class={[
-        'flex items-center gap-2.5 rounded-[0.4rem] border px-3 py-2 hs-type-ui leading-snug',
-        controller.notice.tone === 'negative'
-          ? 'border-[rgb(239_77_77/0.45)] bg-[rgb(239_77_77/0.1)] text-[#fca5a5]'
-          : 'border-[var(--hs-line)] bg-[var(--hs-surface-1)] text-[var(--hs-ink)]',
-      ]}
-    >
-      {#if controller.notice.tone === 'negative'}
-        <TriangleAlert size={16} class="shrink-0 text-[#f87171]" aria-hidden="true" />
-      {:else}
-        <CheckCircle2 size={16} class="shrink-0 text-[var(--hs-good)]" aria-hidden="true" />
-      {/if}
-      <span class="min-w-0 flex-1">{controller.notice.text}</span>
-      <button
-        type="button"
-        class="grid min-h-[2.75rem] min-w-[2.75rem] shrink-0 cursor-pointer place-items-center rounded-[0.35rem] p-1.5 text-[var(--hs-muted)] hover:bg-white/[0.06] hover:text-[var(--hs-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--hs-select)]"
-        aria-label="Dismiss notification"
-        onclick={() => controller?.clearNotice()}
-      >
-        <X size={14} aria-hidden="true" />
-      </button>
-    </div>
-  {/if}
+  <FranchiseUniverseNotice notice={controller?.notice ?? null} onDismiss={() => controller?.clearNotice()} />
 {/snippet}
 
 <PageShell
@@ -134,14 +115,10 @@
 
     {#if controller?.viewMode !== 'hub'}
       <div class="hs-mode-topbar">
-        <a
-          class="hs-mode-back inline-flex items-center text-[var(--hs-muted)] font-bold leading-none"
-          href={resolve('/')}
-          aria-label="Back to modes menu"
-        >
+        <ActionLink href={resolve('/')} tone="secondary" size="sm" aria-label="Back to modes menu">
           <ArrowLeft size={16} aria-hidden="true" />
           <span>Modes</span>
-        </a>
+        </ActionLink>
         <span
           class="hs-mode-surface font-display hs-type-ui font-extrabold uppercase text-[var(--hs-dim)] whitespace-nowrap"
           aria-hidden="true"
@@ -177,15 +154,30 @@
         {:else if controller.viewMode === 'report' && activeRun !== null}
           <div class="grid min-w-0 gap-3">
             {@render shellFeedback()}
-            <FranchiseUniverseReport
-              run={activeRun}
-              onBackToShelf={() => controller?.backToShelf()}
-              onReplay={() => {
-                const meta = scenarioMetaForId(activeRun.header.scenarioId);
-                if (meta !== null) void startUniverseSlot(meta.id);
-              }}
-              onReturnToHub={() => controller?.openActiveRun()}
-            />
+            {#if activeRun.challenge !== undefined}
+              <RebuildRushReport
+                run={activeRun}
+                onBackToShelf={() => controller?.backToShelf()}
+                onReplay={() => {
+                  if (isRebuildRushScenario(activeRun.header.scenarioId)) void startUniverseSlot(activeRun.header.scenarioId);
+                  else {
+                    const meta = scenarioMetaForId(activeRun.header.scenarioId);
+                    if (meta !== null) void startUniverseSlot(meta.id);
+                  }
+                }}
+                onReturnToHub={() => controller?.openActiveRun()}
+              />
+            {:else}
+              <FranchiseUniverseReport
+                run={activeRun}
+                onBackToShelf={() => controller?.backToShelf()}
+                onReplay={() => {
+                  const meta = scenarioMetaForId(activeRun.header.scenarioId);
+                  if (meta !== null) void startUniverseSlot(meta.id);
+                }}
+                onReturnToHub={() => controller?.openActiveRun()}
+              />
+            {/if}
           </div>
         {:else if controller.viewMode === 'hub' && activeRun !== null}
           <FranchiseUniverseHub run={activeRun} />
@@ -218,6 +210,7 @@
                 seasonKey={activeRun.seasonKey}
                 homeTeam={playbackHomeTeam}
                 awayTeam={playbackAwayTeam}
+                portraitByPlayerId={playbackPortraitByPlayerId}
                 onclose={() => controller?.closePlayback()}
               />
             </DialogShell>
@@ -247,28 +240,7 @@
     margin-bottom: 0.65rem;
   }
 
-  .hs-mode-back {
-    justify-content: center;
-    gap: 0.4rem;
-    min-height: 2.75rem;
-    padding: 0.4rem 0.85rem;
-    border: 1px solid var(--hs-line-strong);
-    border-radius: 0.3rem;
-    background: var(--hs-surface-1);
-    font-family: var(--hs-font-body);
-    font-size: var(--hs-text-ui);
-    text-decoration: none;
-    transition:
-      color 150ms ease,
-      border-color 150ms ease,
-      background-color 150ms ease;
-  }
-
-  .hs-mode-back:hover {
-    color: var(--hs-ink);
-    border-color: var(--hs-line-strong);
-    background: var(--hs-surface-2);
-  }
+  /* Back link skin is owned by the shared ActionLink (ui-btn secondary). */
 
   @media (max-width: 639px) {
     .hs-mode-topbar {
@@ -278,20 +250,12 @@
       font-size: 0.68rem;
       letter-spacing: 0.04em;
     }
-    .hs-mode-back {
-      padding-inline: 0.7rem;
-    }
   }
 
   @media (max-width: 374px) {
     .hs-mode-surface {
       display: none;
     }
-  }
-
-  .hs-mode-back:focus-visible {
-    outline: 2px solid var(--hs-select);
-    outline-offset: 2px;
   }
 
   /* Replay dialog: a sheet (bottom sheet on phones, centered card on
@@ -314,7 +278,7 @@
     z-index: 6;
     margin: -1rem -1rem 0.85rem;
     padding: 1rem 1rem 0.8rem;
-    border-bottom: 1px solid var(--hs-line-soft, rgb(243 241 235 / 0.065));
+    border-bottom: 1px solid var(--hs-line-soft);
     border-top-left-radius: inherit;
     border-top-right-radius: inherit;
     background: inherit;

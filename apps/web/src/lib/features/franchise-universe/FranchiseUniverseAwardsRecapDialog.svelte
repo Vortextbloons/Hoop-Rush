@@ -7,7 +7,7 @@
   import Button from '#lib/components/ui/Button.svelte';
   import FranchiseUniverseAwardTeams from './FranchiseUniverseAwardTeams.svelte';
   import { compactStatLine, teamLookupOf, type AwardsNightSlide, type UniverseAwardsView } from './universe-awards.js';
-  import { teamColorsOf, userTeamOf } from './universe-presentation.js';
+  import { portraitByPlayerIdOf, teamColorsOf, userTeamOf } from './universe-presentation.js';
   import { teamMetaFromMap } from './universe-presentation-teams.js';
 
   type WinnerSlide = Extract<AwardsNightSlide, { kind: 'winner' }>;
@@ -45,6 +45,7 @@
   } = $props();
 
   const teamById = $derived(teamLookupOf(run));
+  const portraitByPlayerId = $derived(portraitByPlayerIdOf(run));
   const userTeam = $derived(userTeamOf(run));
   const userColors = $derived(teamColorsOf(run.userTeamId));
 
@@ -261,6 +262,7 @@
           <FranchiseUniverseAwardTeams
             allStars={allStarsSlide.conferences}
             showAllLeague={false}
+            {portraitByPlayerId}
             {teamById}
             userTeamId={run.userTeamId}
             {seasonKey}
@@ -273,6 +275,7 @@
           <FranchiseUniverseAwardTeams
             showAllStars={false}
             allLeagueTeams={honorSlide.teams}
+            {portraitByPlayerId}
             {teamById}
             userTeamId={run.userTeamId}
             {seasonKey}
@@ -612,7 +615,7 @@
     margin-left: auto;
   }
 
-  @media (max-width: 640px) {
+  @media (max-width: 639px) {
     :global(.ui-dialog-sheet.hs-awards-recap-dialog) {
       --ui-dialog-pad-top: 0.9rem;
       --ui-dialog-pad-inline-start: max(0.8rem, env(safe-area-inset-left));

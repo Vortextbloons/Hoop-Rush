@@ -21,6 +21,7 @@
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
+  import Meter from '#lib/components/ui/Meter.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import StatGrid from '#lib/components/ui/StatGrid.svelte';
   import StatTile from '#lib/components/ui/StatTile.svelte';
@@ -151,12 +152,6 @@
       error = controller.error ?? controller.notice?.text ?? 'Game plan could not be saved. Try again.';
     }
   }
-
-  function threatTone(value: number): string {
-    if (value >= 0.62) return 'high';
-    if (value >= 0.42) return 'mid';
-    return 'low';
-  }
 </script>
 
 <div class="hs-grid-safe grid w-full min-w-0 gap-4">
@@ -193,7 +188,7 @@
         {dirty ? 'Unsaved changes' : 'Saved plan'}
       </span>
       {#if notice !== null}
-        <span class="wr-notice">{notice}</span>
+        <span class="wr-notice" role="status">{notice}</span>
       {:else if dirty}
         <span>Save to install the system and prep from your next game.</span>
       {:else}
@@ -273,9 +268,7 @@
               <strong>{definition.label}</strong>
               <span class="wr-card-tagline">{definition.tagline}</span>
               <span class="wr-fit-row">
-                <span class="wr-fit-meter" aria-hidden="true">
-                  <i style:width={`${fit}%`}></i>
-                </span>
+                <Meter value={fit} size="sm" tone="primary" />
                 <span class="wr-fit-value">{fit} fit</span>
               </span>
               <span class="flex flex-wrap gap-1">
@@ -304,9 +297,7 @@
             {#each [['Alpha', opponentProfile.alpha], ['Shooting', opponentProfile.shooting], ['Paint', opponentProfile.paint], ['Weak link', opponentProfile.weakLink]] as const as [label, value] (label)}
               <div class="wr-threat-row grid items-center text-[var(--hs-muted)] hs-type-label">
                 <span>{label}</span>
-                <div class="wr-threat-track">
-                  <i class={`tone-${threatTone(value)}`} style:width={`${Math.round(value * 100)}%`}></i>
-                </div>
+                <Meter value={value * 100} size="sm" tone="primary" />
                 <strong>{Math.round(value * 100)}</strong>
               </div>
             {/each}
@@ -400,9 +391,7 @@
               <strong>{row.label}</strong>
               <span class="wr-prep-desc text-[var(--hs-muted)] hs-type-label">{row.description}</span>
               <span class="wr-edge-row">
-                <span class="wr-edge-meter" aria-hidden="true">
-                  <i style:width={`${edgePct}%`}></i>
-                </span>
+                <Meter value={edgePct} size="sm" tone={row.edge >= 0.12 ? 'positive' : row.edge <= -0.12 ? 'negative' : 'warning'} />
                 <span class="wr-edge-value text-[var(--hs-ink)] font-mono hs-type-micro font-bold whitespace-nowrap">
                   {row.edge >= 0 ? '+' : ''}{Math.round(row.edge * 100)}
                 </span>
@@ -664,22 +653,7 @@
     margin-top: 0.1rem;
   }
 
-  .wr-fit-meter,
-  .wr-edge-meter {
-    position: relative;
-    height: 0.35rem;
-    overflow: hidden;
-    border-radius: 999px;
-    background: rgb(243 241 235 / 0.09);
-  }
-
-  .wr-fit-meter i,
-  .wr-edge-meter i {
-    display: block;
-    height: 100%;
-    border-radius: inherit;
-    background: var(--hs-rim);
-  }
+  /* Fit/edge bars are shared Meter (size sm); tone carries good/bad. */
 
   .wr-fit-value,
   .wr-trait {
@@ -734,19 +708,7 @@
     text-align: right;
   }
 
-  .wr-threat-track {
-    height: 0.35rem;
-    overflow: hidden;
-    border-radius: 999px;
-    background: rgb(243 241 235 / 0.09);
-  }
-
-  .wr-threat-track i {
-    display: block;
-    height: 100%;
-    border-radius: inherit;
-    background: var(--hs-rim);
-  }
+  /* Threat bars are shared Meter (size sm, primary tone). */
 
   .wr-scout-callout {
     display: grid;
@@ -826,17 +788,7 @@
     color: var(--hs-good);
   }
 
-  :global(.wr-prep-card[data-tone='good']) .wr-edge-meter i {
-    background: var(--hs-good);
-  }
-
-  :global(.wr-prep-card[data-tone='bad']) .wr-edge-meter i {
-    background: var(--hs-bad);
-  }
-
-  :global(.wr-prep-card[data-tone='neutral']) .wr-edge-meter i {
-    background: var(--hs-warn);
-  }
+  /* Prep-card edge fill tones come from the Meter tone prop. */
 
   .wr-prep-tag {
     font-size: 0.55rem;

@@ -1,6 +1,7 @@
 import type { UniversePlayer, HotSeatSeatStatus, UniverseState, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
 import { getHotSeatScenarioRule, userRosterOf } from '@hoop-rush/engine';
 import { scenarioMetaForId } from './universe-presentation-theme.ts';
+import { rebuildRushPresentationFor } from './variants/rebuild-rush/rebuild-rush-presentation.js';
 
 export function userRecordOf(state: UniverseState): { readonly wins: number; readonly losses: number } {
   let wins = 0;
@@ -89,6 +90,18 @@ export function scenarioCoreCards(state: UniverseState): {
 } {
   const roster = userRosterOf(state);
   const scenarioId = state.header.scenarioId;
+  const rebuildRush = rebuildRushPresentationFor(scenarioId, state.challenge?.contentVersion);
+  if (rebuildRush !== null) {
+    const cast = rebuildRush.featuredPlayers.slice(0, 3);
+    return {
+      label: 'Featured cast',
+      mandatory: false,
+      cards: cast.map((entry) => {
+        const player = roster.find((candidate) => candidate.displayName === entry.definition.displayName) ?? null;
+        return { name: entry.definition.displayName, onTeam: player !== null, player };
+      }),
+    };
+  }
   const meta = scenarioMetaForId(scenarioId);
   if (meta === null) {
     // Ordinary franchise/Fantasy runs have no scripted core:

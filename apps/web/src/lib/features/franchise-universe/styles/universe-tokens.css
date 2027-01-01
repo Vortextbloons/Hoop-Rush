@@ -41,6 +41,18 @@
   --hs-warn: #f0a83a;
   --hs-bad: #ef4d4d;
   --hs-cool: #60a5fa;
+  /* Pale semantic inks for text on tinted bad/good/warn surfaces */
+  --hs-good-ink: #86efac;
+  --hs-warn-ink: #fcd34d;
+  --hs-bad-ink: #fca5a5;
+  --hs-gold-pale: #ffec9e;
+
+  /* Functional layering scale for sticky/fixed chrome (decorative layers stay local 0-6) */
+  --hs-z-sticky: 20;
+  --hs-z-dealbar: 25;
+  --hs-z-startbar: 30;
+  --hs-z-fab: 40;
+  --hs-z-toast: 70;
 
   /* Named semantic fluid typography scale (local fonts only) */
   --hs-font-display: var(--font-display, 'Barlow Condensed', system-ui, sans-serif);

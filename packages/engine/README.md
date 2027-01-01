@@ -31,7 +31,8 @@ historical/Rewrite scenario catalogs), fixed-five, and classic draft flows.
   plus shared `shared/` helpers. There is no `full-court/` mode here; that
   experience lives in `src/franchise-universe/` as Fantasy Draft.
 - `src/franchise-universe/`: league/universe rules and variants (`franchise/`,
-  `hot-seat/`, `fantasy-draft/`) with shared `systems/`.
+  `hot-seat/` legacy saves, `rebuild-rush/` open-ended challenge catalog and
+  lifecycle, `fantasy-draft/`) with shared `systems/`.
 - `src/challenge/`: challenge aggregate, league simulation, seeds.
 - `src/league/`: shared 30-team schedule, standings, playoffs, player stats.
 - `src/projection/`, `src/bracket/`: projection model and bracket generation.

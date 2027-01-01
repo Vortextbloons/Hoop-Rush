@@ -37,6 +37,7 @@
   import StatGrid from '#lib/components/ui/StatGrid.svelte';
   import StatTile from '#lib/components/ui/StatTile.svelte';
   import Tabs from '#lib/components/ui/Tabs.svelte';
+  import TogglePill from '#lib/components/ui/TogglePill.svelte';
   import FranchiseUniverseTradeAssetPicker from './FranchiseUniverseTradeAssetPicker.svelte';
   import FranchiseUniverseTradeBoard from './FranchiseUniverseTradeBoard.svelte';
   import FranchiseUniverseTradePartnerPicker from './FranchiseUniverseTradePartnerPicker.svelte';
@@ -680,17 +681,15 @@
                   {/if}
                 </span>
               </span>
-              <Button
-                variant="surface"
-                role="switch"
-                class="third-team-switch"
-                aria-checked={thirdEnabled}
+              <TogglePill
+                class="third-team-toggle"
+                active={thirdEnabled}
                 aria-label={`3rd team: ${thirdEnabled ? 'on' : 'off'}`}
                 title={thirdEnabled ? 'Remove the third team' : 'Add a third team'}
                 onclick={toggleThirdTeam}
               >
-                <span class="third-team-switch-knob" aria-hidden="true"></span>
-              </Button>
+                {thirdEnabled ? 'On' : 'Off'}
+              </TogglePill>
             </div>
             <span class="builder-tools-divider" aria-hidden="true"></span>
             <Button
@@ -779,7 +778,7 @@
   {/if}
 
   {#key view}
-    <div class="hs-enter min-w-0">
+    <div class="hs-enter min-w-0" role="tabpanel" id={`hs-trade-inline-panel-${view}`} aria-labelledby={`hs-trade-inline-tab-${view}`}>
       {#if view === 'builder'}
         <div class="hs-grid-safe trade-builder-wrap flex min-w-0 flex-col gap-4">
           <!-- Deal status bar — verdict and primary actions at the top of
@@ -1105,14 +1104,14 @@
 
 <style>
   .hs-trade-room {
-    --trade-gold: var(--hs-select, #ffda46);
+    --trade-gold: var(--hs-select);
     --trade-gold-ink: var(--hs-select-ink, #090b0f);
   }
 
   .warroom-head {
     padding: 1.1rem 1.25rem 0;
     background:
-      radial-gradient(52% 130% at 0% 0%, color-mix(in oklab, var(--hs-rim, #007ac1) 20%, transparent), transparent 70%),
+      radial-gradient(52% 130% at 0% 0%, color-mix(in oklab, var(--hs-rim) 20%, transparent), transparent 70%),
       linear-gradient(180deg, rgb(18 22 30 / 0.94), rgb(10 13 18 / 0.94));
   }
 
@@ -1130,7 +1129,7 @@
     min-width: 0;
     padding: 0.7rem 0.85rem;
     border: 1px solid var(--hs-line, rgb(243 241 235 / 0.14));
-    border-radius: 0.5rem;
+    border-radius: var(--hs-radius-lg);
     background: rgb(10 13 18 / 0.72);
   }
 
@@ -1148,7 +1147,7 @@
   }
 
   .staff-declined-head strong {
-    color: var(--hs-ink, #f3f1eb);
+    color: var(--hs-ink);
     font-size: 0.78rem;
     font-weight: 700;
     line-height: 1.3;
@@ -1179,20 +1178,20 @@
   }
 
   .staff-declined-line strong {
-    color: var(--hs-ink, #f3f1eb);
+    color: var(--hs-ink);
     font-size: 0.75rem;
     font-weight: 700;
   }
 
   .staff-declined-line span {
-    color: var(--hs-muted, #a8b0be);
+    color: var(--hs-muted);
     font-size: 0.7rem;
     line-height: 1.35;
   }
 
   .staff-declined-list p {
     margin: 0;
-    color: color-mix(in oklab, var(--hs-muted, #a8b0be) 88%, #ffffff);
+    color: color-mix(in oklab, var(--hs-muted) 88%, #ffffff);
     font-size: 0.7rem;
     line-height: 1.4;
   }
@@ -1208,7 +1207,7 @@
 
   .warroom-sub {
     margin: 0.3rem 0 0;
-    color: var(--hs-muted, #a8b0be);
+    color: var(--hs-muted);
     font-size: 0.82rem;
     line-height: 1.4;
   }
@@ -1238,7 +1237,7 @@
     background:
       radial-gradient(80% 130% at 0% 0%, color-mix(in oklab, var(--pulse-primary, var(--hs-rim)) 24%, transparent), transparent 72%),
       rgb(7 10 15 / 0.75);
-    color: var(--hs-ink, #f3f1eb);
+    color: var(--hs-ink);
     font: inherit;
     text-align: left;
     cursor: pointer;
@@ -1289,7 +1288,20 @@
   }
 
   .warroom-pulse-detail {
-    color: var(--hs-muted, #a8b0be);
+    color: var(--hs-muted);
+  }
+
+  /* Phones: the CTA stays on one line, so the detail wraps under the
+     headline instead of ellipsising mid-word ("Charlotte Bobc…"). */
+  @media (max-width: 639px) {
+    .warroom-pulse-copy .warroom-pulse-detail {
+      overflow: visible;
+      text-overflow: clip;
+      white-space: normal;
+    }
+    .warroom-pulse-copy strong {
+      white-space: normal;
+    }
   }
 
   .warroom-pulse-cta {
@@ -1329,7 +1341,7 @@
     padding: 0.65rem 0.8rem;
     border: 1px solid var(--hs-line, rgb(243 241 235 / 0.14));
     border-left: 3px solid color-mix(in oklab, var(--trade-gold, #ffda46) 55%, var(--hs-line));
-    border-radius: 0.5rem;
+    border-radius: var(--hs-radius-lg);
     background:
       radial-gradient(70% 140% at 0% 0%, rgb(255 218 70 / 0.06), transparent 60%),
       linear-gradient(180deg, rgb(18 22 30 / 0.92), rgb(10 13 18 / 0.92));
@@ -1379,7 +1391,7 @@
   .deal-tray[data-tone='declined'] .deal-tray-verdict-icon,
   .deal-tray[data-tone='error'] .deal-tray-verdict-icon {
     border-color: rgb(239 77 77 / 0.38);
-    background: rgb(239 77 77 / 0.12);
+    background: color-mix(in oklab, var(--hs-bad) 12%, transparent);
   }
 
   .deal-tray-verdict {
@@ -1388,29 +1400,29 @@
     align-items: center;
     gap: 0.55rem;
     min-width: 0;
-    color: var(--hs-muted, #a8b0be);
+    color: var(--hs-muted);
   }
 
   .deal-tray[data-tone='approved'] .deal-tray-verdict {
-    color: #86efac;
+    color: var(--hs-good-ink);
   }
 
   .deal-tray[data-tone='illegal'] .deal-tray-verdict,
   .deal-tray[data-tone='declined'] .deal-tray-verdict,
   .deal-tray[data-tone='error'] .deal-tray-verdict {
-    color: #fca5a5;
+    color: var(--hs-bad-ink);
   }
 
   .deal-tray-verdict strong {
     display: block;
-    color: var(--hs-ink, #f3f1eb);
+    color: var(--hs-ink);
     font-size: 0.82rem;
     line-height: 1.2;
   }
 
   .deal-tray-verdict > div > span {
     display: block;
-    color: var(--hs-muted, #a8b0be);
+    color: var(--hs-muted);
     font-size: 0.72rem;
     line-height: 1.3;
   }
@@ -1429,9 +1441,16 @@
     display: none;
   }
 
-  @media (max-width: 639px) {
-    /* The sticky mirror bar owns the actions on phones; the tray keeps
-       only the verdict + detail so the two never duplicate visibly. */
+  /* Stacked board (below the 960px two-column breakpoint): the tray at
+     the top scrolls away over ~1,600px of columns, so the sticky mirror
+     bar owns the actions there too; the tray keeps only the verdict +
+     detail so the two never duplicate visibly. */
+  @media (max-width: 959px) {
+    /* Stacked layout: the declined log flows with the page. */
+    .staff-declined-list {
+      max-height: none;
+      overflow: visible;
+    }
     .deal-tray-actions {
       display: none;
     }
@@ -1442,7 +1461,7 @@
       display: flex;
       position: sticky;
       bottom: calc(env(safe-area-inset-bottom, 0px) + 0.5rem);
-      z-index: 25;
+      z-index: var(--hs-z-dealbar);
       align-items: center;
       gap: 0.5rem;
       padding: 0.5rem 0.6rem;
@@ -1450,16 +1469,13 @@
     }
     .deal-bar-mobile-verdict {
       flex: 1 1 auto;
+      min-width: 0;
       overflow: hidden;
     }
-    /* Icon only on phones: the label squeezed to "B…" next to two
-       buttons. The tray above announces the verdict (role=status);
-       this bar is a controls mirror, tone carried by the icon color. */
     .deal-bar-mobile-verdict strong {
-      display: none;
-    }
-    .deal-bar-mobile-verdict {
-      flex: none;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
     .deal-bar-mobile-actions {
       display: flex;
@@ -1472,6 +1488,18 @@
     }
     .deal-bar-mobile-actions :global(.ui-btn:last-child) {
       flex: 1 1 auto;
+    }
+  }
+
+  @media (max-width: 639px) {
+    /* Icon only on phones: the label squeezed to "B…" next to two
+       buttons. The tray above announces the verdict (role=status);
+       this bar is a controls mirror, tone carried by the icon color. */
+    .deal-bar-mobile-verdict {
+      flex: none;
+    }
+    .deal-bar-mobile-verdict strong {
+      display: none;
     }
   }
 
@@ -1511,69 +1539,36 @@
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
-    color: var(--hs-ink, #f3f1eb);
+    color: var(--hs-ink);
     font-size: 0.8rem;
     line-height: 1.2;
     white-space: nowrap;
   }
 
   :global(.third-team-icon) {
-    color: var(--hs-muted, #a8b0be);
+    color: var(--hs-muted);
     transition: color 140ms ease;
   }
 
-  :global(.third-team-control:has(.third-team-switch[aria-checked='true']) .third-team-icon) {
+  :global(.third-team-control:has(.third-team-toggle[data-active='true']) .third-team-icon) {
     color: var(--trade-gold, #ffda46);
   }
 
   .third-team-copy > span {
-    color: var(--hs-muted, #a8b0be);
+    color: var(--hs-muted);
     font-size: 0.68rem;
     line-height: 1.25;
     white-space: nowrap;
   }
 
-  /* Same switch language as the automation settings switches. */
-  :global(.third-team-switch) {
-    position: relative;
+  /* Same On/Off pill as the automation settings rows (TogglePill).
+     Two-class specificity so the 44px touch height beats the pill's
+     own --ui-chip-height default regardless of stylesheet order. */
+  :global(.third-team-control .third-team-toggle) {
     flex: none;
-    width: 2.6rem;
-    height: 1.5rem;
-    padding: 0;
-    border: 1px solid var(--hs-line-strong, rgb(243 241 235 / 0.24));
-    border-radius: 999px;
-    background: var(--hs-surface-2, rgb(255 255 255 / 0.08));
-    cursor: pointer;
-    transition:
-      background-color 140ms ease,
-      border-color 140ms ease;
-  }
-
-  :global(.third-team-switch[aria-checked='true']) {
-    border-color: color-mix(in oklab, var(--hs-select, #ffda46) 70%, transparent);
-    background: color-mix(in oklab, var(--hs-select, #ffda46) 42%, #12161f);
-  }
-
-  :global(.third-team-switch:focus-visible) {
-    outline: 2px solid var(--hs-select, #ffda46);
-    outline-offset: 2px;
-  }
-
-  .third-team-switch-knob {
-    position: absolute;
-    top: 50%;
-    left: 0.16rem;
-    width: 1rem;
-    height: 1rem;
-    border-radius: 999px;
-    background: var(--hs-ink, #f3f1eb);
-    transform: translateY(-50%);
-    transition: transform 140ms ease;
-  }
-
-  :global(.third-team-switch[aria-checked='true'] .third-team-switch-knob) {
-    transform: translate(1.08rem, -50%);
-    background: var(--hs-select-ink, #090b0f);
+    width: 4rem;
+    min-height: 2.75rem;
+    justify-content: center;
   }
 
   .builder-tools-divider {
@@ -1593,8 +1588,6 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    :global(.third-team-switch),
-    .third-team-switch-knob,
     :global(.third-team-icon) {
       transition: none;
     }
@@ -1611,7 +1604,7 @@
   .trade-section-copy {
     max-width: 62ch;
     margin: 0.35rem 0 0;
-    color: var(--hs-muted, #a8b0be);
+    color: var(--hs-muted);
     font-size: 0.84rem;
     line-height: 1.45;
   }
@@ -1636,16 +1629,16 @@
     align-items: baseline;
     gap: 0.32rem;
     padding: 0.36rem 0.65rem;
-    border: 1px solid var(--hs-line, rgb(243 241 235 / 0.11));
+    border: 1px solid var(--hs-line);
     border-radius: 0.32rem;
     background: rgb(10 13 18 / 0.5);
-    color: var(--hs-muted, #a8b0be);
+    color: var(--hs-muted);
     font-size: 0.76rem;
     font-weight: 600;
   }
 
   .trade-shop-summary strong {
-    color: var(--hs-ink, #f3f1eb);
+    color: var(--hs-ink);
     font-family: var(--hs-font-display, 'Barlow Condensed', system-ui, sans-serif);
     font-size: 1.1rem;
     font-variant-numeric: tabular-nums;
@@ -1707,7 +1700,7 @@
   }
 
   .incoming-offers-note {
-    color: var(--hs-muted, #a8b0be);
+    color: var(--hs-muted);
     font-size: 0.78rem;
     line-height: 1.25;
     white-space: nowrap;
@@ -1739,7 +1732,7 @@
     min-width: 0;
     padding: 0.6rem 0.8rem;
     border: 1px solid var(--hs-line-soft);
-    border-radius: 0.5rem;
+    border-radius: var(--hs-radius-lg);
     background: rgb(10 13 18 / 0.72);
   }
 
@@ -1749,7 +1742,7 @@
     align-items: center;
     gap: 0.45rem;
     margin: 0;
-    color: var(--hs-ink, #f3f1eb);
+    color: var(--hs-ink);
     font-family: var(--hs-font-display, 'Barlow Condensed', system-ui, sans-serif);
     font-size: 1.05rem;
     font-weight: 800;
@@ -1776,7 +1769,7 @@
 
   .trade-intel-lines {
     margin: 0;
-    color: var(--hs-muted, #a8b0be);
+    color: var(--hs-muted);
     font-size: 0.76rem;
     line-height: 1.45;
   }

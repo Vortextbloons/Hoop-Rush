@@ -38,6 +38,7 @@ import {
 } from './universe-offseason-schemas.ts';
 import { universeSeasonArchiveSchema } from './universe-records.ts';
 import { universeCareerTotalsSchema, hotSeatFrozenOutcomeSchema, hotSeatSeatAssessmentSchema } from './hot-seat-outcome.ts';
+import { rebuildRushChallengeStateSchema } from './rebuild-rush.ts';
 
 /**
  * Persisted mood/chemistry bookkeeping for a run. Presence of this store
@@ -81,6 +82,8 @@ export const universeStateSchema = z
     careerTotals: universeCareerTotalsSchema.optional(),
     seatAssessments: z.array(hotSeatSeatAssessmentSchema).max(20).default([]),
     frozenOutcome: hotSeatFrozenOutcomeSchema.nullable().default(null),
+    /** Rebuild Rush open-ended challenge state (absent on legacy/Franchise/Fantasy saves). */
+    challenge: rebuildRushChallengeStateSchema.optional(),
     patienceEvents: z.array(starPatienceEventSchema).max(100).default([]),
     rolePromises: z.record(_idString, universeRolePromiseSchema).optional(),
     /** Persisted mood/chemistry store; absent on legacy (derived-only) saves. */
@@ -129,8 +132,33 @@ export const universeStateSchema = z
     }
     const variant = state.variant ?? 'hot-seat';
     const ungradedEndless = variant === 'franchise' || variant === 'fantasy-draft';
-    if (variant === 'hot-seat' && state.header.scenarioId !== undefined && state.header.clockYears !== 4) {
-      addIssue(ctx, ['header', 'clockYears'], 'scenario runs use a four-season clock');
+    const challenge = state.challenge;
+    const challengeRun = challenge !== undefined;
+    if (variant === 'hot-seat' && !challengeRun && state.header.scenarioId !== undefined && state.header.clockYears !== 4) {
+      addIssue(ctx, ['header', 'clockYears'], 'legacy scenario runs use a four-season clock');
+    }
+    if (challenge !== undefined) {
+      if (variant !== 'hot-seat') {
+        addIssue(ctx, ['challenge'], 'Rebuild Rush challenges are a hot-seat variant');
+      }
+      if (state.header.scenarioId !== challenge.scenarioId) {
+        addIssue(ctx, ['header', 'scenarioId'], 'header scenarioId must match challenge scenarioId');
+      }
+      if (state.seatAssessments.length > 0) {
+        addIssue(ctx, ['seatAssessments'], 'Rebuild Rush challenges do not carry seat assessments');
+      }
+      if (state.status === 'fired') {
+        addIssue(ctx, ['status'], 'Rebuild Rush challenges never fire the player');
+      }
+      if (state.status === 'active' && challenge.frozenResult !== null) {
+        addIssue(ctx, ['challenge', 'frozenResult'], 'active challenges cannot carry a frozen result');
+      }
+      if (state.status !== 'active' && challenge.frozenResult === null) {
+        addIssue(ctx, ['challenge', 'frozenResult'], 'completed/continued challenges require a frozen result');
+      }
+      if (state.frozenOutcome !== null) {
+        addIssue(ctx, ['frozenOutcome'], 'Rebuild Rush challenges freeze their result in challenge.frozenResult');
+      }
     }
     if (ungradedEndless) {
       if (state.status !== 'active') {
@@ -142,7 +170,7 @@ export const universeStateSchema = z
       if (state.frozenOutcome !== null) {
         addIssue(ctx, ['frozenOutcome'], `${variant} runs stay ungraded and unfrozen`);
       }
-    } else {
+    } else if (!challengeRun) {
       if (state.history.length > state.header.clockYears && state.status !== 'continued') {
         addIssue(ctx, ['history'], 'history can only exceed the clock during continued play');
       }
@@ -156,7 +184,7 @@ export const universeStateSchema = z
         addIssue(ctx, ['history'], 'continued runs must preserve the scored history window');
       }
     }
-    if ((state.status === 'fired' || state.status === 'continued') && state.frozenOutcome === null) {
+    if (!challengeRun && (state.status === 'fired' || state.status === 'continued') && state.frozenOutcome === null) {
       addIssue(ctx, ['frozenOutcome'], 'fired and continued runs require a frozen outcome');
     }
     if (state.status === 'active' && state.frozenOutcome !== null) {
@@ -331,8 +359,12 @@ function alignScenarioMandateWith(scenarioId: HotSeatScenarioId, mandate: HotSea
 
 export {
   HOT_SEAT_SCENARIO_IDS,
+  REBUILD_RUSH_SCENARIO_IDS,
+  UNIVERSE_SCENARIO_IDS,
   UNIVERSE_STARTABLE_SCENARIO_IDS,
   hotSeatScenarioIdSchema,
+  rebuildRushScenarioIdSchema,
+  universeScenarioIdSchema,
   universeStartableScenarioIdSchema,
   UNIVERSE_RUN_VARIANTS,
   universeRunVariantSchema,
@@ -358,7 +390,14 @@ export {
   UNIVERSE_UDFA_POOL_SIZE,
   UNIVERSE_UDFA_SIGN_LIMIT,
 } from './universe-core.ts';
-export type { HotSeatScenarioId, UniverseRunVariant, UniversePhase, UniverseStatus } from './universe-core.ts';
+export type {
+  HotSeatScenarioId,
+  RebuildRushScenarioId,
+  UniverseScenarioId,
+  UniverseRunVariant,
+  UniversePhase,
+  UniverseStatus,
+} from './universe-core.ts';
 export {
   universeContractOptionTypeSchema,
   universeContractSchema,

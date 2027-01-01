@@ -7,6 +7,8 @@
   import Badge from '#lib/components/ui/Badge.svelte';
   import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
   import Button from '#lib/components/ui/Button.svelte';
+  import IconButton from '#lib/components/ui/IconButton.svelte';
+  import TextField from '#lib/components/ui/TextField.svelte';
   import {
     capTierLabel,
     capTierTone,
@@ -195,15 +197,23 @@
   {/snippet}
 
   <div class="partner-drawer-bar">
-    <label class="partner-search">
-      <Search size={14} aria-hidden="true" />
-      <input type="search" bind:value={search} placeholder="Search team, city, or GM style…" aria-label="Search trade partners" />
+    <TextField
+      class="partner-search-field"
+      label="Search trade partners"
+      hideLabel
+      type="search"
+      bind:value={search}
+      placeholder="Search team, city, or GM style…"
+    >
+      {#snippet leading()}<Search size={14} aria-hidden="true" />{/snippet}
       {#if search !== ''}
-        <Button variant="surface" class="partner-search-clear" aria-label="Clear team search" onclick={() => (search = '')}>
-          <X size={13} aria-hidden="true" />
-        </Button>
+        {#snippet trailing()}
+          <IconButton label="Clear team search" size="sm" onclick={() => (search = '')}>
+            <X size={13} aria-hidden="true" />
+          </IconButton>
+        {/snippet}
       {/if}
-    </label>
+    </TextField>
 
     <SegmentedControl
       label="Filter by conference"
@@ -307,7 +317,7 @@
     background:
       radial-gradient(70% 140% at 0% 0%, color-mix(in oklab, var(--team-primary, var(--hs-rim)) 24%, transparent), transparent 68%),
       linear-gradient(180deg, rgb(18 22 30 / 0.94), rgb(10 13 18 / 0.88));
-    color: var(--hs-ink, #f3f1eb);
+    color: var(--hs-ink);
     font: inherit;
     text-align: left;
     cursor: pointer;
@@ -358,7 +368,7 @@
   }
 
   .partner-current-abbr {
-    color: var(--hs-muted, #a8b0be);
+    color: var(--hs-muted);
     font-family: var(--hs-font-mono, ui-monospace, monospace);
   }
 
@@ -367,13 +377,13 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.35rem;
-    color: var(--hs-muted, #a8b0be);
+    color: var(--hs-muted);
     font-size: 0.74rem;
     font-variant-numeric: tabular-nums;
   }
 
   .partner-current-gm {
-    color: var(--hs-ink, #f3f1eb);
+    color: var(--hs-ink);
     font-weight: 600;
   }
 
@@ -383,12 +393,12 @@
     border: 1px solid var(--hs-line, rgb(243 241 235 / 0.14));
     border-radius: 0.35rem;
     background: rgb(243 241 235 / 0.06);
-    color: var(--hs-ink, #f3f1eb);
+    color: var(--hs-ink);
   }
 
   .partner-picker-note {
     margin: 0;
-    color: var(--hs-muted, #a8b0be);
+    color: var(--hs-muted);
     font-size: 0.72rem;
     line-height: 1.35;
   }
@@ -405,7 +415,7 @@
 
   .partner-intel-head {
     margin: 0;
-    color: var(--hs-ink, #f3f1eb);
+    color: var(--hs-ink);
     font-family: var(--hs-font-display, 'Barlow Condensed', system-ui, sans-serif);
     font-size: 0.95rem;
     font-weight: 800;
@@ -415,7 +425,7 @@
 
   .partner-intel-line {
     margin: 0;
-    color: var(--hs-muted, #a8b0be);
+    color: var(--hs-muted);
     font-size: 0.72rem;
     line-height: 1.35;
   }
@@ -423,7 +433,7 @@
   .partner-tile-intel {
     display: -webkit-box;
     overflow: hidden;
-    color: var(--hs-muted, #a8b0be);
+    color: var(--hs-muted);
     font-size: 0.66rem;
     line-height: 1.3;
     -webkit-box-orient: vertical;
@@ -441,7 +451,7 @@
   :global(.partner-picker-dialog) {
     border-radius: 0.6rem;
     background: radial-gradient(60% 40% at 0% 0%, rgb(255 218 70 / 0.06), transparent 54%), #0b0f16;
-    border-color: color-mix(in oklab, var(--hs-rim, #007ac1) 38%, rgb(243 241 235 / 0.18));
+    border-color: color-mix(in oklab, var(--hs-rim) 38%, rgb(243 241 235 / 0.18));
     max-height: 92dvh;
     overflow-x: hidden;
     overscroll-behavior: contain;
@@ -469,7 +479,7 @@
 
   :global(.partner-dialog-description) {
     margin: 0.3rem 0 0;
-    color: var(--hs-muted, #a8b0be);
+    color: var(--hs-muted);
     font-size: 0.84rem;
     line-height: 1.45;
   }
@@ -483,43 +493,10 @@
     margin-top: 0.85rem;
   }
 
-  .partner-search {
-    display: flex;
+  /* Shared TextField owns the skin; here only the flex sizing. */
+  .partner-search-field {
     flex: 1 1 14rem;
-    align-items: center;
-    gap: 0.45rem;
     min-width: 0;
-    padding: 0.45rem 0.65rem;
-    border: 1px solid var(--hs-line, rgb(243 241 235 / 0.14));
-    border-radius: 0.35rem;
-    background: rgb(6 8 12 / 0.85);
-    color: var(--hs-muted, #a8b0be);
-  }
-
-  .partner-search:focus-within {
-    border-color: var(--trade-gold, #ffda46);
-  }
-
-  .partner-search input {
-    flex: 1 1 auto;
-    min-width: 0;
-    border: 0;
-    background: transparent;
-    color: var(--hs-ink, #f3f1eb);
-    font: inherit;
-    font-size: 0.82rem;
-    outline: none;
-  }
-
-  :global(.partner-search-clear) {
-    display: grid;
-    place-items: center;
-    padding: 0.15rem;
-    border: 0;
-    border-radius: 999px;
-    background: rgb(243 241 235 / 0.08);
-    color: var(--hs-muted, #a8b0be);
-    cursor: pointer;
   }
 
   .partner-grid {
@@ -545,7 +522,7 @@
     background:
       radial-gradient(110% 130% at 0% 0%, color-mix(in oklab, var(--team-primary) 16%, transparent) 0%, transparent 66%),
       linear-gradient(180deg, rgb(19 24 32 / 0.9) 0%, rgb(10 13 18 / 0.85) 100%);
-    color: var(--hs-ink, #f3f1eb);
+    color: var(--hs-ink);
     font: inherit;
     text-align: left;
     cursor: pointer;
@@ -619,7 +596,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.25rem;
-    color: var(--hs-muted, #a8b0be);
+    color: var(--hs-muted);
     font-size: 0.68rem;
     font-variant-numeric: tabular-nums;
     line-height: 1.2;
@@ -646,9 +623,9 @@
   .partner-picker-empty {
     margin: 0.7rem 0 0;
     padding: 0.75rem;
-    border: 1px dashed var(--hs-line, rgb(243 241 235 / 0.11));
+    border: 1px dashed var(--hs-line);
     border-radius: 0.35rem;
-    color: var(--hs-muted, #a8b0be);
+    color: var(--hs-muted);
     font-size: 0.8rem;
     line-height: 1.4;
   }

@@ -1,4 +1,6 @@
 export * from './era.ts';
+export * from './overall-evidence.ts';
+export * from './season-evidence.ts';
 export * from './v2.ts';
 export * from './traits.ts';
 export * from './contracts.ts';

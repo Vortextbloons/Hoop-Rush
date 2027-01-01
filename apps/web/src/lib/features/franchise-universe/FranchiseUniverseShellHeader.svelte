@@ -5,11 +5,13 @@
   import { ArrowLeft, CheckCircle2, Film, LoaderCircle, Newspaper, SlidersHorizontal, TriangleAlert, Trophy, Zap } from '@lucide/svelte';
   import SimActionCluster, { type SimPrimaryAction } from '#lib/components/basketball/SimActionCluster.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
+  import ActionLink from '#lib/components/ui/ActionLink.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import { FRANCHISE_UNIVERSE_NAME } from '#lib/branding.js';
   import Button from '#lib/components/ui/Button.svelte';
   import Tabs from '#lib/components/ui/Tabs.svelte';
   import HotSeatSeatGauge from './variants/hot-seat/HotSeatSeatGauge.svelte';
+  import RebuildRushTracker from './variants/rebuild-rush/RebuildRushTracker.svelte';
   import { useUniverseController } from './universe-context.js';
   import { liveUniverseIncomingOffers } from './universe-trade.js';
   import {
@@ -82,6 +84,7 @@
   const variant = $derived(variantOfRun(run));
   const brand = $derived(brandOfRun(run));
   const ownerPressure = $derived(showsOwnerPressure(variant));
+  const rebuildRush = $derived(run.challenge !== undefined);
   const shellTab = $derived(shellTabForControllerTab(controller.activeTab));
   const officeNeedsAction = $derived(
     (run.phase === 'lottery-and-draft' && run.draft?.completed !== true) ||
@@ -185,35 +188,35 @@
 
       {#if ownerPressure}
         <div class="hs-shell-seat">
-          <HotSeatSeatGauge status={outlook?.seatStatus ?? 'safe'} ungraded={run.status === 'continued'} variant="compact" />
+          {#if rebuildRush}
+            <RebuildRushTracker {run} variant="compact" />
+          {:else}
+            <HotSeatSeatGauge status={outlook?.seatStatus ?? 'safe'} ungraded={run.status === 'continued'} variant="compact" />
+          {/if}
         </div>
       {/if}
     </div>
 
     <div class="hs-shell-actions">
       <span class="hs-shell-nav-actions">
-        <a
-          class="hs-shell-modes inline-flex items-center text-[var(--hs-muted)] hs-type-ui font-bold"
-          href={resolve('/')}
-          aria-label="Back to modes menu"
-        >
+        <ActionLink class="hs-shell-modes" href={resolve('/')} tone="ghost" size="sm" aria-label="Back to modes menu">
           <ArrowLeft size={14} aria-hidden="true" />
           <span>Modes</span>
-        </a>
+        </ActionLink>
 
         <Button
           size="sm"
           tone="ghost"
-          aria-label={ownerPressure ? 'Back to Pressure Wall' : 'Back to saves'}
+          aria-label={rebuildRush ? 'Back to Rebuild Rush challenges' : ownerPressure ? 'Back to Pressure Wall' : 'Back to saves'}
           onclick={() => controller.backToShelf()}
         >
           <ArrowLeft size={14} aria-hidden="true" />
-          <span class="hidden sm:inline">{ownerPressure ? 'Wall' : 'Saves'}</span>
+          <span class="hidden sm:inline">{rebuildRush ? 'Challenges' : ownerPressure ? 'Wall' : 'Saves'}</span>
         </Button>
 
         {#if canOpenFrozenReport(run)}
           <Button size="sm" tone="ghost" onclick={() => controller.openFrozenReport()}>
-            {showsChallengeReport(variant) ? 'Challenge report' : 'Report'}
+            {rebuildRush ? 'Completion report' : showsChallengeReport(variant) ? 'Challenge report' : 'Report'}
           </Button>
         {/if}
       </span>
@@ -306,7 +309,7 @@
     padding: 0.7rem 0.85rem 0.5rem;
     overflow: hidden;
     border: 1px solid var(--hs-line);
-    border-radius: 0.5rem;
+    border-radius: var(--hs-radius-lg);
     background:
       radial-gradient(46% 140% at 0% 0%, color-mix(in oklab, var(--hs-rim) 24%, transparent), transparent 70%),
       linear-gradient(155deg, #161b24 0%, #10141b 55%, #0b0e13 100%);
@@ -441,7 +444,7 @@
     white-space: nowrap;
   }
   .hs-shell-deadline[data-urgent='true'] {
-    color: #fca5a5;
+    color: var(--hs-bad-ink);
   }
   .hs-shell-deadline-muted {
     color: var(--hs-dim);
@@ -460,22 +463,10 @@
     align-items: center;
     gap: 0.3rem;
   }
+  /* Modes link pairs with the ghost Saves button: shared ActionLink skin,
+     only the icon gap is local. */
   .hs-shell-modes {
     gap: 0.35rem;
-    min-height: 2.65rem;
-    padding: 0.4rem 0.7rem;
-    border: 1px solid var(--hs-line);
-    border-radius: 0.3rem;
-    background: rgb(243 241 235 / 0.04);
-    cursor: pointer;
-  }
-  .hs-shell-modes:hover {
-    border-color: var(--hs-line-strong);
-    color: var(--hs-ink);
-  }
-  .hs-shell-modes:focus-visible {
-    outline: 2px solid var(--hs-select);
-    outline-offset: 2px;
   }
   .hs-shell-save {
     letter-spacing: 0.04em;
@@ -537,7 +528,7 @@
     outline-offset: -2px;
   }
   .hs-shell-actions :global(.ui-btn) {
-    min-height: 2.65rem;
+    min-height: 2.75rem;
     padding-inline: 0.85rem;
   }
   /* Stable sim cluster: pinned right; SimActionCluster owns the reserved
@@ -545,7 +536,7 @@
      the header buttons. */
   .hs-shell-sim-cluster {
     --sim-action-primary-width: 10.25rem;
-    --sim-action-primary-height: 2.65rem;
+    --sim-action-primary-height: 2.75rem;
     margin-left: auto;
     padding-left: 0.8rem;
     border-left: 1px solid var(--hs-line-soft);

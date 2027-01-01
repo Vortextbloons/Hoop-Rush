@@ -48,6 +48,8 @@ export type UniversePlayerRatingProvenance = (typeof UNIVERSE_PLAYER_RATING_PROV
 export const universePlayerRatingProvenanceSchema = z.enum(UNIVERSE_PLAYER_RATING_PROVENANCES);
 
 export const universeContractOptionTypeSchema = z.enum(['none', 'team', 'player', 'early-termination']);
+/** Where a contract came from: researched real deal, estimated historical deal, or created in-game. */
+export const universeContractSourceSchema = z.enum(['researched', 'estimated', 'in-game']);
 export const universeContractSchema = z.object({
   salaryDollars: _nonnegativeInt,
   yearsRemaining: z.number().int().min(1).max(5),
@@ -55,6 +57,7 @@ export const universeContractSchema = z.object({
   rookieScale: z.boolean(),
   birdRights: z.boolean(),
   contractType: offseasonContractTypeSchema.optional(),
+  contractSource: universeContractSourceSchema.optional(),
   signedSeasonKey: seasonKeySchema.optional(),
   /** Full annual salary schedule (year 1 at index 0) when the deal carries raises. */
   salaryScheduleDollars: z.array(_nonnegativeInt).min(1).max(5).optional(),

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { UniverseAwardWinner } from '@hoop-rush/data-contracts';
+  import type { ProspectPortraitDescriptor, UniverseAwardWinner } from '@hoop-rush/data-contracts';
   import AwardCard from '#lib/components/screens/AwardCard.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
 
@@ -15,6 +15,7 @@
     userHighlight = false,
     index = 0,
     portraitClass = 'h-9 w-9',
+    descriptor = undefined,
   }: {
     award: UniverseAwardWinner;
     seasonKey: string;
@@ -22,6 +23,8 @@
     userHighlight?: boolean;
     index?: number;
     portraitClass?: string;
+    /** Dealt deck portrait when the winner is a generated player. */
+    descriptor?: ProspectPortraitDescriptor | undefined;
   } = $props();
 </script>
 
@@ -36,7 +39,7 @@
 >
   <div class="mt-2 flex items-center gap-2">
     <div class="{portraitClass} shrink-0">
-      <PlayerPortrait playerId={award.playerId ?? ''} displayName={award.displayName ?? 'Player'} variant="circle" />
+      <PlayerPortrait playerId={award.playerId ?? ''} displayName={award.displayName ?? 'Player'} {descriptor} variant="circle" />
     </div>
     <div class="min-w-0">
       <p class="m-0 truncate font-display text-base leading-tight font-extrabold uppercase">

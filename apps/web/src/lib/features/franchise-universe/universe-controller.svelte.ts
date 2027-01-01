@@ -10,7 +10,7 @@ import type {
   UniverseDraftTradePreviewView,
   UniverseOffseasonOfferResult,
   UniverseRoleExpectation,
-  HotSeatScenarioId,
+  UniverseScenarioId,
   UniverseState,
   UniverseSetup,
   UniverseTradeCounter,
@@ -22,12 +22,13 @@ import type {
   TradeOffer,
   TradeProposal,
 } from '@hoop-rush/data-contracts';
-import { NBA_PLAYOFF_SERIES_WINS, hotSeatScenarioIdSchema } from '@hoop-rush/data-contracts';
+import { NBA_PLAYOFF_SERIES_WINS, universeScenarioIdSchema } from '@hoop-rush/data-contracts';
 import { defaultFrontOfficeSectionFor, universeAutomationSettingsOf, regularSeasonPacingOf, seriesWinnerOf } from '@hoop-rush/engine';
+import { rebuildRushPresentationFor } from './variants/rebuild-rush/rebuild-rush-presentation.js';
 import { measurePerf, startPerfTimer } from '#lib/perf/franchise-perf.js';
 import { createBrowserUniverseSession } from './universe-session.js';
 import type { BrowserUniverseSession } from './universe-session.js';
-import { assetShortLabel, canOpenFrozenReport, deadlineStatusOf, friendlyErrorMessage, scenarioMetaOf } from './universe-presentation.js';
+import { assetShortLabel, canOpenFrozenReport, deadlineStatusOf, friendlyErrorMessage } from './universe-presentation.js';
 import type { UniverseFrontOfficeSection, UniverseHubTab, UniverseTeamSection } from './universe-presentation.js';
 import {
   _initialViewModeFor,
@@ -72,7 +73,7 @@ export class UniverseController {
   teamSection = $state<UniverseTeamSection>('roster');
   frontOfficeSection = $state<UniverseFrontOfficeSection>('trade');
   simPreference = $state<'stepped' | 'quick'>(_loadSimPreference());
-  selectedScenarioId = $state<HotSeatScenarioId>('okc-2012');
+  selectedScenarioId = $state<UniverseScenarioId>('start-with-nothing');
   wireOpen = $state(false);
   /** Staff & trade policy dialog visibility (per session, not persisted). */
   settingsOpen = $state(false);
@@ -142,8 +143,8 @@ export class UniverseController {
   private adoptScenarioSelection(state: UniverseState): void {
     const variant = state.variant ?? 'hot-seat';
     if (variant !== 'hot-seat') return;
-    const parsed = hotSeatScenarioIdSchema.safeParse(state.header.scenarioId);
-    if (parsed.success) this.selectedScenarioId = parsed.data;
+    const parsed = universeScenarioIdSchema.safeParse(state.header.scenarioId);
+    if (parsed.success && rebuildRushPresentationFor(parsed.data) !== null) this.selectedScenarioId = parsed.data;
   }
 
   private currentQuery<K extends UniverseQueryKey>(key: K): UniverseQueryResult<K> | null {
@@ -208,7 +209,7 @@ export class UniverseController {
         }
       } else {
         this.viewMode = 'shelf';
-        this.prewarmWorker(scenarioMetaOf(this.selectedScenarioId).seasonYear, true);
+        this.prewarmWorker(rebuildRushPresentationFor(this.selectedScenarioId)?.definition.season.seasonYear ?? 2026, true);
       }
     } catch (cause) {
       if (this.isDisposed()) return;
@@ -266,11 +267,11 @@ export class UniverseController {
     return players;
   }
 
-  selectScenario(scenarioId: HotSeatScenarioId): void {
+  selectScenario(scenarioId: UniverseScenarioId): void {
     this.selectedScenarioId = scenarioId;
   }
 
-  private activateRun(state: UniverseState, scenarioId?: HotSeatScenarioId): void {
+  private activateRun(state: UniverseState, scenarioId?: UniverseScenarioId): void {
     this.clearCaches();
     this.run = state;
     this.settingsOpen = false;
@@ -294,7 +295,8 @@ export class UniverseController {
     if (this.isDisposed() || this.busy || this.batchActive) return false;
     this.abortAllQueries();
     this.busy = true;
-    const kindLabel = setup.kind === 'franchise' ? 'Franchise' : setup.kind === 'fantasy-draft' ? 'Fantasy Draft' : 'Hot Seat scenario';
+    const kindLabel =
+      setup.kind === 'franchise' ? 'Franchise' : setup.kind === 'fantasy-draft' ? 'Fantasy Draft' : 'Rebuild Rush challenge';
     this.busyLabel = `Starting ${kindLabel}…`;
     this.saveStatus = 'saving';
     this.error = null;

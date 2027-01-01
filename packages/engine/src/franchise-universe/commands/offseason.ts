@@ -84,13 +84,15 @@ export function handleAdvanceOffseason(
           : advanceUniverseOffseason(next);
     const holdForNewOffer = holdForNewLiveOffseasonOffer(next, beforeOffseasonOffers);
     if (!holdForNewOffer) next.phase = 'progression-and-retirements';
+    const renewalNotes = (next.offseason?.protectedRenewals ?? []).map((renewal) => renewal.reason);
     return ok(
       `Offseason complete: ${counted(result.signingCount, 'signing')}, ${counted(result.optionDecisionCount, 'option decision')}.`,
       holdForNewOffer
-        ? [LIVE_OFFSEASON_OFFER_NOTE]
+        ? [LIVE_OFFSEASON_OFFER_NOTE, ...renewalNotes]
         : [
             'Phase is now progression-and-retirements.',
             ...(alreadyCompleted && hadLiveOffseasonOffer ? ['Any unanswered offseason offers have lapsed with the window.'] : []),
+            ...renewalNotes,
           ],
     );
   });
@@ -108,7 +110,10 @@ export function handleStartOffseason(
   const session = startUniverseOffseason(next);
   return ok(
     `Offseason opened: ${counted(session.pendingOptions.length, 'pending option')}, ${counted(session.freeAgents.length, 'free agent')}.`,
-    session.pendingOptions.length > 0 ? ['Resolve your pending team options before free agency opens.'] : [],
+    [
+      ...(session.pendingOptions.length > 0 ? ['Resolve your pending team options before free agency opens.'] : []),
+      ...(session.protectedRenewals ?? []).map((renewal) => renewal.reason),
+    ],
   );
 }
 
@@ -120,8 +125,10 @@ export function handleDecideOption(
   const { next, command } = ctx;
   return guard('option-decision-failed', 'Option decision failed.', () => {
     const decided = decideUniverseOption(next, command.playerId, command.exercise);
+    const renewal = (next.offseason?.protectedRenewals ?? []).find((entry) => entry.playerId === command.playerId);
     return ok(`${decided.exercised ? 'Exercised' : 'Declined'} ${decided.playerName}'s team option.`, [
       decided.remainingOptions > 0 ? `${counted(decided.remainingOptions, 'option decision')} remaining.` : 'All team options resolved.',
+      ...(renewal === undefined ? [] : [renewal.reason]),
     ]);
   });
 }

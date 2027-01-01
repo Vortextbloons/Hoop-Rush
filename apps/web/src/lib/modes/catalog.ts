@@ -9,14 +9,14 @@ export const modeCatalog: readonly ModeDefinition[] = [
     id: 'franchise-universe',
     label: FRANCHISE_UNIVERSE_NAME,
     description:
-      'Your franchise universe: run any team in any season, survive the Hot Seat clock, or draft a fantasy roster — each save lives in its own slot.',
+      'Your franchise universe: run any team in any season, take on a Rebuild Rush disaster, or draft a fantasy roster — each save lives in its own slot.',
     discovery: {
       homeOrder: 0,
       navigationOrder: 0,
       cta: `Enter ${FRANCHISE_UNIVERSE_NAME}`,
       artwork: 'images/modes/franchise-universe.png',
       heroArtwork: 'images/heroes/franchise-universe.jpg',
-      highlights: ['Franchise', 'Hot Seat', 'Fantasy Draft'],
+      highlights: ['Franchise', 'Rebuild Rush', 'Fantasy Draft'],
     },
     solo: { href: '/franchise-universe', warmPlayersIndex: true, loadResume: universeResumeLoader },
   },
@@ -129,21 +129,17 @@ export const modeCatalog: readonly ModeDefinition[] = [
       load: () => import('../features/cap-rush-multiplayer/mode-adapter').then((module) => module.capRushMultiplayerModeAdapter),
     },
   },
-  // Hot Seat is no longer a standalone discovery — it lives inside Franchise
-  // Universe as a variant. Its /hot-seat route redirects to the variant
-  // (/franchise-universe?variant=hot-seat) as a deep link (no
-  // home/navigation order). Rewrite and Full Court are removed entirely
-  // (Rewrite's Historical successor variant was retired too; Full Court
-  // lives on as the Franchise Universe Fantasy Draft variant).
+  // Rebuild Rush keeps the internal `hot-seat` variant/route id for save and
+  // deep-link compatibility, but the player-facing experience is Rebuild Rush.
   {
     id: 'hot-seat',
-    label: 'Hot Seat',
+    label: 'Rebuild Rush',
     description:
-      'Run a franchise on a four-season clock: manage the roster, survive the owner, and chase a title before the seat goes cold.',
+      'Handcrafted franchise disasters with custom rosters, locked league rules and objectives. Rebuild on your own clock and earn a grade out of 100.',
     discovery: {
-      cta: 'Take the seat',
+      cta: 'Enter Rebuild Rush',
       artwork: 'images/modes/franchise-universe.png',
-      highlights: ['Four-Season Clock', 'Run the Front Office', 'Survive the Owner'],
+      highlights: ['3 Scenarios', 'No Season Deadline', 'Grade Out of 100'],
     },
     solo: { href: '/hot-seat' },
   },

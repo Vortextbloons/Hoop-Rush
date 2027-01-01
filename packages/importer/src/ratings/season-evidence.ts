@@ -51,6 +51,49 @@ export const shotZoneSchema = z
   .object({ insideFgm: zoneCount, insideFga: zoneCount, closeFgm: zoneCount, closeFga: zoneCount, midFgm: zoneCount, midFga: zoneCount })
   .refine((row) => row.insideFgm <= row.insideFga && row.closeFgm <= row.closeFga && row.midFgm <= row.midFga);
 
+export interface ShotZoneFields {
+  insideFgm: number;
+  insideFga: number;
+  closeFgm: number;
+  closeFga: number;
+  midFgm: number;
+  midFga: number;
+}
+
+const SHOT_ZONE_FIELD_NAMES = ['insideFgm', 'insideFga', 'closeFgm', 'closeFga', 'midFgm', 'midFga'] as const;
+
+/**
+ * The one shot-zone validity check shared by production derivation, the
+ * attribute estimator, and model training. Zones may arrive nested under
+ * `shotZones` or flattened by an upstream stage; either way they are only
+ * usable when their makes/attempts reconcile with the player's recorded
+ * totals. Invalid zones return undefined so callers fall back to FG2 priors
+ * instead of silently reintroducing rejected evidence.
+ */
+export function validatedShotZoneFields(
+  stats: StatsRow,
+  totals?: { readonly fgm?: number | null; readonly fga?: number | null; readonly tpm?: number | null; readonly tpa?: number | null },
+): ShotZoneFields | undefined {
+  const nested = stats.shotZones as Record<string, unknown> | undefined;
+  const source: Record<string, unknown> = nested !== undefined && typeof nested === 'object' && nested !== null ? nested : stats;
+  const fields = {} as ShotZoneFields;
+  for (const name of SHOT_ZONE_FIELD_NAMES) {
+    const value = source[name];
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return undefined;
+    fields[name] = value;
+  }
+  const fgm = totals?.fgm ?? (typeof stats.fgm === 'number' ? stats.fgm : null);
+  const fga = totals?.fga ?? (typeof stats.fga === 'number' ? stats.fga : null);
+  const tpm = totals?.tpm ?? (typeof stats.tpm === 'number' ? stats.tpm : 0);
+  const tpa = totals?.tpa ?? (typeof stats.tpa === 'number' ? stats.tpa : 0);
+  if (fgm !== null && fgm !== undefined && fga !== null && fga !== undefined) {
+    const zoneMatches = (total: number, expected: number) => Math.abs(total - expected) <= Math.max(3, expected * 0.05);
+    if (!zoneMatches(fields.insideFga + fields.closeFga + fields.midFga, fga - (tpa ?? 0))) return undefined;
+    if (!zoneMatches(fields.insideFgm + fields.closeFgm + fields.midFgm, fgm - (tpm ?? 0))) return undefined;
+  }
+  return fields;
+}
+
 export const seasonStatsEvidenceSchema = z.looseObject({
   shotZones: shotZoneSchema.optional(),
   gamesPlayed: z.number().int().nonnegative().optional(),
@@ -66,6 +109,20 @@ export const seasonStatsEvidenceSchema = z.looseObject({
   avgSpeed: z.number().nonnegative().nullable().optional(),
   maxVerticalInches: z.number().nonnegative().nullable().optional(),
   wingspanInches: z.number().nonnegative().nullable().optional(),
+  // NBA.com CatchShoot / PullUpShot tracking (null on seasons or endpoints
+  // where the measures are unavailable).
+  catchAndShootAtt: z.number().nonnegative().nullable().optional(),
+  catchAndShootPct: z.number().min(0).max(1).nullable().optional(),
+  pullUpAtt: z.number().nonnegative().nullable().optional(),
+  pullUpPct: z.number().min(0).max(1).nullable().optional(),
+  // Per-player shot-type aggregates from bulk shot archives (e.g.
+  // Shufinskiy), merged at compute time when the file exists.
+  cornerThreeAtt: z.number().nonnegative().nullable().optional(),
+  cornerThreeMade: z.number().nonnegative().nullable().optional(),
+  dunkAtt: z.number().nonnegative().nullable().optional(),
+  dunkMade: z.number().nonnegative().nullable().optional(),
+  drivingLayupAtt: z.number().nonnegative().nullable().optional(),
+  drivingLayupMade: z.number().nonnegative().nullable().optional(),
 });
 
 export function observed(stats: StatsRow, key: string): number | null {

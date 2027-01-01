@@ -1,0 +1,69 @@
+﻿{
+  "retirement": [
+    { "age": 32, "star90": 0, "starter80": 0, "rotation72": 0.10899999999999999, "bench62": 0.153 },
+    { "age": 33, "star90": 0, "starter80": 0, "rotation72": 0.139, "bench62": 0.183 },
+    { "age": 34, "star90": 0.09, "starter80": 0.15, "rotation72": 0.18899999999999997, "bench62": 0.23299999999999998 },
+    { "age": 35, "star90": 0.15, "starter80": 0.21, "rotation72": 0.24899999999999997, "bench62": 0.293 },
+    { "age": 36, "star90": 0.23, "starter80": 0.29000000000000004, "rotation72": 0.329, "bench62": 0.373 },
+    { "age": 37, "star90": 0.31999999999999995, "starter80": 0.38, "rotation72": 0.419, "bench62": 0.46299999999999997 },
+    { "age": 38, "star90": 0.42000000000000004, "starter80": 0.48, "rotation72": 0.519, "bench62": 0.5630000000000001 },
+    { "age": 39, "star90": 0.53, "starter80": 0.5900000000000001, "rotation72": 0.6290000000000001, "bench62": 0.6730000000000002 },
+    { "age": 40, "star90": 0.64, "starter80": 0.7000000000000001, "rotation72": 0.7390000000000001, "bench62": 0.783 },
+    { "age": 41, "star90": 0.75, "starter80": 0.81, "rotation72": 0.8490000000000001, "bench62": 0.8930000000000001 }
+  ],
+  "draft": {
+    "totalProspects": 6000,
+    "meanOverall": 62.816,
+    "meanFloor": 57.327333333333335,
+    "meanCeiling": 73.75866666666667,
+    "elite85PerClass": 0.18,
+    "elite90PerClass": 0.13,
+    "top5MeanOverall": 75.442,
+    "top5MeanFloor": 70.096,
+    "top5MeanFloorGap": 5.345999999999989,
+    "unicornCount": 13,
+    "unicornMeanFloor": 88.46153846153847,
+    "unicornMeanCeiling": 98.07692307692308,
+    "meanLowRatings60": 7.7325,
+    "pctWithLowRating60": 0.897,
+    "pctWithMin55": 0.7573333333333333,
+    "arcs": { "Steady": 1526, "Ageless Ironman": 930, "Prodigy": 775, "Boom-or-Bust": 1110, "Late Bloomer": 1053, "Flash in the Pan": 606 },
+    "slotAvgOverall": [
+      { "slot": 1, "overall": 79.82, "floor": 74.8, "minRating": 67.26 },
+      { "slot": 2, "overall": 76.26, "floor": 70.84, "minRating": 64.07 },
+      { "slot": 3, "overall": 74.99, "floor": 69.54, "minRating": 63.15 },
+      { "slot": 5, "overall": 72.55, "floor": 67.07, "minRating": 59.52 },
+      { "slot": 10, "overall": 69.09, "floor": 63.5, "minRating": 56.27 },
+      { "slot": 15, "overall": 65.86, "floor": 60.29, "minRating": 52.85 },
+      { "slot": 21, "overall": 65.51, "floor": 59.93, "minRating": 52.93 },
+      { "slot": 30, "overall": 62.75, "floor": 57.32, "minRating": 50.46 },
+      { "slot": 41, "overall": 59.09, "floor": 53.67, "minRating": 46.29 },
+      { "slot": 60, "overall": 54.47, "floor": 49.02, "minRating": 41.36 }
+    ]
+  },
+  "scouting": {
+    "unscouted": { "rmse": 6.83, "bias": 0.46, "avgWidth": 18.74, "ceilingCoverage": 0.407, "floorCoverage": 0.8, "bigMiss": 0.36 },
+    "basic": { "rmse": 3.18, "bias": -0.27, "avgWidth": 11.98, "ceilingCoverage": 0.1, "floorCoverage": 0.703, "bigMiss": 0.063 },
+    "full-workout": { "rmse": 1.41, "bias": -0.04, "avgWidth": 7.89, "ceilingCoverage": 0.01, "floorCoverage": 0.31, "bigMiss": 0.027 }
+  },
+  "catalogOverall": { "players": 300, "meanDiff": 15.16, "meanAbsDiff": 15.42, "p90AbsDiff": 22, "maxAbsDiff": 29 },
+  "health": { "defaultInjuryFrequency": 55, "syntheticDurability": 65 },
+  "development": {
+    "neutral": { "growth": 1, "decline": 1, "focusFamily": null, "focusGrowth": 1, "active": false },
+    "maxStack": { "growth": 2.4, "decline": 1.25, "focusFamily": "shooting", "focusGrowth": 1.5, "active": true }
+  },
+  "simulationSeed": "2eaab5ee2eaab5ee2eaab5ee2eaab5ee",
+  "trades": {
+    "incomingOfferCount": 5,
+    "offerRatios": [
+      { "userRatio": 1.162636381037453, "partnerRatio": 0.860114147733509, "partnerTeamId": "rockets", "userNet": 83.41999999999996 },
+      { "userRatio": 1.1821540606483096, "partnerRatio": 0.8459134331878758, "partnerTeamId": "sixers", "userNet": 23.880000000000024 },
+      { "userRatio": 1.5456926658905705, "partnerRatio": 0.6469591414046318, "partnerTeamId": "pelicans", "userNet": 12.879999999999995 },
+      { "userRatio": 1.074948425104745, "partnerRatio": 0.9302771897196447, "partnerTeamId": "nuggets", "userNet": 10.559999999999945 },
+      { "userRatio": 1.1326594632276055, "partnerRatio": 0.8828778926637124, "partnerTeamId": "magic", "userNet": 16.360000000000014 }
+    ],
+    "meanPartnerRatio": 0.833,
+    "meanUserRatio": 1.22,
+    "pctUserGainOver15": 0.6
+  }
+}

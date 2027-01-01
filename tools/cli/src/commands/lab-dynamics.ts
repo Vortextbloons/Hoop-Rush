@@ -15,8 +15,8 @@ import { makeReport, type CliReport } from '../report.ts';
 import { createPackagedData, resolveEraProfile, type PackagedData } from './data-loader.ts';
 
 /**
- * Controlled A/B dynamics harness: fixed shells with one swapped slot,
- * every variant faced against the same mirror league-average opponent
+ * Controlled A/B dynamics harness: lineup swaps,
+ * every variant faced against the same opponent within a scenario
  * over identical paired seeds (500 home / 500 away per 1,000 games).
  * Paired per-game differences (same seed, same venue) carry the standard
  * errors — at a game-margin SD of ~18.7pts, 82-game samples have
@@ -41,6 +41,16 @@ function mirror(position: Position): SlotSpec {
 }
 function isMirrorSlot(spec: SlotSpec): spec is { readonly mirror: Position } {
   return 'mirror' in spec;
+}
+
+function denverWithCenter(center: SlotSpec): SlotSpec[] {
+  return [
+    ref('Jamal Murray', '2022-23'),
+    ref('Kentavious Caldwell-Pope', '2022-23'),
+    ref('Michael Porter Jr.', '2022-23'),
+    ref('Aaron Gordon', '2022-23'),
+    center,
+  ];
 }
 
 interface DynamicsVariantDef {
@@ -158,39 +168,9 @@ const TESTS: readonly DynamicsTestDef[] = [
     benchmark:
       '2022-23 Denver: 117.6 ORtg / 114.2 DRtg. Jokic should post abundant assists (~8-10 APG class creation) and lift Gordon/Murray finishing vs a traditional iso center; red flag is Jokic capped at ~3-4 APG by the C slot.',
     variants: [
-      {
-        id: 'jokic',
-        label: '2022-23 Nikola Jokić at C',
-        slots: [
-          ref('Jamal Murray', '2022-23'),
-          ref('Kentavious Caldwell-Pope', '2022-23'),
-          ref('Michael Porter Jr.', '2022-23'),
-          ref('Aaron Gordon', '2022-23'),
-          ref('Nikola Jokić', '2022-23'),
-        ],
-      },
-      {
-        id: 'embiid',
-        label: '2022-23 Joel Embiid at C (baseline)',
-        slots: [
-          ref('Jamal Murray', '2022-23'),
-          ref('Kentavious Caldwell-Pope', '2022-23'),
-          ref('Michael Porter Jr.', '2022-23'),
-          ref('Aaron Gordon', '2022-23'),
-          ref('Joel Embiid', '2022-23'),
-        ],
-      },
-      {
-        id: 'mirror-c',
-        label: 'Mirror ~75-OVR C (baseline)',
-        slots: [
-          ref('Jamal Murray', '2022-23'),
-          ref('Kentavious Caldwell-Pope', '2022-23'),
-          ref('Michael Porter Jr.', '2022-23'),
-          ref('Aaron Gordon', '2022-23'),
-          mirror('C'),
-        ],
-      },
+      { id: 'jokic', label: '2022-23 Nikola Jokić at C', slots: denverWithCenter(ref('Nikola Jokić', '2022-23')) },
+      { id: 'embiid', label: '2022-23 Joel Embiid at C (baseline)', slots: denverWithCenter(ref('Joel Embiid', '2022-23')) },
+      { id: 'mirror-c', label: 'Mirror ~75-OVR C (baseline)', slots: denverWithCenter(mirror('C')) },
     ],
   },
   {
@@ -449,17 +429,7 @@ const TESTS: readonly DynamicsTestDef[] = [
           ref('Jamal Murray', '2022-23'),
         ],
       },
-      {
-        id: 'normal',
-        label: 'Normal Nuggets five (baseline)',
-        slots: [
-          ref('Jamal Murray', '2022-23'),
-          ref('Kentavious Caldwell-Pope', '2022-23'),
-          ref('Michael Porter Jr.', '2022-23'),
-          ref('Aaron Gordon', '2022-23'),
-          ref('Nikola Jokić', '2022-23'),
-        ],
-      },
+      { id: 'normal', label: 'Normal Nuggets five (baseline)', slots: denverWithCenter(ref('Nikola Jokić', '2022-23')) },
     ],
   },
   {
@@ -504,17 +474,7 @@ const TESTS: readonly DynamicsTestDef[] = [
           ref('Dikembe Mutombo', '2001-02'),
         ],
       },
-      {
-        id: 'den23',
-        label: 'Motion/Big-Hub 2022-23 Nuggets',
-        slots: [
-          ref('Jamal Murray', '2022-23'),
-          ref('Kentavious Caldwell-Pope', '2022-23'),
-          ref('Michael Porter Jr.', '2022-23'),
-          ref('Aaron Gordon', '2022-23'),
-          ref('Nikola Jokić', '2022-23'),
-        ],
-      },
+      { id: 'den23', label: 'Motion/Big-Hub 2022-23 Nuggets', slots: denverWithCenter(ref('Nikola Jokić', '2022-23')) },
       {
         id: 'lal00',
         label: 'Inside-Out 2001-02 Lakers (nearest catalog seasons)',
@@ -684,7 +644,7 @@ const TESTS: readonly DynamicsTestDef[] = [
     mirrorSeason: '2020-21',
     baselineId: 'post-heavy',
     benchmark:
-      'Opponent is the 2020-21 Jazz with Gobert. Question: can a stretch five pull Gobert away from the rim and score more efficiently than a post/iso-heavy offense feeding into him? Compare stretch-five vs post-heavy ORtg/rim% against the same Gobert defense.',
+      'Against the 2020-21 Jazz with Gobert, compare Horford and Jokic to Embiid with the same four Denver teammates. The full stretch-five swap measures a whole offense.',
     opponentSlots: [
       ref('Mike Conley', '2020-21'),
       ref('Donovan Mitchell', '2020-21'),
@@ -704,16 +664,16 @@ const TESTS: readonly DynamicsTestDef[] = [
           ref('Al Horford', '2015-16'),
         ],
       },
+      { id: 'denver-horford', label: 'Denver with Al Horford spacing the floor', slots: denverWithCenter(ref('Al Horford', '2015-16')) },
+      {
+        id: 'denver-jokic',
+        label: 'Denver with Nikola Jokic creating from center',
+        slots: denverWithCenter(ref('Nikola Jokić', '2022-23')),
+      },
       {
         id: 'post-heavy',
         label: '2022-23 Nuggets shell with Embiid (feed the post, baseline)',
-        slots: [
-          ref('Jamal Murray', '2022-23'),
-          ref('Kentavious Caldwell-Pope', '2022-23'),
-          ref('Michael Porter Jr.', '2022-23'),
-          ref('Aaron Gordon', '2022-23'),
-          ref('Joel Embiid', '2022-23'),
-        ],
+        slots: denverWithCenter(ref('Joel Embiid', '2022-23')),
       },
     ],
   },
@@ -1183,6 +1143,7 @@ interface VariantRun {
   readonly playerAggs: PlayerAgg[];
   readonly games: readonly GameRecord[];
   readonly invariantFailures: number;
+  readonly firstFailure: string | undefined;
 }
 
 function runVariantGames(args: {
@@ -1221,6 +1182,7 @@ function runVariantGames(args: {
   }));
   const records: GameRecord[] = [];
   let invariantFailures = 0;
+  let firstFailure: string | undefined;
   for (let i = 0; i < args.games; i += 1) {
     const venue: 'home' | 'away' = i % 2 === 0 ? 'home' : 'away';
     const seed = seedSchema.parse(seedFromString(`lab-dynamics:${args.seedBase}:${String(i)}`));
@@ -1234,7 +1196,9 @@ function runVariantGames(args: {
       away: venue === 'home' ? args.opponent.team : args.test.team,
     };
     const result = args.simulate(input);
-    if (i === 0) invariantFailures += checkGameResult(result).length;
+    const errors = checkGameResult(result);
+    invariantFailures += errors.length;
+    if (errors.length > 0) firstFailure ??= `game ${String(i + 1)}, seed ${seed}: ${errors.join(', ')}`;
     addGame(totals, result, venue);
     const { side, opp } = extractSide(result, venue);
     const lines: PlayerGameLine[] = [];
@@ -1282,7 +1246,7 @@ function runVariantGames(args: {
       players: lines,
     });
   }
-  return { def: args.def, resolved: args.test.resolved, totals, playerAggs, games: records, invariantFailures };
+  return { def: args.def, resolved: args.test.resolved, totals, playerAggs, games: records, invariantFailures, firstFailure };
 }
 
 // ---- payload ----
@@ -1407,7 +1371,7 @@ export const labDynamicsPayloadSchema = z.object({
 });
 export type LabDynamicsPayload = z.infer<typeof labDynamicsPayloadSchema>;
 
-function teammateEfgOf(record: GameRecord, teammateIds: ReadonlySet<string>): number {
+function teammateEfgOf(record: GameRecord, teammateIds: ReadonlySet<string>): number | null {
   let fgm = 0;
   let fga = 0;
   let tpm = 0;
@@ -1417,7 +1381,7 @@ function teammateEfgOf(record: GameRecord, teammateIds: ReadonlySet<string>): nu
     fga += line.fga;
     tpm += line.tpm;
   }
-  return pct(fgm + 0.5 * tpm, fga) * 100;
+  return fga === 0 ? null : pct(fgm + 0.5 * tpm, fga) * 100;
 }
 
 function compareRuns(variant: VariantRun, baseline: VariantRun, baselineId: string) {
@@ -1428,7 +1392,8 @@ function compareRuns(variant: VariantRun, baseline: VariantRun, baselineId: stri
   const ortgDiffs: number[] = [];
   const netDiffs: number[] = [];
   const teammateDiffs: number[] = [];
-  const swappedSlot = variant.resolved.findIndex((info, slot) => baseline.resolved[slot]?.playerId !== info.playerId);
+  const changedSlots = variant.resolved.flatMap((info, slot) => (baseline.resolved[slot]?.playerId === info.playerId ? [] : [slot]));
+  const swappedSlot = changedSlots.length === 1 ? changedSlots[0]! : -1;
   const swappedDiffs: number[] = [];
   const commonPts = new Map<string, number[]>();
   for (const id of teammateIds) commonPts.set(id, []);
@@ -1439,7 +1404,9 @@ function compareRuns(variant: VariantRun, baseline: VariantRun, baselineId: stri
     marginDiffs.push(game.margin - base.margin);
     ortgDiffs.push(game.ortg - base.ortg);
     netDiffs.push(game.ortg - game.drtg - (base.ortg - base.drtg));
-    teammateDiffs.push(teammateEfgOf(game, teammateSet) - teammateEfgOf(base, teammateSet));
+    const efg = teammateEfgOf(game, teammateSet);
+    const baseEfg = teammateEfgOf(base, teammateSet);
+    if (efg !== null && baseEfg !== null) teammateDiffs.push(efg - baseEfg);
     if (swappedSlot >= 0) {
       swappedDiffs.push((game.players[swappedSlot]?.pts ?? 0) - (base.players[swappedSlot]?.pts ?? 0));
     }
@@ -1453,7 +1420,7 @@ function compareRuns(variant: VariantRun, baseline: VariantRun, baselineId: stri
   const teammateStat = meanSdSe(teammateDiffs);
   const ortgStat = meanSdSe(ortgDiffs);
   const flags: string[] = [];
-  if (Math.abs(ortgStat.mean) >= 4 && Math.abs(teammateStat.mean) < 1) {
+  if (teammateStat.n > 1 && Math.abs(ortgStat.mean) >= 4 && Math.abs(teammateStat.mean) < 1) {
     flags.push(
       `possible static-card symptom: ORtg moved ${ortgStat.mean.toFixed(2)} but teammate eFG% moved only ${teammateStat.mean.toFixed(2)}pts (paired SE ${teammateStat.se.toFixed(2)})`,
     );
@@ -1549,7 +1516,10 @@ export function runDynamicsLab(args: LabDynamicsArgs): { payload: LabDynamicsPay
       throw new Error(`lab dynamics: test ${testDef.id} baseline ${testDef.baselineId} missing`);
     }
     for (const run of runs) {
-      if (run.invariantFailures > 0) failures.push(`${testDef.id}/${run.def.id}: ${String(run.invariantFailures)} invariant failures`);
+      if (run.invariantFailures > 0)
+        failures.push(
+          `${testDef.id}/${run.def.id}: ${String(run.invariantFailures)} invariant failures, first at ${run.firstFailure ?? 'unknown'}`,
+        );
       const rates = teamRates(run.totals);
       pooledMarginSd += rates.marginSd * rates.marginSd * Math.max(0, rates.games - 1);
       pooledCount += rates.games;
@@ -1643,8 +1613,10 @@ export function labDynamics(args: LabDynamicsArgs = {}): CliReport {
       }
     }
     for (const comparison of test.comparisons) {
+      const lift = comparison.teammateEfgPctPoints;
+      const liftLabel = lift.n === 0 ? 'n/a' : `${fmtSigned(lift.mean)}pts ±${(1.96 * lift.se).toFixed(2)} (n=${String(lift.n)})`;
       details.push(
-        `  vs baseline (${comparison.vsBaselineId}) ${comparison.variantId}: Δmargin ${fmtSigned(comparison.margin.mean)} ±${(1.96 * comparison.margin.se).toFixed(2)} (SE) · ΔORtg ${fmtSigned(comparison.ortg.mean)} ±${(1.96 * comparison.ortg.se).toFixed(2)} · ΔNet ${fmtSigned(comparison.netRtg.mean)} ±${(1.96 * comparison.netRtg.se).toFixed(2)} · Δteammate eFG ${fmtSigned(comparison.teammateEfgPctPoints.mean)}pts ±${(1.96 * comparison.teammateEfgPctPoints.se).toFixed(2)}`,
+        `  vs baseline (${comparison.vsBaselineId}) ${comparison.variantId}: Δmargin ${fmtSigned(comparison.margin.mean)} ±${(1.96 * comparison.margin.se).toFixed(2)} (95% CI) · ΔORtg ${fmtSigned(comparison.ortg.mean)} ±${(1.96 * comparison.ortg.se).toFixed(2)} · ΔNet ${fmtSigned(comparison.netRtg.mean)} ±${(1.96 * comparison.netRtg.se).toFixed(2)} · Δteammate eFG ${liftLabel}`,
       );
       if (comparison.swappedSlotPts !== null) {
         details.push(

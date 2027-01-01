@@ -334,7 +334,7 @@
         {#if pacing.atLastChance}
           <div class="hs-gd-deadline grid hs-type-body font-bold" role="status">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <strong class="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#fcd34d] uppercase">
+              <strong class="inline-flex items-center gap-1.5 text-xs font-extrabold text-[var(--hs-warn-ink)] uppercase">
                 <AlertTriangle size={14} aria-hidden="true" />
                 Trade deadline locks next game
               </strong>
@@ -476,12 +476,16 @@
             </div>
 
             {#if selectedCrossesDeadline}
-              <p class="m-0 flex items-center gap-1.5 border-t border-[var(--hs-line-soft)] pt-2 text-xs font-medium text-[#fcd34d]">
+              <p
+                class="m-0 flex items-center gap-1.5 border-t border-[var(--hs-line-soft)] pt-2 text-xs font-medium text-[var(--hs-warn-ink)]"
+              >
                 <AlertTriangle size={14} aria-hidden="true" />
                 Simulating stops at game {pacing.lastOpenTradeGame} so you can use the Trade Room before the deadline locks.
               </p>
             {:else if selectedEntry.playedGame === null && pacing.atLastChance}
-              <p class="m-0 flex items-center gap-1.5 border-t border-[var(--hs-line-soft)] pt-2 text-xs font-medium text-[#fcd34d]">
+              <p
+                class="m-0 flex items-center gap-1.5 border-t border-[var(--hs-line-soft)] pt-2 text-xs font-medium text-[var(--hs-warn-ink)]"
+              >
                 <AlertTriangle size={14} aria-hidden="true" />
                 Trade deadline is open now. Close the deadline at G{pacing.lastOpenTradeGame} before simulating ahead.
               </p>
@@ -525,7 +529,7 @@
         <div class="hs-gd-legend flex flex-wrap items-center text-[var(--hs-muted)] hs-type-ui font-semibold">
           <span>
             Deadline
-            <strong class={['hs-mono-num', pacing.atLastChance ? 'text-[#fcd34d]' : 'text-[var(--hs-ink)]']}>
+            <strong class={['hs-mono-num', pacing.atLastChance ? 'text-[var(--hs-warn-ink)]' : 'text-[var(--hs-ink)]']}>
               {pacing.afterDeadline ? 'Passed' : pacing.atLastChance ? 'Open (G51)' : `${String(pacing.gamesLeftToLastChance)}G left`}
             </strong>
           </span>
@@ -788,7 +792,7 @@
     border: 1px solid color-mix(in oklab, var(--hs-warn) 45%, var(--hs-line));
     border-radius: var(--hs-radius-sm);
     background: rgb(240 168 58 / 0.1);
-    color: #fcd34d;
+    color: var(--hs-warn-ink);
   }
   .hs-gd :global(.sim-actions .ui-btn) {
     min-height: 2.9rem;
@@ -811,11 +815,11 @@
   }
   .hs-gd-last-wl[data-won='true'] {
     background: rgb(46 201 113 / 0.16);
-    color: #86efac;
+    color: var(--hs-good-ink);
   }
   .hs-gd-last-wl[data-won='false'] {
     background: rgb(239 77 77 / 0.14);
-    color: #fca5a5;
+    color: var(--hs-bad-ink);
   }
   .hs-gd-inspector {
     display: grid;
@@ -881,7 +885,7 @@
   .hs-gd-confetti i[data-tone='ink'] {
     background: var(--hs-muted);
   }
-  @media (max-width: 640px) {
+  @media (max-width: 639px) {
     .hs-gd-inspector {
       padding: 0.5rem;
     }

@@ -77,7 +77,7 @@
     place-items: center;
     width: 4.5rem;
     height: 4.5rem;
-    color: var(--hs-ink, #f3f1eb);
+    color: var(--hs-ink);
   }
 
   .trade-ring[data-size='sm'] {
@@ -128,9 +128,9 @@
 
   .trade-ring-copy span {
     margin-top: 0.06rem;
-    color: var(--hs-muted, #a8b0be);
+    color: var(--hs-muted);
     font-family: var(--hs-font-body, 'Inter', system-ui, sans-serif);
-    font-size: 0.55rem;
+    font-size: 0.62rem;
     font-weight: 700;
     letter-spacing: 0.04em;
   }
@@ -140,7 +140,7 @@
   }
 
   .trade-ring[data-size='sm'] .trade-ring-copy span {
-    font-size: 0.45rem;
+    font-size: 0.6rem;
   }
 
   .trade-ring[data-size='lg'] .trade-ring-copy strong {
@@ -162,7 +162,7 @@
   }
 
   .trade-ring[data-selected='true'] .trade-ring-copy strong {
-    color: #ffec9e;
+    color: var(--hs-gold-pale);
   }
 
   /* Overdrive (99–100): the progress stroke breathes hotter, echoing

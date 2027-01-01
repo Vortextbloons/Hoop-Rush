@@ -198,13 +198,13 @@
     gap: 0.35rem;
     min-height: 15rem;
     padding: 1rem;
-    border: 1px dashed var(--hs-line, rgb(243 241 235 / 0.11));
-    border-radius: 0.5rem;
-    color: var(--hs-muted, #a8b0be);
+    border: 1px dashed var(--hs-line);
+    border-radius: var(--hs-radius-lg);
+    color: var(--hs-muted);
   }
 
   .trade-board-empty strong {
-    color: var(--hs-ink, #f3f1eb);
+    color: var(--hs-ink);
     font-family: var(--hs-font-display, 'Barlow Condensed', system-ui, sans-serif);
     font-size: 1.4rem;
     text-transform: uppercase;

@@ -8,10 +8,12 @@
   import FranchiseUniversePlayerProfileDialog from './FranchiseUniversePlayerProfileDialog.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import { buildUniverseDraftRecap, type DraftPickStatus, type DraftRecapPick } from './universe-draft-recap.ts';
+  import { portraitByPlayerIdOf } from './universe-presentation.js';
 
   let { run }: { run: UniverseState } = $props();
 
   const recap = $derived(buildUniverseDraftRecap(run));
+  const portraitByPlayerId = $derived(portraitByPlayerIdOf(run));
   let profilePlayerId = $state<string | null>(null);
   const profilePlayer = $derived(
     profilePlayerId === null ? null : (run.players.find((player) => player.playerId === profilePlayerId) ?? null),
@@ -139,7 +141,12 @@
 {#snippet pickBody(pick: DraftRecapPick, delta: string | null)}
   <span class="hs-draft-pick-face" data-inactive={pick.status === 'not-in-league' ? 'true' : undefined}>
     {#if pick.currentPlayerId !== null}
-      <PlayerPortrait playerId={pick.currentPlayerId} displayName={pick.prospectName} variant="circle" />
+      <PlayerPortrait
+        playerId={pick.currentPlayerId}
+        displayName={pick.prospectName}
+        descriptor={portraitByPlayerId.get(pick.currentPlayerId)}
+        variant="circle"
+      />
     {:else}
       <span class="hs-draft-pick-fallback text-[var(--hs-muted)] font-display hs-type-ui font-extrabold" aria-hidden="true">
         {pick.prospectName

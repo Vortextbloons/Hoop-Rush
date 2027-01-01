@@ -96,7 +96,7 @@
   }
 
   .hs-gauge-title {
-    color: var(--hs-muted, #a8b0be);
+    color: var(--hs-muted);
     font-family: var(--hs-font-body, var(--font-sans));
     font-size: 0.75rem;
     font-weight: 500;
@@ -145,7 +145,7 @@
 
   .hs-gauge-note {
     margin: 0;
-    color: var(--hs-ink, #f3f1eb);
+    color: var(--hs-ink);
     font-family: var(--hs-font-body, var(--font-sans));
     font-size: 0.75rem;
     line-height: 1.35;

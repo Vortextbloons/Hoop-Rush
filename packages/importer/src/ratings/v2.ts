@@ -14,6 +14,7 @@ import {
   type RatingsModelArtifact,
   type ThreePointReconstructionArtifact,
   type PostseasonPlayerStats,
+  type HistoricalSplitsArtifact,
 } from '@hoop-rush/data-contracts';
 import { clamp, clampRating, clampUnitInterval, safeFloat } from '../json.ts';
 import { FIELD_AVAILABILITY } from '../config.ts';
@@ -23,7 +24,7 @@ import { predictReconstructedProfile, ratingFromAccuracy } from '../reconstructi
 import { seasonIndexFor, type ReconstructionRow } from '../reconstruction/rows.ts';
 import type { StatsRow } from './stats.ts';
 import { estimateAttributes } from './statistical-attributes.ts';
-import { seasonStatsEvidenceSchema, usageFor } from './season-evidence.ts';
+import { seasonStatsEvidenceSchema, usageFor, validatedShotZoneFields } from './season-evidence.ts';
 export interface SeasonContext {
   leaguePpg: number;
   league3PARate: number;
@@ -42,6 +43,7 @@ export interface DerivationInput {
   artifact?: RatingsModelArtifact;
   ratePriors?: { threePointPctPrior?: number; freeThrowPctPrior?: number };
   threePointReconstruction?: ThreePointReconstructionArtifact;
+  historicalSplits?: HistoricalSplitsArtifact | null;
   teamWinPct?: number | null;
   careerPriorScore?: number | null;
   postseason?: PostseasonPlayerStats;
@@ -403,22 +405,40 @@ export function derivePlayerRecord(input: DerivationInput): DerivedRecord {
   };
   const threePctShrunk = shrunkRate(tpm, tpa, ratePriors.threePointPctPrior);
   const ftPctShrunk = shrunkRate(ftm, fta, ratePriors.freeThrowPctPrior);
-  const zones = stats.shotZones;
-  const zoneMatches = (total: number, expected: number) => Math.abs(total - expected) <= Math.max(3, expected * 0.05);
-  const useZones =
-    zones !== undefined &&
-    fga !== null &&
-    fgm !== null &&
-    zoneMatches(zones.insideFga + zones.closeFga + zones.midFga, fga - (tpa ?? 0)) &&
-    zoneMatches(zones.insideFgm + zones.closeFgm + zones.midFgm, fgm - (tpm ?? 0));
-  const attributeEstimates = estimateAttributes(useZones ? { ...input, stats: { ...stats, ...zones } } : input, reconstructedThreePoint);
+  const validatedZones = validatedShotZoneFields(input.stats, { fgm, fga, tpm, tpa });
+  const useZones = validatedZones !== undefined;
+  const zones = validatedZones;
+  // SeasonTotals normalizes the traditional box score but drops newer
+  // evidence fields (catch-and-shoot/pull-up, shot-type aggregates, tracked
+  // rebound chances); re-attach any raw fields the parsed totals missed so
+  // the evidence layer in estimateAttributes can see them.
+  const mergedStats = { ...stats, ...(useZones ? zones : {}) } as StatsRow;
+  for (const [key, value] of Object.entries(input.stats)) {
+    if (mergedStats[key] === undefined && value !== undefined) mergedStats[key] = value;
+  }
+  const attributeEstimates = estimateAttributes(
+    useZones ? { ...input, stats: mergedStats } : input,
+    reconstructedThreePoint,
+    input.historicalSplits ?? null,
+  );
   if (reconstructedThreePoint !== undefined && reconstructionArtifact !== undefined) {
+    const previousThreePoint = attributeEstimates.threePoint.value;
     attributeEstimates.threePoint.value = clamp(
       58 + (ratingFromAccuracy(reconstructionArtifact, reconstructedThreePoint.accuracyConservative) - 58) * 0.75,
       30,
       84,
     );
     attributeEstimates.threePoint.notesCode = THREE_POINT_RECONSTRUCTION_VERSION;
+    // The three-point splits were computed from the pre-override estimate;
+    // shift incumbent/model splits by the same correction so a poor
+    // reconstructed accuracy cannot leave them near zero. Real shot-type
+    // evidence cannot exist in a reconstructed-3PT season, but guard on the
+    // evidence notes code anyway.
+    const threeDelta = attributeEstimates.threePoint.value - previousThreePoint;
+    for (const key of ['catchAndShootThree', 'pullUpThree', 'cornerThree'] as const) {
+      const entry = attributeEstimates[key];
+      if (entry.notesCode !== 'historical-splits-evidence-v1') entry.value = clamp(entry.value + threeDelta, 0, 100);
+    }
   }
   const ratings = {} as SimulationRatings;
   for (const [key, estimate] of Object.entries(attributeEstimates)) {

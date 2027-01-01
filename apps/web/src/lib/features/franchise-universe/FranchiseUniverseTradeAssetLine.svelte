@@ -101,7 +101,7 @@
 
   .trade-asset-copy strong {
     overflow: hidden;
-    color: var(--hs-ink, #f3f1eb);
+    color: var(--hs-ink);
     font-size: 0.84rem;
     font-weight: 700;
     line-height: 1.2;
@@ -126,7 +126,7 @@
   }
 
   .trade-asset-meta {
-    color: var(--hs-muted, #a8b0be);
+    color: var(--hs-muted);
     font-size: 0.68rem;
     font-variant-numeric: tabular-nums;
     line-height: 1.3;
@@ -150,7 +150,7 @@
     border: 1px solid rgb(255 218 70 / 0.4);
     border-radius: 999px;
     background: rgb(255 218 70 / 0.12);
-    color: var(--hs-gold-bright, #ffec9e);
+    color: var(--hs-gold-bright, var(--hs-gold-pale));
     font-size: 0.6rem;
     font-weight: 700;
     letter-spacing: 0.04em;
@@ -171,7 +171,7 @@
     border: 1px solid color-mix(in oklab, var(--trade-gold, #ffda46) 45%, transparent);
     border-radius: 999px;
     background: rgb(255 218 70 / 0.12);
-    color: #ffec9e;
+    color: var(--hs-gold-pale);
     font-size: 0.6rem;
     font-weight: 700;
     letter-spacing: 0.04em;

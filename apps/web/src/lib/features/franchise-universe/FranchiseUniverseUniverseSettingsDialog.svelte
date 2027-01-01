@@ -29,6 +29,7 @@
     mode,
     historyKnown = true,
     busy = false,
+    locked = false,
     incomingOfferPolicyNote = null,
     zLayer = 'default',
     onApply,
@@ -41,6 +42,8 @@
     /** False on legacy saves whose history choice was never recorded. */
     historyKnown?: boolean;
     busy?: boolean;
+    /** Rebuild Rush scenarios own a locked preset: view only. */
+    locked?: boolean;
     /** Staff incoming-offer policy, surfaced beside the trade-offers slider in a save. */
     incomingOfferPolicyNote?: string | null;
     zLayer?: 'default' | 'top';
@@ -91,7 +94,7 @@
   const resettableDefinitions = $derived(UNIVERSE_SETTING_DEFINITIONS.filter((definition) => !isLocked(definition)));
 
   function isLocked(definition: UniverseSettingDefinition): boolean {
-    return mode === 'save' && definition.editPolicy === 'creation-only';
+    return locked || (mode === 'save' && definition.editPolicy === 'creation-only');
   }
 
   function isDependencyDisabled(definition: UniverseSettingDefinition): boolean {
@@ -99,6 +102,7 @@
   }
 
   function lockedReasonFor(definition: UniverseSettingDefinition): string {
+    if (locked) return 'Locked by this Rebuild Rush challenge.';
     if (definition.key === 'historyDrift' && !historyKnown) {
       return 'Unknown on this older save — set at creation and locked.';
     }
@@ -163,7 +167,7 @@
   }
 
   async function apply(): Promise<void> {
-    if (busy || applying || changedCount === 0) return;
+    if (busy || applying || changedCount === 0 || locked) return;
     applying = true;
     applyError = null;
     try {
@@ -373,8 +377,8 @@
     overscroll-behavior: contain;
     border-radius: 0.6rem;
     background:
-      radial-gradient(70% 45% at 0% 0%, color-mix(in oklab, var(--hs-rim, #007ac1) 16%, transparent), transparent 70%),
-      radial-gradient(55% 40% at 100% 100%, color-mix(in oklab, var(--hs-gold, #e6b34b) 8%, transparent), transparent 70%), #0b0f16;
+      radial-gradient(70% 45% at 0% 0%, color-mix(in oklab, var(--hs-rim) 16%, transparent), transparent 70%),
+      radial-gradient(55% 40% at 100% 100%, color-mix(in oklab, var(--hs-gold) 8%, transparent), transparent 70%), #0b0f16;
     box-shadow:
       0 42px 110px -32px rgb(0 0 0 / 0.96),
       0 0 0 1px rgb(255 255 255 / 0.04);
@@ -396,7 +400,7 @@
     border: 1px solid var(--hs-line, rgb(243 241 235 / 0.16));
     border-radius: 0.45rem;
     background: var(--hs-surface-2, rgb(255 255 255 / 0.04));
-    color: var(--hs-rim-text, var(--hs-select, #ffda46));
+    color: var(--hs-rim-text, var(--hs-select));
   }
 
   .us-title {
@@ -408,13 +412,13 @@
     line-height: 0.95;
     letter-spacing: 0.01em;
     text-transform: uppercase;
-    color: var(--hs-ink, #f3f1eb);
+    color: var(--hs-ink);
   }
 
   :global(.us-desc) {
     margin: 0.55rem 0 0;
     max-width: 62ch;
-    color: var(--hs-muted, #a8b0be);
+    color: var(--hs-muted);
     font-size: 0.78rem;
     line-height: 1.5;
   }
@@ -432,7 +436,7 @@
     min-width: 0;
     padding: 0.8rem;
     border: 1px solid var(--hs-line, rgb(243 241 235 / 0.14));
-    border-radius: 0.5rem;
+    border-radius: var(--hs-radius-lg);
     background: rgb(10 13 18 / 0.72);
   }
 
@@ -443,19 +447,19 @@
 
   .us-section-kicker {
     gap: 0.35rem;
-    color: var(--hs-rim-text, var(--hs-select, #ffda46));
+    color: var(--hs-rim-text, var(--hs-select));
     letter-spacing: 0.08em;
   }
 
   .us-section-title {
     font-family: var(--hs-font-display, 'Barlow Condensed', system-ui, sans-serif);
     font-size: 1.35rem;
-    color: var(--hs-ink, #f3f1eb);
+    color: var(--hs-ink);
   }
 
   .us-section-desc {
     margin: 0;
-    color: var(--hs-muted, #a8b0be);
+    color: var(--hs-muted);
     font-size: 0.74rem;
     line-height: 1.45;
   }
@@ -480,8 +484,8 @@
   }
 
   .us-row[data-changed='true'] {
-    border-left-color: var(--hs-select, #ffda46);
-    background: color-mix(in oklab, var(--hs-select, #ffda46) 5%, transparent);
+    border-left-color: var(--hs-select);
+    background: color-mix(in oklab, var(--hs-select) 5%, transparent);
   }
 
   .us-row[data-locked='true'],
@@ -510,7 +514,7 @@
     font-weight: 800;
     letter-spacing: 0.02em;
     text-transform: uppercase;
-    color: var(--hs-ink, #f3f1eb);
+    color: var(--hs-ink);
     cursor: pointer;
   }
 
@@ -533,14 +537,14 @@
     font-size: 1.7rem;
     font-weight: 800;
     line-height: 0.95;
-    color: var(--hs-ink, #f3f1eb);
+    color: var(--hs-ink);
     font-variant-numeric: tabular-nums;
   }
 
   .us-value-number small {
     margin-left: 0.1rem;
     font-size: 0.8rem;
-    color: var(--hs-muted, #a8b0be);
+    color: var(--hs-muted);
   }
 
   .us-value-sub {
@@ -549,13 +553,13 @@
     font-weight: 700;
     letter-spacing: 0.04em;
     text-transform: uppercase;
-    color: var(--hs-rim-text, var(--hs-select, #ffda46));
+    color: var(--hs-rim-text, var(--hs-select));
   }
 
   .us-row-help {
     margin: 0;
     max-width: 62ch;
-    color: var(--hs-muted, #a8b0be);
+    color: var(--hs-muted);
     font-size: 0.74rem;
     line-height: 1.45;
   }
@@ -580,12 +584,12 @@
   }
 
   .us-range {
-    --color-primary: var(--hs-select, #ffda46);
+    --color-primary: var(--hs-select);
     min-width: 0;
   }
 
   .us-range:focus-visible {
-    outline: 2px solid var(--hs-select, #ffda46);
+    outline: 2px solid var(--hs-select);
     outline-offset: 2px;
   }
 
@@ -625,11 +629,11 @@
   }
 
   .us-default-tick[data-active='true'] {
-    color: var(--hs-rim-text, var(--hs-select, #ffda46));
+    color: var(--hs-rim-text, var(--hs-select));
   }
 
   .us-default-tick[data-active='true'] i {
-    background: var(--hs-select, #ffda46);
+    background: var(--hs-select);
   }
 
   .us-row-foot {
@@ -656,7 +660,7 @@
     font-size: 0.68rem;
     font-weight: 600;
     line-height: 1.35;
-    color: var(--hs-muted, #a8b0be);
+    color: var(--hs-muted);
   }
 
   .us-policy-note {
@@ -672,7 +676,7 @@
     border: 1px solid transparent;
     border-radius: 0.3rem;
     background: transparent;
-    color: var(--hs-rim-text, var(--hs-select, #ffda46));
+    color: var(--hs-rim-text, var(--hs-select));
     font: inherit;
     font-size: 0.7rem;
     font-weight: 700;
@@ -685,7 +689,7 @@
   }
 
   .us-reset-row:focus-visible {
-    outline: 2px solid var(--hs-select, #ffda46);
+    outline: 2px solid var(--hs-select);
     outline-offset: 1px;
   }
 
@@ -700,7 +704,7 @@
   }
 
   .us-footer-hint {
-    color: var(--hs-muted, #a8b0be);
+    color: var(--hs-muted);
     font-size: 0.7rem;
     font-weight: 600;
   }
@@ -713,7 +717,7 @@
     gap: 0.45rem;
   }
 
-  @media (max-width: 640px) {
+  @media (max-width: 639px) {
     .us-slider-line {
       grid-template-columns: minmax(0, 1fr) auto;
       grid-template-areas:

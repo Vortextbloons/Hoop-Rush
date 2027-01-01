@@ -30,6 +30,7 @@
   import Alert from '#lib/components/ui/Alert.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
+  import Meter from '#lib/components/ui/Meter.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
   import StatGrid from '#lib/components/ui/StatGrid.svelte';
@@ -647,7 +648,12 @@
                   <div class="hs-dev-card" data-active="true">
                     <div class="hs-dev-card-head">
                       <span class="hs-dev-portrait">
-                        <PlayerPortrait playerId={devPlayer.playerId} displayName={devPlayer.displayName} variant="circle" />
+                        <PlayerPortrait
+                          playerId={devPlayer.playerId}
+                          displayName={devPlayer.displayName}
+                          descriptor={devPlayer.portrait}
+                          variant="circle"
+                        />
                       </span>
                       <div class="min-w-0 flex-1">
                         <strong class="hs-dev-name text-[var(--hs-ink)] hs-type-body font-bold truncate">{devPlayer.displayName}</strong>
@@ -675,10 +681,15 @@
                         <span>Projected minutes</span>
                         <strong>{devPreviewMinutes ?? 0} / game</strong>
                       </div>
-                      <div class="hs-dev-meter" aria-hidden="true">
-                        <i style:width={`${Math.min(100, ((devPreviewMinutes ?? 0) / 48) * 100)}%`}></i>
-                        <b class="hs-dev-meter-mark"></b>
-                      </div>
+                      <Meter
+                        value={devPreviewMinutes ?? 0}
+                        max={48}
+                        size="md"
+                        tone={devTension ? 'warning' : 'primary'}
+                        markerPercent={20.83}
+                        ariaLabel="Projected minutes per game"
+                        valueText={`${String(devPreviewMinutes ?? 0)} of 48 minutes`}
+                      />
                       <p>
                         {devTension
                           ? 'Under 10 minutes, development reps barely count — raise their rotation spot or pick a focus who plays.'
@@ -889,7 +900,7 @@
     border: 1px solid transparent;
     border-radius: 999px;
     background: transparent;
-    color: var(--hs-muted, #a8b0be);
+    color: var(--hs-muted);
     font-family: var(--hs-font-mono, var(--font-mono));
     font-size: 0.74rem;
     font-weight: 700;
@@ -904,7 +915,7 @@
   }
 
   :global(.hs-rot-preset:hover:not(:disabled)) {
-    color: var(--hs-ink, #f3f1eb);
+    color: var(--hs-ink);
     background: rgb(255 255 255 / 0.06);
   }
 
@@ -1269,34 +1280,10 @@
     color: var(--hs-warn);
   }
 
-  .hs-dev-meter {
-    position: relative;
-    height: 0.5rem;
-    overflow: hidden;
-    border-radius: 999px;
-    background: rgb(243 241 235 / 0.09);
-  }
-
-  .hs-dev-meter i {
-    display: block;
-    height: 100%;
-    border-radius: inherit;
-    background: var(--hs-rim);
-    transition: width 160ms ease;
-  }
-
-  .hs-dev-minutes[data-tone='warn'] .hs-dev-meter i {
+  /* Minutes bar is shared Meter (markerPercent = the 10-minute mark);
+     warn tint stays the local semantic color. */
+  .hs-dev-minutes[data-tone='warn'] :global(.ui-meter-fill) {
     background: var(--hs-warn);
-  }
-
-  .hs-dev-meter-mark {
-    position: absolute;
-    top: 0;
-    left: 20.83%;
-    width: 2px;
-    height: 100%;
-    background: var(--hs-ink);
-    opacity: 0.75;
   }
 
   .hs-dev-minutes p {
@@ -1418,6 +1405,15 @@
     line-height: 1.3;
   }
 
+  @media (max-width: 959px) {
+    /* Below the two-pane coaching layout the picker flows with the page. */
+    .hs-dev-list {
+      max-height: none;
+      overflow: visible;
+      overscroll-behavior: auto;
+    }
+  }
+
   @media (max-width: 639px) {
     /* Intensity tiles go compact: label + pips only, with the selected
        hint spelled out in the detail line below the row. */
@@ -1462,8 +1458,11 @@
     }
 
     .hs-dev-list {
-      /* ~4 rows visible; the well scrolls the rest of the roster. */
-      max-height: 17.5rem;
+      /* Stacked layout: page scrolls through the whole picker instead
+         of trapping the thumb in a ~4-row well. */
+      max-height: none;
+      overflow: visible;
+      overscroll-behavior: auto;
     }
 
     .hs-skill-detail {

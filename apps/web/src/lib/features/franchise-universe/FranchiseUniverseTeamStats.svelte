@@ -192,7 +192,12 @@
                     onclick={() => (selectedPlayerId = player.playerId)}
                   >
                     <span class="hs-impact-face">
-                      <PlayerPortrait playerId={player.playerId} displayName={player.displayName} variant="circle" />
+                      <PlayerPortrait
+                        playerId={player.playerId}
+                        displayName={player.displayName}
+                        descriptor={player.portrait}
+                        variant="circle"
+                      />
                     </span>
                     <span class="hs-impact-id">
                       <strong>{player.displayName}</strong>
@@ -303,7 +308,12 @@
   >
     {#snippet portrait()}
       <span class="hs-impact-dialog-portrait">
-        <PlayerPortrait playerId={selectedPlayer.playerId} displayName={selectedPlayer.displayName} variant="circle" />
+        <PlayerPortrait
+          playerId={selectedPlayer.playerId}
+          displayName={selectedPlayer.displayName}
+          descriptor={selectedPlayer.portrait}
+          variant="circle"
+        />
       </span>
     {/snippet}
   </PlayerImpactDialog>
@@ -341,7 +351,7 @@
     padding-left: 0.9rem;
     border-left: 1px solid var(--hs-line-soft);
   }
-  @media (max-width: 640px) {
+  @media (max-width: 639px) {
     :global(.hs-hero-headline .ui-stat:nth-child(odd)) {
       padding-left: 0;
       border-left: 0;
@@ -389,11 +399,11 @@
   }
   .hs-headline-cell strong.is-positive,
   .hs-impact-stat strong.is-positive {
-    color: #86efac;
+    color: var(--hs-good-ink);
   }
   .hs-headline-cell strong.is-negative,
   .hs-impact-stat strong.is-negative {
-    color: #fca5a5;
+    color: var(--hs-bad-ink);
   }
   .hs-headline-cell em {
     color: var(--hs-muted);

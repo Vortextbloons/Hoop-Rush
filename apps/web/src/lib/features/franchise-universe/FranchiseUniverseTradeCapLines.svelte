@@ -1,36 +1,28 @@
 <script lang="ts">
-  import { ArrowRight } from '@lucide/svelte';
+  import TradeSalaryTotals from '#lib/components/basketball/trade/TradeSalaryTotals.svelte';
   import { formatMoneyForScenario } from './universe-presentation.js';
   import { formatSignedTradeMoney, salaryDeltaToneOf, type TradeCapLineDisplay } from './universe-trade.js';
 
+  /**
+   * FU adapter over the shared TradeSalaryTotals multi-line mode: maps
+   * domain cap lines to plain labels inside the dialog surface box.
+   */
   let { lines, scenarioId }: { lines: readonly TradeCapLineDisplay[]; scenarioId: string | undefined } = $props();
+
+  const rows = $derived(
+    lines.map((line) => ({
+      label: line.label,
+      currentLabel: formatMoneyForScenario(line.beforeDollars, scenarioId),
+      projectedLabel: formatMoneyForScenario(line.afterDollars, scenarioId),
+      deltaLabel: formatSignedTradeMoney(line.deltaDollars, scenarioId),
+      deltaTone: salaryDeltaToneOf(line.deltaDollars),
+    })),
+  );
 </script>
 
 {#if lines.length > 0}
-  <div class="trade-cap-lines" aria-label="Payroll before and after this trade">
-    <div class="trade-cap-lines-head font-bold uppercase" aria-hidden="true">
-      <span>Payroll</span>
-      <span>Before</span>
-      <span>After trade</span>
-    </div>
-    {#each lines as line (line.label)}
-      <div class="trade-cap-line">
-        <strong class="trade-cap-line-team hs-type-label font-extrabold truncate">{line.label}</strong>
-        <span class="trade-cap-line-money">
-          {formatMoneyForScenario(line.beforeDollars, scenarioId)}
-        </span>
-        <ArrowRight size={12} class="trade-cap-line-arrow" aria-hidden="true" />
-        <span class="trade-cap-line-money trade-cap-line-after">
-          {formatMoneyForScenario(line.afterDollars, scenarioId)}
-        </span>
-        <span
-          class="trade-cap-line-delta rounded-full hs-type-micro font-bold tabular-nums whitespace-nowrap"
-          data-tone={salaryDeltaToneOf(line.deltaDollars)}
-        >
-          {formatSignedTradeMoney(line.deltaDollars, scenarioId)}
-        </span>
-      </div>
-    {/each}
+  <div class="trade-cap-lines">
+    <TradeSalaryTotals {rows} ariaLabel="Payroll before and after this trade" />
   </div>
 {/if}
 
@@ -41,68 +33,7 @@
     min-width: 0;
     padding: 0.55rem 0.7rem;
     border: 1px solid var(--hs-line-soft, rgb(243 241 235 / 0.08));
-    border-radius: 0.4rem;
+    border-radius: var(--hs-radius);
     background: rgb(6 8 12 / 0.5);
-  }
-
-  .trade-cap-lines-head,
-  .trade-cap-line {
-    display: grid;
-    grid-template-columns: minmax(3.2rem, 0.8fr) auto auto auto auto;
-    align-items: center;
-    gap: 0.45rem;
-    min-width: 0;
-  }
-
-  .trade-cap-lines-head {
-    color: var(--hs-dim, #8b95a7);
-    font-size: 0.58rem;
-    letter-spacing: 0.06em;
-  }
-
-  /* Head labels sit over Team · Before · After; the arrow/delta columns
-     in each row have no head label, so offset the After label past them. */
-  .trade-cap-lines-head span:nth-child(3) {
-    grid-column: 4;
-  }
-
-  .trade-cap-line-team {
-    color: var(--hs-ink, #f3f1eb);
-    letter-spacing: 0.04em;
-  }
-
-  .trade-cap-line-money {
-    color: var(--hs-muted, #a8b0be);
-    font-family: var(--hs-font-mono, ui-monospace, monospace);
-    font-size: 0.72rem;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-  }
-
-  .trade-cap-line-after {
-    color: var(--hs-ink, #f3f1eb);
-    font-weight: 700;
-  }
-
-  :global(.trade-cap-line-arrow) {
-    color: var(--hs-dim, #8b95a7);
-  }
-
-  .trade-cap-line-delta {
-    padding: 0.1rem 0.42rem;
-    background: rgb(243 241 235 / 0.08);
-    color: var(--hs-muted, #a8b0be);
-    font-family: var(--hs-font-mono, ui-monospace, monospace);
-  }
-
-  .trade-cap-line-delta[data-tone='increase'] {
-    background: rgb(239 77 77 / 0.16);
-    color: #fca5a5;
-  }
-
-  .trade-cap-line-delta[data-tone='decrease'] {
-    background: rgb(46 201 113 / 0.16);
-    color: #86efac;
   }
 </style>

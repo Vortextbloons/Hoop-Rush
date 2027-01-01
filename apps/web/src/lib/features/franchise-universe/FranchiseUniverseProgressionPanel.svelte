@@ -3,6 +3,7 @@
   import { AlertTriangle, ArrowUpDown, Flag, TrendingDown, TrendingUp, Trophy } from '@lucide/svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
+  import { portraitByPlayerIdOf } from './universe-presentation.js';
   import { identityForTeam } from './universe-presentation-teams.js';
   import {
     progressionRecapOf,
@@ -20,6 +21,7 @@
   let { run }: { run: UniverseState } = $props();
 
   const teamById = $derived(new Map<string, FranchiseUniverseTeam>(run.teams.map((team) => [team.teamId, team])));
+  const portraitByPlayerId = $derived(portraitByPlayerIdOf(run));
   const watchlist = $derived(progressionWatchlistOf(run));
   const recap = $derived(progressionRecapOf(run));
   const showWatchlist = $derived(run.phase === 'progression-and-retirements' && !recap.completed);
@@ -59,7 +61,12 @@
 {#snippet watchRow(entry: ProgressionWatchEntry)}
   <li class="hs-prog-player" data-kind={entry.kind} data-user={entry.userTeam ? 'true' : undefined}>
     <span class="hs-prog-face" aria-hidden="true">
-      <PlayerPortrait playerId={entry.playerId} displayName={entry.displayName} variant="circle" />
+      <PlayerPortrait
+        playerId={entry.playerId}
+        displayName={entry.displayName}
+        descriptor={portraitByPlayerId.get(entry.playerId)}
+        variant="circle"
+      />
     </span>
     <span class="hs-prog-player-copy">
       <span class="hs-prog-player-name">
@@ -102,7 +109,12 @@
 {#snippet moverRow(row: ProgressionRecapRow, showTeam: boolean)}
   <li class="hs-prog-player" data-user={showTeam ? undefined : 'true'}>
     <span class="hs-prog-face" aria-hidden="true">
-      <PlayerPortrait playerId={row.playerId} displayName={row.displayName} variant="circle" />
+      <PlayerPortrait
+        playerId={row.playerId}
+        displayName={row.displayName}
+        descriptor={portraitByPlayerId.get(row.playerId)}
+        variant="circle"
+      />
     </span>
     <span class="hs-prog-player-copy">
       <span class="hs-prog-player-name">
@@ -129,7 +141,12 @@
   {@const isUser = record.teamId === run.userTeamId}
   <li class="hs-prog-player" data-user={isUser ? 'true' : undefined}>
     <span class="hs-prog-face hs-prog-face-retired" aria-hidden="true">
-      <PlayerPortrait playerId={record.playerId} displayName={record.displayName} variant="circle" />
+      <PlayerPortrait
+        playerId={record.playerId}
+        displayName={record.displayName}
+        descriptor={portraitByPlayerId.get(record.playerId)}
+        variant="circle"
+      />
     </span>
     <span class="hs-prog-player-copy">
       <span class="hs-prog-player-name">
@@ -675,8 +692,11 @@
   }
 
   @media (max-width: 759px) {
+    /* Stacked layout: the retired list flows with the page. */
     .hs-prog-retired-list {
-      max-height: 16rem;
+      max-height: none;
+      overflow: visible;
+      padding-right: 0;
     }
   }
 

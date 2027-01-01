@@ -173,7 +173,7 @@
   }
 
   .incoming-decline-all-note {
-    color: var(--hs-muted, #a8b0be);
+    color: var(--hs-muted);
     font-size: 0.76rem;
   }
 </style>

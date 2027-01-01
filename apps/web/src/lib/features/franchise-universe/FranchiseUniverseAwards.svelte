@@ -25,7 +25,7 @@
   } from './universe-awards.js';
   import { requestUniverseAwardsNightReplay } from './universe-awards-night.svelte.js';
   import { flipDurationMs } from './universe-motion.js';
-  import { playoffFinishLabel } from './universe-presentation.js';
+  import { playoffFinishLabel, portraitByPlayerIdOf } from './universe-presentation.js';
   import { teamMetaFromMap } from './universe-presentation-teams.js';
 
   const flipDuration = flipDurationMs();
@@ -35,6 +35,7 @@
   let selectedSeasonKey = $state<string>('__current__');
 
   const teamById = $derived(teamLookupOf(run));
+  const portraitByPlayerId = $derived(portraitByPlayerIdOf(run));
   const sortedHistory = $derived([...run.history].reverse());
   const selectedArchive = $derived.by((): UniverseSeasonArchive | null => {
     if (selectedSeasonKey === '__current__') return null;
@@ -161,7 +162,12 @@
           {#each categorized.userHighlights.slice(0, 6) as item (item.key)}
             <div class="hs-user-pill" data-locked={item.isLocked ? 'true' : undefined}>
               <div class="hs-user-pill-face">
-                <PlayerPortrait playerId={item.playerId ?? ''} displayName={item.displayName} variant="circle" />
+                <PlayerPortrait
+                  playerId={item.playerId ?? ''}
+                  displayName={item.displayName}
+                  descriptor={item.playerId ? portraitByPlayerId.get(item.playerId) : undefined}
+                  variant="circle"
+                />
               </div>
               <div class="min-w-0 leading-tight">
                 <strong class="block truncate text-xs font-bold text-[var(--hs-ink)]">
@@ -281,7 +287,13 @@
                   </div>
 
                   <div class="hs-finals-cutout" aria-hidden="true">
-                    <PlayerPortrait playerId={fmvp.playerId ?? ''} displayName={fmvp.displayName ?? 'Finals MVP'} variant="cutout" eager />
+                    <PlayerPortrait
+                      playerId={fmvp.playerId ?? ''}
+                      displayName={fmvp.displayName ?? 'Finals MVP'}
+                      descriptor={fmvp.playerId ? portraitByPlayerId.get(fmvp.playerId) : undefined}
+                      variant="cutout"
+                      eager
+                    />
                   </div>
                 </article>
               {/if}
@@ -387,7 +399,13 @@
 
                     {#if hero !== null && hero.displayName}
                       <div class="hs-aw-cutout" aria-hidden="true">
-                        <PlayerPortrait playerId={hero.playerId ?? ''} displayName={hero.displayName} variant="cutout" eager={isFeatured} />
+                        <PlayerPortrait
+                          playerId={hero.playerId ?? ''}
+                          displayName={hero.displayName}
+                          descriptor={hero.playerId ? portraitByPlayerId.get(hero.playerId) : undefined}
+                          variant="cutout"
+                          eager={isFeatured}
+                        />
                       </div>
                     {/if}
                   </div>
@@ -401,7 +419,12 @@
                           <span class="hs-runner-rank text-center font-mono hs-type-label font-extrabold text-[var(--hs-dim)]">{i + 2}</span
                           >
                           <div class="hs-runner-face">
-                            <PlayerPortrait playerId={cand.playerId ?? ''} displayName={cand.displayName ?? 'Player'} variant="circle" />
+                            <PlayerPortrait
+                              playerId={cand.playerId ?? ''}
+                              displayName={cand.displayName ?? 'Player'}
+                              descriptor={cand.playerId ? portraitByPlayerId.get(cand.playerId) : undefined}
+                              variant="circle"
+                            />
                           </div>
                           <div class="min-w-0 grid gap-0.5">
                             <div class="flex min-w-0 items-baseline gap-1.5">
@@ -437,6 +460,7 @@
             <FranchiseUniverseAwardTeams
               allStars={categorized.allStars}
               showAllLeague={false}
+              {portraitByPlayerId}
               {teamById}
               userTeamId={run.userTeamId}
               seasonKey={displaySeasonKey}
@@ -462,6 +486,7 @@
               showAllStars={false}
               allLeagueTeams={categorized.allLeagueTeams}
               otherTeams={categorized.otherTeams}
+              {portraitByPlayerId}
               {teamById}
               userTeamId={run.userTeamId}
               seasonKey={displaySeasonKey}

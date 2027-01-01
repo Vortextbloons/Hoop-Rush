@@ -219,7 +219,7 @@ export function buildUniverseLegacyModel(run: UniverseState) {
   // Owner pressure (seat assessments, firing, scenario records) is the Hot
   // Seat challenge's chrome only; Franchise and Fantasy Draft runs must
   // not show ownership-review surfaces.
-  const ownerPressure = showsOwnerPressure(variantOfRun(run));
+  const ownerPressure = showsOwnerPressure(variantOfRun(run)) && run.challenge === undefined;
   const evictedSeasons = run.careerTotals?.seasons ?? 0;
   const evictedTitles = run.careerTotals?.titles ?? 0;
 

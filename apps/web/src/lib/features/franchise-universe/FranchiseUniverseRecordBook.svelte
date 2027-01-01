@@ -15,12 +15,13 @@
     type RecordBookSeasonLeaderCategory,
     type RecordBookSeasonLeaderEntry,
   } from './universe-record-book.ts';
-  import { teamColorsOf, teamIdentityOf } from './universe-presentation.js';
+  import { portraitByPlayerIdOf, teamColorsOf, teamIdentityOf } from './universe-presentation.js';
   import type { FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
 
   let { run }: { run: UniverseState } = $props();
 
   const view = $derived(buildUniverseRecordBookView(run));
+  const portraitByPlayerId = $derived(portraitByPlayerIdOf(run));
   const comeback = $derived(view.franchiseGames.biggestComeback);
   const blowout = $derived(view.franchiseGames.largestBlowout);
   const winStreak = $derived(view.franchiseStreaks.longestWinStreak);
@@ -82,11 +83,21 @@
       aria-haspopup="dialog"
       onclick={() => openPlayer(entry.record.playerId)}
     >
-      <PlayerPortrait playerId={entry.record.playerId} displayName={entry.record.displayName} variant="circle" />
+      <PlayerPortrait
+        playerId={entry.record.playerId}
+        displayName={entry.record.displayName}
+        descriptor={portraitByPlayerId.get(entry.record.playerId)}
+        variant="circle"
+      />
     </Button>
   {:else}
     <span class="hs-record-player">
-      <PlayerPortrait playerId={entry.record.playerId} displayName={entry.record.displayName} variant="circle" />
+      <PlayerPortrait
+        playerId={entry.record.playerId}
+        displayName={entry.record.displayName}
+        descriptor={portraitByPlayerId.get(entry.record.playerId)}
+        variant="circle"
+      />
     </span>
   {/if}
 {/snippet}
@@ -121,7 +132,7 @@
           <span class="hs-record-icon inline-grid place-items-center rounded-full text-[var(--hs-muted)]" data-tone="comeback">
             <Flame size={16} aria-hidden="true" />
           </span>
-          <span class="hs-kicker">Biggest comeback</span>
+          <span class="ui-label">Biggest comeback</span>
         </div>
         <strong class="hs-record-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums">
           {comeback !== null ? `+${String(comeback.value)}` : '—'}
@@ -141,7 +152,7 @@
           <span class="hs-record-icon inline-grid place-items-center rounded-full text-[var(--hs-muted)]" data-tone="blowout">
             <TrendingUp size={16} aria-hidden="true" />
           </span>
-          <span class="hs-kicker">Largest blowout</span>
+          <span class="ui-label">Largest blowout</span>
         </div>
         <strong class="hs-record-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums">
           {blowout !== null ? `+${String(blowout.value)}` : '—'}
@@ -161,7 +172,7 @@
           <span class="hs-record-icon inline-grid place-items-center rounded-full text-[var(--hs-muted)]" data-tone="streak">
             <Trophy size={16} aria-hidden="true" />
           </span>
-          <span class="hs-kicker">Longest win streak</span>
+          <span class="ui-label">Longest win streak</span>
         </div>
         <strong class="hs-record-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums">
           {winStreak !== null ? `${String(winStreak.value)}W` : '—'}
@@ -181,7 +192,7 @@
           <span class="hs-record-icon inline-grid place-items-center rounded-full text-[var(--hs-muted)]" data-tone="skid">
             <TrendingDown size={16} aria-hidden="true" />
           </span>
-          <span class="hs-kicker">Longest losing skid</span>
+          <span class="ui-label">Longest losing skid</span>
         </div>
         <strong class="hs-record-value text-[var(--hs-ink)] font-display font-extrabold tabular-nums">
           {lossStreak !== null ? `${String(lossStreak.value)}L` : '—'}
@@ -208,7 +219,7 @@
       <div class="grid gap-2.5">
         <article class="hs-record-line" data-empty={mostPoints === null ? 'true' : undefined}>
           <div class="hs-record-line-main flex flex-wrap items-baseline justify-between text-[var(--hs-muted)] hs-type-label">
-            <span class="hs-kicker">Most points</span>
+            <span class="ui-label">Most points</span>
             <strong>{mostPoints !== null ? String(mostPoints.value) : '—'}</strong>
           </div>
           <p class="hs-record-detail text-[var(--hs-muted)] hs-type-ui">
@@ -221,7 +232,7 @@
         </article>
         <article class="hs-record-line" data-empty={fewestAllowed === null ? 'true' : undefined}>
           <div class="hs-record-line-main flex flex-wrap items-baseline justify-between text-[var(--hs-muted)] hs-type-label">
-            <span class="hs-kicker">Fewest points allowed</span>
+            <span class="ui-label">Fewest points allowed</span>
             <strong>{fewestAllowed !== null ? String(fewestAllowed.value) : '—'}</strong>
           </div>
           <p class="hs-record-detail text-[var(--hs-muted)] hs-type-ui">
@@ -234,7 +245,7 @@
         </article>
         <article class="hs-record-line" data-empty={highestScoring === null ? 'true' : undefined}>
           <div class="hs-record-line-main flex flex-wrap items-baseline justify-between text-[var(--hs-muted)] hs-type-label">
-            <span class="hs-kicker">Highest-scoring game</span>
+            <span class="ui-label">Highest-scoring game</span>
             <strong>{highestScoring !== null ? String(highestScoring.value) : '—'}</strong>
           </div>
           <p class="hs-record-detail text-[var(--hs-muted)] hs-type-ui">
@@ -263,7 +274,7 @@
           {@const rows = view.seasonLeaders[column.key].slice(0, 5)}
           <div class="hs-record-season-col">
             <div class="hs-record-season-col-head flex items-baseline justify-between text-[var(--hs-muted)] hs-type-label">
-              <span class="hs-kicker">{column.label}</span>
+              <span class="ui-label">{column.label}</span>
               <span>{column.unit}</span>
             </div>
             {#if rows.length === 0}
@@ -312,14 +323,14 @@
         {@const entry = view.franchisePlayerGameHighs[category.key]}
         {#if entry === null}
           <article class="hs-record-player-card" data-empty="true">
-            <span class="hs-kicker">{category.label}</span>
+            <span class="ui-label">{category.label}</span>
             <strong class="hs-record-player-value text-[var(--hs-ink)] font-display font-extrabold leading-none tabular-nums">—</strong>
             <p class="m-0 text-[var(--hs-muted)] hs-type-label">No recorded box scores yet.</p>
           </article>
         {:else}
           <article class="hs-record-player-card">
             <div class="hs-record-player-top flex items-center justify-between text-[var(--hs-muted)] hs-type-label">
-              <span class="hs-kicker">{category.label}</span>
+              <span class="ui-label">{category.label}</span>
               <span class="hs-record-player-unit text-[var(--hs-dim)] font-mono">{category.short}</span>
             </div>
             <div class="hs-record-player-main">
@@ -422,11 +433,11 @@
   }
   .hs-record-icon[data-tone='comeback'] {
     background: rgb(46 201 113 / 0.14);
-    color: #86efac;
+    color: var(--hs-good-ink);
   }
   .hs-record-icon[data-tone='skid'] {
     background: rgb(239 77 77 / 0.14);
-    color: #fca5a5;
+    color: var(--hs-bad-ink);
   }
   .hs-record-value {
     font-size: 2.5rem;

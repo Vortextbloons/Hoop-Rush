@@ -23,6 +23,20 @@ export const importCommands: CommandSpec[] = [
     },
   },
   {
+    name: 'import historical-splits',
+    options: { seasons: 'string', out: 'string', 'holdout-from': 'string' },
+    help: `  import historical-splits
+                         Train the era-masked extended-split reconstruction
+                         model on modern tracking seasons (default
+                         2013-14..2024-25) and write the artifact to
+                         static data. --seasons 2024-25,2023-24
+                         --holdout-from 2022-23 (default)  --out <path>`,
+    run: async (args) => {
+      const { trainHistoricalSplitsCommand } = await import('../commands/historical-splits.ts');
+      return trainHistoricalSplitsCommand({ seasons: n(args, 'seasons'), out: n(args, 'out'), holdoutFrom: n(args, 'holdout-from') });
+    },
+  },
+  {
     name: 'import pools',
     options: { pools: 'string', all: 'flag', 'no-assets': 'flag', workers: 'string' },
     help: `  import pools           Build franchise-era pools (spec/02) and update the

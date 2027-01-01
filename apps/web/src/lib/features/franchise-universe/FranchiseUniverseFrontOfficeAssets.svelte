@@ -132,28 +132,13 @@
         size="lg"
       />
     </div>
-    <dl class="cap-lines">
-      <div>
-        <dt>Cap</dt>
-        <dd>{moneyOf(capPresentation.lines.capLineDollars)}</dd>
-      </div>
-      <div>
-        <dt>Tax</dt>
-        <dd>{moneyOf(capPresentation.lines.taxLineDollars)}</dd>
-      </div>
-      <div>
-        <dt>1st apron</dt>
-        <dd>{moneyOf(capPresentation.lines.firstApronDollars)}</dd>
-      </div>
-      <div>
-        <dt>2nd apron</dt>
-        <dd>{moneyOf(capPresentation.lines.secondApronDollars)}</dd>
-      </div>
-      <div>
-        <dt>Max · 35%</dt>
-        <dd>{moneyOf(cap?.maxSalaryDollars)}</dd>
-      </div>
-    </dl>
+    <StatGrid columns={5} mobile={2} gap="sm" aria-label="Cap lines">
+      <StatTile label="Cap" value={moneyOf(capPresentation.lines.capLineDollars)} size="sm" />
+      <StatTile label="Tax" value={moneyOf(capPresentation.lines.taxLineDollars)} size="sm" />
+      <StatTile label="1st apron" value={moneyOf(capPresentation.lines.firstApronDollars)} size="sm" />
+      <StatTile label="2nd apron" value={moneyOf(capPresentation.lines.secondApronDollars)} size="sm" />
+      <StatTile label="Max · 35%" value={moneyOf(cap?.maxSalaryDollars)} size="sm" />
+    </StatGrid>
 
     <StatGrid columns={4} mobile={2}>
       <StatTile
@@ -223,7 +208,12 @@
           <li class="cap-contract-row">
             <div class="cap-contract-top">
               <span class="h-11 w-11 shrink-0 overflow-hidden rounded-full border border-[var(--hs-line)] bg-[var(--hs-surface-2)]">
-                <PlayerPortrait playerId={row.player.playerId} displayName={row.player.displayName} variant="circle" />
+                <PlayerPortrait
+                  playerId={row.player.playerId}
+                  displayName={row.player.displayName}
+                  descriptor={row.player.portrait}
+                  variant="circle"
+                />
               </span>
               <div class="min-w-0">
                 <strong class="cap-contract-name text-[var(--hs-ink)] font-display font-extrabold uppercase truncate">
@@ -364,32 +354,7 @@
 </div>
 
 <style>
-  .cap-lines > div {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 0.35rem;
-    min-width: 0;
-  }
-
-  .cap-lines dt {
-    color: var(--hs-dim);
-    font-family: var(--hs-font-body);
-    font-size: 0.625rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    white-space: nowrap;
-  }
-
-  .cap-lines dd {
-    margin: 0;
-    color: var(--hs-ink);
-    font-family: var(--hs-font-body);
-    font-size: 0.75rem;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-  }
+  /* Cap-line facts are shared StatGrid/StatTile (see markup). */
 
   .cap-apron-note {
     display: flex;
@@ -404,7 +369,7 @@
   .cap-apron-note[data-hard-cap='second-apron'] {
     border-color: rgb(239 77 77 / 0.5);
     border-left-color: var(--hs-bad);
-    background: rgb(239 77 77 / 0.1);
+    background: color-mix(in oklab, var(--hs-bad) 10%, transparent);
     color: var(--hs-bad);
   }
 
@@ -433,7 +398,7 @@
     min-width: 0;
     padding: 0.85rem 0.95rem;
     border: 1px solid var(--hs-line);
-    border-radius: 0.5rem;
+    border-radius: var(--hs-radius-lg);
     background:
       radial-gradient(72% 72% at 100% 0%, color-mix(in oklab, var(--hs-rim) 12%, transparent) 0%, transparent 64%),
       linear-gradient(168deg, #151a23 0%, #0b0e14 100%);
@@ -585,7 +550,7 @@
   }
 
   .pick-summary {
-    color: var(--hs-muted, #a8b0be);
+    color: var(--hs-muted);
     font-family: var(--hs-font-mono, 'Roboto Mono', ui-monospace, monospace);
     font-size: 0.6875rem;
     font-variant-numeric: tabular-nums;
@@ -593,7 +558,7 @@
   }
 
   .pick-summary strong {
-    color: #ffec9e;
+    color: var(--hs-gold-pale);
     font-weight: 700;
   }
 

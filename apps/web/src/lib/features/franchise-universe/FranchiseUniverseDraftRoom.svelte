@@ -979,7 +979,7 @@
   :global(.hs-draft-stage[data-done='true']) .hs-draft-stage-marker {
     border-color: rgb(46 201 113 / 0.46);
     background: rgb(46 201 113 / 0.13);
-    color: #86efac;
+    color: var(--hs-good-ink);
   }
 
   :global(.hs-draft-stage[data-current='true']) .hs-draft-stage-marker {
@@ -991,7 +991,7 @@
   :global(.hs-draft-stage[data-current='true'][data-done='true']) .hs-draft-stage-marker {
     border-color: rgb(46 201 113 / 0.56);
     background: rgb(46 201 113 / 0.18);
-    color: #86efac;
+    color: var(--hs-good-ink);
   }
 
   .hs-draft-stage-copy {
@@ -1042,7 +1042,7 @@
     }
   }
 
-  @media (max-width: 640px) {
+  @media (max-width: 639px) {
     :global(.hs-draft-room) {
       --draft-room-pad: 0.9rem 0.85rem 1rem;
     }

@@ -67,15 +67,15 @@
     max-height: 92dvh;
     overflow-x: hidden;
     overscroll-behavior: contain;
-    border-color: color-mix(in oklab, var(--hs-rim, #007ac1) 34%, rgb(243 241 235 / 0.22));
-    border-radius: 0.5rem;
+    border-color: color-mix(in oklab, var(--hs-rim) 34%, rgb(243 241 235 / 0.22));
+    border-radius: var(--hs-radius-lg);
     background: #090c11;
     box-shadow:
       0 42px 110px -32px rgb(0 0 0 / 0.96),
       0 0 0 1px rgb(255 255 255 / 0.04);
   }
 
-  @media (max-width: 640px) {
+  @media (max-width: 639px) {
     :global(.ui-dialog-sheet.hs-dialog.hs-profile-dialog) {
       max-height: 94dvh;
       border-radius: 0.4rem;
@@ -85,7 +85,7 @@
   :global(.ui-dialog-sheet .hs-profile-dialog-head) {
     position: sticky;
     top: 0;
-    z-index: 20;
+    z-index: var(--hs-z-sticky);
     height: 0;
     margin: 0;
     padding: 0;

@@ -214,6 +214,12 @@
 
         <p class="text-[13px] leading-relaxed text-foreground/85">{profile.summary}</p>
 
+        {#if profile.evidenceLabel}
+          <p class="font-mono text-[10px] tracking-[0.08em] text-muted-foreground uppercase">
+            {profile.evidenceLabel}
+          </p>
+        {/if}
+
         {#if profile.strengths.length > 0}
           <section>
             <div class="mb-1.5 flex items-baseline justify-between gap-2">

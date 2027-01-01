@@ -11,7 +11,7 @@ import {
   type Seed,
   type UniverseDestinyMode,
 } from '@hoop-rush/data-contracts';
-import { offseasonCapRulesFor, rookieScaleDollarsFor } from '../../../../offseason/index.ts';
+import { offseasonCapRulesFor } from '../../../../offseason/index.ts';
 import { careerFactsFromArc, resolvePlayerDestiny, type CareerArc } from '../../../career-destiny.ts';
 import { createRng } from '../../../../sim/rng.ts';
 import { careerFactsForCandidate, deriveHistoricalIdentity, historicalSchemaIdentityFor } from '../../../prospect-identity.ts';
@@ -27,6 +27,7 @@ import type {
 } from './types.ts';
 
 import { historicalOpeningCapDollarsForYear, universeSimulationDollarsForSeasonYear } from './economics.ts';
+import { estimatedHistoricalContract } from './historical-contract.ts';
 
 /**
  * Era-scaled salary band for players without a researched contract spec,
@@ -82,41 +83,18 @@ export function historicalContractFor(
 ): UniverseContract {
   const spec = contractSpecFor(player, input.specs);
   if (spec !== undefined) {
+    const yearsRemaining = clamp(Math.round(spec.yearsRemaining), 1, 5);
     return {
       salaryDollars: universeSimulationDollarsForSeasonYear(spec.salaryDollars, input.seasonYear),
-      yearsRemaining: clamp(Math.round(spec.yearsRemaining), 1, 5),
+      yearsRemaining,
       optionType: spec.optionType,
       rookieScale: spec.rookieScale,
       birdRights: spec.birdRights,
+      contractSource: 'researched',
       ...(spec.contractType !== undefined ? { contractType: spec.contractType } : {}),
     };
   }
-  const overall = player.summaryRatings.overallRating;
-  const draftYear = player.draftYear ?? null;
-  const yearsSinceDraft = draftYear !== null && draftYear > 0 ? input.seasonYear - draftYear : null;
-  const isRookieScale = player.isRookie === true || (yearsSinceDraft !== null && yearsSinceDraft >= 0 && yearsSinceDraft <= 3);
-  if (isRookieScale) {
-    // rookieScaleDollarsFor already prices in simulation (cap-line) units.
-    const elapsed = yearsSinceDraft ?? 0;
-    const yearsRemaining = clamp(4 - elapsed, 1, 4);
-    return {
-      salaryDollars: rookieScaleDollarsFor(overall, draftYear ?? input.seasonYear),
-      yearsRemaining,
-      optionType: yearsRemaining === 1 ? 'team' : 'none',
-      rookieScale: true,
-      birdRights: false,
-    };
-  }
-  const rng = createRng(`${input.runSeed}:historical-contract:${player.playerId}`);
-  const yearsRemaining =
-    player.contractYearsRemaining != null ? clamp(Math.round(player.contractYearsRemaining), 1, 5) : 1 + rng.nextInt(0, 2);
-  return {
-    salaryDollars: universeSimulationDollarsForSeasonYear(historicalSalaryDollarsFor(overall, input.seasonYear), input.seasonYear),
-    yearsRemaining,
-    optionType: player.contractOption ?? 'none',
-    rookieScale: false,
-    birdRights: yearsRemaining >= 3,
-  };
+  return estimatedHistoricalContract({ player, seasonKey: player.seasonKey, seasonYear: input.seasonYear });
 }
 
 export function toUniverseHistoricalPlayer(

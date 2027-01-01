@@ -78,8 +78,9 @@ export function showsChallengeReport(kind: UniverseVariant): boolean {
 }
 
 /** "Year 2 of 4" on the Hot Seat clock; open-ended "Year 2" everywhere else. */
-export function clockLabelForRun(run: Pick<UniverseState, 'seasonYear' | 'header'>, kind: UniverseVariant): string {
+export function clockLabelForRun(run: Pick<UniverseState, 'seasonYear' | 'header' | 'challenge'>, kind: UniverseVariant): string {
   const seasonIndex = run.seasonYear - run.header.startedSeasonYear + 1;
+  if (run.challenge !== undefined) return `Year ${String(seasonIndex)} · Open-ended`;
   return showsSeasonClock(kind) ? `Year ${String(seasonIndex)} of ${String(run.header.clockYears)}` : `Year ${String(seasonIndex)}`;
 }
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { UniverseGamePlayback, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
+  import type { ProspectPortraitDescriptor, UniverseGamePlayback, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import GamecastLiveLayout from '#lib/gamecast/GamecastLiveLayout.svelte';
@@ -51,6 +51,7 @@
     seasonKey,
     homeTeam = null,
     awayTeam = null,
+    portraitByPlayerId = undefined,
     onclose,
   }: {
     game: UniverseGamePlayback;
@@ -59,6 +60,8 @@
     seasonKey: string;
     homeTeam?: FranchiseUniverseTeam | null;
     awayTeam?: FranchiseUniverseTeam | null;
+    /** Generated-player deck portraits by playerId (see portraitByPlayerIdOf). */
+    portraitByPlayerId?: ReadonlyMap<string, ProspectPortraitDescriptor> | undefined;
     onclose: () => void;
   } = $props();
 
@@ -328,7 +331,14 @@
         <GamecastLivePanels {sides}>
           {#snippet avatar(row)}
             <span class="hs-gc-avatar">
-              <PlayerPortrait playerId={row.playerId} displayName={row.displayName} variant="circle" frame="thumb" eager />
+              <PlayerPortrait
+                playerId={row.playerId}
+                displayName={row.displayName}
+                descriptor={portraitByPlayerId?.get(row.playerId)}
+                variant="circle"
+                frame="thumb"
+                eager
+              />
             </span>
           {/snippet}
         </GamecastLivePanels>
@@ -425,7 +435,7 @@
     border-color: rgb(239 77 77 / 0.42);
   }
   .hs-gc-ticker[data-kind='injury'] .hs-gc-ticker-kicker {
-    color: #fca5a5;
+    color: var(--hs-bad-ink);
   }
   .hs-gc-ticker[data-kind='buzzer-beater'] {
     border-color: color-mix(in oklab, var(--hs-gold) 50%, var(--hs-line));
@@ -472,10 +482,10 @@
     line-height: 0.9;
   }
   .hs-gc-final[data-outcome='win'] .hs-gc-final-title {
-    color: #86efac;
+    color: var(--hs-good-ink);
   }
   .hs-gc-final[data-outcome='loss'] .hs-gc-final-title {
-    color: #fca5a5;
+    color: var(--hs-bad-ink);
   }
   .hs-gc-final-notes {
     margin: 0.15rem 0 0;

@@ -5,7 +5,8 @@ import {
   hotSeatFrozenOutcomeSchema,
   hotSeatGradeSchema,
   universePhaseSchema,
-  hotSeatScenarioIdSchema,
+  universeScenarioIdSchema,
+  rebuildRushPersonalRecordSchema,
   universeStateSchema,
   universeStatusSchema,
   universeRunVariantSchema,
@@ -66,7 +67,7 @@ export const universeSlotSummaryRecordSchema = z.object({
   losses: z.number().int().nonnegative().optional(),
   /** Current-season conference seed and run year at last save, for the shelf. */
   seed: z.number().int().min(1).max(30).optional(),
-  seasonIndex: z.number().int().min(1).max(60).optional(),
+  seasonIndex: z.number().int().min(1).optional(),
   /** Stored state revision, so saveRun CAS avoids loading/parsing the full row. */
   revision: z.number().int().nonnegative().optional(),
 });
@@ -108,9 +109,11 @@ export type HotSeatFinalRecord = z.infer<typeof universeFinalRecordSchema>;
 export const hotSeatScenarioRecordSchema = z
   .object({
     saveSchemaVersion: z.literal(UNIVERSE_STATE_SCHEMA_VERSION),
-    scenarioId: hotSeatScenarioIdSchema,
+    scenarioId: universeScenarioIdSchema,
     best: universeBestRecordSchema.nullable(),
     final: universeFinalRecordSchema.nullable(),
+    /** Rebuild Rush personal records; absent on legacy Hot Seat scenario rows. */
+    rebuildRush: rebuildRushPersonalRecordSchema.optional(),
     updatedAtIso: isoDateTime,
   })
   .superRefine((record, context) => {

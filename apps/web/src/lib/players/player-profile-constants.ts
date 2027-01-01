@@ -207,6 +207,8 @@ export interface PlayerProfileView {
   readonly defense: number | null;
   readonly archetype: string;
   readonly summary: string;
+  /** Era-evidence disclosure for historical seasons; null for tracking-era players. */
+  readonly evidenceLabel: string | null;
   readonly strengths: readonly PlayerProfileTrait[];
   readonly weaknesses: readonly PlayerProfileTrait[];
   readonly workload: PlayerProfileWorkload | null;

@@ -37,6 +37,7 @@ import { resolveUniverseSettings, universeGrowthScale } from '../universe-settin
 import { coachabilityFor, workEthicGrowthMultiplier } from '../prospect-identity.ts';
 import type { UniverseRuntimeHooks } from '../runtime-hooks.ts';
 import { clamp, compareIds } from '../util.ts';
+import { isRebuildRushProtectedPlayer } from '../variants/rebuild-rush/protection.ts';
 
 const FOCUS_FAMILY: Readonly<Record<UniverseTrainingFocus, GrowthFamily>> = {
   shooting: 'shooting',
@@ -901,18 +902,26 @@ export function advanceUniverseProgression(
 
   for (const player of [...state.players].sort((left, right) => compareIds(left.playerId, right.playerId))) {
     const healthEntry = state.season.health[player.teamId]?.players[player.playerId];
+    const protectedPlayer = isRebuildRushProtectedPlayer(state, player.playerId);
     if (healthEntry?.careerEnding === true) {
-      const label = healthEntry.injuryLabel ?? 'catastrophic injury';
-      retirements.push({
-        playerId: player.playerId,
-        displayName: player.displayName,
-        teamId: player.teamId,
-        age: Math.min(60, player.age),
-        overall: Math.round(player.summaryRatings.overallRating),
-        seasonKey: state.seasonKey,
-        reason: `Career-ending ${label}`.slice(0, 120),
-      });
-      continue;
+      if (protectedPlayer) {
+        // Legacy saves or direct state edits can carry a career-ending flag;
+        // clear it so a mandatory retained player keeps progressing instead
+        // of vanishing from the roster.
+        delete healthEntry.careerEnding;
+      } else {
+        const label = healthEntry.injuryLabel ?? 'catastrophic injury';
+        retirements.push({
+          playerId: player.playerId,
+          displayName: player.displayName,
+          teamId: player.teamId,
+          age: Math.min(60, player.age),
+          overall: Math.round(player.summaryRatings.overallRating),
+          seasonKey: state.seasonKey,
+          reason: `Career-ending ${label}`.slice(0, 120),
+        });
+        continue;
+      }
     }
     const isNewlyDrafted = player.isRookie && player.draftYear !== null && player.draftYear === state.seasonYear + 1;
     if (isNewlyDrafted) {
@@ -1126,7 +1135,7 @@ export function advanceUniverseProgression(
     const abilityAfter = clamp(startAbility + (rawAfter.overall - rawBefore.overall), 0, 100);
     const offenseAfter = clamp(startOffense + (rawAfter.offense - rawBefore.offense), 0, 100);
     const defenseAfter = clamp(startDefense + (rawAfter.defense - rawBefore.defense), 0, 100);
-    if (result.retirement !== null || last.age > 45) {
+    if ((result.retirement !== null || last.age > 45) && !protectedPlayer) {
       retirements.push({
         playerId: player.playerId,
         displayName: player.displayName,

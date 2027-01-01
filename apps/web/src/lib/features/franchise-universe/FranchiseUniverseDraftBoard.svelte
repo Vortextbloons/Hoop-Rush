@@ -11,7 +11,8 @@
   import CardGrid from '#lib/components/ui/CardGrid.svelte';
   import Disclosure from '#lib/components/ui/Disclosure.svelte';
   import FilterBar from '#lib/components/ui/FilterBar.svelte';
-  import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
+  import Meter from '#lib/components/ui/Meter.svelte';
+  import Tabs from '#lib/components/ui/Tabs.svelte';
   import { useUniverseController } from './universe-context.js';
   import { userTeamOf } from './universe-presentation.js';
   import { gradeToneOf, upsideLabelOf } from './universe-presentation-teams.ts';
@@ -210,6 +211,11 @@
     if (score >= 45) return 'mid';
     return 'low';
   }
+
+  function meterToneOf(score: number | null): 'positive' | 'warning' | 'negative' | 'muted' {
+    const tone = scoreTone(score);
+    return tone === 'good' ? 'positive' : tone === 'mid' ? 'warning' : tone === 'low' ? 'negative' : 'muted';
+  }
 </script>
 
 <section class="hs-draft-board" aria-label="Draft board">
@@ -342,7 +348,7 @@
     </div>
   {:else}
     <div class="hs-draft-viewbar">
-      <SegmentedControl label="Draft board view" value={view} options={VIEW_OPTIONS} onchange={setDraftView} />
+      <Tabs label="Draft board view" value={view} options={VIEW_OPTIONS} onchange={setDraftView} variant="pill" idPrefix="hs-draft-view" />
       <span class="hs-draft-viewbar-note text-[var(--hs-muted)] hs-type-label">
         {#if view === 'trades'}
           Target any live or future pick, filter by position, and price the package live.
@@ -353,426 +359,422 @@
     </div>
 
     {#if view === 'trades'}
-      <FranchiseUniverseDraftTradeBuilder {run} {draftBoard} />
-    {:else}
-      <div class="hs-draft-status" data-clock={draftBoard.onClock ? 'user' : 'league'}>
-        <div class="hs-draft-status-main">
-          <span
-            class="hs-draft-status-icon inline-grid flex-none place-items-center rounded-full text-[var(--hs-muted)]"
-            aria-hidden="true"
-          >
-            <BellRing size={17} />
-          </span>
-          <div class="min-w-0">
-            {#if draftBoard.onClock}
-              <p class="hs-draft-status-kicker">Your pick · Round {currentSlot?.round ?? 1}</p>
-              <p class="hs-draft-status-title text-[var(--hs-ink)] font-display font-extrabold leading-none uppercase truncate">
-                You&rsquo;re on the clock at Pick #{draftBoard.currentPickNumber}
-              </p>
-            {:else if currentTeam !== null}
-              <p class="hs-draft-status-kicker">
-                {draftBoard.picks.length === 0 ? 'Draft opens' : 'Next up'} · Round
-                {currentSlot?.round ?? 1}
-              </p>
-              <p class="hs-draft-status-title text-[var(--hs-ink)] font-display font-extrabold leading-none uppercase truncate">
-                Pick #{draftBoard.currentPickNumber} · {currentTeam.displayName}
-              </p>
-            {:else}
-              <p class="hs-draft-status-kicker">Draft board</p>
-              <p class="hs-draft-status-title text-[var(--hs-ink)] font-display font-extrabold leading-none uppercase truncate">
-                Prospects are on the board
-              </p>
-            {/if}
-          </div>
-        </div>
-        <div class="hs-draft-status-side">
-          {#if !draftBoard.onClock && nextUserSlot !== null}
-            <span
-              class="hs-draft-status-next inline-flex items-center rounded-full text-[var(--hs-muted)] hs-type-label font-semibold whitespace-nowrap"
-            >
-              <strong>Your next pick</strong>
-              #{nextUserSlot.pickNumber} · Round {nextUserSlot.round}
-            </span>
-          {/if}
-          <span
-            class="hs-draft-workouts"
-            aria-label={`Workouts: ${draftBoard.workoutsUsed} used, ${draftBoard.workoutsRemaining} remaining`}
-          >
-            <span class="hs-draft-workouts-label">Workouts</span>
-            <span class="hs-draft-workout-pips" aria-hidden="true">
-              {#each [0, 1, 2] as slot (slot)}
-                <i data-used={slot < draftBoard.workoutsUsed ? 'true' : undefined}></i>
-              {/each}
-            </span>
-            <strong>{draftBoard.workoutsRemaining} left</strong>
-          </span>
-        </div>
+      <div role="tabpanel" id="hs-draft-view-panel-trades" aria-labelledby="hs-draft-view-tab-trades">
+        <FranchiseUniverseDraftTradeBuilder {run} {draftBoard} />
       </div>
-
-      <div class="hs-draft-board-grid">
-        <div class="hs-draft-pool">
-          <div class="hs-draft-pool-head">
+    {:else}
+      <div role="tabpanel" id="hs-draft-view-panel-board" aria-labelledby="hs-draft-view-tab-board">
+        <div class="hs-draft-status" data-clock={draftBoard.onClock ? 'user' : 'league'}>
+          <div class="hs-draft-status-main">
+            <span
+              class="hs-draft-status-icon inline-grid flex-none place-items-center rounded-full text-[var(--hs-muted)]"
+              aria-hidden="true"
+            >
+              <BellRing size={17} />
+            </span>
             <div class="min-w-0">
-              <h3 class="hs-draft-panel-title">{draftBoard.draftYear} prospects</h3>
+              {#if draftBoard.onClock}
+                <p class="hs-draft-status-kicker">Your pick · Round {currentSlot?.round ?? 1}</p>
+                <p class="hs-draft-status-title text-[var(--hs-ink)] font-display font-extrabold leading-none uppercase truncate">
+                  You&rsquo;re on the clock at Pick #{draftBoard.currentPickNumber}
+                </p>
+              {:else if currentTeam !== null}
+                <p class="hs-draft-status-kicker">
+                  {draftBoard.picks.length === 0 ? 'Draft opens' : 'Next up'} · Round
+                  {currentSlot?.round ?? 1}
+                </p>
+                <p class="hs-draft-status-title text-[var(--hs-ink)] font-display font-extrabold leading-none uppercase truncate">
+                  Pick #{draftBoard.currentPickNumber} · {currentTeam.displayName}
+                </p>
+              {:else}
+                <p class="hs-draft-status-kicker">Draft board</p>
+                <p class="hs-draft-status-title text-[var(--hs-ink)] font-display font-extrabold leading-none uppercase truncate">
+                  Prospects are on the board
+                </p>
+              {/if}
             </div>
-            <span class="text-[var(--hs-muted)] hs-type-label">{filteredProspects.length} available</span>
           </div>
-
-          <FilterBar
-            bind:search={draftSearch}
-            searchLabel="Search prospects"
-            searchPlaceholder="Search prospect name…"
-            options={filterOptions}
-            value={draftPosFilter}
-            onchange={(next) => (draftPosFilter = next)}
-          />
-
-          {#if filteredProspects.length === 0}
-            <div class="hs-draft-empty">
-              <p class="m-0 text-sm font-semibold text-[var(--hs-ink)]">No prospects match</p>
-              <Button
-                size="sm"
-                tone="secondary"
-                onclick={() => {
-                  draftSearch = '';
-                  draftPosFilter = 'ALL';
-                }}
+          <div class="hs-draft-status-side">
+            {#if !draftBoard.onClock && nextUserSlot !== null}
+              <span
+                class="hs-draft-status-next inline-flex items-center rounded-full text-[var(--hs-muted)] hs-type-label font-semibold whitespace-nowrap"
               >
-                Clear filters
-              </Button>
-            </div>
-          {:else}
-            <div class="hs-draft-prospect-list" {@attach prospectListScroll}>
-              {#each filteredProspects.slice(0, 40) as entry (entry.scouted.prospectId)}
-                {@const s = entry.scouted}
-                {@const active = selectedProspect?.scouted.prospectId === s.prospectId}
-                {@const workedOut = workoutIds.has(s.prospectId)}
-                <DraftProspectRow
-                  title={s.displayName}
-                  {active}
-                  aria-pressed={active}
-                  aria-label={`${s.displayName}, ${s.primaryPosition}, overall ${String(s.scoutedOverall)}`}
-                  onclick={() => (selectedProspectId = s.prospectId)}
-                >
-                  {#snippet leading()}
-                    <span class="ui-draft-avatar">
-                      <PlayerPortrait
-                        playerId={portraitIdForEntry(entry)}
-                        descriptor={entry.portrait}
-                        displayName={s.displayName}
-                        variant="circle"
-                      />
-                    </span>
-                  {/snippet}
-                  {#snippet badges()}
-                    <span class="ui-draft-badge" data-tone="plain">{s.primaryPosition}</span>
-                    {#if workedOut}
-                      <span class="ui-draft-badge" data-tone="good" data-size="sm">Workout</span>
-                    {/if}
-                  {/snippet}
-                  {#snippet meta()}
-                    Age {s.age} · {entry.report?.archetypeDetail ?? s.compArchetype} · Floor {s.floorOverall}
-                    / Mid {s.scoutedOverall} · {upsideLabelOf(
-                      s,
-                    )}{#if entry.report?.injuryHistoryTier === 'major-red-flag' || entry.report?.injuryHistoryTier === 'recurrent'}
-                      · <span class="font-bold text-[#fca5a5]">
-                        {entry.report.injuryHistoryTier.replace('-', ' ')}
-                      </span>
-                    {/if}
-                  {/snippet}
-                  {#snippet trailing()}
-                    <span class="grid justify-items-end leading-none">
-                      <strong class="font-display hs-type-title font-extrabold tabular-nums">
-                        {s.scoutedOverall}
-                      </strong>
-                      <em class="hs-type-micro text-[var(--hs-dim)] not-italic">OVR</em>
-                    </span>
-                  {/snippet}
-                </DraftProspectRow>
-              {/each}
-            </div>
-            {#if filteredProspects.length > 40}
-              <p class="hs-draft-list-note">
-                Showing the top 40 of {filteredProspects.length} available prospects. Search or filter to narrow the board.
-              </p>
+                <strong>Your next pick</strong>
+                #{nextUserSlot.pickNumber} · Round {nextUserSlot.round}
+              </span>
             {/if}
-          {/if}
+            <span
+              class="hs-draft-workouts"
+              aria-label={`Workouts: ${draftBoard.workoutsUsed} used, ${draftBoard.workoutsRemaining} remaining`}
+            >
+              <span class="hs-draft-workouts-label">Workouts</span>
+              <span class="hs-draft-workout-pips" aria-hidden="true">
+                {#each [0, 1, 2] as slot (slot)}
+                  <i data-used={slot < draftBoard.workoutsUsed ? 'true' : undefined}></i>
+                {/each}
+              </span>
+              <strong>{draftBoard.workoutsRemaining} left</strong>
+            </span>
+          </div>
         </div>
 
-        <aside class="hs-draft-aside">
-          {#if selectedProspect !== null}
-            {@const s = selectedProspect.scouted}
-            {@const workedOut = workoutIds.has(s.prospectId)}
-            {@const scouting = scoutingLabel(s.scoutingLevel, workedOut)}
-            {@const report = selectedProspect.report}
-            {#key s.prospectId}
-              <article class="hs-prospect-card hs-enter-fast">
-                <div class="hs-prospect-card-bg font-display font-extrabold leading-none" aria-hidden="true">
-                  <span>{s.primaryPosition}</span>
-                </div>
-
-                <header class="hs-prospect-card-head">
-                  <div class="hs-prospect-head-main">
-                    <p class="hs-prospect-kicker">
-                      {s.primaryPosition} · Age {s.age} · {scouting}
-                      {#if workedOut}
-                        <span class="hs-prospect-done">
-                          <Check size={12} strokeWidth={3} aria-hidden="true" /> Workout complete
-                        </span>
-                      {/if}
-                    </p>
-                    <h3 class="hs-prospect-name">
-                      {s.displayName}{#if selectedProspect.nickname}
-                        <span class="hs-prospect-nickname">“{selectedProspect.nickname}”</span>{/if}
-                    </h3>
-                    <p class="hs-prospect-archetype">
-                      {s.compArchetype}{#if selectedProspect.hometown}
-                        · {selectedProspect.hometown}{/if}
-                    </p>
-                    {#if selectedProspect.hypeTag}
-                      <p class="hs-prospect-hype">{selectedProspect.hypeTag}</p>
-                    {/if}
-                  </div>
-
-                  <dl
-                    class="hs-physicals"
-                    title={combineConfidenceLabel(report?.combineConfidence)}
-                    aria-label={`Physicals — ${combineConfidenceLabel(report?.combineConfidence)}`}
-                  >
-                    <div>
-                      <dt>Height</dt>
-                      <dd>{formatHeightInches(selectedProspect.heightInches)}</dd>
-                    </div>
-                    <div>
-                      <dt>Wingspan</dt>
-                      <dd>{formatCombineValue(report?.wingspanInches ?? report?.combine.wingspanInches, '″')}</dd>
-                    </div>
-                    <div>
-                      <dt>Vert</dt>
-                      <dd>{formatCombineValue(report?.combine.verticalInches, '″')}</dd>
-                    </div>
-                    <div>
-                      <dt>Weight</dt>
-                      <dd>{formatWeightLbs(selectedProspect.weightLbs)}</dd>
-                    </div>
-                    <div>
-                      <dt>Reach</dt>
-                      <dd>{formatCombineValue(report?.combine.standingReachInches, '″')}</dd>
-                    </div>
-                    <div>
-                      <dt>Lane</dt>
-                      <dd>{formatCombineValue(report?.combine.laneAgilitySeconds)}</dd>
-                    </div>
-                    <div>
-                      <dt>Build</dt>
-                      <dd>{bodyTypeLabelOf(report?.bodyType)}</dd>
-                    </div>
-                    <div>
-                      <dt>Sprint</dt>
-                      <dd>{formatCombineValue(report?.combine.threeQuarterSprintSeconds)}</dd>
-                    </div>
-                    <div>
-                      <dt>Bench</dt>
-                      <dd>{formatCombineValue(report?.combine.benchPressReps)}</dd>
-                    </div>
-                  </dl>
-
-                  <span class="hs-prospect-ring">
-                    <RatingRing overall={s.scoutedOverall} size="lg" />
-                  </span>
-                </header>
-
-                <div class="hs-prospect-card-body">
-                  <div class="hs-prospect-card-portrait">
-                    <PlayerPortrait
-                      playerId={portraitIdForEntry(selectedProspect)}
-                      descriptor={selectedProspect.portrait}
-                      displayName={s.displayName}
-                      variant="cutout"
-                      frame="card"
-                      eager
-                    />
-                  </div>
-
-                  <div class="hs-prospect-card-detail">
-                    <div class="hs-prospect-range-head">
-                      <span>Potential</span>
-                      <strong>{upsideLabelOf(s)}</strong>
-                    </div>
-
-                    <div class="hs-prospect-skills" aria-label="Skill grades">
-                      {#each [['Shooting', s.skillTiers.shooting], ['Creation', s.skillTiers.creation], ['Defense', s.skillTiers.defense], ['Rebounding', s.skillTiers.rebounding], ['Athleticism', s.skillTiers.athleticism]] as const as [label, grade] (label)}
-                        <div class="hs-prospect-skill">
-                          <span>{label}</span>
-                          <strong style:color={gradeToneOf(grade)}>{grade}</strong>
-                        </div>
-                      {/each}
-                    </div>
-
-                    <p class="hs-prospect-blurb">{s.blurb}</p>
-                    {#if selectedProspect.greenFlag || selectedProspect.redFlag}
-                      <p class="hs-prospect-flags">
-                        {#if selectedProspect.greenFlag}<span data-kind="strength">+ {selectedProspect.greenFlag}</span>{/if}
-                        {#if selectedProspect.redFlag}<span data-kind="weakness">− {selectedProspect.redFlag}</span>{/if}
-                      </p>
-                    {/if}
-                  </div>
-                </div>
-
-                {#if selectedProspect.scoutingBio}
-                  <p class="hs-prospect-bio">{selectedProspect.scoutingBio}</p>
-                {/if}
-                {#if selectedProspect.shadesOf}
-                  <p class="hs-prospect-shades">Shades of {selectedProspect.shadesOf.join(' · ')}</p>
-                {/if}
-
-                {#if report !== undefined}
-                  <section class="hs-prospect-section hs-scout-report" aria-label="Scout report">
-                    <div class="hs-prospect-section-head">
-                      <h4>Scout report</h4>
-                    </div>
-                    <p class="hs-scout-origin">{report.archetypeDetail} · {report.originLabel}</p>
-                    <div class="hs-scout-reads" aria-label="Strengths and weaknesses">
-                      {#each report.strengths as strength (strength)}
-                        <span data-kind="strength"><i aria-hidden="true">+</i>{strength}</span>
-                      {/each}
-                      {#each report.weaknesses as weakness (weakness)}
-                        <span data-kind="weakness"><i aria-hidden="true">−</i>{weakness}</span>
-                      {/each}
-                    </div>
-                    <p class="hs-scout-swing">
-                      Swing skill <strong>{report.swingSkill}</strong>
-                      {#if report.traits.length > 0}
-                        <span class="hs-scout-traits">
-                          {#each report.traits as trait (trait)}<span>{prospectTraitLabel(trait)}</span>{/each}
-                        </span>
-                      {/if}
-                    </p>
-                    <div class="hs-scout-meters">
-                      <div class="hs-scout-meter" data-tone={scoreTone(report.workEthicScore)}>
-                        <span>Work ethic</span>
-                        <span class="hs-scout-meter-bar" aria-hidden="true">
-                          <i style:width={report.workEthicScore === null ? '0%' : `${report.workEthicScore}%`}></i>
-                        </span>
-                        <strong>
-                          {report.workEthicTier === 'unknown'
-                            ? 'Unknown'
-                            : `${report.workEthicTier} · ${scoreLabel(report.workEthicScore)}`}
-                        </strong>
-                      </div>
-                      <div class="hs-scout-meter" data-tone={scoreTone(report.characterScore)}>
-                        <span>Character</span>
-                        <span class="hs-scout-meter-bar" aria-hidden="true">
-                          <i style:width={report.characterScore === null ? '0%' : `${report.characterScore}%`}></i>
-                        </span>
-                        <strong>
-                          {report.characterTier === 'unknown'
-                            ? 'Needs workout'
-                            : `${report.characterTier} · ${scoreLabel(report.characterScore)}`}
-                        </strong>
-                      </div>
-                      <div class="hs-scout-meter" data-tone={scoreTone(report.coachabilityScore)}>
-                        <span>Coachability</span>
-                        <span class="hs-scout-meter-bar" aria-hidden="true">
-                          <i style:width={report.coachabilityScore === null ? '0%' : `${report.coachabilityScore}%`}></i>
-                        </span>
-                        <strong>{scoreLabel(report.coachabilityScore)}</strong>
-                      </div>
-                      <div class="hs-scout-meter" data-tone={scoreTone(report.competitivenessScore)}>
-                        <span>Competitiveness</span>
-                        <span class="hs-scout-meter-bar" aria-hidden="true">
-                          <i style:width={report.competitivenessScore === null ? '0%' : `${report.competitivenessScore}%`}></i>
-                        </span>
-                        <strong>{scoreLabel(report.competitivenessScore)}</strong>
-                      </div>
-                    </div>
-                    <p class="hs-scout-health" data-risk={report.injuryHistoryTier}>
-                      <strong>
-                        {report.injuryHistoryTier === 'unknown' ? 'Medicals unknown' : report.injuryHistoryTier.replace('-', ' ')}
-                      </strong>
-                      <span>
-                        {report.injuryHistoryNote}{#if report.injuryGamesMissed !== null}
-                          · {report.injuryGamesMissed} games missed{/if}
-                      </span>
-                    </p>
-                  </section>
-                {/if}
-
-                <div class="hs-prospect-actions">
-                  {#if !selectedProspect.summerLeagueInvited}
-                    <Button
-                      tone="ghost"
-                      disabled={controller.busy || summerInvitesRemaining === 0}
-                      onclick={() => dispatchInvite(s.prospectId, s.displayName)}
-                    >
-                      <Sun size={15} aria-hidden="true" />
-                      Summer league ({summerInvitesRemaining} left)
-                    </Button>
-                  {:else}
-                    <span class="hs-prospect-sent">
-                      <Check size={14} strokeWidth={3} aria-hidden="true" /> Vegas invite sent
-                    </span>
-                  {/if}
-                  <Button
-                    tone="secondary"
-                    disabled={controller.busy || workedOut || draftBoard.workoutsRemaining === 0}
-                    onclick={() => dispatchScout(s.prospectId, s.displayName)}
-                  >
-                    <Eye size={15} aria-hidden="true" />
-                    {workedOut ? 'Workout complete' : `Workout (${draftBoard.workoutsRemaining} left)`}
-                  </Button>
-                  {#if draftBoard.onClock}
-                    <Button tone="primary" disabled={controller.busy} onclick={() => dispatchDraftPick(s.prospectId, s.displayName)}>
-                      <Sparkles size={15} aria-hidden="true" />
-                      Draft #{draftBoard.currentPickNumber}
-                    </Button>
-                  {:else if nextUserSlot !== null}
-                    <span class="hs-prospect-next">
-                      Your next pick: <strong>#{nextUserSlot.pickNumber}</strong>
-                    </span>
-                  {/if}
-                </div>
-              </article>
-            {/key}
-          {:else}
-            <div class="hs-draft-aside-empty hs-enter-fast">
-              <p class="m-0 text-sm font-semibold text-[var(--hs-ink)]">Pick a prospect to inspect</p>
-              <p class="m-0 text-xs leading-relaxed text-[var(--hs-muted)]">
-                Select any available player to see their scouting range, skill grades, and workout option.
-              </p>
+        <div class="hs-draft-board-grid">
+          <div class="hs-draft-pool">
+            <div class="hs-draft-pool-head">
+              <div class="min-w-0">
+                <h3 class="hs-draft-panel-title">{draftBoard.draftYear} prospects</h3>
+              </div>
+              <span class="text-[var(--hs-muted)] hs-type-label">{filteredProspects.length} available</span>
             </div>
-          {/if}
 
-          {#if draftBoard.picks.length > 0}
-            <Disclosure
-              summary="Draft ticker"
-              meta={`${draftBoard.picks.length} pick${draftBoard.picks.length === 1 ? '' : 's'} made`}
-              class="hs-draft-ticker"
-            >
-              <div class="hs-draft-ticker-list">
-                {#each tickerPicks as pick (pick.pickNumber)}
-                  {@const isUser = pick.teamId === run.userTeamId}
-                  <div animate:flip={{ duration: flipDuration }} class="hs-draft-ticker-row" data-user={isUser ? 'true' : undefined}>
-                    <span class="text-[var(--hs-dim)] font-mono hs-type-micro font-bold text-center">#{pick.pickNumber}</span>
-                    <span class="hs-draft-ticker-avatar">
-                      <PlayerPortrait
-                        playerId={portraitIdForPick(pick)}
-                        descriptor={portraitDescriptorForPick(draftBoard.entries, pick)}
-                        displayName={pick.prospectName}
-                        variant="circle"
-                      />
-                    </span>
-                    <span class="hs-draft-ticker-copy">
-                      <strong>{pick.prospectName}</strong>
-                      <span>{pick.primaryPosition} · {pick.scoutedOverall} OVR</span>
-                    </span>
-                    <span class="text-[var(--hs-muted)] font-mono hs-type-micro font-bold">{teamAbbrOf(teamById, pick.teamId)}</span>
-                  </div>
+            <FilterBar
+              bind:search={draftSearch}
+              searchLabel="Search prospects"
+              searchPlaceholder="Search prospect name…"
+              options={filterOptions}
+              value={draftPosFilter}
+              onchange={(next) => (draftPosFilter = next)}
+            />
+
+            {#if filteredProspects.length === 0}
+              <div class="hs-draft-empty">
+                <p class="m-0 text-sm font-semibold text-[var(--hs-ink)]">No prospects match</p>
+                <Button
+                  size="sm"
+                  tone="secondary"
+                  onclick={() => {
+                    draftSearch = '';
+                    draftPosFilter = 'ALL';
+                  }}
+                >
+                  Clear filters
+                </Button>
+              </div>
+            {:else}
+              <div class="hs-draft-prospect-list" {@attach prospectListScroll}>
+                {#each filteredProspects.slice(0, 40) as entry (entry.scouted.prospectId)}
+                  {@const s = entry.scouted}
+                  {@const active = selectedProspect?.scouted.prospectId === s.prospectId}
+                  {@const workedOut = workoutIds.has(s.prospectId)}
+                  <DraftProspectRow
+                    title={s.displayName}
+                    {active}
+                    aria-pressed={active}
+                    aria-label={`${s.displayName}, ${s.primaryPosition}, overall ${String(s.scoutedOverall)}`}
+                    onclick={() => (selectedProspectId = s.prospectId)}
+                  >
+                    {#snippet leading()}
+                      <span class="ui-draft-avatar">
+                        <PlayerPortrait
+                          playerId={portraitIdForEntry(entry)}
+                          descriptor={entry.portrait}
+                          displayName={s.displayName}
+                          variant="circle"
+                        />
+                      </span>
+                    {/snippet}
+                    {#snippet badges()}
+                      <span class="ui-draft-badge" data-tone="plain">{s.primaryPosition}</span>
+                      {#if workedOut}
+                        <span class="ui-draft-badge" data-tone="good" data-size="sm">Workout</span>
+                      {/if}
+                    {/snippet}
+                    {#snippet meta()}
+                      Age {s.age} · {entry.report?.archetypeDetail ?? s.compArchetype} · Floor {s.floorOverall}
+                      / Mid {s.scoutedOverall} · {upsideLabelOf(
+                        s,
+                      )}{#if entry.report?.injuryHistoryTier === 'major-red-flag' || entry.report?.injuryHistoryTier === 'recurrent'}
+                        · <span class="font-bold text-[var(--hs-bad-ink)]">
+                          {entry.report.injuryHistoryTier.replace('-', ' ')}
+                        </span>
+                      {/if}
+                    {/snippet}
+                    {#snippet trailing()}
+                      <span class="grid justify-items-end leading-none">
+                        <strong class="font-display hs-type-title font-extrabold tabular-nums">
+                          {s.scoutedOverall}
+                        </strong>
+                        <em class="hs-type-micro text-[var(--hs-dim)] not-italic">OVR</em>
+                      </span>
+                    {/snippet}
+                  </DraftProspectRow>
                 {/each}
               </div>
-            </Disclosure>
-          {/if}
-        </aside>
+              {#if filteredProspects.length > 40}
+                <p class="hs-draft-list-note">
+                  Showing the top 40 of {filteredProspects.length} available prospects. Search or filter to narrow the board.
+                </p>
+              {/if}
+            {/if}
+          </div>
+
+          <aside class="hs-draft-aside">
+            {#if selectedProspect !== null}
+              {@const s = selectedProspect.scouted}
+              {@const workedOut = workoutIds.has(s.prospectId)}
+              {@const scouting = scoutingLabel(s.scoutingLevel, workedOut)}
+              {@const report = selectedProspect.report}
+              {#key s.prospectId}
+                <article class="hs-prospect-card hs-enter-fast">
+                  <div class="hs-prospect-card-bg font-display font-extrabold leading-none" aria-hidden="true">
+                    <span>{s.primaryPosition}</span>
+                  </div>
+
+                  <header class="hs-prospect-card-head">
+                    <div class="hs-prospect-head-main">
+                      <p class="hs-prospect-kicker">
+                        {s.primaryPosition} · Age {s.age} · {scouting}
+                        {#if workedOut}
+                          <span class="hs-prospect-done">
+                            <Check size={12} strokeWidth={3} aria-hidden="true" /> Workout complete
+                          </span>
+                        {/if}
+                      </p>
+                      <h3 class="hs-prospect-name">
+                        {s.displayName}{#if selectedProspect.nickname}
+                          <span class="hs-prospect-nickname">“{selectedProspect.nickname}”</span>{/if}
+                      </h3>
+                      <p class="hs-prospect-archetype">
+                        {s.compArchetype}{#if selectedProspect.hometown}
+                          · {selectedProspect.hometown}{/if}
+                      </p>
+                      {#if selectedProspect.hypeTag}
+                        <p class="hs-prospect-hype">{selectedProspect.hypeTag}</p>
+                      {/if}
+                    </div>
+
+                    <dl
+                      class="hs-physicals"
+                      title={combineConfidenceLabel(report?.combineConfidence)}
+                      aria-label={`Physicals — ${combineConfidenceLabel(report?.combineConfidence)}`}
+                    >
+                      <div>
+                        <dt>Height</dt>
+                        <dd>{formatHeightInches(selectedProspect.heightInches)}</dd>
+                      </div>
+                      <div>
+                        <dt>Wingspan</dt>
+                        <dd>{formatCombineValue(report?.wingspanInches ?? report?.combine.wingspanInches, '″')}</dd>
+                      </div>
+                      <div>
+                        <dt>Vert</dt>
+                        <dd>{formatCombineValue(report?.combine.verticalInches, '″')}</dd>
+                      </div>
+                      <div>
+                        <dt>Weight</dt>
+                        <dd>{formatWeightLbs(selectedProspect.weightLbs)}</dd>
+                      </div>
+                      <div>
+                        <dt>Reach</dt>
+                        <dd>{formatCombineValue(report?.combine.standingReachInches, '″')}</dd>
+                      </div>
+                      <div>
+                        <dt>Lane</dt>
+                        <dd>{formatCombineValue(report?.combine.laneAgilitySeconds)}</dd>
+                      </div>
+                      <div>
+                        <dt>Build</dt>
+                        <dd>{bodyTypeLabelOf(report?.bodyType)}</dd>
+                      </div>
+                      <div>
+                        <dt>Sprint</dt>
+                        <dd>{formatCombineValue(report?.combine.threeQuarterSprintSeconds)}</dd>
+                      </div>
+                      <div>
+                        <dt>Bench</dt>
+                        <dd>{formatCombineValue(report?.combine.benchPressReps)}</dd>
+                      </div>
+                    </dl>
+
+                    <span class="hs-prospect-ring">
+                      <RatingRing overall={s.scoutedOverall} size="lg" />
+                    </span>
+                  </header>
+
+                  <div class="hs-prospect-card-body">
+                    <div class="hs-prospect-card-portrait">
+                      <PlayerPortrait
+                        playerId={portraitIdForEntry(selectedProspect)}
+                        descriptor={selectedProspect.portrait}
+                        displayName={s.displayName}
+                        variant="cutout"
+                        frame="card"
+                        eager
+                      />
+                    </div>
+
+                    <div class="hs-prospect-card-detail">
+                      <div class="hs-prospect-range-head">
+                        <span>Potential</span>
+                        <strong>{upsideLabelOf(s)}</strong>
+                      </div>
+
+                      <div class="hs-prospect-skills" aria-label="Skill grades">
+                        {#each [['Shooting', s.skillTiers.shooting], ['Creation', s.skillTiers.creation], ['Defense', s.skillTiers.defense], ['Rebounding', s.skillTiers.rebounding], ['Athleticism', s.skillTiers.athleticism]] as const as [label, grade] (label)}
+                          <div class="hs-prospect-skill">
+                            <span>{label}</span>
+                            <strong style:color={gradeToneOf(grade)}>{grade}</strong>
+                          </div>
+                        {/each}
+                      </div>
+
+                      <p class="hs-prospect-blurb">{s.blurb}</p>
+                      {#if selectedProspect.greenFlag || selectedProspect.redFlag}
+                        <p class="hs-prospect-flags">
+                          {#if selectedProspect.greenFlag}<span data-kind="strength">+ {selectedProspect.greenFlag}</span>{/if}
+                          {#if selectedProspect.redFlag}<span data-kind="weakness">− {selectedProspect.redFlag}</span>{/if}
+                        </p>
+                      {/if}
+                    </div>
+                  </div>
+
+                  {#if selectedProspect.scoutingBio}
+                    <p class="hs-prospect-bio">{selectedProspect.scoutingBio}</p>
+                  {/if}
+                  {#if selectedProspect.shadesOf}
+                    <p class="hs-prospect-shades">Shades of {selectedProspect.shadesOf.join(' · ')}</p>
+                  {/if}
+
+                  {#if report !== undefined}
+                    <section class="hs-prospect-section hs-scout-report" aria-label="Scout report">
+                      <div class="hs-prospect-section-head">
+                        <h4>Scout report</h4>
+                      </div>
+                      <p class="hs-scout-origin">{report.archetypeDetail} · {report.originLabel}</p>
+                      <div class="hs-scout-reads" aria-label="Strengths and weaknesses">
+                        {#each report.strengths as strength (strength)}
+                          <span data-kind="strength"><i aria-hidden="true">+</i>{strength}</span>
+                        {/each}
+                        {#each report.weaknesses as weakness (weakness)}
+                          <span data-kind="weakness"><i aria-hidden="true">−</i>{weakness}</span>
+                        {/each}
+                      </div>
+                      <p class="hs-scout-swing">
+                        Swing skill <strong>{report.swingSkill}</strong>
+                        {#if report.traits.length > 0}
+                          <span class="hs-scout-traits">
+                            {#each report.traits as trait (trait)}<span>{prospectTraitLabel(trait)}</span>{/each}
+                          </span>
+                        {/if}
+                      </p>
+                      <div class="hs-scout-meters">
+                        <div class="hs-scout-meter" data-tone={scoreTone(report.workEthicScore)}>
+                          <span>Work ethic</span>
+                          <Meter value={report.workEthicScore ?? 0} size="md" tone={meterToneOf(report.workEthicScore)} />
+                          <strong>
+                            {report.workEthicTier === 'unknown'
+                              ? 'Unknown'
+                              : `${report.workEthicTier} · ${scoreLabel(report.workEthicScore)}`}
+                          </strong>
+                        </div>
+                        <div class="hs-scout-meter" data-tone={scoreTone(report.characterScore)}>
+                          <span>Character</span>
+                          <Meter value={report.characterScore ?? 0} size="md" tone={meterToneOf(report.characterScore)} />
+                          <strong>
+                            {report.characterTier === 'unknown'
+                              ? 'Needs workout'
+                              : `${report.characterTier} · ${scoreLabel(report.characterScore)}`}
+                          </strong>
+                        </div>
+                        <div class="hs-scout-meter" data-tone={scoreTone(report.coachabilityScore)}>
+                          <span>Coachability</span>
+                          <Meter value={report.coachabilityScore ?? 0} size="md" tone={meterToneOf(report.coachabilityScore)} />
+                          <strong>{scoreLabel(report.coachabilityScore)}</strong>
+                        </div>
+                        <div class="hs-scout-meter" data-tone={scoreTone(report.competitivenessScore)}>
+                          <span>Competitiveness</span>
+                          <Meter value={report.competitivenessScore ?? 0} size="md" tone={meterToneOf(report.competitivenessScore)} />
+                          <strong>{scoreLabel(report.competitivenessScore)}</strong>
+                        </div>
+                      </div>
+                      <p class="hs-scout-health" data-risk={report.injuryHistoryTier}>
+                        <strong>
+                          {report.injuryHistoryTier === 'unknown' ? 'Medicals unknown' : report.injuryHistoryTier.replace('-', ' ')}
+                        </strong>
+                        <span>
+                          {report.injuryHistoryNote}{#if report.injuryGamesMissed !== null}
+                            · {report.injuryGamesMissed} games missed{/if}
+                        </span>
+                      </p>
+                    </section>
+                  {/if}
+
+                  <div class="hs-prospect-actions">
+                    {#if !selectedProspect.summerLeagueInvited}
+                      <Button
+                        tone="ghost"
+                        disabled={controller.busy || summerInvitesRemaining === 0}
+                        onclick={() => dispatchInvite(s.prospectId, s.displayName)}
+                      >
+                        <Sun size={15} aria-hidden="true" />
+                        Summer league ({summerInvitesRemaining} left)
+                      </Button>
+                    {:else}
+                      <span class="hs-prospect-sent">
+                        <Check size={14} strokeWidth={3} aria-hidden="true" /> Vegas invite sent
+                      </span>
+                    {/if}
+                    <Button
+                      tone="secondary"
+                      disabled={controller.busy || workedOut || draftBoard.workoutsRemaining === 0}
+                      onclick={() => dispatchScout(s.prospectId, s.displayName)}
+                    >
+                      <Eye size={15} aria-hidden="true" />
+                      {workedOut ? 'Workout complete' : `Workout (${draftBoard.workoutsRemaining} left)`}
+                    </Button>
+                    {#if draftBoard.onClock}
+                      <Button tone="primary" disabled={controller.busy} onclick={() => dispatchDraftPick(s.prospectId, s.displayName)}>
+                        <Sparkles size={15} aria-hidden="true" />
+                        Draft #{draftBoard.currentPickNumber}
+                      </Button>
+                    {:else if nextUserSlot !== null}
+                      <span class="hs-prospect-next">
+                        Your next pick: <strong>#{nextUserSlot.pickNumber}</strong>
+                      </span>
+                    {/if}
+                  </div>
+                </article>
+              {/key}
+            {:else}
+              <div class="hs-draft-aside-empty hs-enter-fast">
+                <p class="m-0 text-sm font-semibold text-[var(--hs-ink)]">Pick a prospect to inspect</p>
+                <p class="m-0 text-xs leading-relaxed text-[var(--hs-muted)]">
+                  Select any available player to see their scouting range, skill grades, and workout option.
+                </p>
+              </div>
+            {/if}
+
+            {#if draftBoard.picks.length > 0}
+              <Disclosure
+                summary="Draft ticker"
+                meta={`${draftBoard.picks.length} pick${draftBoard.picks.length === 1 ? '' : 's'} made`}
+                class="hs-draft-ticker"
+              >
+                <div class="hs-draft-ticker-list">
+                  {#each tickerPicks as pick (pick.pickNumber)}
+                    {@const isUser = pick.teamId === run.userTeamId}
+                    <div animate:flip={{ duration: flipDuration }} class="hs-draft-ticker-row" data-user={isUser ? 'true' : undefined}>
+                      <span class="text-[var(--hs-dim)] font-mono hs-type-micro font-bold text-center">#{pick.pickNumber}</span>
+                      <span class="hs-draft-ticker-avatar">
+                        <PlayerPortrait
+                          playerId={portraitIdForPick(pick)}
+                          descriptor={portraitDescriptorForPick(draftBoard.entries, pick)}
+                          displayName={pick.prospectName}
+                          variant="circle"
+                        />
+                      </span>
+                      <span class="hs-draft-ticker-copy">
+                        <strong>{pick.prospectName}</strong>
+                        <span>{pick.primaryPosition} · {pick.scoutedOverall} OVR</span>
+                      </span>
+                      <span class="text-[var(--hs-muted)] font-mono hs-type-micro font-bold">{teamAbbrOf(teamById, pick.teamId)}</span>
+                    </div>
+                  {/each}
+                </div>
+              </Disclosure>
+            {/if}
+          </aside>
+        </div>
       </div>
     {/if}
   {/if}
@@ -1397,18 +1399,8 @@
     font-weight: 600;
   }
 
-  .hs-scout-meter-bar {
-    display: block;
-    height: 0.55rem;
-    overflow: hidden;
-    border-radius: 999px;
-    background: rgb(243 241 235 / 0.09);
-  }
-
-  .hs-scout-meter-bar i {
-    display: block;
-    height: 100%;
-    border-radius: inherit;
+  /* Scout bars are shared Meter; the tone color var drives the fill. */
+  .hs-scout-meter :global(.ui-meter-fill) {
     background: var(--meter-color);
   }
 
@@ -1612,12 +1604,23 @@
   .hs-draft-aside :global(.hs-draft-ticker) {
     min-width: 0;
   }
-  @media (max-width: 960px) {
+  @media (max-width: 959px) {
     .hs-draft-board-grid {
       grid-template-columns: minmax(0, 1fr);
     }
+    /* Stacked layout: the page scrolls through the whole board. A nested
+       27rem well here trapped the thumb inside the prospect list (the
+       aside below it — selected prospect, board — unreachable without
+       first scrolling the list to its end). Same release for the ticker
+       list in that aside. */
     .hs-draft-prospect-list {
-      max-height: 27rem;
+      max-height: none;
+      overflow: visible;
+      padding-right: 0;
+    }
+    .hs-draft-ticker-list {
+      max-height: none;
+      overflow: visible;
     }
   }
   @media (max-width: 560px) {

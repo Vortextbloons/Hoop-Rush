@@ -1389,11 +1389,11 @@
   }
 
   .hs-lot-move[data-dir='up'] {
-    color: #86efac;
+    color: var(--hs-good-ink);
   }
 
   .hs-lot-move[data-dir='down'] {
-    color: #fca5a5;
+    color: var(--hs-bad-ink);
   }
 
   .hs-lot-move-icon {

@@ -116,10 +116,10 @@
     min-width: 0;
     min-height: 4.85rem;
     overflow: hidden;
-    border: 1px solid var(--hs-line, rgb(243 241 235 / 0.11));
+    border: 1px solid var(--hs-line);
     border-radius: 0.45rem;
     background: linear-gradient(180deg, rgb(20 25 34 / 0.92) 0%, rgb(9 12 16 / 0.82) 100%);
-    color: var(--hs-ink, #f3f1eb);
+    color: var(--hs-ink);
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 0.06),
       0 10px 22px -18px rgb(0 0 0 / 0.9);
@@ -130,7 +130,7 @@
   }
 
   .pick-card:hover {
-    border-color: color-mix(in oklab, var(--hs-select, #ffda46) 52%, var(--hs-line, #ffffff));
+    border-color: color-mix(in oklab, var(--hs-select) 52%, var(--hs-line, #ffffff));
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 0.08),
       0 14px 26px -18px rgb(0 0 0 / 0.9);
@@ -140,7 +140,7 @@
   /* First-rounders carry the premium gold wash; second-rounders stay quiet steel. */
   .pick-card[data-round='1'] {
     background:
-      radial-gradient(120% 150% at 0% 0%, color-mix(in oklab, var(--hs-select, #ffda46) 13%, transparent) 0%, transparent 58%),
+      radial-gradient(120% 150% at 0% 0%, color-mix(in oklab, var(--hs-select) 13%, transparent) 0%, transparent 58%),
       linear-gradient(180deg, rgb(24 26 24 / 0.94) 0%, rgb(10 12 11 / 0.84) 100%);
   }
 
@@ -156,7 +156,7 @@
   }
 
   .pick-year {
-    color: var(--hs-ink, #f3f1eb);
+    color: var(--hs-ink);
     font-family: var(--hs-font-display, 'Barlow Condensed', system-ui, sans-serif);
     font-size: 1.95rem;
     font-weight: 800;
@@ -166,16 +166,16 @@
   }
 
   .pick-card[data-round='1'] .pick-year {
-    color: #ffec9e;
+    color: var(--hs-gold-pale);
   }
 
   .pick-round {
-    color: var(--hs-muted, #a8b0be);
+    color: var(--hs-muted);
     letter-spacing: 0.09em;
   }
 
   .pick-card[data-round='1'] .pick-round {
-    color: var(--hs-select, #ffda46);
+    color: var(--hs-select);
   }
 
   .pick-body {
@@ -207,7 +207,7 @@
   }
 
   .pick-club-tile-abbr {
-    color: var(--hs-ink, #f3f1eb);
+    color: var(--hs-ink);
     font-family: var(--hs-font-display, 'Barlow Condensed', system-ui, sans-serif);
     font-size: 0.95rem;
     font-weight: 800;
@@ -229,7 +229,7 @@
   }
 
   .pick-subline {
-    color: var(--hs-muted, #a8b0be);
+    color: var(--hs-muted);
     line-height: 1.25;
   }
 
@@ -242,11 +242,11 @@
     max-width: 100%;
     margin-top: 0.24rem;
     padding: 0.14rem 0.42rem;
-    border: 1px solid color-mix(in oklab, var(--hs-warn, #f0a83a) 55%, transparent);
+    border: 1px solid color-mix(in oklab, var(--hs-warn) 55%, transparent);
     border-radius: 999px;
-    background: color-mix(in oklab, var(--hs-warn, #f0a83a) 12%, transparent);
+    background: color-mix(in oklab, var(--hs-warn) 12%, transparent);
     color: #f7c873;
-    font-size: 0.58rem;
+    font-size: 0.62rem;
     font-weight: 800;
     letter-spacing: 0.05em;
     line-height: 1.2;
@@ -265,8 +265,8 @@
   }
 
   .pick-stamp[data-clean='true'] {
-    border-color: color-mix(in oklab, var(--hs-select, #ffda46) 42%, transparent);
-    background: color-mix(in oklab, var(--hs-select, #ffda46) 8%, transparent);
+    border-color: color-mix(in oklab, var(--hs-select) 42%, transparent);
+    background: color-mix(in oklab, var(--hs-select) 8%, transparent);
     color: #ffe9a3;
   }
 
@@ -285,7 +285,7 @@
     min-height: 100%;
     padding: 0.72rem 0.3rem;
     border-radius: 0;
-    color: var(--hs-muted, #a8b0be);
+    color: var(--hs-muted);
     font-size: 0.66rem;
     font-weight: 800;
     letter-spacing: 0.07em;
@@ -293,12 +293,12 @@
   }
 
   .pick-stub :global(.pick-shop:hover:not(:disabled)) {
-    background: color-mix(in oklab, var(--hs-select, #ffda46) 14%, transparent);
-    color: #ffec9e;
+    background: color-mix(in oklab, var(--hs-select) 14%, transparent);
+    color: var(--hs-gold-pale);
   }
 
   .pick-stub :global(.pick-shop:focus-visible) {
-    outline: 2px solid var(--hs-select, #ffda46);
+    outline: 2px solid var(--hs-select);
     outline-offset: -2px;
   }
 
@@ -393,7 +393,7 @@
       font-size: 1.8rem;
     }
     .pick-round {
-      font-size: 0.57rem;
+      font-size: 0.62rem;
     }
     .pick-body {
       gap: 0.55rem;
@@ -436,7 +436,7 @@
       font-size: 1.5rem;
     }
     .pick-round {
-      font-size: 0.52rem;
+      font-size: 0.62rem;
       letter-spacing: 0.07em;
     }
     .pick-body {
@@ -458,19 +458,19 @@
       font-size: 0.98rem;
     }
     .pick-subline {
-      font-size: 0.56rem;
+      font-size: 0.62rem;
     }
     .pick-stamp {
       gap: 0.2rem;
       padding: 0.1rem 0.3rem;
-      font-size: 0.52rem;
+      font-size: 0.62rem;
       letter-spacing: 0.03em;
     }
     .pick-stub :global(.pick-shop) {
       width: 2.85rem;
       gap: 0.22rem;
       padding: 0.5rem 0.2rem;
-      font-size: 0.56rem;
+      font-size: 0.62rem;
     }
   }
 
@@ -494,7 +494,7 @@
     }
     .pick-stamp {
       padding: 0.08rem 0.26rem;
-      font-size: 0.48rem;
+      font-size: 0.62rem;
     }
     .pick-stub :global(.pick-shop) {
       width: 2.45rem;

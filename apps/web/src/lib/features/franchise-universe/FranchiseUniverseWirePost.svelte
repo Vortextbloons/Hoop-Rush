@@ -285,7 +285,7 @@
   .hs-wire-post-heat {
     padding: 0.08rem 0.5rem;
     background: rgb(239 68 68 / 0.16);
-    color: #fca5a5;
+    color: var(--hs-bad-ink);
     line-height: 1.5;
   }
 

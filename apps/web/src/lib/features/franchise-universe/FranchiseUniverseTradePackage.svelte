@@ -98,7 +98,7 @@
     gap: 0.5rem;
     min-width: 0;
     padding: 0.7rem 0.72rem;
-    border: 1px solid var(--hs-line-soft, rgb(243 241 235 / 0.065));
+    border: 1px solid var(--hs-line-soft);
     border-radius: 0.4rem;
     background: rgb(8 11 15 / 0.52);
   }
@@ -136,7 +136,7 @@
   }
 
   .trade-package-abbr {
-    color: var(--hs-muted, #a8b0be);
+    color: var(--hs-muted);
     font-family: var(--hs-font-mono, ui-monospace, monospace);
     font-size: 0.68rem;
     font-weight: 700;
@@ -144,16 +144,16 @@
   }
 
   .trade-package-label {
-    color: var(--hs-ink, #f3f1eb);
+    color: var(--hs-ink);
     letter-spacing: 0.06em;
   }
 
   .trade-package-side-receive .trade-package-label {
-    color: #ffec9e;
+    color: var(--hs-gold-pale);
   }
 
   .trade-package-count {
-    color: var(--hs-muted, #a8b0be);
+    color: var(--hs-muted);
     font-size: 0.64rem;
     font-variant-numeric: tabular-nums;
   }
@@ -161,7 +161,7 @@
   .trade-package-empty {
     margin: 0;
     padding: 0.35rem 0;
-    color: var(--hs-muted, #a8b0be);
+    color: var(--hs-muted);
     font-size: 0.72rem;
     font-style: italic;
   }

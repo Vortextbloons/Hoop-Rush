@@ -353,7 +353,15 @@
 
             <div class="mt-3 grid grid-cols-1 gap-2 min-[420px]:grid-cols-2 sm:gap-2.5 md:grid-cols-3 xl:grid-cols-4">
               {#each view.cards as entry (entry.card.cardId)}
-                <CapRushCard {entry} {protectMode} disabled={busy} {art} references={profileRefs.references} onSign={sign} onProtect={protect} />
+                <CapRushCard
+                  {entry}
+                  {protectMode}
+                  disabled={busy}
+                  {art}
+                  references={profileRefs.references}
+                  onSign={sign}
+                  onProtect={protect}
+                />
               {/each}
             </div>
             {#if protectMode}

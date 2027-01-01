@@ -1,6 +1,8 @@
 import { archiveUniverseSeason } from '../history.ts';
 import { isUngradedUniverseRun } from '../run-variant.ts';
 import { applyHotSeatPostseasonAssessment, freezeCompletedHotSeatOutcome } from '../variants/hot-seat/seat.ts';
+import { continueRebuildRushRun } from '../variants/rebuild-rush/lifecycle.ts';
+import { rebuildRushDefinitionForState } from '../variants/rebuild-rush/catalog.ts';
 import { ensureUniverseDraftStarted } from '../phases/draft.ts';
 import { advanceUniversePlayoffs } from '../phases/playoffs.ts';
 import { advanceUniverseRegular } from '../phases/regular-season.ts';
@@ -60,6 +62,9 @@ export function handleAdvancePlayoffs(
   const champion = next.playoffs?.championTeamId ?? 'unknown';
   if (isUngradedUniverseRun(next)) {
     return ok(`Playoffs complete; champion ${champion}.`, [playoffNote], playback);
+  }
+  if (next.challenge !== undefined) {
+    return ok(`Playoffs complete; champion ${champion}.`, [playoffNote, ...advanced.staffNotes], playback);
   }
   if (next.status === 'continued') {
     return ok(
@@ -158,6 +163,15 @@ export function handleContinueRun(
   ctx: CommandContext<Extract<import('@hoop-rush/data-contracts').UniverseCommand, { type: 'continue-hot-seat-run' }>>,
 ): CommandHandlerResult {
   const { next } = ctx;
+  if (next.challenge !== undefined) {
+    const definition = rebuildRushDefinitionForState(next);
+    if (definition === null || !continueRebuildRushRun(next, definition)) {
+      return reject('run-not-finished', 'Continue is only available after a Rebuild Rush challenge is complete.');
+    }
+    return ok(`Continuing ${definition.title} ungraded from ${next.seasonKey}.`, [
+      'The frozen challenge result and personal records stay untouched; continued seasons are ungraded.',
+    ]);
+  }
   if (next.status === 'active' || next.status === 'continued') {
     return reject('run-not-finished', 'Continue is only available after a run is completed or fired.');
   }

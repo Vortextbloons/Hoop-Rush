@@ -5,6 +5,7 @@ export * from './lineage.ts';
 export * from './identity.ts';
 export * from './data-version.ts';
 export * from './positions/normalize.ts';
+export { positionOverrideFor } from './positions/overrides.ts';
 export * from './ratings/artifact.ts';
 export * from './reconstruction/index.ts';
 export * as ratings from './ratings/index.ts';

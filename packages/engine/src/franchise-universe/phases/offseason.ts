@@ -24,6 +24,12 @@ import { runUniverseOffseasonAiTrades } from '../ai-gm.ts';
 import { syncUniverseCoaching } from '../state.ts';
 import { universeOffseasonSeed } from '../seeds.ts';
 import { compareIds, seasonKeyForYear } from '../util.ts';
+import {
+  rebuildRushProtectedPlayers,
+  rebuildRushProtectedRenewalContract,
+  rebuildRushProtectedRenewalReason,
+  type RebuildRushProtectedPlayer,
+} from '../variants/rebuild-rush/protection.ts';
 
 function contractForPlayer(input: {
   existing: UniverseContract;
@@ -117,6 +123,27 @@ export function advanceUniverseOffseason(state: UniverseState): {
   const signingById = new Map(result.signings.map((entry) => [entry.playerId, entry]));
   const extensionById = new Map(result.extensions.map((entry) => [entry.playerId, entry]));
   const optionById = new Map(result.optionDecisions.map((entry) => [entry.playerId, entry]));
+  // The direct simulator knows nothing about Rebuild Rush retention mandates,
+  // so protected players are guaranteed back onto their incumbent roster here:
+  // signed away, option-declined, or simply unsigned by the generic sim all
+  // roll into the one-year renewal instead of leaving.
+  const protectedById = new Map<string, RebuildRushProtectedPlayer>(
+    rebuildRushProtectedPlayers(state).map((entry) => [entry.playerId, entry] as const),
+  );
+  const guaranteedIds = new Set<string>();
+  const protectedRenewals: NonNullable<UniverseState['offseason']>['protectedRenewals'] = [];
+  const recordGuarantee = (entry: RebuildRushProtectedPlayer, player: UniversePlayer): void => {
+    guaranteedIds.add(player.playerId as string);
+    const teamName = state.teams.find((team) => team.teamId === player.teamId)?.displayName ?? player.teamId;
+    protectedRenewals?.push({
+      playerId: player.playerId,
+      displayName: player.displayName,
+      teamId: player.teamId,
+      teamName,
+      salaryDollars: player.contract.salaryDollars,
+      reason: rebuildRushProtectedRenewalReason(entry, teamName, player.contract.salaryDollars),
+    });
+  };
   const nextPlayers: UniversePlayer[] = [];
   for (const finalPlayer of result.finalPlayers) {
     const existing = existingById.get(finalPlayer.playerId);
@@ -124,32 +151,52 @@ export function advanceUniverseOffseason(state: UniverseState): {
     const signing = signingById.get(finalPlayer.playerId);
     const extension = extensionById.get(finalPlayer.playerId);
     const optionDecision = optionById.get(finalPlayer.playerId);
-    const contract = contractForPlayer({
-      existing: existing.contract,
-      finalSalaryDollars: finalPlayer.contract.salaryDollars,
-      finalYearsRemaining: finalPlayer.contract.yearsRemaining,
-      nextSeasonKey,
-      signing,
-      extension: extension?.accepted === true ? extension : undefined,
-      optionDecision: optionDecision?.exercised === true ? optionDecision : undefined,
-      rookieScale: finalPlayer.contract.rookieScale,
-      birdRights: finalPlayer.contract.birdRights,
-      noTradeClauseEligible: isNoTradeClauseEligible({
-        age: existing.age,
-        draftYear: existing.draftYear,
-        birdRights: true,
-        seasonYear: state.seasonYear,
-      }),
-    });
+    const protectedEntry = protectedById.get(finalPlayer.playerId as string);
+    const signedAway = signing !== undefined && signing.teamId !== existing.teamId;
+    const optionDeclined = optionDecision !== undefined && !optionDecision.exercised;
+    const mustGuarantee = protectedEntry !== undefined && (finalPlayer.teamId !== existing.teamId || signedAway || optionDeclined);
+    const contract = mustGuarantee
+      ? rebuildRushProtectedRenewalContract(existing, nextSeasonKey)
+      : contractForPlayer({
+          existing: existing.contract,
+          finalSalaryDollars: finalPlayer.contract.salaryDollars,
+          finalYearsRemaining: finalPlayer.contract.yearsRemaining,
+          nextSeasonKey,
+          signing,
+          extension: extension?.accepted === true ? extension : undefined,
+          optionDecision: optionDecision?.exercised === true ? optionDecision : undefined,
+          rookieScale: finalPlayer.contract.rookieScale,
+          birdRights: finalPlayer.contract.birdRights,
+          noTradeClauseEligible: isNoTradeClauseEligible({
+            age: existing.age,
+            draftYear: existing.draftYear,
+            birdRights: true,
+            seasonYear: state.seasonYear,
+          }),
+        });
     nextPlayers.push({
       ...existing,
-      teamId: finalPlayer.teamId,
+      teamId: mustGuarantee ? existing.teamId : finalPlayer.teamId,
       contract,
-      starPatience: finalPlayer.teamId !== existing.teamId ? universePatienceAfterTeamMove(existing.starPatience) : existing.starPatience,
+      starPatience:
+        !mustGuarantee && finalPlayer.teamId !== existing.teamId
+          ? universePatienceAfterTeamMove(existing.starPatience)
+          : existing.starPatience,
     });
-    if (finalPlayer.teamId !== existing.teamId) {
+    if (mustGuarantee && protectedEntry !== undefined) {
+      recordGuarantee(protectedEntry, existing);
+    }
+    if (!mustGuarantee && finalPlayer.teamId !== existing.teamId) {
       restorePlayerHealthToTeam(state, finalPlayer.teamId, existing.playerId, existing.teamId);
     }
+  }
+  for (const protectedEntry of protectedById.values()) {
+    const existing = existingById.get(protectedEntry.playerId as PlayerId);
+    if (existing === undefined) continue;
+    if (nextPlayers.some((entry) => entry.playerId === existing.playerId)) continue;
+    if (careerEndingIds.has(existing.playerId as string)) continue;
+    nextPlayers.push({ ...existing, contract: rebuildRushProtectedRenewalContract(existing, nextSeasonKey) });
+    recordGuarantee(protectedEntry, existing);
   }
   for (const injuredPlayer of careerEndingPlayers) {
     if (!nextPlayers.some((entry) => entry.playerId === injuredPlayer.playerId)) {
@@ -167,6 +214,7 @@ export function advanceUniverseOffseason(state: UniverseState): {
   // path: if matching violates the incumbent's upcoming-season lock, honor
   // the runner-up offer when present.
   const validatedSignings = result.signings.map((entry) => {
+    if (guaranteedIds.has(entry.playerId as string)) return entry;
     if (!entry.reason.startsWith('Restricted Free Agent:')) return entry;
     const incumbentRosterPlayer = state.players.find((p) => p.playerId === entry.playerId);
     if (incumbentRosterPlayer === undefined || incumbentRosterPlayer.teamId !== entry.incumbentTeamId) return entry;
@@ -207,13 +255,26 @@ export function advanceUniverseOffseason(state: UniverseState): {
       tenDayTeamId: null,
     });
   }
+  const guaranteedSignings = validatedSignings.filter((entry) => !guaranteedIds.has(entry.playerId as string));
+  const guaranteedOptionDecisions = result.optionDecisions.map((entry) => {
+    const protectedEntry = protectedById.get(entry.playerId as string);
+    if (protectedEntry !== undefined && guaranteedIds.has(entry.playerId as string) && !entry.exercised) {
+      return { ...entry, exercised: true, reason: rebuildRushProtectedRenewalReason(protectedEntry, entry.teamName, entry.salaryDollars) };
+    }
+    return { ...entry };
+  });
+  const guaranteedUnsignedIds = [...new Set([...(result.unsignedPlayerIds as PlayerId[]), ...removedIds])]
+    .filter((id) => !guaranteedIds.has(id as string))
+    .sort(compareIds);
+  const guaranteedExpiredIds = (result.expiredPlayerIds as PlayerId[]).filter((id) => !protectedById.has(id as string));
   state.offseason = {
-    optionDecisions: result.optionDecisions.map((entry) => ({ ...entry })),
+    optionDecisions: guaranteedOptionDecisions,
     extensions: result.extensions.map((entry) => ({ ...entry })),
-    signings: validatedSignings.map((entry) => ({ ...entry })),
+    signings: guaranteedSignings.map((entry) => ({ ...entry })),
     waves: result.waves.map((entry) => ({ ...entry })),
-    expiredPlayerIds: result.expiredPlayerIds as PlayerId[],
-    unsignedPlayerIds: [...new Set([...(result.unsignedPlayerIds as PlayerId[]), ...removedIds])].sort(compareIds),
+    expiredPlayerIds: guaranteedExpiredIds,
+    unsignedPlayerIds: guaranteedUnsignedIds,
+    ...(protectedRenewals !== undefined && protectedRenewals.length > 0 ? { protectedRenewals } : {}),
     completed: true,
     stage: 'completed',
     delegated: true,
@@ -227,7 +288,7 @@ export function advanceUniverseOffseason(state: UniverseState): {
   return {
     optionDecisionCount: result.optionDecisions.length,
     extensionCount: result.extensions.length,
-    signingCount: result.signings.length,
-    unsignedCount: result.unsignedPlayerIds.length,
+    signingCount: guaranteedSignings.length,
+    unsignedCount: guaranteedUnsignedIds.length,
   };
 }

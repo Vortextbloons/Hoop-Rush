@@ -24,6 +24,7 @@ import type { UniverseHistoricalCatalog } from '../variants/hot-seat/scenarios/t
 import { clamp, compareIds, seasonKeyForYear } from '../util.ts';
 import { generateUniverseProspects } from './draft-prospects.ts';
 import { _freezeUniverseUdfaPool } from './draft-board.ts';
+import { rebuildRushProtectedPlayers } from '../variants/rebuild-rush/protection.ts';
 
 export function _ledgerDraftPick(
   state: UniverseState,
@@ -189,6 +190,7 @@ export function _completeDraft(state: UniverseState, draft: UniverseDraftState, 
     if (asset.kind === 'pick') return !usedPickIds.has(asset.pickId);
     return asset.draftYear > draft.draftYear;
   });
+  const protectedPlayerIds = new Set(rebuildRushProtectedPlayers(state).map((entry) => entry.playerId));
   for (const team of state.teams) {
     for (;;) {
       const roster = state.players
@@ -198,7 +200,7 @@ export function _completeDraft(state: UniverseState, draft: UniverseDraftState, 
             left.summaryRatings.overallRating - right.summaryRatings.overallRating || compareIds(left.playerId, right.playerId),
         );
       if (roster.length <= UNIVERSE_MAX_ROSTER_SIZE) break;
-      const cut = roster[0];
+      const cut = roster.find((player) => !protectedPlayerIds.has(player.playerId as string));
       if (cut === undefined) break;
       addPlayerToFreeAgentPool(state, cut);
     }

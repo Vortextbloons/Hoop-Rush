@@ -48,6 +48,8 @@ import {
 import { handleSetAutomationSettings } from './commands/automation.ts';
 import type { CommandHandlerMap, CommandHandlerResult } from './commands/command-support.ts';
 import { applyUniverseStaffAutomation } from './automation.ts';
+import { reconcileRebuildRushState, recordRebuildRushTradeAudit } from './variants/rebuild-rush/lifecycle.ts';
+import { rebuildRushDefinitionForAttempt } from './variants/rebuild-rush/catalog.ts';
 
 export type { UniverseCommandEnvironment, UniverseCommandOutcome } from './command-results.ts';
 export { executeUniverseTrade } from './commands/trade.ts';
@@ -114,13 +116,27 @@ export function applyUniverseCommand(
       }),
     };
   }
+  const rebuildDefinition =
+    state.challenge === undefined ? null : rebuildRushDefinitionForAttempt(state.challenge.scenarioId, state.challenge.contentVersion);
+  if (state.challenge !== undefined && rebuildDefinition === null) {
+    return {
+      state,
+      result: rejectionResult(state, command, {
+        code: 'challenge-version-unsupported',
+        message: `This ${state.challenge.scenarioId} attempt was created with content version ${String(state.challenge.contentVersion)}, which this build does not support.`,
+      }),
+    };
+  }
   const isContinue = command.type === 'continue-hot-seat-run';
   if (!isContinue && state.status === 'completed') {
     return {
       state,
       result: rejectionResult(state, command, {
         code: 'run-completed',
-        message: 'The Hot Seat clock has expired; start ungraded continued play with continue-hot-seat-run.',
+        message:
+          state.challenge !== undefined
+            ? 'This Rebuild Rush challenge is complete and its result is frozen; use continue-hot-seat-run to continue the franchise ungraded.'
+            : 'The Hot Seat clock has expired; start ungraded continued play with continue-hot-seat-run.',
       }),
     };
   }
@@ -156,6 +172,31 @@ export function applyUniverseCommand(
   next.revision = state.revision + 1;
   next.updatedAtIso = env.nowIso;
   syncUniverseCoaching(next);
+  const challengeNotes: string[] = [];
+  if (rebuildDefinition !== null && next.challenge !== undefined) {
+    recordRebuildRushTradeAudit(next, state, command);
+  }
+  if (rebuildDefinition !== null && next.challenge !== undefined && next.challenge.frozenResult === null) {
+    const wasFrozen = next.challenge.frozenResult !== null;
+    const beforeObjectives = new Map(state.challenge?.objectives.map((objective) => [objective.id, objective.met]) ?? []);
+    const reconciled = reconcileRebuildRushState(next, rebuildDefinition);
+    for (const objective of next.challenge.objectives) {
+      if (objective.met && beforeObjectives.get(objective.id) !== true) {
+        const objectiveDefinition = rebuildDefinition.objectives.find((entry) => entry.id === objective.id);
+        challengeNotes.push(`Objective complete: ${objectiveDefinition?.label ?? objective.id}.`);
+      }
+    }
+    for (const bonusId of reconciled.newlyEarnedBonusIds) {
+      const bonus = rebuildDefinition.bonuses.find((entry) => entry.id === bonusId);
+      if (bonus !== undefined) challengeNotes.push(`Bonus earned: ${bonus.label} (${String(bonus.points)} pts).`);
+    }
+    if (!wasFrozen && reconciled.completed && reconciled.result !== null) {
+      challengeNotes.push(`Rebuild Rush complete — ${reconciled.result.grade} (${reconciled.result.score.toFixed(1)}/100).`);
+    }
+  } else if (rebuildDefinition !== null && next.challenge !== undefined) {
+    // Continued/frozen runs still enforce locked settings on every command.
+    reconcileRebuildRushState(next, rebuildDefinition);
+  }
   try {
     env.experiment?.afterCommand?.(next, command, phaseBefore);
   } catch (error) {
@@ -167,7 +208,7 @@ export function applyUniverseCommand(
       }),
     };
   }
-  const notes = [...outcome.notes, ...automation.notes];
+  const notes = [...outcome.notes, ...automation.notes, ...challengeNotes];
   const staffHeadline = automation.notes[automation.notes.length - 1];
   const summary = staffHeadline === undefined ? outcome.summary : `${outcome.summary} ${staffHeadline}`.slice(0, 320);
   return { state: next, result: acceptedResult(state, next, command, summary, notes, outcome.playback) };

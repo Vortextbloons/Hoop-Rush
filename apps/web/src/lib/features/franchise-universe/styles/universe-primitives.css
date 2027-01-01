@@ -44,7 +44,7 @@
 .hs-root .ui-badge,
 .hs-theme .ui-badge {
   padding: 0.22rem 0.62rem;
-  border-radius: 0.25rem;
+  border-radius: var(--hs-radius-sm);
   font-family: var(--hs-font-body);
   font-size: var(--hs-text-label);
   font-weight: 600;
@@ -368,7 +368,7 @@
   font-weight: 700;
   letter-spacing: 0.01em;
   text-transform: none;
-  border-radius: 0.25rem;
+  border-radius: var(--hs-radius-sm);
   background: transparent;
   border-color: var(--hs-line-soft);
   white-space: nowrap;
@@ -398,7 +398,7 @@
 .wr-savebar {
   position: sticky;
   bottom: calc(var(--bottom-chrome-height, 0px) + env(safe-area-inset-bottom, 0px) + 0.6rem);
-  z-index: 20;
+  z-index: var(--hs-z-sticky, 20);
   display: flex;
   flex-wrap: wrap;
   align-items: center;

@@ -4,7 +4,7 @@
   import Button from '#lib/components/ui/Button.svelte';
   import Card from '#lib/components/ui/Card.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
-  import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
+  import Tabs from '#lib/components/ui/Tabs.svelte';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
   import FranchiseUniverseDraftRoom from './FranchiseUniverseDraftRoom.svelte';
   import FranchiseUniverseFrontOfficeAssets from './FranchiseUniverseFrontOfficeAssets.svelte';
@@ -25,7 +25,7 @@
   const controller = useUniverseController();
 
   const variant = $derived(variantOfRun(run));
-  const ownerPressure = $derived(showsOwnerPressure(variant));
+  const ownerPressure = $derived(showsOwnerPressure(variant) && run.challenge === undefined);
   const section = $derived(controller.frontOfficeSection);
   const transitionSteps = $derived(seasonTransitionSteps(run.phase));
 
@@ -38,18 +38,25 @@
 
 <div class="hs-grid-safe grid w-full min-w-0 max-w-full gap-4">
   <div class="hs-fo-sections flex min-w-0 flex-wrap items-center justify-between gap-2">
-    <SegmentedControl
+    <Tabs
       label="Office section"
       value={section}
       onchange={(next) => {
         controller.setFrontOfficeSection(next);
       }}
       options={sectionOptions}
+      variant="pill"
+      idPrefix="hs-office-section"
     />
   </div>
 
   {#key section}
-    <div class="hs-enter min-w-0">
+    <div
+      class="hs-enter min-w-0"
+      role="tabpanel"
+      id={`hs-office-section-panel-${section}`}
+      aria-labelledby={`hs-office-section-tab-${section}`}
+    >
       {#if section === 'trade'}
         <FranchiseUniverseTradeRoom {run} />
       {:else if section === 'transition'}
@@ -175,14 +182,14 @@
       0 12px 26px -12px color-mix(in oklab, var(--hs-rim) 75%, transparent);
   }
   /* Phones: the three office sections as equal thirds, full width, instead
-     of a shrink-wrapped segmented pill floating at the left. */
+     of a shrink-wrapped pill row floating at the left. */
   @media (max-width: 639px) {
-    .hs-fo-sections :global(.ui-segmented) {
+    .hs-fo-sections :global(.ui-tabs) {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
       width: 100%;
     }
-    .hs-fo-sections :global(.ui-segmented button) {
+    .hs-fo-sections :global(.ui-tab) {
       min-height: 3rem;
       padding-inline: 0.4rem;
       font-size: 0.82rem;

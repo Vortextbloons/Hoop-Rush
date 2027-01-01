@@ -20,11 +20,19 @@
   import { archiveLeaderGroups } from './universe-leaders.ts';
   import { revealTabPanel } from './universe-motion.js';
   import { archiveResultOf, buildUniverseLegacyModel, recordPctText, winPctText } from './universe-legacy-model.ts';
-  import { isGoldGrade, playoffFinishLabel, scenarioMetaOf, seatStatusLabel, seatStatusTone } from './universe-presentation.js';
+  import {
+    isGoldGrade,
+    playoffFinishLabel,
+    portraitByPlayerIdOf,
+    scenarioMetaOf,
+    seatStatusLabel,
+    seatStatusTone,
+  } from './universe-presentation.js';
 
   let { run }: { run: UniverseState } = $props();
 
   const controller = useUniverseController();
+  const portraitByPlayerId = $derived(portraitByPlayerIdOf(run));
 
   type LegacySection = 'archive' | 'honors' | 'moves' | 'records';
   let section = $state<LegacySection>('archive');
@@ -180,6 +188,7 @@
                             seasonKey={archive.seasonKey}
                             userHighlight={award.teamId === run.userTeamId}
                             index={idx}
+                            descriptor={award.playerId ? portraitByPlayerId.get(award.playerId) : undefined}
                           />
                         {/each}
                       </div>
@@ -396,6 +405,7 @@
                       userHighlight={true}
                       index={idx}
                       portraitClass="h-10 w-10"
+                      descriptor={row.award.playerId ? portraitByPlayerId.get(row.award.playerId) : undefined}
                     />
                   {/each}
                 </div>
@@ -694,7 +704,7 @@
   .hs-legacy-season-grade-fired {
     border-color: color-mix(in oklab, var(--hs-bad) 55%, transparent);
     background: color-mix(in oklab, var(--hs-bad) 12%, transparent);
-    color: #fca5a5;
+    color: var(--hs-bad-ink);
   }
 
   .hs-legacy-leaders {

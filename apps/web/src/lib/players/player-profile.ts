@@ -119,6 +119,21 @@ function normalizeShares(entries: readonly { readonly label: string; readonly we
     .sort((left, right) => right.share - left.share);
 }
 
+/**
+ * What a season actually recorded decides how much of a historical player's
+ * profile is evidence versus reconstruction. Tracking-era seasons need no
+ * disclosure; earlier ones get a quiet label so 41 precise-looking numbers
+ * are not mistaken for 41 measurements.
+ */
+function evidenceLabelOf(seasonKey: string | null): string | null {
+  if (seasonKey === null) return null;
+  if (seasonKey < '1973-74') return 'Historical ratings · reconstructed era';
+  if (seasonKey < '1979-80') return 'Historical ratings · limited recording era';
+  if (seasonKey < '1996-97') return 'Historical ratings · pre-tracking era';
+  if (seasonKey < '2013-14') return 'Historical ratings · shot zones only';
+  return null;
+}
+
 export function buildPlayerProfile(input: PlayerProfileInput, reference: PlayerProfileReference | null): PlayerProfileView {
   const context: TraitContext = {
     ratings: input.ratings,
@@ -168,6 +183,7 @@ export function buildPlayerProfile(input: PlayerProfileInput, reference: PlayerP
     defense: input.defense,
     archetype: archetypeOf(allStrengths, allWeaknesses, input.positions, input.tendencies, context, input.slot, input.heightInches),
     summary: summaryOf(strengths, weaknesses),
+    evidenceLabel: evidenceLabelOf(input.seasonKey),
     strengths,
     weaknesses,
     workload,

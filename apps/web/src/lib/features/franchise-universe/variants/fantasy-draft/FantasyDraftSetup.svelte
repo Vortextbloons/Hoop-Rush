@@ -122,8 +122,9 @@
     onteamchange?.(null);
     try {
       seasons = await controller.listStartingSeasons();
-      seasonKey = seasons[0]?.seasonKey ?? '';
-      userTeamId = seasons[0]?.teams[0]?.teamId ?? '';
+      const latest = seasons[seasons.length - 1];
+      seasonKey = latest?.seasonKey ?? '';
+      userTeamId = latest?.teams[0]?.teamId ?? '';
       onteamchange?.(teamSnapshot(seasonKey, userTeamId));
       await loadPlayersForSeason(seasonKey);
     } catch (cause) {
@@ -199,7 +200,7 @@
   {:else}
     <div class="grid gap-3 sm:grid-cols-2">
       <Select label="Season" value={seasonKey} onchange={(e) => onSeasonChange(e.currentTarget.value)}>
-        {#each seasons as season (season.seasonKey)}
+        {#each [...seasons].reverse() as season (season.seasonKey)}
           <option value={season.seasonKey}>{season.seasonKey}</option>
         {/each}
       </Select>

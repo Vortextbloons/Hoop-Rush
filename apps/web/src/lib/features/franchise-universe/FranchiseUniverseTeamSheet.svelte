@@ -341,10 +341,10 @@
     font-variant-numeric: tabular-nums;
   }
   .hs-team-pulse-cell strong[data-negative='true'] {
-    color: #fca5a5;
+    color: var(--hs-bad-ink);
   }
   .hs-team-pulse-cell strong[data-positive='true'] {
-    color: #86efac;
+    color: var(--hs-good-ink);
   }
   .hs-team-pulse-cell em {
     color: var(--hs-muted);

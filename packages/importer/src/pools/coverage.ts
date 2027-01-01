@@ -1,6 +1,12 @@
 import { join } from 'node:path';
 import { z } from 'zod';
-import { coverageSummarySchema, playableSlotGroups, unavailabilityReasonSchema, type CoverageSummary } from '@hoop-rush/data-contracts';
+import {
+  CORE_RATING_KEYS,
+  coverageSummarySchema,
+  playableSlotGroups,
+  unavailabilityReasonSchema,
+  type CoverageSummary,
+} from '@hoop-rush/data-contracts';
 import { PUBLIC_DATA } from '../config.ts';
 import { fileExists, readJsonLoose, writeJsonRetry } from '../json.ts';
 import { LINEAGE_SEGMENTS, firstSupportedSeason } from '../lineage.ts';
@@ -35,11 +41,16 @@ export function legalLineupCovered(players: readonly PoolPlayer[]): boolean {
   return true;
 }
 export function buildCoverageSummary(players: readonly PoolPlayer[], seasons: readonly string[]): CoverageSummary {
-  const requiredFields = players.flatMap((player) => [
-    ...Object.keys(player.detailedRatings),
+  // Confidence policy measures core evidence quality only. Extended splits
+  // are derived from that same evidence, so counting them as independent
+  // fields would double-count one uncertainty source and flip historical
+  // pools unavailable without any new information about the player.
+  const policyFields = (player: PoolPlayer): string[] => [
+    ...CORE_RATING_KEYS,
     ...Object.keys(player.tendencies),
     ...Object.keys(player.anchors),
-  ]);
+  ];
+  const requiredFields = players.flatMap((player) => policyFields(player));
   let lowConfidence = 0;
   const observedFamilies = new Set<string>();
   const derivedFamilies = new Set<string>();
@@ -107,7 +118,8 @@ export function minutesUnobservedForPolicy(player: PoolPlayer): boolean {
   return player.stats.minutes <= 0 && player.stats.gamesPlayed > 0;
 }
 export function playerLowConfidenceShare(player: PoolPlayer): number {
-  const fields = [...Object.keys(player.detailedRatings), ...Object.keys(player.tendencies), ...Object.keys(player.anchors)];
+  // Core fields only; see buildCoverageSummary.
+  const fields = [...CORE_RATING_KEYS, ...Object.keys(player.tendencies), ...Object.keys(player.anchors)];
   let low = 0;
   for (const field of fields) {
     if (player.provenance[field]?.confidence === 'low') low += 1;

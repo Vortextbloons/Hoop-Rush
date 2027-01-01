@@ -7,6 +7,7 @@
   import RatingRing from '#lib/components/basketball/RatingRing.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import HotSeatSeatGauge from './variants/hot-seat/HotSeatSeatGauge.svelte';
+  import RebuildRushTracker from './variants/rebuild-rush/RebuildRushTracker.svelte';
   import { useUniverseController } from './universe-context.js';
   import {
     clockLabelForRun,
@@ -27,6 +28,7 @@
   const team = $derived(userTeamOf(run));
   const variant = $derived(variantOfRun(run));
   const ownerPressure = $derived(showsOwnerPressure(variant));
+  const rebuildRush = $derived(run.challenge !== undefined);
   const briefing = $derived(runBriefing(variant));
   const progress = $derived(mandateProgressOf(run));
   const core = $derived(scenarioCoreCards(run));
@@ -67,7 +69,11 @@
   class="hs-stakes hs-deck"
   aria-label={ownerPressure ? 'Franchise mandate, core, and watch-outs' : 'Run briefing, core, and watch-outs'}
 >
-  {#if ownerPressure}
+  {#if rebuildRush}
+    <section class="hs-stakes-section hs-stakes-rr">
+      <RebuildRushTracker {run} variant="panel" />
+    </section>
+  {:else if ownerPressure}
     <section class="hs-stakes-section hs-stakes-mandate">
       <div class="hs-stakes-mandate-head">
         <div class="hs-stakes-mandate-copy">
@@ -187,7 +193,12 @@
                 ? 'var(--hs-bad)'
                 : 'var(--hs-line)'}
           >
-            <PlayerPortrait playerId={member.player?.playerId ?? ''} displayName={member.name} variant="circle" />
+            <PlayerPortrait
+              playerId={member.player?.playerId ?? ''}
+              displayName={member.name}
+              descriptor={member.player?.portrait}
+              variant="circle"
+            />
           </div>
           <div class="min-w-0 flex-1">
             <strong class="hs-stakes-player-name min-w-0 text-[var(--hs-ink)] hs-type-body font-bold truncate" title={member.name}
@@ -280,7 +291,7 @@
     min-width: 0;
     overflow: hidden;
     border-color: var(--hs-line);
-    border-radius: 0.5rem;
+    border-radius: var(--hs-radius-lg);
     background: var(--hs-surface-1);
     box-shadow:
       inset 0 1px 0 rgb(243 241 235 / 0.05),
@@ -294,6 +305,16 @@
     padding: 1rem 1.05rem;
   }
 
+  .hs-stakes-rr {
+    padding: 0;
+    background: transparent;
+  }
+  .hs-stakes-rr :global(.rr-tracker) {
+    border: 0;
+    border-top: 3px solid var(--hs-rim);
+    border-radius: 0;
+    box-shadow: none;
+  }
   .hs-stakes-mandate {
     border-top: 3px solid var(--hs-rim);
     background:
@@ -373,7 +394,7 @@
 
   .hs-stakes-callout[data-severity='danger'] {
     border-color: rgb(239 77 77 / 0.55);
-    background: rgb(239 77 77 / 0.12);
+    background: color-mix(in oklab, var(--hs-bad) 12%, transparent);
     color: var(--hs-bad);
   }
 
@@ -416,7 +437,7 @@
   .hs-stakes-core-card.is-missing {
     border-color: rgb(239 77 77 / 0.55);
     border-left-color: var(--hs-bad);
-    background: rgb(239 77 77 / 0.1);
+    background: color-mix(in oklab, var(--hs-bad) 10%, transparent);
   }
 
   .hs-stakes-portrait {
@@ -459,8 +480,8 @@
     height: 1.9rem;
     border: 1px solid color-mix(in oklab, var(--hs-bad) 45%, transparent);
     border-radius: 999px;
-    background: rgb(239 77 77 / 0.12);
-    color: #fca5a5;
+    background: color-mix(in oklab, var(--hs-bad) 12%, transparent);
+    color: var(--hs-bad-ink);
     font-family: var(--hs-font-display);
     font-size: 0.95rem;
     font-weight: 800;
@@ -470,7 +491,7 @@
   .hs-form-dots > span[data-won='true'] {
     border-color: color-mix(in oklab, var(--hs-good) 50%, transparent);
     background: rgb(46 201 113 / 0.14);
-    color: #86efac;
+    color: var(--hs-good-ink);
   }
 
   .hs-form-dots > span[data-latest='true'] {

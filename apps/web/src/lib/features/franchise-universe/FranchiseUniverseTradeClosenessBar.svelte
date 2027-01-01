@@ -73,17 +73,17 @@
   }
 
   .trade-closeness-label {
-    color: var(--hs-muted, #a8b0be);
+    color: var(--hs-muted);
     letter-spacing: 0.06em;
   }
 
   .trade-closeness-band {
-    color: var(--hs-ink, #f3f1eb);
+    color: var(--hs-ink);
   }
 
   .trade-closeness-detail {
     margin: 0;
-    color: var(--hs-muted, #a8b0be);
+    color: var(--hs-muted);
     font-size: 0.72rem;
     line-height: 1.4;
   }

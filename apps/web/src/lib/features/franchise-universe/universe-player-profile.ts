@@ -277,6 +277,11 @@ export function playerProfileContractOf(player: Pick<UniversePlayer, 'contract'>
   if (contract.noTradeClause === true) {
     rows.push({ key: 'no-trade', label: 'No-trade clause', value: 'Yes' });
   }
+  if (contract.contractSource === 'estimated') {
+    rows.push({ key: 'source', label: 'Contract data', value: 'Estimated' });
+  } else if (contract.contractSource === 'researched') {
+    rows.push({ key: 'source', label: 'Contract data', value: 'Researched' });
+  }
   const signedStartYear = contract.signedSeasonKey !== undefined ? Number(contract.signedSeasonKey.slice(0, 4)) : null;
   const schedule: PlayerProfileScheduleChip[] = (contract.salaryScheduleDollars ?? []).map((dollars, index) => ({
     key: `${String(index)}-${String(dollars)}`,

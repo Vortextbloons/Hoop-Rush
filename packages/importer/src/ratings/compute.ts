@@ -29,6 +29,7 @@ import {
   observedTeamRecord,
 } from './overall-evidence.ts';
 import { loadThreePointReconstructionArtifact } from '../reconstruction/artifact.ts';
+import { loadHistoricalSplitsArtifact } from '../reconstruction/historical-artifact.ts';
 import { seasonStatsEvidenceSchema, shotZoneSchema } from './season-evidence.ts';
 const rosterPlayerSchema = z.looseObject({
   externalId: z.string().nullable().optional(),
@@ -140,6 +141,27 @@ export function loadEvidenceMap(outDir: string): Map<string, Record<string, unkn
       rows.set(id, { ...rows.get(id), shotZones });
     }
   }
+  // Optional bulk shot-archive aggregates (corner threes, dunks, driving
+  // layups per player-season); merged only when the acquisition ran.
+  const shotTypesPath = join(outDir, 'shot-types.json');
+  if (fileExists(shotTypesPath)) {
+    const shotTypes = z
+      .record(
+        z.string().min(1),
+        z.object({
+          cornerThreeAtt: z.number().nonnegative().nullable().optional(),
+          cornerThreeMade: z.number().nonnegative().nullable().optional(),
+          dunkAtt: z.number().nonnegative().nullable().optional(),
+          dunkMade: z.number().nonnegative().nullable().optional(),
+          drivingLayupAtt: z.number().nonnegative().nullable().optional(),
+          drivingLayupMade: z.number().nonnegative().nullable().optional(),
+        }),
+      )
+      .parse(readJson(shotTypesPath));
+    for (const [id, aggregates] of Object.entries(shotTypes)) {
+      rows.set(id, { ...rows.get(id), ...aggregates });
+    }
+  }
   return rows;
 }
 export function computeForSeason(season: string, force = false, overallOnly = false): void {
@@ -232,6 +254,7 @@ export function computeForSeason(season: string, force = false, overallOnly = fa
   const artifact = loadRatingsModelArtifact();
   if (!artifact.overallScale) throw new Error('Rating generation requires calibrate overall');
   const threePointReconstruction = loadThreePointReconstructionArtifact();
+  const historicalSplits = loadHistoricalSplitsArtifact();
   const teamRecords = loadTeamRecords(season);
   const overallEvidence = loadOverallEvidence(season, artifact.schemaVersion === 4);
   const overallTracking = loadOverallTracking(season);
@@ -291,6 +314,7 @@ export function computeForSeason(season: string, force = false, overallOnly = fa
       era: context,
       artifact,
       threePointReconstruction,
+      historicalSplits,
       teamWinPct,
       postseason: postseason.players.get(extId),
       postseasonEvidenceAvailable: postseason.available && !postseason.missingPlayers.has(extId),

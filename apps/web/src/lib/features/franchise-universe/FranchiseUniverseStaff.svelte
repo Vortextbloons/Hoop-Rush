@@ -362,7 +362,7 @@
     min-width: 0;
     padding: 0.8rem 0.9rem;
     border: 1px solid var(--hs-line);
-    border-radius: 0.5rem;
+    border-radius: var(--hs-radius-lg);
     background:
       radial-gradient(72% 72% at 100% 0%, color-mix(in oklab, var(--hs-rim) 12%, transparent) 0%, transparent 64%),
       linear-gradient(168deg, #151a23 0%, #0b0e14 100%);

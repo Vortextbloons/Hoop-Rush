@@ -1,13 +1,14 @@
-import type { HotSeatScenarioId, UniverseState, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
+import type { UniverseScenarioId, UniverseState, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
 import { BKN_2013_SCENARIO, DET_2023_SCENARIO, OKC_2012_SCENARIO, PHI_2013_SCENARIO, SAS_2023_SCENARIO } from '@hoop-rush/engine';
 import { themeVarsForTeamColors } from './entry/universe-shell.js';
+import { REBUILD_RUSH_UI_LIST } from './variants/rebuild-rush/rebuild-rush-presentation.js';
 
 export type UniverseHubTab = 'home' | 'team' | 'office' | 'around' | 'league' | 'awards' | 'legacy';
 export type UniverseTeamSection = 'roster' | 'rotation' | 'locker-room' | 'staff';
 export type UniverseFrontOfficeSection = 'trade' | 'transition' | 'assets';
 
 export interface HotSeatScenarioUiMeta {
-  readonly id: HotSeatScenarioId;
+  readonly id: UniverseScenarioId;
   readonly teamId: string;
   readonly teamName: string;
   readonly shortName: string;
@@ -231,10 +232,43 @@ const LEGACY_SCENARIO_UI_META: Readonly<Record<string, HotSeatScenarioUiMeta>> =
   },
 };
 
-/** Known scripted-scenario meta (startable or retired-legacy), or null for ordinary franchise/Fantasy runs. */
+const REBUILD_RUSH_SCENARIO_UI_META: readonly HotSeatScenarioUiMeta[] = REBUILD_RUSH_UI_LIST.map((presentation) => ({
+  id: presentation.id,
+  teamId: presentation.definition.team.teamId,
+  teamName: presentation.definition.team.teamName,
+  shortName: presentation.definition.team.shortName,
+  seasonKey: presentation.definition.season.seasonKey,
+  seasonYear: presentation.definition.season.seasonYear,
+  startYear: String(presentation.definition.season.seasonYear),
+  conference: presentation.definition.team.conference,
+  abbreviation: presentation.definition.team.abbreviation,
+  rim: presentation.definition.theme.primary,
+  rimSecondary: presentation.definition.theme.secondary,
+  title: presentation.definition.title,
+  subtitle: presentation.definition.tagline,
+  mandateShort: presentation.primaryObjective.label,
+  premise: presentation.definition.premise,
+  heroStarName: presentation.hero.definition.displayName,
+  featuredPlayerNames: presentation.featuredPlayers.map((player) => player.definition.displayName),
+  stakes: `${String(presentation.objectives.length)} objectives · ${String(presentation.bonuses.length)} bonuses`,
+  difficulty:
+    presentation.definition.difficulty === 'Medium' ? 'Moderate' : presentation.definition.difficulty === 'Hard' ? 'High' : 'Brutal',
+  keyPressureLabel: 'Expected',
+  keyPressureValue: presentation.expectedLabel,
+  ruleTag: 'Open-ended',
+  picksOwed: presentation.startingFirstRoundPicksNote,
+  coreNote: presentation.hero.definition.displayName,
+}));
+
+/** Known scripted-scenario meta (Rebuild Rush, legacy, or retired), or null for ordinary franchise/Fantasy runs. */
 export function scenarioMetaForId(scenarioId: string | null | undefined): HotSeatScenarioUiMeta | null {
   if (scenarioId == null) return null;
-  return HOT_SEAT_SCENARIO_UI_LIST.find((item) => item.id === scenarioId) ?? LEGACY_SCENARIO_UI_META[scenarioId] ?? null;
+  return (
+    REBUILD_RUSH_SCENARIO_UI_META.find((item) => item.id === scenarioId) ??
+    HOT_SEAT_SCENARIO_UI_LIST.find((item) => item.id === scenarioId) ??
+    LEGACY_SCENARIO_UI_META[scenarioId] ??
+    null
+  );
 }
 
 /**

@@ -26,7 +26,7 @@
     class?: string;
   } = $props();
 
-  const src = $derived(portraitImageSrc(descriptor.portraitId));
+  const src = $derived(descriptor.photoUrl ?? portraitImageSrc(descriptor.portraitId));
   const recipe = $derived(descriptor.recipe);
   const initials = $derived(initialsOf(displayName.trim() === '' ? 'Prospect' : displayName));
   const gearSrc = $derived(recipe.faceGear === 'none' ? '' : gearOverlaySrc(recipe.faceGear));

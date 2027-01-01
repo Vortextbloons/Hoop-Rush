@@ -6,6 +6,7 @@ import { validateTrade } from '../../trade/legality.ts';
 import { universeHardCapViolationMessage, universeTeamPayrollDollars } from '../hard-cap.ts';
 import { rosterCountsForTeam, rosterSlotOf } from '../roster.ts';
 import { ensureUniverseDraftStarted } from './draft.ts';
+import { rebuildRushProtectedPlayerRejection } from '../variants/rebuild-rush/protection.ts';
 
 export interface UniverseDraftTradeRosterCount {
   readonly teamId: FranchiseId;
@@ -173,6 +174,10 @@ function prepareDraftTrade(
       }
       if (player.contract.noTradeClause === true) {
         throw new Error(`hot seat draft: ${player.displayName} has a no-trade clause and cannot be traded without consent`);
+      }
+      const protectionMessage = rebuildRushProtectedPlayerRejection(state, playerId, 'trade');
+      if (protectionMessage !== null) {
+        throw new Error(`hot seat draft: ${protectionMessage}`);
       }
     }
   }

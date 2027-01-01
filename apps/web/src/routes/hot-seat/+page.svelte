@@ -3,8 +3,7 @@
   import { resolve } from '$app/paths';
   import { onMount } from 'svelte';
 
-  // Hot Seat is now a variant inside Franchise Universe; its old entry
-  // route stays as a deep link that redirects to variant setup.
+  // Rebuild Rush keeps the legacy /hot-seat route as a redirect deep link.
   const target = resolve('/franchise-universe?variant=hot-seat');
 
   onMount(() => {
@@ -19,6 +18,6 @@
 </script>
 
 <p>
-  Hot Seat lives inside <a href={resolve('/franchise-universe')}>Franchise Universe</a> now.
-  <a href={target}>Continue to Hot Seat setup</a>
+  Rebuild Rush lives inside <a href={resolve('/franchise-universe')}>Franchise Universe</a> now.
+  <a href={target}>Continue to Rebuild Rush</a>
 </p>

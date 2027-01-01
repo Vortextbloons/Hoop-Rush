@@ -6,13 +6,13 @@ export const UNIVERSE_KINDS: readonly UniverseKind[] = UNIVERSE_SETUP_KINDS;
 
 export const UNIVERSE_KIND_LABELS: Record<UniverseKind, string> = {
   franchise: 'Franchise',
-  'hot-seat': 'Hot Seat',
+  'hot-seat': 'Rebuild Rush',
   'fantasy-draft': 'Fantasy Draft',
 };
 
 export const UNIVERSE_KIND_BLURBS: Record<UniverseKind, string> = {
-  franchise: 'Pick any season and any team. Build a dynasty on your own clock — no owner deadline, no script.',
-  'hot-seat': 'Four pressure-cooker eras on a four-season clock. Survive the owner reviews or get fired trying.',
+  franchise: 'Pick any season and any team. Build a dynasty on your own clock - no deadline, no script.',
+  'hot-seat': 'Handcrafted franchise disasters. Rebuild on your own clock, chase objectives and earn a grade out of 100.',
   'fantasy-draft': 'Draft any players from a season onto your chosen team and run the year with your roster.',
 };
 
@@ -22,6 +22,7 @@ export function parseUniverseVariant(value: string | null | undefined): Universe
   const normalized = value.trim().toLowerCase();
   return (UNIVERSE_KINDS as readonly string[]).includes(normalized) ? (normalized as UniverseKind) : null;
 }
+
 /** Sensible default save name for a setup the player has not named yet. */
 export function defaultSaveName(setup: UniverseSetup, teamName?: string): string {
   switch (setup.kind) {
@@ -34,7 +35,7 @@ export function defaultSaveName(setup: UniverseSetup, teamName?: string): string
     }
     case 'hot-seat': {
       const team = teamName?.trim();
-      return team !== undefined && team.length > 0 ? `${team} — ${UNIVERSE_KIND_LABELS[setup.kind]}` : UNIVERSE_KIND_LABELS[setup.kind];
+      return team !== undefined && team.length > 0 ? `${team} - ${UNIVERSE_KIND_LABELS[setup.kind]}` : UNIVERSE_KIND_LABELS[setup.kind];
     }
   }
 }

@@ -5,6 +5,7 @@
   import { powerBoardOf } from './universe-power-board.ts';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
+  import Meter from '#lib/components/ui/Meter.svelte';
   import FranchiseUniverseSectionPanel from './FranchiseUniverseSectionPanel.svelte';
   import { formatSigned, recordLabel } from '#lib/format.js';
   import { teamColorsOf } from './universe-presentation.js';
@@ -167,9 +168,7 @@
             <span class="hs-readout-label flex-none text-[var(--hs-dim)] font-extrabold">PWR</span>
             <strong class="hs-power-score font-display font-extrabold tabular-nums">{row.powerScore.toFixed(1)}</strong>
           </span>
-          <span class="hs-meter hs-meter-power" aria-hidden="true">
-            <i style:width={`${String(Math.round(row.powerScore))}%`}></i>
-          </span>
+          <Meter class="hs-power-meter" value={row.powerScore} size="sm" tone="primary" />
         </span>
 
         <span class="hs-readout hs-readout-odds" data-tone={odds === undefined ? 'neutral' : oddsTone(odds.playoffOdds)}>
@@ -184,9 +183,22 @@
               </span>
             {/if}
           </span>
-          <span class="hs-meter hs-meter-odds" aria-hidden="true">
-            <i style:width={`${odds === undefined ? 0 : Math.round(odds.playoffOdds * 100)}%`}></i>
-          </span>
+          <Meter
+            class="hs-odds-meter"
+            value={odds === undefined ? 0 : odds.playoffOdds * 100}
+            size="sm"
+            tone={odds === undefined
+              ? 'muted'
+              : oddsTone(odds.playoffOdds) === 'positive'
+                ? 'positive'
+                : oddsTone(odds.playoffOdds) === 'accent'
+                  ? 'warning'
+                  : oddsTone(odds.playoffOdds) === 'neutral'
+                    ? 'muted'
+                    : oddsTone(odds.playoffOdds) === 'negative'
+                      ? 'negative'
+                      : 'primary'}
+          />
         </span>
       </span>
     </Button>
@@ -374,7 +386,7 @@
     color: var(--hs-rim-text);
   }
   .hs-you-readout[data-tone='accent'] strong {
-    color: #fcd34d;
+    color: var(--hs-warn-ink);
   }
   .hs-you-readout[data-tone='negative'] strong {
     color: var(--hs-bad);
@@ -615,7 +627,7 @@
     color: var(--hs-rim-text);
   }
   .hs-readout-odds[data-tone='accent'] .hs-odds-value {
-    color: #fcd34d;
+    color: var(--hs-warn-ink);
   }
   .hs-readout-odds[data-tone='negative'] .hs-odds-value {
     color: var(--hs-bad);
@@ -632,39 +644,10 @@
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
-  .hs-meter {
-    display: block;
-    height: 0.45rem;
-    overflow: hidden;
-    border-radius: 999px;
-    background: rgb(243 241 235 / 0.1);
-  }
-  .hs-meter i {
-    display: block;
-    height: 100%;
-    border-radius: inherit;
-    transition: width 240ms ease;
-  }
-  .hs-meter-power i {
+  /* Shared Meter tracks; only the team-gradient power fill stays local.
+     Odds fills come from Meter tones (see markup mapping). */
+  .hs-power-meter :global(.ui-meter-fill) {
     background: linear-gradient(90deg, color-mix(in oklab, var(--team-primary) 70%, var(--hs-gold-bright)), var(--team-primary));
-  }
-  .hs-meter-odds i {
-    background: var(--hs-rim);
-  }
-  .hs-readout-odds[data-tone='positive'] .hs-meter-odds i {
-    background: var(--hs-good);
-  }
-  .hs-readout-odds[data-tone='primary'] .hs-meter-odds i {
-    background: var(--hs-rim-text);
-  }
-  .hs-readout-odds[data-tone='accent'] .hs-meter-odds i {
-    background: #fcd34d;
-  }
-  .hs-readout-odds[data-tone='negative'] .hs-meter-odds i {
-    background: var(--hs-bad);
-  }
-  .hs-readout-odds[data-tone='neutral'] .hs-meter-odds i {
-    background: var(--hs-dim);
   }
 
   /* Tier band headers (full board) */
@@ -782,7 +765,8 @@
     .hs-odds-seed-label {
       display: none;
     }
-    .hs-meter {
+    .hs-power-meter :global(.ui-meter-track),
+    .hs-odds-meter :global(.ui-meter-track) {
       height: 0.34rem;
     }
     :global(.hs-you-strip) {
@@ -857,7 +841,7 @@
     border: 1px solid var(--hs-line);
     border-bottom: 1px solid var(--hs-line);
     border-left: 3px solid transparent;
-    border-radius: 0.5rem;
+    border-radius: var(--hs-radius-lg);
     background:
       radial-gradient(72% 72% at 100% 0%, color-mix(in oklab, var(--team-primary) 14%, transparent) 0%, transparent 62%),
       linear-gradient(168deg, #151a23 0%, #0b0e14 100%);
@@ -972,7 +956,8 @@
   .hs-odds-value {
     font-size: 1.6rem;
   }
-  .hs-meter {
+  .hs-power-meter :global(.ui-meter-track),
+  .hs-odds-meter :global(.ui-meter-track) {
     height: 0.55rem;
   }
   /* Logo tile: a bigger team-tinted plate so the mark reads first. */

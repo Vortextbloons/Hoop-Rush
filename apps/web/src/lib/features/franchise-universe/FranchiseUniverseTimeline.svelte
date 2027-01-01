@@ -277,7 +277,7 @@
   }
   .hs-timeline-kind-badge[data-kind='injury'] {
     border-color: color-mix(in oklab, var(--hs-bad) 50%, var(--hs-line));
-    color: #fca5a5;
+    color: var(--hs-bad-ink);
   }
   .hs-timeline-kind-badge[data-kind='signing'],
   .hs-timeline-kind-badge[data-kind='extension'] {
@@ -318,7 +318,7 @@
   .hs-timeline-icon[data-kind='injury'] {
     border-color: color-mix(in oklab, var(--hs-bad) 46%, var(--hs-line));
     background: color-mix(in oklab, var(--hs-bad) 12%, var(--hs-surface-well));
-    color: #fca5a5;
+    color: var(--hs-bad-ink);
   }
 
   .hs-timeline-icon[data-kind='signing'],

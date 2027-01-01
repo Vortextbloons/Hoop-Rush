@@ -182,6 +182,7 @@ export function playerTradePieceOf(
     meta: `${player.positions.primary}${archetype !== null ? ` · ${archetype}` : ''} · Age ${String(player.age ?? '—')} · ${String(player.contract.yearsRemaining)}y · ${formatMoneyForScenario(player.contract.salaryDollars, scenarioId)}`,
     overall: Math.round(player.summaryRatings.overallRating),
     playerId: player.playerId,
+    portrait: player.portrait,
     locked,
     lockLabel: locked ? 'No-trade' : null,
     tags: mergedTags,

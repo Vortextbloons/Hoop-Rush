@@ -9,8 +9,11 @@
   import TradePieceOptionRow from '#lib/components/basketball/trade/TradePieceOptionRow.svelte';
   import TradeSalaryTotals from '#lib/components/basketball/trade/TradeSalaryTotals.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
+  import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import IconButton from '#lib/components/ui/IconButton.svelte';
+  import Select from '#lib/components/ui/Select.svelte';
   import Tabs from '#lib/components/ui/Tabs.svelte';
+  import TextField from '#lib/components/ui/TextField.svelte';
   import {
     capTierLabel,
     capTierTone,
@@ -284,31 +287,30 @@
 
   {#if tab !== 'selected'}
     <div class="trade-team-controls">
-      <label class="trade-search">
-        <Search size={13} aria-hidden="true" />
-        <input
-          type="search"
-          bind:value={search}
-          placeholder={tab === 'players' ? 'Search player…' : 'Search year, team, protection…'}
-          aria-label={`Search ${team.displayName} ${tab}`}
-        />
+      <TextField
+        class="trade-search-field"
+        label={`Search ${team.displayName} ${tab}`}
+        hideLabel
+        type="search"
+        bind:value={search}
+        placeholder={tab === 'players' ? 'Search player…' : 'Search year, team, protection…'}
+      >
+        {#snippet leading()}<Search size={13} aria-hidden="true" />{/snippet}
         {#if search !== ''}
-          <Button variant="surface" class="trade-search-clear" aria-label="Clear search" onclick={() => (search = '')}>
-            <X size={12} aria-hidden="true" />
-          </Button>
+          {#snippet trailing()}
+            <IconButton label="Clear search" size="sm" onclick={() => (search = '')}>
+              <X size={12} aria-hidden="true" />
+            </IconButton>
+          {/snippet}
         {/if}
-      </label>
+      </TextField>
 
       {#if tab === 'players'}
-        <select
-          class="trade-sort-select flex-none hs-type-label font-bold"
-          bind:value={sort}
-          aria-label={`Sort ${team.displayName} roster`}
-        >
+        <Select class="trade-sort-field" label={`Sort ${team.displayName} roster`} hideLabel bind:value={sort}>
           <option value="overall">OVR</option>
           <option value="salary">Salary</option>
           <option value="age">Age</option>
-        </select>
+        </Select>
       {/if}
     </div>
 
@@ -332,12 +334,13 @@
   >
     {#if tab === 'players'}
       {#if roster.length === 0}
-        <p class="trade-slots-empty grid m-0 hs-type-ui text-center">No players available on this roster.</p>
+        <EmptyState surface="none" class="trade-slots-empty" title="No players available on this roster" />
       {:else if visiblePlayers.length === 0}
-        <div class="trade-slots-empty grid m-0 hs-type-ui text-center">
-          <p>No players match your filter.</p>
-          <Button size="sm" tone="ghost" onclick={clearFilters}>Clear filters</Button>
-        </div>
+        <EmptyState surface="none" class="trade-slots-empty" title="No players match your filter">
+          {#snippet actions()}
+            <Button size="sm" tone="ghost" onclick={clearFilters}>Clear filters</Button>
+          {/snippet}
+        </EmptyState>
       {:else}
         <div class="trade-slot-list">
           {#each visiblePlayers as player (player.playerId)}
@@ -372,12 +375,13 @@
       {/if}
     {:else if tab === 'picks'}
       {#if assets.length === 0}
-        <p class="trade-slots-empty grid m-0 hs-type-ui text-center">No owned draft picks or swaps in the cupboard.</p>
+        <EmptyState surface="none" class="trade-slots-empty" title="No owned draft picks or swaps in the cupboard" />
       {:else if visibleAssets.length === 0}
-        <div class="trade-slots-empty grid m-0 hs-type-ui text-center">
-          <p>No picks match your filter.</p>
-          <Button size="sm" tone="ghost" onclick={clearFilters}>Clear search</Button>
-        </div>
+        <EmptyState surface="none" class="trade-slots-empty" title="No picks match your filter">
+          {#snippet actions()}
+            <Button size="sm" tone="ghost" onclick={clearFilters}>Clear search</Button>
+          {/snippet}
+        </EmptyState>
       {:else}
         <div class="trade-slot-list">
           {#each visibleAssets as asset (asset.pickId)}
@@ -405,9 +409,12 @@
         </div>
       {/if}
     {:else if selectedTotal === 0}
-      <p class="trade-slots-empty grid m-0 hs-type-ui text-center">
-        Nothing from {team.abbreviation} is in the trade yet. Switch to Players or Picks to add pieces.
-      </p>
+      <EmptyState
+        surface="none"
+        class="trade-slots-empty"
+        title={`Nothing from ${team.abbreviation} is in the trade yet`}
+        message="Switch to Players or Picks to add pieces."
+      />
     {:else}
       <div class="trade-slot-list">
         {#each selectedPlayers as player (player.playerId)}
@@ -499,7 +506,7 @@
     border: 1px solid var(--hs-line, rgb(243 241 235 / 0.16));
     border-radius: 999px;
     background: rgb(243 241 235 / 0.06);
-    color: var(--hs-ink, #f3f1eb);
+    color: var(--hs-ink);
     font: inherit;
     font-size: 0.72rem;
     font-weight: 700;
@@ -515,7 +522,7 @@
   :global(.trade-team-switch:focus-visible) {
     border-color: var(--trade-gold, #ffda46);
     background: rgb(255 218 70 / 0.12);
-    color: #ffec9e;
+    color: var(--hs-gold-pale);
     outline: none;
   }
 
@@ -525,7 +532,7 @@
   }
 
   :global(.trade-team-switch-chevron) {
-    color: var(--hs-muted, #a8b0be);
+    color: var(--hs-muted);
   }
 
   :global(.trade-team-switch:hover .trade-team-switch-chevron) {
@@ -561,17 +568,17 @@
   }
 
   .trade-team-role {
-    color: var(--hs-muted, #a8b0be);
+    color: var(--hs-muted);
     letter-spacing: 0.08em;
   }
 
   .trade-team-record {
-    color: var(--hs-ink, #f3f1eb);
+    color: var(--hs-ink);
     font-family: var(--hs-font-mono, ui-monospace, monospace);
   }
 
   .trade-team-name {
-    color: var(--hs-ink, #f3f1eb);
+    color: var(--hs-ink);
     font-family: var(--hs-font-display, 'Barlow Condensed', system-ui, sans-serif);
     font-size: 1.55rem;
     letter-spacing: 0.01em;
@@ -598,7 +605,7 @@
   /* Tint the "In deal" count while pieces sit in the deal from another tab. */
   :global(.trade-tabs-has-items .ui-tab:nth-child(3):not([aria-selected='true']) .ui-tab-badge) {
     background: rgb(255 218 70 / 0.2);
-    color: #ffec9e;
+    color: var(--hs-gold-pale);
   }
 
   .trade-team-controls {
@@ -608,65 +615,24 @@
     min-width: 0;
   }
 
-  .trade-search {
-    display: flex;
-    flex: 1 1 auto;
-    align-items: center;
-    gap: 0.4rem;
-    min-width: 0;
-    padding: 0.4rem 0.6rem;
-    border: 1px solid var(--hs-line, rgb(243 241 235 / 0.13));
-    border-radius: 0.35rem;
-    background: rgb(6 8 12 / 0.75);
-    color: var(--hs-muted, #a8b0be);
-  }
-
-  .trade-search:focus-within {
-    border-color: var(--trade-gold, #ffda46);
-  }
-
-  .trade-search input {
+  /* Shared TextField/Select own the skin; here only the flex sizing. */
+  .trade-search-field {
     flex: 1 1 auto;
     min-width: 0;
-    border: 0;
-    background: transparent;
-    color: var(--hs-ink, #f3f1eb);
-    font: inherit;
-    font-size: 0.78rem;
-    outline: none;
   }
 
-  :global(.trade-search-clear) {
-    display: grid;
-    place-items: center;
-    padding: 0.12rem;
-    border: 0;
-    border-radius: 999px;
-    background: rgb(243 241 235 / 0.1);
-    color: var(--hs-muted, #a8b0be);
+  .trade-sort-field {
+    flex: none;
   }
 
-  .trade-sort-select {
-    min-height: 2.15rem;
-    padding: 0.3rem 0.5rem;
-    border: 1px solid var(--hs-line, rgb(243 241 235 / 0.13));
-    border-radius: 0.35rem;
-    background: rgb(12 15 22 / 0.92);
-    color: var(--hs-ink, #f3f1eb);
-    font: inherit;
+  .trade-sort-field :global(.ui-select) {
+    font-weight: 700;
   }
 
   .trade-pos-strip {
     display: flex;
     flex-wrap: wrap;
     gap: 0.28rem;
-  }
-
-  /* Compact density for the shared chip in this strip. */
-  .trade-pos-strip :global(button.ui-chip) {
-    min-height: 1.85rem;
-    padding: 0.15rem 0.6rem;
-    font-size: 0.68rem;
   }
 
   .trade-slot-scroll {
@@ -707,7 +673,7 @@
 
   .trade-row-wrap :global(.ui-icon-btn:hover) {
     border-color: color-mix(in oklab, var(--trade-gold, #ffda46) 55%, var(--hs-line));
-    color: var(--hs-ink, #f3f1eb);
+    color: var(--hs-ink);
   }
 
   .trade-slots-empty {
@@ -716,7 +682,7 @@
     padding: 1.5rem 0.85rem;
     border: 1px dashed var(--hs-line, rgb(243 241 235 / 0.12));
     border-radius: 0.4rem;
-    color: var(--hs-muted, #a8b0be);
+    color: var(--hs-muted);
   }
 
   .trade-slots-empty p {
@@ -768,23 +734,38 @@
     }
   }
 
-  /* Phones: the 32rem-container compact mode above never engages at
-     ~360px column widths, so rows truncated names mid-word. Same recipe
-     here — meta wraps instead of ellipsising, ring/avatar slim down —
-     plus the 32px profile shortcut drops out (Roster rows keep a
-     proper 44px profile button); it was neither tappable nor free. */
-  @media (max-width: 639px) {
-    /* Page scrolls through the whole board on phones — a nested 26rem
-       scroll well inside a page scroll traps the thumb between lists. */
+  /* Stacked board (below the 960px two-column breakpoint): the page
+     scrolls through both columns — a nested scroll well inside a page
+     scroll traps the thumb between lists, and `overscroll-behavior:
+     contain` then refuses to hand the gesture back to the page.
+     This block must stay AFTER the phone rules below in effect: an
+     earlier `max-height: 26rem` rule here used to win the cascade at
+     phone widths while `overflow: visible` from the phone block also
+     applied, so lists spilled out of their 26rem box and painted over
+     the next column header. */
+  @media (max-width: 959px) {
     .trade-slot-scroll {
       max-height: none;
       overflow: visible;
+      overscroll-behavior: auto;
+      padding-right: 0;
     }
+    :global(.trade-team-switch) {
+      min-height: 2.75rem;
+    }
+  }
+
+  /* Phones: the 32rem-container compact mode above never engages at
+     ~360px column widths, so rows truncated names mid-word. Same recipe
+     here — meta wraps instead of ellipsising, ring/avatar slim down.
+     The profile shortcut grows to a 44px touch target instead of
+     dropping out (it was 32px wide — too narrow to tap reliably). */
+  @media (max-width: 639px) {
     .trade-row-wrap {
-      gap: 0;
+      gap: 0.35rem;
     }
     .trade-row-wrap :global(.ui-icon-btn) {
-      display: none;
+      width: 2.75rem;
     }
     .trade-slot-list :global(.trade-piece-row) {
       gap: 0.5rem;
@@ -805,12 +786,6 @@
     .trade-slot-list :global(.trade-piece-trailing .ui-rating-ring[data-size='sm']) {
       width: 2.15rem;
       height: 2.15rem;
-    }
-  }
-
-  @media (max-width: 959px) {
-    .trade-slot-scroll {
-      max-height: 26rem;
     }
   }
 </style>

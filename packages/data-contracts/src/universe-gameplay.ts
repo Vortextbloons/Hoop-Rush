@@ -22,7 +22,9 @@ import {
   hotSeatScenarioIdSchema,
   hotSeatSeatAssessmentSchema,
   hotSeatSeatStatusSchema,
+  rebuildRushScenarioIdSchema,
 } from './universe.ts';
+import { rebuildRushChallengeStateSchema, rebuildRushResultSchema } from './rebuild-rush.ts';
 
 const idString = z.string().min(1).max(96);
 const nonnegativeInt = z.number().int().nonnegative();
@@ -110,7 +112,7 @@ export const universeTradeBlockPlayerSchema = z.object({
   playerId: playerIdSchema,
   displayName: z.string().min(1).max(96),
   age: z.number().int().min(18).max(45),
-  overall: z.number().int().min(40).max(100),
+  overall: z.number().int().min(0).max(100),
   salaryDollars: nonnegativeInt,
   yearsRemaining: z.number().int().min(1).max(5),
   surplusDollars: z.number(),
@@ -200,7 +202,7 @@ export const universeOffseasonExtensionCandidateSchema = z.object({
   playerId: playerIdSchema,
   displayName: z.string().min(1).max(96),
   age: z.number().int().min(18).max(45),
-  overall: z.number().int().min(40).max(100),
+  overall: z.number().int().min(0).max(100),
   salaryDollars: nonnegativeInt,
   yearsRemaining: z.number().int().min(1).max(5),
   expectedSalaryDollars: nonnegativeInt,
@@ -246,7 +248,7 @@ export const universeNegotiationViewSchema = z.object({
 export const universeRecentSigningViewSchema = z.object({
   playerId: playerIdSchema,
   displayName: z.string().min(1).max(96),
-  overall: z.number().int().min(40).max(100),
+  overall: z.number().int().min(0).max(100),
   age: z.number().int().min(18).max(45),
   teamId: franchiseIdSchema,
   teamName: z.string().min(1).max(96),
@@ -262,7 +264,7 @@ export const universeOffseasonFreeAgentViewSchema = z.object({
   playerId: playerIdSchema,
   displayName: z.string().min(1).max(96),
   age: z.number().int().min(18).max(45),
-  overall: z.number().int().min(40).max(100),
+  overall: z.number().int().min(0).max(100),
   positions: z.array(positionSchema).min(1).max(5),
   motivation: z.enum(['ring-chaser', 'bag-chaser', 'spotlight-seeker', 'loyalist']),
   wave: z.enum(['wave-1-star', 'wave-2-starter', 'wave-3-roster-fill']),
@@ -322,7 +324,7 @@ export const universePatiencePlayerSchema = z.object({
   displayName: z.string().min(1).max(96),
   teamId: franchiseIdSchema,
   teamName: z.string().min(1).max(96),
-  overall: z.number().int().min(40).max(100),
+  overall: z.number().int().min(0).max(100),
   age: z.number().int().min(18).max(45),
   patience: z.number().int().min(0).max(100),
   band: starPatienceBandSchema,
@@ -339,9 +341,9 @@ export const universePatienceBoardSchema = z.object({
 export type UniversePatienceBoard = z.infer<typeof universePatienceBoardSchema>;
 
 export const hotSeatSeatOutlookSchema = z.object({
-  scenarioId: hotSeatScenarioIdSchema.nullable(),
-  seasonIndex: z.number().int().min(1).max(60),
-  seasonsRemaining: z.number().int().min(0).max(60),
+  scenarioId: z.union([hotSeatScenarioIdSchema, rebuildRushScenarioIdSchema]).nullable(),
+  seasonIndex: z.number().int().min(1),
+  seasonsRemaining: z.number().int().min(0),
   warningLevel: z.number().int().min(0).max(4),
   seatStatus: hotSeatSeatStatusSchema,
   expectationLabel: z.string().min(1).max(96),
@@ -364,6 +366,9 @@ export const hotSeatOutcomeViewSchema = z.object({
   finalMandate: hotSeatMandateSchema.nullable().optional(),
   finalFinancials: hotSeatFrozenFinancialsSchema.nullable().optional(),
   finalGrade: hotSeatGradeSchema.optional(),
+  /** Rebuild Rush challenge snapshot; absent on legacy runs. */
+  challenge: rebuildRushChallengeStateSchema.optional(),
+  challengeResult: rebuildRushResultSchema.nullable().optional(),
 });
 export type HotSeatOutcomeView = z.infer<typeof hotSeatOutcomeViewSchema>;
 

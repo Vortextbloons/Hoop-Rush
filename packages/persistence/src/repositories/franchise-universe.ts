@@ -1,12 +1,13 @@
 import {
   UNIVERSE_STATE_SCHEMA_VERSION,
   UNIVERSE_RUN_VARIANTS,
-  hotSeatScenarioIdSchema,
+  universeScenarioIdSchema,
   universeStateSchema,
   universeRunVariantSchema,
   type FranchiseId,
   type UniversePhase,
-  type HotSeatScenarioId,
+  type RebuildRushPersonalRecord,
+  type UniverseScenarioId,
   type UniverseState,
   type UniverseStatus,
   type UniverseRunVariant,
@@ -32,9 +33,10 @@ import { assertSaveSchemaVersion, canonicalEquals, getParsedRecord, parseRecord 
 
 /** Domain view of a stored scenario record (the storage envelope is stripped). */
 export interface HotSeatScenarioRecordView {
-  readonly scenarioId: HotSeatScenarioId;
+  readonly scenarioId: UniverseScenarioId;
   readonly best: UniverseBestRecord | null;
   readonly final: HotSeatFinalRecord | null;
+  readonly rebuildRush?: RebuildRushPersonalRecord;
   readonly updatedAtIso: string;
 }
 
@@ -73,8 +75,8 @@ function unsupportedSave(message: string): SaveLoadError {
   return new SaveLoadError('unsupported', [message], `Invalid Hot Seat save: ${message}`);
 }
 
-function scenarioIdOf(state: UniverseState): HotSeatScenarioId | null {
-  const parsed = hotSeatScenarioIdSchema.safeParse(state.header.scenarioId);
+function scenarioIdOf(state: UniverseState): UniverseScenarioId | null {
+  const parsed = universeScenarioIdSchema.safeParse(state.header.scenarioId);
   return parsed.success ? parsed.data : null;
 }
 
@@ -140,7 +142,7 @@ function slotSeedOf(state: UniverseState): number | undefined {
 
 function seasonIndexOf(state: UniverseState): number | undefined {
   const index = state.seasonYear - state.header.startedSeasonYear + 1;
-  return index >= 1 && index <= 60 ? index : undefined;
+  return index >= 1 ? index : undefined;
 }
 
 function runKindOf(state: UniverseState): UniverseRunKind {
@@ -149,7 +151,13 @@ function runKindOf(state: UniverseState): UniverseRunKind {
 }
 
 function viewOf(record: StoredHotSeatScenarioRecord): HotSeatScenarioRecordView {
-  return { scenarioId: record.scenarioId, best: record.best, final: record.final, updatedAtIso: record.updatedAtIso };
+  return {
+    scenarioId: record.scenarioId,
+    best: record.best,
+    final: record.final,
+    ...(record.rebuildRush === undefined ? {} : { rebuildRush: record.rebuildRush }),
+    updatedAtIso: record.updatedAtIso,
+  };
 }
 
 /**
@@ -290,35 +298,130 @@ export class DexieUniverseRepository {
     };
   }
 
+  private mergeRebuildRushRecord(
+    existing: RebuildRushPersonalRecord | undefined,
+    state: UniverseState,
+    isNewAttempt: boolean,
+  ): RebuildRushPersonalRecord | null {
+    const challenge = state.challenge;
+    if (challenge === undefined) return null;
+    const base: RebuildRushPersonalRecord = existing ?? {
+      attempts: 0,
+      completions: 0,
+      attemptRunIds: [],
+      completedRunIds: [],
+      bestResult: null,
+      fastest: null,
+      earnedBonusIds: [],
+      bestSeasonRecord: null,
+      championships: 0,
+      updatedAtIso: state.updatedAtIso,
+    };
+    let changed = false;
+    const attemptRunIds = [...base.attemptRunIds];
+    let attempts = base.attempts;
+    if (isNewAttempt && !attemptRunIds.includes(state.runId)) {
+      attempts += 1;
+      attemptRunIds.push(state.runId);
+      changed = true;
+    }
+    const completedRunIds = [...base.completedRunIds];
+    let completions = base.completions;
+    let bestResult = base.bestResult;
+    let bestRunId = base.bestRunId ?? null;
+    let fastest = base.fastest;
+    let earnedBonusIds = [...base.earnedBonusIds];
+    let bestSeasonRecord = base.bestSeasonRecord;
+    let championships = base.championships;
+    const result = challenge.frozenResult;
+    if (result !== null && !completedRunIds.includes(state.runId)) {
+      completions += 1;
+      completedRunIds.push(state.runId);
+      changed = true;
+      if (
+        bestResult === null ||
+        result.score > bestResult.score ||
+        (result.score === bestResult.score && result.seasonsTaken < bestResult.seasonsTaken)
+      ) {
+        bestResult = result;
+        bestRunId = state.runId;
+      }
+      if (
+        fastest === null ||
+        result.seasonsTaken < fastest.seasonsTaken ||
+        (result.seasonsTaken === fastest.seasonsTaken && result.score > fastest.score)
+      ) {
+        fastest = {
+          seasonsTaken: result.seasonsTaken,
+          completedSeasonKey: result.completedSeasonKey,
+          runId: state.runId,
+          score: result.score,
+          grade: result.grade,
+        };
+      }
+      const earned = result.bonuses.filter((bonus) => bonus.earned).map((bonus) => bonus.id);
+      const mergedBonuses = [...new Set([...earnedBonusIds, ...earned])].sort();
+      if (mergedBonuses.length !== earnedBonusIds.length) earnedBonusIds = mergedBonuses;
+      for (const entry of result.timeline) {
+        if (
+          bestSeasonRecord === null ||
+          entry.wins > bestSeasonRecord.wins ||
+          (entry.wins === bestSeasonRecord.wins && entry.losses < bestSeasonRecord.losses)
+        ) {
+          bestSeasonRecord = { wins: entry.wins, losses: entry.losses, seasonKey: entry.seasonKey, runId: state.runId };
+        }
+      }
+      championships += result.timeline.reduce((sum, entry) => sum + entry.titles, 0);
+    }
+    if (!changed) return existing ?? null;
+    const trimmed = <T>(items: readonly T[]): T[] => (items.length > 500 ? items.slice(items.length - 500) : [...items]);
+    return {
+      attempts,
+      completions,
+      attemptRunIds: trimmed(attemptRunIds),
+      completedRunIds: trimmed(completedRunIds),
+      bestResult,
+      bestRunId,
+      fastest,
+      earnedBonusIds,
+      bestSeasonRecord,
+      championships,
+      updatedAtIso: state.updatedAtIso,
+    };
+  }
+
   /**
-   * Fold a frozen outcome into the per-scenario record inside the caller's
-   * transaction. Must be called from within a `hotSeatScenarioRecords`
-   * transaction. An unchanged capture (ungraded continued play re-saving the
-   * same frozen outcome) writes nothing.
+   * Fold frozen outcomes and Rebuild Rush attempt/completion records into the
+   * per-scenario record inside the caller's transaction. Must be called from
+   * within a `hotSeatScenarioRecords` transaction. An unchanged capture writes
+   * nothing.
    */
-  private async captureFrozenOutcome(state: UniverseState): Promise<void> {
+  private async captureFrozenOutcome(state: UniverseState, isNewAttempt = false): Promise<void> {
     const scenarioId = scenarioIdOf(state);
-    const frozenOutcome = state.frozenOutcome;
-    if (scenarioId === null || frozenOutcome === null) return;
+    if (scenarioId === null) return;
     const row = await this.db.hotSeatScenarioRecords.get(scenarioId);
     const existing = row === undefined ? null : this.parseScenarioRecord(row);
 
-    const score = frozenOutcome.reportCard.score;
-    const existingBest = existing?.best ?? null;
-    const best: UniverseBestRecord =
-      existingBest !== null && existingBest.score >= score
-        ? existingBest
-        : { grade: frozenOutcome.reportCard.grade, score, runId: state.runId, frozenOutcome };
-    const existingFinal = existing?.final ?? null;
-    const final: HotSeatFinalRecord =
-      existingFinal !== null && existingFinal.runId === state.runId && canonicalEquals(existingFinal.frozenOutcome, frozenOutcome)
-        ? existingFinal
-        : { runId: state.runId, frozenOutcome, capturedAtIso: state.updatedAtIso };
-
-    if (existing !== null && best === existing.best && final === existing.final) {
-      return;
+    const frozenOutcome = state.frozenOutcome;
+    let best: UniverseBestRecord | null = existing?.best ?? null;
+    let final: HotSeatFinalRecord | null = existing?.final ?? null;
+    if (frozenOutcome !== null) {
+      const score = frozenOutcome.reportCard.score;
+      if (best === null || best.score < score) {
+        best = { grade: frozenOutcome.reportCard.grade, score, runId: state.runId, frozenOutcome };
+      }
+      if (final === null || final.runId !== state.runId || !canonicalEquals(final.frozenOutcome, frozenOutcome)) {
+        final = { runId: state.runId, frozenOutcome, capturedAtIso: state.updatedAtIso };
+      }
     }
-    if (existing !== null && canonicalEquals(existing.best, best) && canonicalEquals(existing.final, final)) {
+    const mergedRebuildRush = this.mergeRebuildRushRecord(existing?.rebuildRush, state, isNewAttempt);
+    const rebuildRush = mergedRebuildRush ?? existing?.rebuildRush;
+    if (
+      existing !== null &&
+      canonicalEquals(existing.best, best) &&
+      canonicalEquals(existing.final, final) &&
+      canonicalEquals(existing.rebuildRush ?? null, rebuildRush ?? null)
+    ) {
       return;
     }
     await this.db.hotSeatScenarioRecords.put(
@@ -327,6 +430,7 @@ export class DexieUniverseRepository {
         scenarioId,
         best,
         final,
+        ...(rebuildRush === undefined ? {} : { rebuildRush }),
         updatedAtIso: state.updatedAtIso,
       }),
     );
@@ -417,7 +521,7 @@ export class DexieUniverseRepository {
           await this.db.universeRuns.put(run);
           await this.db.universeSlotSummaries.put(summary);
           await this.db.universeActive.put(this.pointerForRun(run.runId));
-          await this.captureFrozenOutcome(run.state);
+          await this.captureFrozenOutcome(run.state, true);
         },
       );
     } finally {
@@ -566,7 +670,7 @@ export class DexieUniverseRepository {
     });
   }
 
-  async loadScenarioRecord(scenarioId: HotSeatScenarioId): Promise<HotSeatScenarioRecordView | null> {
+  async loadScenarioRecord(scenarioId: UniverseScenarioId): Promise<HotSeatScenarioRecordView | null> {
     const record = await getParsedRecord(this.db.hotSeatScenarioRecords, scenarioId, (row) => this.parseScenarioRecord(row));
     return record === null ? null : viewOf(record);
   }

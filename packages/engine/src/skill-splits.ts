@@ -190,9 +190,16 @@ export function calibrateRatingsToOverall(input: {
   readonly targetOverall: number;
   readonly minRating?: number;
   readonly maxRating?: number;
+  /** Ratings locked to their authored values (e.g. archetype-defining weaknesses). */
+  readonly fixedRatingKeys?: readonly string[];
+  /** Maximum single-point refinement moves after the uniform shift (default 5). */
+  readonly refineSteps?: number;
 }): SimulationRatings {
   const min = input.minRating ?? 20;
   const max = input.maxRating ?? 99;
+  const refineSteps = input.refineSteps ?? 5;
+  const fixed = new Set<string>(input.fixedRatingKeys ?? []);
+  const movableKeys = REQUIRED_RATING_KEYS.filter((key) => !fixed.has(key));
   const current: Record<string, number> = {};
   for (const key of REQUIRED_RATING_KEYS) current[key] = input.ratings[key];
 
@@ -219,15 +226,15 @@ export function calibrateRatingsToOverall(input: {
     // Accumulate fractional raw shifts across passes so integer rounding in
     // the snapshot cannot trap the calibration one point off target.
     const shift = rawSkillDeltaForOverallDelta(input.targetOverall - mappedOf(snapshot));
-    for (const key of REQUIRED_RATING_KEYS) current[key] = clamp((current[key] ?? 0) + shift, min, max);
+    for (const key of movableKeys) current[key] = clamp((current[key] ?? 0) + shift, min, max);
   }
   if (bestDistance > 0) {
     let currentBest = bestSnapshot;
     let currentRawDistance = rawDistanceOf(currentBest);
-    for (let step = 0; step < 5 && bestDistance > 0; step += 1) {
+    for (let step = 0; step < refineSteps && bestDistance > 0; step += 1) {
       let improved = false;
       const base = currentBest as unknown as Record<string, number>;
-      for (const key of REQUIRED_RATING_KEYS) {
+      for (const key of movableKeys) {
         for (const direction of [-1, 1]) {
           const candidate = { ...base, [key]: clamp((base[key] ?? 0) + direction, min, max) };
           const snapshot = simulationRatingsSchema.parse(roundedRecord(candidate, min, max));

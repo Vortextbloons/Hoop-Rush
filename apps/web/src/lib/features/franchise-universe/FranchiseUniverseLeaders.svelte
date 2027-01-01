@@ -5,6 +5,7 @@
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
+  import Meter from '#lib/components/ui/Meter.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
   import FranchiseUniversePlayerProfileDialog from './FranchiseUniversePlayerProfileDialog.svelte';
@@ -19,7 +20,7 @@
     type LeaderScope,
     type LeaderValueMode,
   } from './universe-leaders.ts';
-  import { teamColorsOf, teamIdentityOf } from './universe-presentation.js';
+  import { portraitByPlayerIdOf, teamColorsOf, teamIdentityOf } from './universe-presentation.js';
   import { isRecord, pickEnum, readViewPrefs, viewPrefKey, writeViewPrefs } from './universe-view-prefs.js';
 
   let { run, onTeamSelect }: { run: UniverseState; onTeamSelect: (teamId: string) => void } = $props();
@@ -57,6 +58,7 @@
   const showValueToggle = $derived(scope !== 'games' && !activeMeta.percentage && activeMeta.totalsUnit !== null);
   const effectiveMode = $derived<LeaderValueMode>(showValueToggle ? valueMode : 'per-game');
   const board = $derived(buildLeaderBoard(run, scope, activeCategory, effectiveMode));
+  const portraitByPlayerId = $derived(portraitByPlayerIdOf(run));
   const teamById = $derived(new Map<string, FranchiseUniverseTeam>(run.teams.map((team) => [team.teamId, team])));
   const leader = $derived(board.entries[0] ?? null);
   const chasers = $derived(board.entries.slice(1));
@@ -173,7 +175,12 @@
     {#if scope === 'teams'}
       <TeamLogo team={teamIdentityFor(entry)} seasonKey={run.seasonKey} size="xs" />
     {:else}
-      <PlayerPortrait playerId={entry.primaryId} displayName={entry.displayName} variant="circle" />
+      <PlayerPortrait
+        playerId={entry.primaryId}
+        displayName={entry.displayName}
+        descriptor={portraitByPlayerId.get(entry.primaryId)}
+        variant="circle"
+      />
     {/if}
   </span>
 {/snippet}
@@ -189,9 +196,7 @@
       {/if}
     </span>
     <span class="hs-leader-meta text-[var(--hs-muted)] hs-type-label truncate">{entry.detail}</span>
-    <span class="hs-leader-bar" aria-hidden="true">
-      <i style:width={`${entry.barPercent}%`}></i>
-    </span>
+    <Meter class="hs-leader-meter" value={entry.barPercent} size="sm" tone="primary" />
   </span>
   <span class="hs-leader-value">
     <strong>{entry.displayValue}</strong>
@@ -247,7 +252,13 @@
       </span>
     {:else}
       <span class="hs-spotlight-cutout">
-        <PlayerPortrait playerId={entry.primaryId} displayName={entry.displayName} variant="cutout" eager />
+        <PlayerPortrait
+          playerId={entry.primaryId}
+          displayName={entry.displayName}
+          descriptor={portraitByPlayerId.get(entry.primaryId)}
+          variant="cutout"
+          eager
+        />
       </span>
     {/if}
   </div>
@@ -657,18 +668,11 @@
     font-size: 0.56rem;
     letter-spacing: 0.04em;
   }
-  .hs-leader-bar {
-    display: block;
-    height: 0.24rem;
+  /* Shared Meter; team-color fill stays local via the fill override. */
+  .hs-leader-meter {
     margin-top: 0.18rem;
-    overflow: hidden;
-    border-radius: 999px;
-    background: rgb(243 241 235 / 0.09);
   }
-  .hs-leader-bar i {
-    display: block;
-    height: 100%;
-    border-radius: inherit;
+  .hs-leader-meter :global(.ui-meter-fill) {
     background: var(--team-primary, var(--hs-rim));
   }
   .hs-pursuit-gap,
@@ -865,7 +869,7 @@
     flex: none;
     margin-top: 0.12rem;
   }
-  @media (max-width: 640px) {
+  @media (max-width: 639px) {
     :global(.hs-leader-spotlight) {
       grid-template-columns: minmax(0, 1fr) 5.5rem;
       min-height: 12rem;

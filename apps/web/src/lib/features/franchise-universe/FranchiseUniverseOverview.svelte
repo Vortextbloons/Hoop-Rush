@@ -24,7 +24,7 @@
   let { run }: { run: UniverseState } = $props();
 
   const controller = useUniverseController();
-  const ownerPressure = $derived(showsOwnerPressure(variantOfRun(run)));
+  const ownerPressure = $derived(showsOwnerPressure(variantOfRun(run)) && run.challenge === undefined);
   const orgPlan = $derived(run.livingAi?.organizationalPlans?.find((entry) => entry.teamId === run.userTeamId) ?? null);
   const preseasonExp = $derived(run.livingAi?.preseasonExpectations?.find((entry) => entry.teamId === run.userTeamId) ?? null);
   const windowLabel = (value: string): string =>
@@ -169,7 +169,7 @@
     gap: 0.75rem;
     padding: 0.9rem 1rem 1rem;
     overflow: hidden;
-    border-radius: 0.5rem;
+    border-radius: var(--hs-radius-lg);
   }
 
   .hs-seat-log-head {

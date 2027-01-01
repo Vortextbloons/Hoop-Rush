@@ -328,7 +328,7 @@
     gap: 0.45rem;
     padding: 1.7rem 1rem;
     border-color: var(--hs-line-strong);
-    border-radius: 0.5rem;
+    border-radius: var(--hs-radius-lg);
     background: linear-gradient(180deg, rgb(19 23 31 / 0.8) 0%, rgb(13 16 22 / 0.92) 100%);
   }
 
@@ -364,7 +364,7 @@
     overflow: hidden;
     padding: 0.85rem 1rem 0.85rem 1.15rem;
     border: 1px solid var(--hs-line);
-    border-radius: 0.5rem;
+    border-radius: var(--hs-radius-lg);
     background:
       radial-gradient(90% 160% at 100% 0%, color-mix(in oklab, var(--fu-team) 13%, transparent) 0%, transparent 60%),
       linear-gradient(165deg, #151a23 0%, #0f1218 78%);
@@ -460,7 +460,7 @@
     padding: 0.16rem 0.45rem;
     border: 1px solid color-mix(in oklab, var(--hs-good) 46%, transparent);
     background: color-mix(in oklab, var(--hs-good) 14%, transparent);
-    color: #7ee2a8;
+    color: var(--hs-good-ink);
     line-height: 1.2;
   }
 

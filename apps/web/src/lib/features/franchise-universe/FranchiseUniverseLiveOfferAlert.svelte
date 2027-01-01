@@ -116,7 +116,7 @@
 <style>
   .live-offer-alert {
     --live-primary: var(--trade-gold, #ffda46);
-    --live-secondary: var(--hs-select, #ffda46);
+    --live-secondary: var(--hs-select);
     position: relative;
     display: flex;
     flex-wrap: wrap;
@@ -128,7 +128,7 @@
     padding: 0.85rem 1rem;
     border: 1px solid color-mix(in oklab, var(--live-primary) 52%, transparent);
     border-left: 3px solid var(--live-primary);
-    border-radius: 0.5rem;
+    border-radius: var(--hs-radius-lg);
     background:
       radial-gradient(120% 160% at 0% 0%, color-mix(in oklab, var(--live-primary) 20%, transparent), transparent 55%),
       radial-gradient(90% 140% at 100% 100%, color-mix(in oklab, var(--live-secondary) 14%, transparent), transparent 60%),
@@ -188,7 +188,7 @@
 
   .live-offer-clock {
     gap: 0.3rem;
-    color: var(--hs-muted, #a8b0be);
+    color: var(--hs-muted);
     letter-spacing: 0.02em;
     text-transform: none;
   }
@@ -203,13 +203,13 @@
 
   .live-offer-package {
     margin: 0.35rem 0 0;
-    color: var(--hs-ink, #f3f1eb);
+    color: var(--hs-ink);
     line-height: 1.4;
   }
 
   .live-offer-note {
     margin: 0.3rem 0 0;
-    color: var(--hs-muted, #a8b0be);
+    color: var(--hs-muted);
     font-size: 0.72rem;
     line-height: 1.45;
     display: -webkit-box;

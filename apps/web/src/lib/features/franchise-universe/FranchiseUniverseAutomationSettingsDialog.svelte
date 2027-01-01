@@ -9,12 +9,13 @@
   } from '@hoop-rush/data-contracts';
   import { resolveUniverseSettings, universeAutomationSettingsOf } from '@hoop-rush/engine';
   import { historyDriftLabelFor, universeSettingsChangedCount } from './entry/universe-entry-model.js';
-  import { CalendarDays, ChevronDown, ClipboardList, Handshake, HeartPulse, Monitor, SlidersHorizontal, UserCog } from '@lucide/svelte';
+  import { ChevronDown, HeartPulse, SlidersHorizontal, UserCog } from '@lucide/svelte';
   import { LITE_TOGGLE_EVENT, isLiteMode, setLiteModePreference } from '#lib/device-capabilities.js';
   import DialogShell from '#lib/components/DialogShell.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import TogglePill from '#lib/components/ui/TogglePill.svelte';
   import Button from '#lib/components/ui/Button.svelte';
+  import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
   import { useUniverseController } from './universe-context.js';
   import { themeVarsForScenario } from './universe-presentation.js';
 
@@ -265,19 +266,16 @@
     {/if}
 
     <section class="automation-section" aria-labelledby="automation-presets-heading">
-      <div class="automation-section-head">
-        <span class="automation-section-kicker inline-flex items-center hs-type-micro font-extrabold uppercase">
-          <UserCog size={14} aria-hidden="true" />
-          Staff presets
-        </span>
-        <h3 id="automation-presets-heading" class="automation-section-title m-0 font-extrabold leading-none uppercase">
-          Pick a policy, then tune it
-        </h3>
-        <p class="automation-section-desc">
-          A preset sets every staff duty at once. Prefer one dial different? Open Advanced below and change it — your mix then reads back as
-          Custom.
-        </p>
-      </div>
+      <SectionHeading
+        level={3}
+        size="sm"
+        eyebrow="Staff presets"
+        eyebrowTone="muted"
+        title="Pick a policy, then tune it"
+        headingId="automation-presets-heading"
+        description="A preset sets every staff duty at once. Prefer one dial different? Open Advanced below and change it — your mix then reads back as Custom."
+        class="automation-section-head"
+      />
 
       <fieldset class="automation-list" disabled={controller.busy}>
         <legend class="sr-only">Staff preset</legend>
@@ -304,20 +302,16 @@
     </section>
 
     <section class="automation-section" aria-labelledby="automation-universe-heading">
-      <div class="automation-section-head">
-        <span class="automation-section-kicker inline-flex items-center hs-type-micro font-extrabold uppercase">
-          <SlidersHorizontal size={14} aria-hidden="true" />
-          Universe rules
-        </span>
-        <h3 id="automation-universe-heading" class="automation-section-title m-0 font-extrabold leading-none uppercase">
-          League rules for this run
-        </h3>
-        <p class="automation-section-desc">
-          Careers, health and trade offers for you and every CPU team. {universeSettingsChanged === 0
-            ? 'This save runs on default rules.'
-            : `${String(universeSettingsChanged)} setting${universeSettingsChanged === 1 ? '' : 's'} differ from the defaults.`}
-        </p>
-      </div>
+      <SectionHeading
+        level={3}
+        size="sm"
+        eyebrow="Universe rules"
+        eyebrowTone="muted"
+        title="League rules for this run"
+        headingId="automation-universe-heading"
+        description={`Careers, health and trade offers for you and every CPU team. ${universeSettingsChanged === 0 ? 'This save runs on default rules.' : `${String(universeSettingsChanged)} setting${universeSettingsChanged === 1 ? '' : 's'} differ from the defaults.`}`}
+        class="automation-section-head"
+      />
 
       <div class="automation-row">
         <span class="automation-row-copy">
@@ -356,18 +350,16 @@
 
     {#if showAdvanced}
       <section class="automation-section" aria-labelledby="automation-season-heading">
-        <div class="automation-section-head">
-          <span class="automation-section-kicker inline-flex items-center hs-type-micro font-extrabold uppercase">
-            <CalendarDays size={14} aria-hidden="true" />
-            Season &amp; game day
-          </span>
-          <h3 id="automation-season-heading" class="automation-section-title m-0 font-extrabold leading-none uppercase">
-            Let staff run the docket
-          </h3>
-          <p class="automation-section-desc">
-            Draft night, lineup prep, and health load are each separate switches. Turn one on and keep the rest in your hands.
-          </p>
-        </div>
+        <SectionHeading
+          level={3}
+          size="sm"
+          eyebrow="Season & game day"
+          eyebrowTone="muted"
+          title="Let staff run the docket"
+          headingId="automation-season-heading"
+          description="Draft night, lineup prep, and health load are each separate switches. Turn one on and keep the rest in your hands."
+          class="automation-section-head"
+        />
 
         <fieldset class="automation-list" disabled={controller.busy}>
           <legend class="sr-only">Staff aggressiveness</legend>
@@ -459,19 +451,16 @@
       </section>
 
       <section class="automation-section" aria-labelledby="automation-offseason-heading">
-        <div class="automation-section-head">
-          <span class="automation-section-kicker inline-flex items-center hs-type-micro font-extrabold uppercase">
-            <ClipboardList size={14} aria-hidden="true" />
-            Offseason office
-          </span>
-          <h3 id="automation-offseason-heading" class="automation-section-title m-0 font-extrabold leading-none uppercase">
-            Let staff run the desk
-          </h3>
-          <p class="automation-section-desc">
-            Each duty is separate. Delegate free agency while keeping extensions, or hand them all over and let the offseason advance
-            itself.
-          </p>
-        </div>
+        <SectionHeading
+          level={3}
+          size="sm"
+          eyebrow="Offseason office"
+          eyebrowTone="muted"
+          title="Let staff run the desk"
+          headingId="automation-offseason-heading"
+          description="Each duty is separate. Delegate free agency while keeping extensions, or hand them all over and let the offseason advance itself."
+          class="automation-section-head"
+        />
 
         <ul class="automation-list">
           {#each offseasonRows as row (row.key)}
@@ -527,17 +516,16 @@
       </section>
 
       <section class="automation-section" aria-labelledby="automation-trade-heading">
-        <div class="automation-section-head">
-          <span class="automation-section-kicker inline-flex items-center hs-type-micro font-extrabold uppercase">
-            <Handshake size={14} aria-hidden="true" />
-            Trade desk
-          </span>
-          <h3 id="automation-trade-heading" class="automation-section-title m-0 font-extrabold leading-none uppercase">Incoming offers</h3>
-          <p class="automation-section-desc">
-            Staff filter — or, on the auto-accept policy, execute — incoming offers. Everything staff touch stays in the Trade Room log with
-            a reason.
-          </p>
-        </div>
+        <SectionHeading
+          level={3}
+          size="sm"
+          eyebrow="Trade desk"
+          eyebrowTone="muted"
+          title="Incoming offers"
+          headingId="automation-trade-heading"
+          description="Staff filter — or, on the auto-accept policy, execute — incoming offers. Everything staff touch stays in the Trade Room log with a reason."
+          class="automation-section-head"
+        />
 
         <fieldset class="automation-list" disabled={controller.busy}>
           <legend class="sr-only">Incoming offer policy</legend>
@@ -635,14 +623,16 @@
     {/if}
 
     <section class="automation-section" aria-labelledby="automation-display-heading">
-      <div class="automation-section-head">
-        <span class="automation-section-kicker inline-flex items-center hs-type-micro font-extrabold uppercase">
-          <Monitor size={14} aria-hidden="true" />
-          Display
-        </span>
-        <h3 id="automation-display-heading" class="automation-section-title m-0 font-extrabold leading-none uppercase">This device</h3>
-        <p class="automation-section-desc">Local presentation preferences. They stay on this device instead of the franchise save.</p>
-      </div>
+      <SectionHeading
+        level={3}
+        size="sm"
+        eyebrow="Display"
+        eyebrowTone="muted"
+        title="This device"
+        headingId="automation-display-heading"
+        description="Local presentation preferences. They stay on this device instead of the franchise save."
+        class="automation-section-head"
+      />
 
       <ul class="automation-list">
         <li class="automation-row">
@@ -718,7 +708,7 @@
     overflow-x: hidden;
     overscroll-behavior: contain;
     border-radius: 0.6rem;
-    background: radial-gradient(70% 45% at 0% 0%, color-mix(in oklab, var(--hs-rim, #007ac1) 16%, transparent), transparent 70%), #0b0f16;
+    background: radial-gradient(70% 45% at 0% 0%, color-mix(in oklab, var(--hs-rim) 16%, transparent), transparent 70%), #0b0f16;
     box-shadow:
       0 42px 110px -32px rgb(0 0 0 / 0.96),
       0 0 0 1px rgb(255 255 255 / 0.04);
@@ -737,7 +727,7 @@
     flex: none;
     width: 2.15rem;
     height: 2.15rem;
-    color: var(--hs-rim-text, var(--hs-select, #ffda46));
+    color: var(--hs-rim-text, var(--hs-select));
   }
 
   .automation-dialog-title {
@@ -749,13 +739,13 @@
     line-height: 0.95;
     letter-spacing: 0.01em;
     text-transform: uppercase;
-    color: var(--hs-ink, #f3f1eb);
+    color: var(--hs-ink);
   }
 
   :global(.automation-dialog-desc) {
     margin: 0.55rem 0 0;
     max-width: 60ch;
-    color: var(--hs-muted, #a8b0be);
+    color: var(--hs-muted);
     font-size: 0.78rem;
     line-height: 1.5;
   }
@@ -772,7 +762,7 @@
     gap: 0.65rem;
     min-width: 0;
     padding: 0.65rem 0.1rem 0.1rem;
-    border-top: 1px solid var(--hs-line-soft, rgb(243 241 235 / 0.065));
+    border-top: 1px solid var(--hs-line-soft);
   }
 
   .automation-section-head {
@@ -780,21 +770,10 @@
     gap: 0.15rem;
   }
 
-  .automation-section-kicker {
-    gap: 0.35rem;
-    color: var(--hs-rim-text, var(--hs-select, #ffda46));
-    letter-spacing: 0.08em;
-  }
-
-  .automation-section-title {
-    font-family: var(--hs-font-display, 'Barlow Condensed', system-ui, sans-serif);
-    font-size: 1.35rem;
-    color: var(--hs-ink, #f3f1eb);
-  }
-
+  /* Section heads are shared SectionHeading; desc kept for the Advanced summary note. */
   .automation-section-desc {
     margin: 0.15rem 0 0;
-    color: var(--hs-muted, #a8b0be);
+    color: var(--hs-muted);
     font-size: 0.74rem;
     line-height: 1.45;
   }
@@ -825,7 +804,7 @@
   }
 
   .automation-row-copy strong {
-    color: var(--hs-ink, #f3f1eb);
+    color: var(--hs-ink);
     font-size: var(--hs-text-body);
     font-weight: 700;
     line-height: 1.25;
@@ -838,7 +817,7 @@
   }
 
   .automation-row-copy span {
-    color: var(--hs-muted, #a8b0be);
+    color: var(--hs-muted);
     font-size: var(--hs-text-ui);
     line-height: 1.42;
   }
@@ -848,7 +827,7 @@
   }
 
   .automation-save-hint {
-    color: var(--hs-muted, #a8b0be);
+    color: var(--hs-muted);
     font-size: 0.7rem;
   }
 </style>

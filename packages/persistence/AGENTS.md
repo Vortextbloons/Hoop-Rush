@@ -41,8 +41,11 @@ Record-level schemas live here; domain schemas live in
   kind), and only a durable pointer in `universeActive` (`recordId`, id
   `active`, `runId`). `listSlots` reads only summaries so it never loads full
   saves and corrupt/unreadable rows are isolated from healthy slots.
-  `hotSeatScenarioRecords` (key `scenarioId`) remains the global best/final
-  record store. `createSlot` creates and activates without replacing;
+  `hotSeatScenarioRecords` (key `scenarioId`) remains the global scenario
+  record store: legacy Hot Seat best/final records plus Rebuild Rush personal
+  records (`rebuildRush`: attempts/completions, best result, fastest finish,
+  bonus stars, best season record, championships) keyed by Rebuild Rush
+  scenario id. `createSlot` creates and activates without replacing;
   `selectSlot`, `renameSlot`, and `deleteSlot` mutate slots/summaries/pointer
   atomically, and `deleteSlot` retains scenario records.
   `saveRun` is a revision compare-and-swap against the active slot, so stale

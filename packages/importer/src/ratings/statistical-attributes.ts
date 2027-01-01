@@ -1,4 +1,21 @@
-import type { Confidence, ProvenanceKind, SimulationRatings, ReconstructedThreePointProfile } from '@hoop-rush/data-contracts';
+import {
+  EXTENDED_RATING_KEYS,
+  EXTENDED_RATING_SOURCE,
+  type Confidence,
+  type CoreRatingKey,
+  type ExtendedRatingKey,
+  type HistoricalSplitScenarioId,
+  type HistoricalSplitsArtifact,
+  type ProvenanceKind,
+  type SimulationRatings,
+  type ReconstructedThreePointProfile,
+} from '@hoop-rush/data-contracts';
+import {
+  extractHistoricalSplitFeatures,
+  historicalSplitScenarioForStats,
+  predictHistoricalSplits,
+} from '../reconstruction/historical-splits.ts';
+import { HISTORICAL_SPLITS_EVIDENCE_NOTES_CODE, HISTORICAL_SPLITS_NOTES_CODE } from '../reconstruction/historical-artifact.ts';
 import { clamp } from '../json.ts';
 import {
   observed,
@@ -9,6 +26,7 @@ import {
   effectiveTrueShooting,
   usageFor,
   fieldPossessionExposure,
+  validatedShotZoneFields,
 } from './season-evidence.ts';
 import type { StatsRow } from './stats.ts';
 import type { DerivationInput, SeasonContext } from './v2.ts';
@@ -59,8 +77,19 @@ function tailStretch(value: number, highKnee: number, lowKnee: number, highFacto
 export function estimateAttributes(
   input: DerivationInput,
   reconstructed?: ReconstructedThreePointProfile,
+  historicalSplitsModel?: HistoricalSplitsArtifact | null,
+  historicalSplitScenarioOverride?: HistoricalSplitScenarioId,
 ): Record<keyof SimulationRatings, AttributeEstimate> {
-  const { stats } = input;
+  // Shot zones may arrive nested or flattened, but only validated zones
+  // (makes/attempts reconciling with recorded totals) may enter evidence;
+  // the shared validator is the same check production derivation applies.
+  const rawStats = input.stats;
+  const validatedZones = validatedShotZoneFields(rawStats);
+  const stats: StatsRow = validatedZones !== undefined ? { ...rawStats, ...validatedZones } : { ...rawStats };
+  if (validatedZones === undefined) {
+    // Rejected zones must not leak back in through flattened fields.
+    for (const key of ['insideFgm', 'insideFga', 'closeFgm', 'closeFga', 'midFgm', 'midFga']) delete stats[key];
+  }
   const pace = input.era.pace;
   const exposure = possessionExposure(stats, pace);
   const sample = exposure >= 1500 ? 'high' : exposure >= 400 ? 'medium' : 'low';
@@ -486,6 +515,376 @@ export function estimateAttributes(
     ['avgSpeed', 'threeQuarterSprintSeconds', 'drives', 'minutes'],
     'estimated',
   );
+  // Hybrid historical layer, in priority order:
+  //  1. Tracking evidence (modern seasons): splits computed directly from
+  //     per-possession tracking rates and conversions.
+  //  2. Era-masked reconstruction model: for splits with no tracking
+  //     evidence, predict the delta from the source core rating and shrink
+  //     it toward the core by confidence, so thin historical evidence pulls
+  //     a split back instead of inventing an extreme difference.
+  //  3. The incumbent formulas above remain the fallback everywhere else.
+  const evidenceOverrides: Partial<Record<ExtendedRatingKey, AttributeEstimate>> = {};
+  const setEvidence = (key: ExtendedRatingKey, entry: AttributeEstimate) => {
+    entry.notesCode = HISTORICAL_SPLITS_EVIDENCE_NOTES_CODE;
+    evidenceOverrides[key] = entry;
+  };
+  const passesTotal = observed(stats, 'passes');
+  const drivesTotal = observed(stats, 'drives');
+  const turnoversTotal = observed(stats, 'turnovers');
+  const potentialPer100 = ratePer100(stats, 'potentialAssists', pace);
+  const secondaryPer100 = ratePer100(stats, 'secondaryAssists', pace);
+  const potentialTotal = observed(stats, 'potentialAssists');
+  const assistsTotal = observed(stats, 'assists');
+  const passConversion = potentialTotal !== null && potentialTotal > 0 && assistsTotal !== null ? assistsTotal / potentialTotal : null;
+  // Shot-type evidence is core-relative: it measures how the player shoots
+  // in that context versus his overall three-point accuracy, so an elite
+  // shooter's catch-and-shoot split stays elite instead of being anchored
+  // to a league-average percentage scale.
+  const overallThreePct = (() => {
+    const made = observed(stats, 'tpm');
+    const att = observed(stats, 'tpa');
+    if (made === null || att === null || att <= 0) return null;
+    return (Math.min(made, att) + 0.36 * 25) / (att + 25);
+  })();
+  const catchShootAtt = observed(stats, 'catchAndShootAtt');
+  const catchShootPct = observed(stats, 'catchAndShootPct');
+  if (catchShootAtt !== null && catchShootAtt >= 30 && catchShootPct !== null) {
+    const delta = clamp((catchShootPct - (overallThreePct ?? 0.36)) * 130, -12, 12) + Math.min(3, catchShootAtt / 300);
+    setEvidence(
+      'catchAndShootThree',
+      estimate(
+        clamp(result.threePoint.value + delta, 0, 100),
+        ['catchAndShootAtt', 'catchAndShootPct', 'tpm', 'tpa', 'minutes'],
+        'derived',
+        catchShootAtt * 4,
+      ),
+    );
+  }
+  const pullUpAtt = observed(stats, 'pullUpAtt');
+  const pullUpPct = observed(stats, 'pullUpPct');
+  if (pullUpAtt !== null && pullUpAtt >= 30 && pullUpPct !== null) {
+    const delta = clamp((pullUpPct - (overallThreePct ?? 0.36)) * 130, -12, 12);
+    setEvidence(
+      'pullUpThree',
+      estimate(
+        clamp(result.threePoint.value + delta, 0, 100),
+        ['pullUpAtt', 'pullUpPct', 'tpm', 'tpa', 'minutes'],
+        'derived',
+        pullUpAtt * 4,
+      ),
+    );
+  }
+  const cornerAtt = observed(stats, 'cornerThreeAtt');
+  const cornerMade = observed(stats, 'cornerThreeMade');
+  if (cornerAtt !== null && cornerAtt >= 25 && cornerMade !== null && cornerAtt > 0) {
+    const delta = clamp((cornerMade / cornerAtt - (overallThreePct ?? 0.36)) * 130, -12, 12) + clamp((cornerAtt - 25) / 150, 0, 3);
+    setEvidence(
+      'cornerThree',
+      estimate(
+        clamp(result.threePoint.value + delta, 0, 100),
+        ['cornerThreeAtt', 'cornerThreeMade', 'tpm', 'tpa', 'minutes'],
+        'derived',
+        cornerAtt * 4,
+      ),
+    );
+  }
+  const dunkAtt = observed(stats, 'dunkAtt');
+  const dunkMade = observed(stats, 'dunkMade');
+  if (dunkAtt !== null && dunkAtt >= 15 && dunkMade !== null && dunkAtt > 0) {
+    const dunkPer100 = ratePer100(stats, 'dunkAtt', pace) ?? 0;
+    setEvidence(
+      'drivingDunk',
+      estimate(
+        clamp(result.insideScoring.value + clamp((dunkMade / dunkAtt - 0.65) * 30, -3, 8) + clamp((dunkPer100 - 1) * 0.8, -2, 6), 0, 100),
+        ['dunkAtt', 'dunkMade', 'insideScoring', 'minutes'],
+        'derived',
+        dunkAtt * 4,
+      ),
+    );
+  }
+  if (drives !== null && rimFinish !== null) {
+    setEvidence(
+      'drivingLayup',
+      estimate(
+        clamp(
+          result.insideScoring.value +
+            clamp((drives - 6) * 0.35, -2, 8) +
+            clamp((rimFinish - 0.62) * 45, -3, 5) +
+            (group === 'G' ? 2 : group === 'C' ? -3 : 0),
+          0,
+          100,
+        ),
+        ['drives', 'insideFgm', 'insideFga', 'minutes'],
+        'derived',
+      ),
+    );
+  }
+  const drivingLayupAtt = observed(stats, 'drivingLayupAtt');
+  const drivingLayupMade = observed(stats, 'drivingLayupMade');
+  if (drivingLayupAtt !== null && drivingLayupAtt >= 30 && drivingLayupMade !== null && drivingLayupAtt > 0) {
+    const layupPer100 = ratePer100(stats, 'drivingLayupAtt', pace) ?? 0;
+    setEvidence(
+      'drivingLayup',
+      estimate(
+        clamp(
+          result.insideScoring.value +
+            clamp((drivingLayupMade / drivingLayupAtt - 0.62) * 60, -4, 8) +
+            clamp((layupPer100 - 3) * 0.5, -2, 6) +
+            (group === 'G' ? 2 : group === 'C' ? -3 : 0),
+          0,
+          100,
+        ),
+        ['drivingLayupAtt', 'drivingLayupMade', 'insideScoring', 'minutes'],
+        'derived',
+        drivingLayupAtt * 4,
+      ),
+    );
+  }
+  const fgaTotal = observed(stats, 'fga');
+  const ftaTotal = observed(stats, 'fta');
+  if (rimFinish !== null && fgaTotal !== null && fgaTotal > 0 && ftaTotal !== null) {
+    setEvidence(
+      'contactFinishing',
+      estimate(
+        clamp(
+          result.insideScoring.value +
+            0.3 * (result.strength.value - result.insideScoring.value) +
+            clamp((ftaTotal / fgaTotal - 0.22) * 22, -3, 6),
+          0,
+          100,
+        ),
+        ['insideFgm', 'insideFga', 'fta', 'fga', 'weightLbs', 'minutes'],
+        'derived',
+      ),
+    );
+  }
+  if (available('closeFga')) {
+    setEvidence(
+      'postScoring',
+      estimate(
+        clamp(result.closeShot.value + (group === 'C' ? 5 : input.position === 'PF' ? 3 : input.position === 'SF' ? 0 : -4), 0, 100),
+        ['closeFgm', 'closeFga', 'heightInches', 'weightLbs', 'minutes'],
+        'derived',
+      ),
+    );
+  }
+  if (potentialPer100 !== null) {
+    const delta =
+      clamp((potentialPer100 - 7) * 0.55, -4, 10) +
+      (passConversion === null ? 0 : clamp((passConversion - 0.53) * 18, -3, 3)) +
+      (secondaryPer100 === null ? 0 : clamp((secondaryPer100 - 0.5) * 2, -1, 3));
+    setEvidence(
+      'courtVision',
+      estimate(
+        clamp(result.passing.value + delta, 0, 100),
+        ['potentialAssists', 'secondaryAssists', 'assists', 'passes', 'minutes'],
+        'derived',
+      ),
+    );
+  }
+  if (passConversion !== null) {
+    setEvidence(
+      'passAccuracy',
+      estimate(
+        clamp(result.passing.value + clamp((passConversion - 0.53) * 14, -4, 4) + security * 0.5, 0, 100),
+        ['potentialAssists', 'assists', 'turnovers', 'minutes'],
+        'derived',
+      ),
+    );
+  }
+  if (passesTotal !== null && turnoversTotal !== null && drivesTotal !== null) {
+    const touches = passesTotal + drivesTotal + (fgaTotal ?? 0);
+    if (touches > 0) {
+      const tovPerTouch = turnoversTotal / touches;
+      setEvidence(
+        'ballSecurity',
+        estimate(
+          clamp(result.ballHandling.value + clamp((0.03 - tovPerTouch) * 300, -6, 6) + security * 0.4, 0, 100),
+          ['turnovers', 'passes', 'drives', 'fga', 'minutes'],
+          'derived',
+        ),
+      );
+    }
+  }
+  if (drives !== null) {
+    setEvidence(
+      'dribbleCreation',
+      estimate(
+        clamp(result.ballHandling.value + clamp((drives - 6) * 0.5, -3, 10) + clamp((usage - 18) * 0.3, -3, 6), 0, 100),
+        ['drives', 'usageRate', 'fga', 'fta', 'minutes'],
+        'derived',
+      ),
+    );
+  }
+  if (deflections !== null) {
+    setEvidence(
+      'onBallContainment',
+      estimate(
+        clamp(result.perimeterDefense.value + clamp((deflections - 2.8) * 1.1, -4, 5), 0, 100),
+        ['deflections', 'steals', 'minutes'],
+        'derived',
+      ),
+    );
+    setEvidence(
+      'passingLaneAnticipation',
+      estimate(
+        clamp(result.steal.value + clamp((deflections - 2.8) * 1.3, -4, 6), 0, 100),
+        ['deflections', 'steals', 'minutes'],
+        'derived',
+      ),
+    );
+  }
+  // On-ball stripping leans on recorded steals (hands disruption) rather
+  // than deflections, so it stays distinguishable from passing-lane
+  // anticipation, which is the deflections-driven split above.
+  // Screen navigation intentionally has no evidence override: deflections
+  // do not measure it, so it keeps the conservative incumbent estimate.
+  const stealsPer100 = ratePer100(stats, 'steals', pace);
+  if (stealsPer100 !== null) {
+    const stealPrior = group === 'G' ? 1.6 : group === 'F' ? 1.2 : 0.9;
+    setEvidence(
+      'onBallStripping',
+      estimate(
+        clamp(
+          result.steal.value + clamp((stealsPer100 - stealPrior) * 3.5, -3, 5) + clamp((result.speed.value - 70) * 0.12, -3, 3),
+          0,
+          100,
+        ),
+        ['steals', 'speed', 'minutes'],
+        'derived',
+      ),
+    );
+  }
+  if (contests !== null) {
+    setEvidence(
+      'perimeterContest',
+      estimate(
+        clamp(result.perimeterDefense.value + clamp((contests - 4) * 0.9, -3, 5), 0, 100),
+        ['contestedShots3pt', 'hustleMinutes', 'minutes'],
+        'derived',
+      ),
+    );
+  }
+  if (rimMargin !== null) {
+    setEvidence(
+      'rimProtection',
+      estimate(clamp(result.interiorDefense.value + clamp(rimMargin * 110, -6, 8), 0, 100), rimTrackingFields, 'derived'),
+    );
+    setEvidence(
+      'postDefense',
+      estimate(
+        clamp(
+          result.interiorDefense.value + clamp(rimMargin * 45, -3, 4) + (group === 'C' ? 3 : 0) + clamp((drebPer100 - 6) * 0.3, -2, 3),
+          0,
+          100,
+        ),
+        [...rimTrackingFields, 'defensiveRebounds'],
+        'derived',
+      ),
+    );
+  }
+  if (deflections !== null || boxouts !== null) {
+    setEvidence(
+      'helpDefense',
+      estimate(
+        clamp(
+          result.defensiveIq.value +
+            (deflections === null ? 0 : clamp((deflections - 2.8) * 0.7, -3, 4)) +
+            (boxouts === null ? 0 : clamp((boxouts - 1.7) * 0.5, -2, 4) * hustleWeight),
+          0,
+          100,
+        ),
+        ['deflections', 'boxOuts', 'fouls', 'minutes'],
+        'derived',
+      ),
+    );
+  }
+  const drebChances = observed(stats, 'defRebChances');
+  const trackedDreb = observed(stats, 'trackedDefensiveRebounds');
+  const drebConversion = drebChances !== null && drebChances > 0 && trackedDreb !== null ? trackedDreb / drebChances : null;
+  if (boxouts !== null || drebConversion !== null) {
+    setEvidence(
+      'boxOut',
+      estimate(
+        clamp(
+          result.defensiveRebound.value +
+            (boxouts === null ? 0 : clamp((boxouts - 1.7) * 0.55, -3, 8)) +
+            (drebConversion === null ? 0 : clamp((drebConversion - 0.58) * 20, -3, 4)),
+          0,
+          100,
+        ),
+        ['boxOuts', 'trackedDefensiveRebounds', 'defRebChances', 'defensiveRebounds', 'minutes'],
+        'derived',
+      ),
+    );
+  }
+  const avgSpeed = observed(stats, 'avgSpeed');
+  if (avgSpeed !== null) {
+    setEvidence(
+      'lateralQuickness',
+      estimate(
+        clamp(result.speed.value + clamp((avgSpeed - 4.26) * 6, -4, 5), 0, 100),
+        ['avgSpeed', 'position', 'heightInches'],
+        'derived',
+      ),
+    );
+    setEvidence(
+      'acceleration',
+      estimate(
+        clamp(
+          result.speed.value +
+            clamp((avgSpeed - 4.26) * 4, -3, 4) +
+            (drives === null ? 0 : clamp((drives - 6) * 0.15, -2, 3) * driveWeight),
+          0,
+          100,
+        ),
+        ['avgSpeed', 'drives', 'minutes'],
+        'derived',
+      ),
+    );
+  }
+  for (const key of EXTENDED_RATING_KEYS) {
+    const entry = evidenceOverrides[key];
+    if (entry !== undefined) extended[key] = entry;
+  }
+  if (historicalSplitsModel !== undefined && historicalSplitsModel !== null) {
+    const coreValues = {} as Record<CoreRatingKey, number>;
+    for (const key of Object.keys(result) as Array<keyof SimulationRatings>) {
+      if (key in EXTENDED_RATING_SOURCE) continue;
+      coreValues[key as CoreRatingKey] = result[key as CoreRatingKey].value;
+    }
+    const features = extractHistoricalSplitFeatures(stats, coreValues, {
+      position: input.position,
+      heightInches: input.heightInches,
+      weightLbs: input.weightLbs,
+      age: input.age,
+      era: input.era,
+    });
+    const predictions = predictHistoricalSplits(
+      historicalSplitsModel,
+      features,
+      historicalSplitScenarioOverride ?? historicalSplitScenarioForStats(stats),
+    );
+    const sampleFactor = exposure >= 1500 ? 1 : exposure >= 400 ? 0.8 : 0.55;
+    for (const key of EXTENDED_RATING_KEYS) {
+      if (evidenceOverrides[key] !== undefined) continue;
+      const prediction = predictions[key];
+      if (prediction === undefined) continue;
+      const source = EXTENDED_RATING_SOURCE[key];
+      const sourceKind = result[source].kind;
+      const kindFactor = sourceKind === 'reconstructed' ? 0.65 : sourceKind === 'estimated' ? 0.8 : 1;
+      const weight = prediction.weight * sampleFactor * kindFactor;
+      const entry = estimate(
+        clamp(coreValues[source] + prediction.delta * weight, 0, 100),
+        [source, 'minutes', 'position', 'heightInches', 'weightLbs', 'age', 'season'],
+        'reconstructed',
+        exposure,
+      );
+      entry.notesCode = HISTORICAL_SPLITS_NOTES_CODE;
+      entry.confidence = weight >= 0.5 && exposure >= 1500 ? 'medium' : 'low';
+      extended[key] = entry;
+    }
+  }
   for (const estimate of Object.values(result)) if (estimate.kind === 'derived' && sample === 'low') estimate.confidence = 'low';
   if (reconstructed !== undefined && result.threePoint.kind === 'reconstructed') {
     result.threePoint.confidence = reconstructed.confidence;

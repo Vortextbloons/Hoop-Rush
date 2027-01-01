@@ -336,9 +336,9 @@
     border: 1px solid rgb(239 77 77 / 0.45);
     border-radius: 0.18rem;
     background: rgb(239 77 77 / 0.14);
-    color: #fca5a5;
+    color: var(--hs-bad-ink);
     font-family: var(--hs-font-mono, monospace);
-    font-size: 0.55rem;
+    font-size: 0.62rem;
     letter-spacing: 0.05em;
     line-height: 1.2;
     vertical-align: middle;

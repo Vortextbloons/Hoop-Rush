@@ -537,8 +537,12 @@
     :global(.game) {
       min-height: 2.75rem;
     }
+    /* Phones: the page scrolls through the season — a nested viewport
+       well traps the thumb between the jump rail and the games below. */
     .cal-viewport {
-      max-height: min(58vh, 32rem);
+      max-height: none;
+      overflow: visible;
+      overscroll-behavior: auto;
     }
   }
 

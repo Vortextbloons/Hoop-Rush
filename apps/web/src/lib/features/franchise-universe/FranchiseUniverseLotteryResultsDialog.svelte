@@ -224,10 +224,10 @@
   }
 
   .hs-lot-results-bar span:first-child {
-    color: #86efac;
+    color: var(--hs-good-ink);
   }
 
-  @media (max-width: 640px) {
+  @media (max-width: 639px) {
     :global(.ui-dialog-sheet.hs-dialog.hs-lottery-results-dialog) {
       --ui-dialog-pad-top: 0.9rem;
       --ui-dialog-pad-inline-start: 0.8rem;

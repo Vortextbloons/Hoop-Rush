@@ -6,6 +6,8 @@
  * and verdict presentation.
  */
 
+import type { ProspectPortraitDescriptor } from '@hoop-rush/data-contracts';
+
 export type TradeVerdictTone = 'empty' | 'incomplete' | 'pending' | 'approved' | 'declined' | 'illegal' | 'locked' | 'error';
 
 export interface TradeVerdictView {
@@ -26,6 +28,8 @@ export interface TradePieceOptionView {
   readonly meta: string;
   readonly overall: number | null;
   readonly playerId: string | null;
+  /** Dealt deck portrait for generated players; wins over shared-art photos in the row fallback avatar. */
+  readonly portrait?: ProspectPortraitDescriptor | undefined;
   /** Hard-locked pieces render disabled with `lockLabel` (no-trade clause, draft-night swaps). */
   readonly locked: boolean;
   readonly lockLabel: string | null;

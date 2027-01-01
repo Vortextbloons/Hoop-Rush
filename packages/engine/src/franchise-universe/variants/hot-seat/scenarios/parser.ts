@@ -48,7 +48,7 @@ function parsePlayer(value: unknown, path: string, seasonKey: string, teamId: st
     fail(`${path}.isRookie`, 'must be a boolean');
   }
   const draftYear = nullableInt(value.draftYear, `${path}.draftYear`, 1900, 2100);
-  const draftPick = nullableInt(value.draftPick, `${path}.draftPick`, 1, 100);
+  const draftPick = nullableInt(value.draftPick, `${path}.draftPick`, 1, 300);
   const contractYearsRemaining = nullableInt(value.contractYearsRemaining, `${path}.contractYearsRemaining`, 1, 5);
   let contractOption: UniverseHistoricalPlayer['contractOption'];
   if (value.contractOption === undefined || value.contractOption === null) {

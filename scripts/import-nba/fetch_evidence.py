@@ -3,6 +3,7 @@
 Covers the item 1-4 evidence gaps without touching the base box-score path:
 - LeagueDashPtStats (Rebounding, Defense, Passing, SpeedDistance, Drives)
 - LeagueHustleStatsPlayer (contested shots, deflections, screen assists, box-outs)
+- CatchShoot / PullUpShot (catch-and-shoot and pull-up three-point tracking)
 - PlayerDashboardByShootingSplits (shot-location makes/attempts, when available)
 
 All calls are free, cached per measure, paced through the shared rate limiter,
@@ -78,6 +79,38 @@ def fetch_pt_measure(season: str, measure: str) -> list[dict[str, Any]]:
         return []
     write_cache("league_dash_pt_stats", result, season=season, measure=measure)
     return result.get("rows", [])
+
+
+def _pick_column(headers: list[str], candidates: list[str]) -> str | None:
+    upper = {h.upper(): h for h in headers}
+    for candidate in candidates:
+        if candidate.upper() in upper:
+            return upper[candidate.upper()]
+    return None
+
+
+def _fetch_shot_tracking(season: str, kind: str) -> list[dict[str, Any]]:
+    """Catch-and-shoot / pull-up three-point tracking, fail-soft.
+
+    The installed nba_api has no catchshoot/pullupshot endpoint modules;
+    LeagueDashPtStats carries both as pt_measure_type values ("CatchShoot",
+    "PullUpShot"), so reuse fetch_pt_measure's cache/retry path exactly
+    like the other tracking measures.
+    """
+    measure = "CatchShoot" if kind == "catch" else "PullUpShot"
+    try:
+        return fetch_pt_measure(season, measure)
+    except Exception as exc:
+        print(f"  ! evidence {kind}-shoot {season}: unavailable ({exc})")
+        return []
+
+
+def fetch_catch_shoot(season: str) -> list[dict[str, Any]]:
+    return _fetch_shot_tracking(season, "catch")
+
+
+def fetch_pull_up(season: str) -> list[dict[str, Any]]:
+    return _fetch_shot_tracking(season, "pullup")
 
 
 def fetch_standings(season: str) -> dict[str, float]:
@@ -218,6 +251,30 @@ def merge_evidence(season: str) -> dict[str, dict[str, Any]]:
                 "boxOuts": row.get("BOX_OUTS") if boxouts_available else None,
             },
         )
+    # Catch-and-shoot / pull-up measures are three-point splits: map only
+    # the FG3 columns. Falling back to overall FG would silently score a
+    # player's two-point shooting as three-point shooting.
+    for kind, prefix, att_names, pct_names in (
+        ("catch", "catchAndShoot", ["CATCH_SHOOT_FG3A", "FG3A"], ["CATCH_SHOOT_FG3_PCT", "FG3_PCT"]),
+        ("pullup", "pullUp", ["PULL_UP_FG3A", "FG3A"], ["PULL_UP_FG3_PCT", "FG3_PCT"]),
+    ):
+        rows = fetch_catch_shoot(season) if kind == "catch" else fetch_pull_up(season)
+        for row in rows:
+            pid = str(row.get("PLAYER_ID", ""))
+            if not pid:
+                continue
+            headers = list(row.keys())
+            att_col = _pick_column(headers, att_names)
+            pct_col = _pick_column(headers, pct_names)
+            if att_col is None or pct_col is None:
+                continue
+            put(
+                pid,
+                {
+                    f"{prefix}Att": row.get(att_col),
+                    f"{prefix}Pct": row.get(pct_col),
+                },
+            )
     return merged
 
 

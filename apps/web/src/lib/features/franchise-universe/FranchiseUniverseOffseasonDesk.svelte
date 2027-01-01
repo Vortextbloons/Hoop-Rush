@@ -57,6 +57,7 @@
     optionTypeLabel,
     PITCH_DIMENSIONS,
     patienceBandLabel,
+    portraitByPlayerIdOf,
     roleExpectationLabel,
     teamColorsOf,
     teamIdentityOf,
@@ -72,6 +73,7 @@
   const controller = useUniverseController();
 
   const team = $derived(userTeamOf(run));
+  const portraitByPlayerId = $derived(portraitByPlayerIdOf(run));
   const scenarioId = $derived(run.header.scenarioId);
   const teamById = $derived(new Map(run.teams.map((entry) => [entry.teamId, entry])));
   const roster = $derived(userRosterOf(run));
@@ -166,7 +168,6 @@
   const activeDecisionCount = $derived(activeOptions.length + activeExtensions.length);
   const totalDecisions = $derived(visibleOptions.length + (offseason?.extensionCandidates.length ?? 0));
   const settledCount = $derived(settledOptions.length + settledExtensions.length);
-  const decisionPct = $derived(totalDecisions > 0 ? Math.round((settledCount / totalDecisions) * 100) : 100);
   const noDecisionsAtAll = $derived(totalDecisions === 0);
 
   let faSearch = $state('');
@@ -716,16 +717,16 @@
               </div>
               <div class="hs-od-progress-wrap">
                 <span class="hs-od-progress-label">{settledCount} of {totalDecisions} settled</span>
-                <div
+                <Meter
                   class="hs-od-progress"
-                  role="progressbar"
-                  aria-label="Contract decisions settled"
-                  aria-valuemin="0"
-                  aria-valuemax={totalDecisions}
-                  aria-valuenow={settledCount}
-                >
-                  <i style:width={`${decisionPct}%`}></i>
-                </div>
+                  value={settledCount}
+                  min={0}
+                  max={totalDecisions}
+                  size="sm"
+                  tone="accent"
+                  ariaLabel="Contract decisions settled"
+                  valueText={`${settledCount} of ${totalDecisions} settled`}
+                />
               </div>
             </div>
 
@@ -747,7 +748,13 @@
                     </div>
                     <div class="hs-od-card-main">
                       <span class="hs-od-well" aria-hidden="true">
-                        <PlayerPortrait playerId={opt.playerId} displayName={opt.displayName} variant="cutout" frame="card" />
+                        <PlayerPortrait
+                          playerId={opt.playerId}
+                          displayName={opt.displayName}
+                          descriptor={portraitByPlayerId.get(opt.playerId)}
+                          variant="cutout"
+                          frame="card"
+                        />
                       </span>
                       <div class="hs-od-card-info">
                         <div class="hs-od-id-row">
@@ -807,7 +814,13 @@
                     </div>
                     <div class="hs-od-card-main">
                       <span class="hs-od-well" aria-hidden="true">
-                        <PlayerPortrait playerId={cand.playerId} displayName={cand.displayName} variant="cutout" frame="card" />
+                        <PlayerPortrait
+                          playerId={cand.playerId}
+                          displayName={cand.displayName}
+                          descriptor={portraitByPlayerId.get(cand.playerId)}
+                          variant="cutout"
+                          frame="card"
+                        />
                       </span>
                       <div class="hs-od-card-info">
                         <div class="hs-od-id">
@@ -845,16 +858,15 @@
                             <span class="hs-od-micro">Years</span>
                             <div class="hs-od-pills" role="group" aria-label={`Extension length for ${cand.displayName}`}>
                               {#each [1, 2, 3, 4, 5] as yearOption (yearOption)}
-                                <button
-                                  type="button"
-                                  class="hs-od-pill"
+                                <Button
+                                  variant="chip"
                                   aria-pressed={years === yearOption}
                                   onclick={() => {
                                     extYearsDraft = { ...extYearsDraft, [cand.playerId]: String(yearOption) };
                                   }}
                                 >
                                   {yearOption}
-                                </button>
+                                </Button>
                               {/each}
                             </div>
                           </div>
@@ -1013,7 +1025,12 @@
                     onclick={() => selectFreeAgent(fa)}
                   >
                     <span class="hs-od-fa-face" aria-hidden="true">
-                      <PlayerPortrait playerId={fa.playerId} displayName={fa.displayName} variant="circle" />
+                      <PlayerPortrait
+                        playerId={fa.playerId}
+                        displayName={fa.displayName}
+                        descriptor={portraitByPlayerId.get(fa.playerId)}
+                        variant="circle"
+                      />
                     </span>
                     <span class="hs-od-fa-copy">
                       <span class="hs-od-fa-top">
@@ -1068,7 +1085,13 @@
                   >
                     <header class="hs-od-dos-head">
                       <span class="hs-od-dos-well" aria-hidden="true">
-                        <PlayerPortrait playerId={activeFa.playerId} displayName={activeFa.displayName} variant="cutout" frame="card" />
+                        <PlayerPortrait
+                          playerId={activeFa.playerId}
+                          displayName={activeFa.displayName}
+                          descriptor={portraitByPlayerId.get(activeFa.playerId)}
+                          variant="cutout"
+                          frame="card"
+                        />
                       </span>
                       <div class="hs-od-dos-id">
                         <p class="hs-od-dos-kicker">
@@ -1215,9 +1238,8 @@
                             <span class="hs-od-micro">Years</span>
                             <div class="hs-od-pills" role="group" aria-label="Offer length in years">
                               {#each bidYearOptions as yearOption (yearOption)}
-                                <button
-                                  type="button"
-                                  class="hs-od-pill"
+                                <Button
+                                  variant="chip"
                                   aria-pressed={Number(bidYears) === yearOption}
                                   disabled={!waveOpen}
                                   onclick={() => {
@@ -1227,7 +1249,7 @@
                                   }}
                                 >
                                   {yearOption}
-                                </button>
+                                </Button>
                               {/each}
                             </div>
                           </div>
@@ -1593,7 +1615,7 @@
     gap: 0.95rem;
     min-width: 0;
     padding: 1rem 1.05rem 1.1rem;
-    border-radius: 0.5rem;
+    border-radius: var(--hs-radius-lg);
     background:
       radial-gradient(58% 120% at 0% 0%, color-mix(in oklab, var(--hs-rim) 20%, transparent) 0%, transparent 64%),
       radial-gradient(44% 95% at 100% 0%, color-mix(in oklab, var(--hs-rim-2) 11%, transparent) 0%, transparent 66%),
@@ -1930,21 +1952,14 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* Decisions progress is shared Meter; gold gradient fill stays local. */
   .hs-od-progress {
     flex: 1 1 8rem;
     min-width: 6rem;
-    height: 0.32rem;
-    overflow: hidden;
-    border-radius: 999px;
-    background: color-mix(in oklab, var(--hs-surface-well) 85%, black);
   }
 
-  .hs-od-progress i {
-    display: block;
-    height: 100%;
-    border-radius: inherit;
+  .hs-od-progress :global(.ui-meter-fill) {
     background: linear-gradient(90deg, var(--hs-gold), var(--hs-gold-bright));
-    transition: width 300ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   /* Decision cards */
@@ -2236,46 +2251,7 @@
     gap: 0.3rem;
   }
 
-  .hs-od-pill {
-    display: inline-grid;
-    place-items: center;
-    min-width: 2.3rem;
-    height: 2.65rem;
-    padding: 0 0.55rem;
-    border: 1px solid var(--hs-line-strong);
-    border-radius: 0.35rem;
-    background: rgb(243 241 235 / 0.04);
-    color: var(--hs-muted);
-    font-family: var(--hs-font-body);
-    font-size: var(--hs-text-ui);
-    font-weight: 800;
-    cursor: pointer;
-    transition:
-      background 140ms ease,
-      color 140ms ease,
-      border-color 140ms ease;
-  }
-
-  .hs-od-pill:hover:not(:disabled) {
-    color: var(--hs-ink);
-    border-color: color-mix(in oklab, var(--hs-ink) 40%, transparent);
-  }
-
-  .hs-od-pill[aria-pressed='true'] {
-    background: var(--hs-select);
-    border-color: var(--hs-select);
-    color: var(--hs-select-ink);
-  }
-
-  .hs-od-pill:focus-visible {
-    outline: 2px solid var(--hs-select);
-    outline-offset: 2px;
-  }
-
-  .hs-od-pill:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
-  }
+  /* Year pills are shared Button chips (pressed = gold via --ui-active-*). */
 
   .hs-od-error {
     margin: 0;
@@ -3072,7 +3048,7 @@
     height: 1.15rem;
     flex: none;
     border: 1px solid var(--hs-line-strong);
-    border-radius: 0.25rem;
+    border-radius: var(--hs-radius-sm);
     color: var(--hs-gold-bright);
     font-family: var(--hs-font-body);
     font-size: 0.85rem;
@@ -3094,7 +3070,7 @@
   }
 
   .hs-od-fine > summary:focus-visible {
-    border-radius: 0.25rem;
+    border-radius: var(--hs-radius-sm);
     outline: 2px solid var(--hs-select);
     outline-offset: 2px;
   }
@@ -3408,6 +3384,7 @@
     display: grid;
     max-height: 13.5rem;
     overflow-y: auto;
+    overscroll-behavior: contain;
   }
 
   .hs-od-snt-row {
@@ -3502,6 +3479,7 @@
     .hs-od-fa-list {
       max-height: 46rem;
       overflow-y: auto;
+      overscroll-behavior: contain;
       padding-right: 0.3rem;
       scrollbar-width: thin;
     }
@@ -3558,11 +3536,18 @@
       order: 4;
     }
 
+    /* Stacked layout below 1024px: the page scrolls through the market
+       grid — a nested well traps the thumb between the cap panel above
+       and the scouting dossier below. */
     .hs-od-fa-list {
-      max-height: 24rem;
-      overflow-y: auto;
-      padding-right: 0.25rem;
-      scrollbar-width: thin;
+      max-height: none;
+      overflow: visible;
+      padding-right: 0;
+    }
+
+    .hs-od-snt-list {
+      max-height: none;
+      overflow: visible;
     }
   }
 

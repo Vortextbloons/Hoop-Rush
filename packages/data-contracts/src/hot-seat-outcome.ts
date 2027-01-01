@@ -4,7 +4,7 @@ import { _nonnegativeInt, _shortName } from './universe-core.ts';
 import { universeContractOptionTypeSchema } from './universe-player.ts';
 import { hotSeatMandateSchema } from './universe-coaching.ts';
 
-export const UNIVERSE_GRADES = ['A+', 'A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'C-', 'D', 'F'] as const;
+export const UNIVERSE_GRADES = ['S+', 'S', 'A+', 'A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'C-', 'D', 'F'] as const;
 export const hotSeatGradeSchema = z.enum(UNIVERSE_GRADES);
 export type HotSeatGrade = z.infer<typeof hotSeatGradeSchema>;
 

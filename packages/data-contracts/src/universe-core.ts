@@ -31,16 +31,30 @@ export const _assetIdSchema = z
   .regex(/^[a-z0-9][a-z0-9._:-]*$/);
 
 /**
- * Every scenario id a saved state may carry. `phi-2013` is retired from the
- * shelf (its ground-up rebuild is superseded by `det-2023`) but stays here
- * so existing saves keep validating; it is no longer startable.
+ * Legacy Hot Seat scenario ids. Retired from new-game selection; kept so
+ * existing saves and persisted scenario records keep validating and
+ * presenting under the legacy rule set.
  */
 export const HOT_SEAT_SCENARIO_IDS = ['okc-2012', 'phi-2013', 'bkn-2013', 'sas-2023', 'det-2023'] as const;
 export const hotSeatScenarioIdSchema = z.enum(HOT_SEAT_SCENARIO_IDS);
 export type HotSeatScenarioId = z.infer<typeof hotSeatScenarioIdSchema>;
 
-/** Scenarios a new run may start in (setup validation, CLI lab ids). */
-export const UNIVERSE_STARTABLE_SCENARIO_IDS = ['okc-2012', 'bkn-2013', 'sas-2023', 'det-2023'] as const;
+/** Rebuild Rush launch scenario ids. */
+export const REBUILD_RUSH_SCENARIO_IDS = ['start-with-nothing', 'generational-debt', 'five-foot-franchise'] as const;
+export const rebuildRushScenarioIdSchema = z.enum(REBUILD_RUSH_SCENARIO_IDS);
+export type RebuildRushScenarioId = z.infer<typeof rebuildRushScenarioIdSchema>;
+
+/** Every scenario id a saved state or scenario record may carry. */
+export const UNIVERSE_SCENARIO_IDS = [...HOT_SEAT_SCENARIO_IDS, ...REBUILD_RUSH_SCENARIO_IDS] as const;
+export const universeScenarioIdSchema = z.enum(UNIVERSE_SCENARIO_IDS);
+export type UniverseScenarioId = z.infer<typeof universeScenarioIdSchema>;
+
+/**
+ * Scenario ids accepted by setup validation. Legacy startable Hot Seat ids
+ * remain accepted for replay/testing/save compatibility (retired `phi-2013`
+ * stays save-only); the new-game UI only offers the Rebuild Rush catalog.
+ */
+export const UNIVERSE_STARTABLE_SCENARIO_IDS = ['okc-2012', 'bkn-2013', 'sas-2023', 'det-2023', ...REBUILD_RUSH_SCENARIO_IDS] as const;
 export const universeStartableScenarioIdSchema = z.enum(UNIVERSE_STARTABLE_SCENARIO_IDS);
 export type UniverseStartableScenarioId = z.infer<typeof universeStartableScenarioIdSchema>;
 

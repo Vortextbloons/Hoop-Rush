@@ -198,7 +198,7 @@
         {@const flavor = flavorByPlayerId?.get(player.playerId) ?? null}
         <span class="ui-stats-player">
           <span class="hs-prod-face">
-            <PlayerPortrait playerId={player.playerId} displayName={player.displayName} variant="circle" />
+            <PlayerPortrait playerId={player.playerId} displayName={player.displayName} descriptor={player.portrait} variant="circle" />
           </span>
           <span class="ui-stats-player-text">
             <span class="ui-stats-player-name">
@@ -241,7 +241,12 @@
               >
                 <span class="hs-prod-card-head">
                   <span class="hs-prod-face">
-                    <PlayerPortrait playerId={player.playerId} displayName={player.displayName} variant="circle" />
+                    <PlayerPortrait
+                      playerId={player.playerId}
+                      displayName={player.displayName}
+                      descriptor={player.portrait}
+                      variant="circle"
+                    />
                   </span>
                   <span class="hs-prod-card-id">
                     <strong>
@@ -350,7 +355,7 @@
   .hs-prod-injury {
     padding: 0.1rem 0.35rem;
     background: rgb(239 77 77 / 0.18);
-    color: #fca5a5;
+    color: var(--hs-bad-ink);
     letter-spacing: 0.03em;
     vertical-align: middle;
   }

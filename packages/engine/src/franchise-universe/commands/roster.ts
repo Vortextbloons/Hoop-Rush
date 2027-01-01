@@ -13,6 +13,8 @@ import { prepLabel } from '../systems/coaching.ts';
 import { SCHEME_DEFINITIONS } from '../systems/schemes.ts';
 import { resolveUniverseSettings, toPersistedUniverseSettings } from '../universe-settings.ts';
 import { counted, guard, moneyLabel, ok, reject, type CommandContext, type CommandHandlerResult } from './command-support.ts';
+import { rebuildRushDefinitionForState } from '../variants/rebuild-rush/catalog.ts';
+import { rebuildRushProtectedPlayerRejection } from '../variants/rebuild-rush/protection.ts';
 
 export function nextUserGameDayOffset(state: UniverseState): number | null {
   if (state.phase === 'regular-season') {
@@ -139,6 +141,13 @@ export function handleSetUniverseSettings(
   ctx: CommandContext<Extract<UniverseCommand, { type: 'set-hot-seat-universe-settings' }>>,
 ): CommandHandlerResult {
   const { next, command } = ctx;
+  if (next.challenge !== undefined) {
+    const definition = rebuildRushDefinitionForState(next);
+    return reject(
+      'settings-locked',
+      `${definition?.title ?? 'Rebuild Rush'} locks its gameplay modifiers: they cannot be changed before or during the challenge.`,
+    );
+  }
   const lockedKeys = UNIVERSE_SETTING_DEFINITIONS.filter(
     (definition) => definition.editPolicy === 'creation-only' && command.settings[definition.key] !== undefined,
   ).map((definition) => definition.key);
@@ -180,6 +189,16 @@ export function handleSetHealthSettings(
   ctx: CommandContext<Extract<UniverseCommand, { type: 'set-hot-seat-health-settings' }>>,
 ): CommandHandlerResult {
   const { next, command } = ctx;
+  if (next.challenge !== undefined) {
+    const definition = rebuildRushDefinitionForState(next);
+    const lockedFrequency = definition?.lockedSettings.injuryFrequency ?? universeHealthSettingsOf(next).injuryFrequency;
+    if (command.injuryFrequency !== undefined && command.injuryFrequency !== lockedFrequency) {
+      return reject(
+        'settings-locked',
+        `${definition?.title ?? 'Rebuild Rush'} locks injury frequency at ${String(lockedFrequency)}%; it cannot be changed during the challenge.`,
+      );
+    }
+  }
   const current = universeHealthSettingsOf(next);
   const staffControlled = next.franchiseSystems?.staff !== undefined;
   const updated = {
@@ -238,6 +257,8 @@ export function handleWaivePlayer(ctx: CommandContext<Extract<UniverseCommand, {
   const { next, command } = ctx;
   const phaseMessage = rosterMovePhaseError(next);
   if (phaseMessage !== null) return reject('roster-move-locked', phaseMessage);
+  const protectedMessage = rebuildRushProtectedPlayerRejection(next, command.playerId, 'waive');
+  if (protectedMessage !== null) return reject('challenge-player-protected', protectedMessage);
   return guard('roster-move-invalid', 'Waive failed.', () => {
     const outcome = waivePlayerFromTeam({
       state: next,

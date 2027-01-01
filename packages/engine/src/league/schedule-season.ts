@@ -452,18 +452,22 @@ export interface RoundRobinScheduleOptions {
 export function buildRoundRobinSeasonSchedule(options: RoundRobinScheduleOptions): { games: SeasonScheduleGame[] } {
   const slots = options.slots ?? 82;
   const teamIds = options.teams.map((team) => team.teamId);
-  if (teamIds.length < 2 || teamIds.length % 2 !== 0) {
-    throw new Error(`league schedule: round-robin needs an even team count >= 2 (got ${String(teamIds.length)})`);
+  if (teamIds.length < 2) {
+    throw new Error(`league schedule: round-robin needs at least two teams (got ${String(teamIds.length)})`);
   }
   if (!Number.isInteger(slots) || slots < 1) {
     throw new Error(`league schedule: slots must be positive (got ${String(slots)})`);
   }
   const ordered = shuffle(teamIds, createRng(havocInstanceSeed(options.runSeed, 'round-robin-order-v1')));
-  const n = ordered.length;
+  // Odd-sized historical leagues (9, 17, 23, 27, 29 teams) use a rotating
+  // bye team: standard circle method with one null participant. Every pairing
+  // still cycles through once per round-robin cycle; the bye rotates evenly.
+  const participants: Array<string | null> = ordered.length % 2 === 1 ? [...ordered, null] : ordered;
+  const n = participants.length;
   const rounds = n - 1;
-  const fixed = ordered[0];
+  const fixed = participants[0];
   if (fixed === undefined) throw new Error('league schedule: missing fixed team');
-  const rotating = ordered.slice(1);
+  const rotating = participants.slice(1);
   const homeCount = new Map<string, number>(ordered.map((teamId) => [teamId, 0]));
   const dayOffsetForSlot = options.dayOffsetForSlot ?? seasonScheduleDayOffset;
   const prefix = options.gameIdPrefix ?? 'hs';
@@ -475,7 +479,7 @@ export function buildRoundRobinSeasonSchedule(options: RoundRobinScheduleOptions
     for (let index = 0; index < n / 2; index += 1) {
       const first = arrangement[index];
       const second = arrangement[n - 1 - index];
-      if (first === undefined || second === undefined) continue;
+      if (first === undefined || second === undefined || first === null || second === null) continue;
       const firstHome = homeCount.get(first) ?? 0;
       const secondHome = homeCount.get(second) ?? 0;
       let home: string;

@@ -5,7 +5,8 @@ import type {
   HotSeatFrozenOutcome,
   HotSeatGrade,
   UniversePhase,
-  HotSeatScenarioId,
+  UniverseScenarioId,
+  RebuildRushPersonalRecord,
   UniverseStatus,
   UniverseState,
   UniverseSetupKind,
@@ -55,9 +56,10 @@ export interface HotSeatFinalRecord {
  * continued play.
  */
 export interface HotSeatScenarioRecord {
-  readonly scenarioId: HotSeatScenarioId;
+  readonly scenarioId: UniverseScenarioId;
   readonly best: HotSeatBestGradeRecord | null;
   readonly final: HotSeatFinalRecord | null;
+  readonly rebuildRush?: RebuildRushPersonalRecord;
   readonly updatedAtIso: string;
 }
 

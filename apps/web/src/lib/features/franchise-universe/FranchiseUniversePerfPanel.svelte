@@ -426,7 +426,7 @@
     position: fixed;
     right: 0.85rem;
     bottom: calc(var(--bottom-chrome-height, 0px) + 0.85rem);
-    z-index: 40;
+    z-index: var(--hs-z-fab);
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;

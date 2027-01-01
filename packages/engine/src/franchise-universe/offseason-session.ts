@@ -49,6 +49,7 @@ import {
   _applyOptionDecisionToPlayer,
   _expirePlayerToFreeAgency,
   _resolveAiExtensions,
+  _restoreProtectedOffseasonPlayers,
 } from './offseason-extensions.ts';
 import { _boardFromSession } from './offseason-board.ts';
 import { _counterAskForBid, _legalityForUserOffer } from './offseason-user-offer.ts';
@@ -61,6 +62,8 @@ export function startUniverseOffseason(state: UniverseState): UniverseOffseasonS
     if (existing.completed || existing.stage === 'completed') {
       throw new Error('hot seat offseason: this offseason is already complete');
     }
+    _restoreProtectedOffseasonPlayers(state, existing);
+    ensureHealthForRoster(state);
     return existing;
   }
   pruneHardCapLocksForOffseason(state);
@@ -88,18 +91,27 @@ export function startUniverseOffseason(state: UniverseState): UniverseOffseasonS
   const seed = universeOffseasonSeed(state.runSeed, state.seasonYear);
   const playersSorted = [...state.players].sort((left, right) => compareIds(left.playerId, right.playerId));
   for (const player of playersSorted) {
-    if (player.contract.yearsRemaining !== 1) continue;
+    const contract = player.contract;
+    // Options belong to the final year of a multi-year deal, so they are
+    // resolved one summer early: with two years left on the books (the season
+    // just played plus the upcoming option year). Legacy saves created before
+    // that fix can still carry a one-year deal with an option; keep resolving
+    // those the old way so they stay playable.
+    const isOptionWindow = contract.yearsRemaining === 2 && contract.optionType !== 'none';
+    const isLegacyOneYearOption = contract.yearsRemaining === 1 && contract.optionType !== 'none';
+    const isExpiring = contract.yearsRemaining === 1 && contract.optionType === 'none';
+    if (!isOptionWindow && !isLegacyOneYearOption && !isExpiring) continue;
     if (state.season.health[player.teamId]?.players[player.playerId]?.careerEnding === true) {
       // Medical retirements resolve before options and free agency.
       continue;
     }
     const team = _teamOf(state, player.teamId);
-    if (player.contract.optionType === 'none') {
+    if (isExpiring) {
       _expirePlayerToFreeAgency(state, session, player);
       continue;
     }
     const tradePlayer = _toTradePlayer(player);
-    if (player.contract.optionType === 'team' && player.teamId === state.userTeamId) {
+    if (contract.optionType === 'team' && player.teamId === state.userTeamId) {
       const recommendation = decideOption({
         player: tradePlayer,
         team: { teamId: team.teamId, displayName: team.displayName },
@@ -132,6 +144,7 @@ export function startUniverseOffseason(state: UniverseState): UniverseOffseasonS
   session.expiredPlayerIds = [...new Set(session.expiredPlayerIds)].sort(compareIds);
   session.pendingOptions.sort((left, right) => compareIds(left.playerId, right.playerId));
   state.offseason = session;
+  _restoreProtectedOffseasonPlayers(state, session);
   syncUniverseCoaching(state);
   ensureHealthForRoster(state);
   return session;
@@ -177,7 +190,7 @@ export function decideUniverseOption(
   _applyOptionDecisionToPlayer(state, session, player, decision, _nextSeasonKeyOf(state));
   syncUniverseCoaching(state);
   ensureHealthForRoster(state);
-  return { playerName: prompt.displayName, exercised: exercise, remainingOptions: session.pendingOptions.length };
+  return { playerName: prompt.displayName, exercised: decision.exercised, remainingOptions: session.pendingOptions.length };
 }
 
 export function offerUniverseExtension(

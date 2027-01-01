@@ -1,26 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { NBA_ROOT, PUBLIC_DATA } from '../config.ts';
-import { clamp, fileExists, readJson, sha256File, sha256Hex, writeJsonCompact } from '../json.ts';
+import { fileExists, readJson, sha256File, sha256Hex, writeJsonCompact } from '../json.ts';
 import { asArray, asRecord, eraIdOf, numberOf, playerCandidateBaseOf, stringOf, type JsonRecord } from '../shared/catalog-records.ts';
 
-export const UNIVERSE_HISTORICAL_SEASONS = [
-  '2012-13',
-  '2013-14',
-  '2014-15',
-  '2015-16',
-  '2016-17',
-  '2017-18',
-  '2018-19',
-  '2019-20',
-  '2020-21',
-  '2021-22',
-  '2022-23',
-  '2023-24',
-  '2024-25',
-  '2025-26',
-  '2026-27',
-] as const;
+function seasonKeyForStartYear(startYear: number): string {
+  return `${String(startYear)}-${String((startYear + 1) % 100).padStart(2, '0')}`;
+}
+
+/** Every raw season packaged in `raw-data/nba`, oldest first. */
+export const UNIVERSE_HISTORICAL_SEASONS: readonly string[] = Array.from({ length: 67 }, (_, index) => seasonKeyForStartYear(1960 + index));
 
 export interface UniverseHistoricalCatalogOptions {
   readonly publicDataDir?: string;
@@ -32,7 +21,8 @@ export interface UniverseHistoricalSeasonProvenance {
   readonly priorSeasonKey: string;
   readonly rosterSha256: string;
   readonly teamsSha256: string;
-  readonly priorRosterSha256: string;
+  /** Null only for the earliest packaged season, which has no prior raw roster. */
+  readonly priorRosterSha256: string | null;
 }
 
 export interface UniverseHistoricalProvenance {
@@ -85,7 +75,10 @@ export function missingUniverseHistoricalSources(options: UniverseHistoricalCata
   const required = [
     paths.manifestPath,
     paths.draftCatalogPath,
-    ...paths.seasons.flatMap((season) => [season.rosterPath, season.teamsPath, season.priorRosterPath]),
+    ...paths.seasons.flatMap((season) => [season.rosterPath, season.teamsPath]),
+    // The oldest season has no prior-season raw roster; rookies there use the
+    // age/roster-continuity fallback instead of prior-roster comparison.
+    ...paths.seasons.map((season) => season.priorRosterPath).filter((path) => !/1959-60[\\/]roster\.json$/.test(path)),
   ];
   return [...new Set(required)].filter((path) => !fileExists(path));
 }
@@ -115,8 +108,6 @@ interface RawPlayer {
   readonly tendencies: JsonRecord;
   readonly anchors: JsonRecord;
   readonly summaryRatings: { overallRating: number; offenseRating: number; defenseRating: number };
-  readonly contractYearsRemaining: number | null;
-  readonly contractOption: 'none' | 'team' | 'player' | null;
 }
 
 const LATE_DEBUT_DRAFT_OVERRIDES: Readonly<Record<string, { readonly draftYear: number; readonly draftPick: number }>> = {
@@ -127,8 +118,6 @@ const LATE_DEBUT_DRAFT_OVERRIDES: Readonly<Record<string, { readonly draftYear: 
 
 function rawPlayerOf(value: unknown): RawPlayer {
   const player = asRecord(value);
-  const contract = asRecord(player.contract);
-  const optionRaw = stringOf(contract.option, 'none');
   const externalId = stringOf(player.externalId);
   const lateDebut = Math.round(numberOf(player.draftYear, 0)) === 0 ? LATE_DEBUT_DRAFT_OVERRIDES[externalId] : undefined;
   const draftYear = lateDebut?.draftYear ?? Math.round(numberOf(player.draftYear, 0));
@@ -152,8 +141,6 @@ function rawPlayerOf(value: unknown): RawPlayer {
       offenseRating: Math.round(numberOf(asRecord(player.summaryRatings).offenseRating, 68)),
       defenseRating: Math.round(numberOf(asRecord(player.summaryRatings).defenseRating, 68)),
     },
-    contractYearsRemaining: typeof contract.yearsRemaining === 'number' ? clamp(Math.round(contract.yearsRemaining), 1, 5) : null,
-    contractOption: optionRaw === 'team' || optionRaw === 'player' || optionRaw === 'none' ? optionRaw : null,
   };
 }
 
@@ -169,10 +156,46 @@ function playerCandidateOf(input: {
     ...playerCandidateBaseOf(input),
     draftYear: input.player.draftYear > 0 ? input.player.draftYear : null,
     draftPick: input.player.draftPick > 0 ? input.player.draftPick : null,
-    contractYearsRemaining: input.player.contractYearsRemaining,
-    contractOption: input.player.contractOption,
   };
 }
+/**
+ * Raw draft years are absent before 1999-00 (every row carries draftYear 0).
+ * For that era, every player's first catalog appearance (after the earliest
+ * packaged season) is treated as his entry season: this gives older
+ * historical saves real future draft-class members instead of completely
+ * synthetic classes, without touching modern undrafted players. Picks stay
+ * null because pre-1999 pick data is not in the raw feed.
+ */
+function inferPre1999DraftYears(seasons: readonly JsonRecord[]): void {
+  interface Earliest {
+    readonly seasonYear: number;
+    readonly player: JsonRecord;
+  }
+  const earliest = new Map<string, Earliest>();
+  const rowsByPlayer = new Map<string, JsonRecord[]>();
+  for (const season of seasons) {
+    const seasonYear = numberOf(season.seasonYear);
+    for (const team of asArray(season.teams).map(asRecord)) {
+      for (const player of asArray(team.roster).map(asRecord)) {
+        const externalId = stringOf(player.playerExternalId);
+        if (externalId === '') continue;
+        const rows = rowsByPlayer.get(externalId) ?? [];
+        rows.push(player);
+        rowsByPlayer.set(externalId, rows);
+        const existing = earliest.get(externalId);
+        if (existing === undefined || seasonYear < existing.seasonYear) earliest.set(externalId, { seasonYear, player });
+      }
+    }
+  }
+  for (const [externalId, { seasonYear, player }] of earliest) {
+    if (seasonYear <= 1960 || seasonYear >= 1999) continue;
+    const draftYear = player.draftYear;
+    const hasDraftYear = typeof draftYear === 'number' && draftYear > 0;
+    if (hasDraftYear) continue;
+    for (const row of rowsByPlayer.get(externalId) ?? []) row.draftYear = seasonYear;
+  }
+}
+
 export interface UniverseHistoricalCatalogBuildResult {
   readonly catalog: JsonRecord;
   readonly seasonCount: number;
@@ -207,6 +230,36 @@ export function buildUniverseHistoricalCatalog(options: UniverseHistoricalCatalo
     franchiseByExternalId.set(externalId, franchiseId);
     modernNameByFranchise.set(franchiseId, stringOf(slot.displayName, franchiseId));
   }
+  interface LineageName {
+    readonly displayName: string;
+    readonly abbreviation: string;
+    readonly validFromSeasonKey: string;
+    readonly validThroughSeasonKey: string | null;
+  }
+  const lineageByFranchise = new Map<string, LineageName[]>();
+  for (const rawEntry of asArray(manifest.franchiseLineage).map(asRecord)) {
+    const franchiseId = stringOf(rawEntry.modernFranchiseId);
+    const displayName = stringOf(rawEntry.displayName);
+    const validFromSeasonKey = stringOf(rawEntry.validFromSeasonKey);
+    if (franchiseId === '' || displayName === '' || validFromSeasonKey === '') continue;
+    const validThrough = rawEntry.validThroughSeasonKey;
+    const entry: LineageName = {
+      displayName,
+      abbreviation: stringOf(rawEntry.abbreviation, franchiseId.slice(0, 3).toUpperCase()),
+      validFromSeasonKey,
+      validThroughSeasonKey: typeof validThrough === 'string' && validThrough !== '' ? validThrough : null,
+    };
+    const list = lineageByFranchise.get(franchiseId) ?? [];
+    list.push(entry);
+    lineageByFranchise.set(franchiseId, list);
+  }
+  const lineageNameFor = (franchiseId: string, seasonKey: string): LineageName | undefined =>
+    lineageByFranchise
+      .get(franchiseId)
+      ?.find(
+        (entry) =>
+          entry.validFromSeasonKey <= seasonKey && (entry.validThroughSeasonKey === null || seasonKey <= entry.validThroughSeasonKey),
+      );
 
   const draftCatalog = asRecord(readJson(sourcePaths.draftCatalogPath));
   const draftCatalogByVersion = new Map(
@@ -222,10 +275,13 @@ export function buildUniverseHistoricalCatalog(options: UniverseHistoricalCatalo
     const rosterRaw = asArray(readJson(source.rosterPath));
     const teamsRaw = asArray(readJson(source.teamsPath)).map(asRecord);
     const startYear = Number(seasonKey.slice(0, 4));
+    const hasPriorRoster = fileExists(source.priorRosterPath);
     const priorRosterIds = new Set(
-      asArray(readJson(source.priorRosterPath))
-        .map(rawPlayerOf)
-        .map((player) => player.externalId),
+      hasPriorRoster
+        ? asArray(readJson(source.priorRosterPath))
+            .map(rawPlayerOf)
+            .map((player) => player.externalId)
+        : [],
     );
     const dedupedPlayers = new Map<string, RawPlayer>();
     for (const rawPlayer of rosterRaw.map(rawPlayerOf)) {
@@ -245,8 +301,11 @@ export function buildUniverseHistoricalCatalog(options: UniverseHistoricalCatalo
       }
       const meta = teamMetaByExternalId.get(externalId) ?? {};
       const historical = HISTORICAL_TEAM_NAMES[seasonKey]?.[franchiseId];
-      const displayName = historical?.displayName ?? modernNameByFranchise.get(franchiseId) ?? stringOf(meta.name, franchiseId);
-      const abbreviation = historical?.abbreviation ?? stringOf(meta.abbreviation, franchiseId.slice(0, 3).toUpperCase());
+      const lineage = lineageNameFor(franchiseId, seasonKey);
+      const displayName =
+        historical?.displayName ?? lineage?.displayName ?? modernNameByFranchise.get(franchiseId) ?? stringOf(meta.name, franchiseId);
+      const abbreviation =
+        historical?.abbreviation ?? lineage?.abbreviation ?? stringOf(meta.abbreviation, franchiseId.slice(0, 3).toUpperCase());
       const conference = stringOf(meta.conference, 'East').toLowerCase() === 'west' ? 'west' : 'east';
       const roster = players
         .filter((player) => player.teamExternalId === externalId)
@@ -269,13 +328,14 @@ export function buildUniverseHistoricalCatalog(options: UniverseHistoricalCatalo
         priorSeasonKey: source.priorSeasonKey,
         rosterSha256: sha256File(source.rosterPath),
         teamsSha256: sha256File(source.teamsPath),
-        priorRosterSha256: sha256File(source.priorRosterPath),
+        priorRosterSha256: hasPriorRoster ? sha256File(source.priorRosterPath) : null,
       },
     };
   });
 
   const seasons = builtSeasons.map((built) => built.season);
-  const catalog = { schemaVersion: 1, catalogVersion: 'franchise-universe-historical-v1', dataVersion, seasons };
+  inferPre1999DraftYears(seasons);
+  const catalog = { schemaVersion: 1, catalogVersion: 'franchise-universe-historical-v2', dataVersion, seasons };
   return {
     catalog,
     seasonCount: seasons.length,

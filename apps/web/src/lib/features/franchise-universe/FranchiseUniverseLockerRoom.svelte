@@ -14,6 +14,7 @@
   import LoadingState from '#lib/components/ui/LoadingState.svelte';
   import Meter from '#lib/components/ui/Meter.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
+  import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
   import StatGrid from '#lib/components/ui/StatGrid.svelte';
   import StatTile from '#lib/components/ui/StatTile.svelte';
   import { formatPositions } from '#lib/player-positions.js';
@@ -24,6 +25,7 @@
     moodDotColor,
     patienceBandLabel,
     patienceBandTone,
+    portraitByPlayerIdOf,
     trainingIntensityHint,
     trainingIntensityLabel,
     userRosterOf,
@@ -41,6 +43,7 @@
 
   const team = $derived(userTeamOf(run));
   const roster = $derived(userRosterOf(run));
+  const portraitByPlayerId = $derived(portraitByPlayerIdOf(run));
   const pressureItems = $derived(lockerPressureForRun(run));
 
   function pressureTone(severity: LockerPressureSeverity): AlertTone {
@@ -92,19 +95,25 @@
 </script>
 
 <div class="hs-grid-safe grid w-full min-w-0 gap-4">
-  <header class="min-w-0">
-    <p class="hs-kicker">Team culture · conditioning &amp; morale</p>
-    <h2 class="hs-title m-0 mt-0.5">Locker room</h2>
-  </header>
+  <SectionHeading
+    level={2}
+    size="lg"
+    eyebrow="Team culture · conditioning & morale"
+    eyebrowTone="muted"
+    title="Locker room"
+    class="min-w-0"
+  />
 
   {#if pressureItems.length > 0}
     <Panel as="section" padding="md" class="hs-glass grid gap-2.5" aria-labelledby="hs-locker-pressure-heading">
-      <div class="min-w-0">
-        <p class="hs-kicker">Read the room</p>
-        <h3 id="hs-locker-pressure-heading" class="m-0 mt-0.5 font-display text-xl leading-none font-extrabold uppercase">
-          Locker-room pressure
-        </h3>
-      </div>
+      <SectionHeading
+        level={3}
+        eyebrow="Read the room"
+        eyebrowTone="muted"
+        title="Locker-room pressure"
+        headingId="hs-locker-pressure-heading"
+        class="min-w-0"
+      />
       {#each pressureItems as item (item.id)}
         <Alert tone={pressureTone(item.severity)} title={item.title}>
           <div class="grid gap-1.5">
@@ -132,12 +141,14 @@
 
   <Panel as="section" padding="md" class="hs-glass hs-glass-rim grid gap-4" aria-labelledby="hs-locker-practice-heading">
     <div class="flex flex-wrap items-start justify-between gap-3">
-      <div class="min-w-0">
-        <p class="hs-kicker">Coaching plan</p>
-        <h3 id="hs-locker-practice-heading" class="m-0 mt-0.5 font-display text-2xl leading-none font-extrabold uppercase">
-          Practice &amp; development
-        </h3>
-      </div>
+      <SectionHeading
+        level={3}
+        eyebrow="Coaching plan"
+        eyebrowTone="muted"
+        title="Practice & development"
+        headingId="hs-locker-practice-heading"
+        class="min-w-0"
+      />
       <Button size="sm" tone="secondary" onclick={() => controller.setTeamSection('rotation')}>
         <ClipboardList size={14} aria-hidden="true" /> Set rotation &amp; development
       </Button>
@@ -146,7 +157,7 @@
     <div class="grid gap-3 md:grid-cols-2">
       <div class="hs-locker-plan-block">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <span class="hs-kicker">Training intensity</span>
+          <span class="ui-label">Training intensity</span>
           <span class="hs-locker-pips" aria-hidden="true">
             {#each [1, 2, 3] as const as pip (pip)}
               <i data-on={pip <= intensityLevel ? 'true' : undefined}></i>
@@ -165,12 +176,17 @@
       </div>
 
       <div class="hs-locker-plan-block">
-        <span class="hs-kicker">Development focus</span>
+        <span class="ui-label">Development focus</span>
         {#if developmentPlayer !== null}
           {@const overall = Math.round(developmentPlayer.summaryRatings.overallRating)}
           <div class="flex min-w-0 items-center gap-2.5">
             <span class="h-9 w-9 shrink-0 overflow-hidden rounded-full bg-[var(--hs-surface-2)]">
-              <PlayerPortrait playerId={developmentPlayer.playerId} displayName={developmentPlayer.displayName} variant="circle" />
+              <PlayerPortrait
+                playerId={developmentPlayer.playerId}
+                displayName={developmentPlayer.displayName}
+                descriptor={developmentPlayer.portrait}
+                variant="circle"
+              />
             </span>
             <div class="min-w-0">
               <strong class="block truncate font-display text-xl leading-none font-extrabold uppercase">
@@ -203,7 +219,7 @@
   <Panel as="section" padding="md" class="hs-glass grid gap-3" aria-labelledby="hs-locker-patience-heading">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div class="min-w-0">
-        <p class="hs-kicker">Morale watch</p>
+        <p class="ui-label">Morale watch</p>
         <h3 id="hs-locker-patience-heading" class="m-0 mt-0.5 font-display text-xl leading-none font-extrabold uppercase">Star patience</h3>
       </div>
       <div class="flex shrink-0 items-center gap-2">
@@ -248,7 +264,12 @@
             <div class="flex flex-wrap items-center justify-between gap-2">
               <span class="inline-flex min-w-0 items-center gap-2">
                 <span class="h-9 w-9 shrink-0 overflow-hidden rounded-full bg-[var(--hs-surface-2)]">
-                  <PlayerPortrait playerId={player.playerId} displayName={player.displayName} variant="circle" />
+                  <PlayerPortrait
+                    playerId={player.playerId}
+                    displayName={player.displayName}
+                    descriptor={portraitByPlayerId.get(player.playerId)}
+                    variant="circle"
+                  />
                 </span>
                 <span class="min-w-0">
                   <strong class="block truncate font-display text-lg leading-none font-extrabold uppercase">
@@ -298,7 +319,7 @@
 
     {#if userAlerts.length > 0}
       <div class="grid gap-2 border-t border-[var(--hs-line-soft)] pt-3" role="group" aria-label="Star patience alerts">
-        <p class="hs-kicker">Patience alerts</p>
+        <p class="ui-label">Patience alerts</p>
         {#each userAlerts as alert, index (`${alert.playerId}-${alert.kind}-${index}`)}
           <Alert tone={alertTone(alert.band)} title={`${alert.playerName} · ${patienceEventKindLabel(alert.kind)}`}>
             <div class="grid gap-1.5">

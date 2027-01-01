@@ -235,6 +235,7 @@ export {
   freezeCompletedHotSeatOutcome,
   type HotSeatSeatAssessmentOptions,
 } from './variants/hot-seat/seat.ts';
+export * from './variants/rebuild-rush/index.ts';
 export {
   UNIVERSE_TRADE_GAIN_RATIO_LIMIT,
   UNIVERSE_TRADE_OFFSEASON_ROSTER_MIN,

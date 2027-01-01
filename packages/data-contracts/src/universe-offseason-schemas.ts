@@ -120,6 +120,21 @@ export const hotSeatFrozenFirstPickSchema = z.object({
 });
 export type HotSeatFrozenFirstPick = z.infer<typeof hotSeatFrozenFirstPickSchema>;
 
+/**
+ * A mandatory retained Rebuild Rush player's one-year guarantee renewal:
+ * recorded instead of a free-agency entry so the offseason timeline and
+ * command receipts can explain why the player stayed.
+ */
+export const universeOffseasonProtectedRenewalSchema = z.object({
+  playerId: playerIdSchema,
+  displayName: z.string().min(1).max(96),
+  teamId: franchiseIdSchema,
+  teamName: z.string().min(1).max(96),
+  salaryDollars: z.number().int().nonnegative(),
+  reason: z.string().min(1).max(320),
+});
+export type UniverseOffseasonProtectedRenewal = z.infer<typeof universeOffseasonProtectedRenewalSchema>;
+
 export const universeOffseasonStateSchema = z.object({
   optionDecisions: z.array(offseasonOptionDecisionSchema),
   extensions: z.array(offseasonExtensionSchema),
@@ -138,6 +153,7 @@ export const universeOffseasonStateSchema = z.object({
   dailySignings: z.array(universeDailySigningSchema).max(400).optional(),
   dayProcessedPlayerIds: z.array(playerIdSchema).max(400).optional(),
   waveProgress: universeWaveProgressSchema.optional(),
+  protectedRenewals: z.array(universeOffseasonProtectedRenewalSchema).max(30).optional(),
 });
 export type UniverseOffseasonState = z.infer<typeof universeOffseasonStateSchema>;
 

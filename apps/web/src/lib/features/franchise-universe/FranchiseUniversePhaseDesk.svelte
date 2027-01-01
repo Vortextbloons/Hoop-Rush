@@ -12,7 +12,7 @@
 
   const team = $derived(userTeamOf(run));
   const variant = $derived(variantOfRun(run));
-  const ownerPressure = $derived(showsOwnerPressure(variant));
+  const ownerPressure = $derived(showsOwnerPressure(variant) && run.challenge === undefined);
   const nextSeasonLabel = 'Start next season';
   const steps = $derived(seasonLoopSteps(run.phase));
   const currentStep = $derived(Math.max(1, steps.findIndex((step) => step.state === 'current') + 1));
@@ -108,7 +108,7 @@
     min-width: 0;
     padding: 1rem 1.25rem;
     overflow: hidden;
-    border-radius: 0.5rem;
+    border-radius: var(--hs-radius-lg);
     background:
       radial-gradient(56% 115% at 0% 0%, color-mix(in oklab, var(--hs-rim) 24%, transparent) 0%, transparent 68%),
       radial-gradient(42% 100% at 100% 0%, color-mix(in oklab, var(--hs-rim-2) 12%, transparent) 0%, transparent 68%),

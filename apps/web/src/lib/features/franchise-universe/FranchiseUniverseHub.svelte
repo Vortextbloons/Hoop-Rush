@@ -2,7 +2,7 @@
   import { UNIVERSE_SETTING_DEFINITIONS, type UniverseSettings, type UniverseState } from '@hoop-rush/data-contracts';
   import { resolveUniverseSettings, universeAutomationSettingsOf } from '@hoop-rush/engine';
   import { tick } from 'svelte';
-  import { CheckCircle2, RefreshCw, TriangleAlert, X } from '@lucide/svelte';
+  import { RefreshCw } from '@lucide/svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import FranchiseUniverseAutomationSettingsDialog from './FranchiseUniverseAutomationSettingsDialog.svelte';
@@ -12,6 +12,7 @@
   import FranchiseUniverseHistory from './FranchiseUniverseHistory.svelte';
   import FranchiseUniverseLeague from './FranchiseUniverseLeague.svelte';
   import FranchiseUniverseLiveOfferAlert from './FranchiseUniverseLiveOfferAlert.svelte';
+  import FranchiseUniverseNotice from './FranchiseUniverseNotice.svelte';
   import FranchiseUniverseOverview from './FranchiseUniverseOverview.svelte';
   import FranchiseUniverseShellHeader from './FranchiseUniverseShellHeader.svelte';
   import FranchiseUniverseTeam from './FranchiseUniverseTeam.svelte';
@@ -81,6 +82,7 @@
   const primaryAction = $derived(primaryActionFor(controller, run));
 
   const resolvedUniverseSettings = $derived(resolveUniverseSettings(run));
+  const settingsLocked = $derived(run.challenge !== undefined);
   const incomingOfferPolicyNote = $derived.by(() => {
     const policy = universeAutomationSettingsOf(run).incomingOffers;
     if (policy === 'decline-all')
@@ -90,6 +92,7 @@
   });
 
   async function applyUniverseSettings(draftValues: UniverseSettings): Promise<{ ok: boolean; message?: string }> {
+    if (settingsLocked) return { ok: false, message: 'Rebuild Rush locks its gameplay modifiers for this challenge.' };
     const current = resolvedUniverseSettings.values;
     const patch: Partial<UniverseSettings> = {};
     for (const definition of UNIVERSE_SETTING_DEFINITIONS) {
@@ -130,19 +133,7 @@
     </Alert>
   {/if}
 
-  {#if controller.notice !== null}
-    <div role="status" class="hs-hub-notice hs-type-ui" data-tone={controller.notice.tone === 'negative' ? 'negative' : 'positive'}>
-      {#if controller.notice.tone === 'negative'}
-        <TriangleAlert size={16} class="hs-hub-notice-icon" aria-hidden="true" />
-      {:else}
-        <CheckCircle2 size={16} class="hs-hub-notice-icon" aria-hidden="true" />
-      {/if}
-      <span class="hs-hub-notice-text">{controller.notice.text}</span>
-      <button type="button" class="hs-hub-notice-close" aria-label="Dismiss notification" onclick={() => controller.clearNotice()}>
-        <X size={14} aria-hidden="true" />
-      </button>
-    </div>
-  {/if}
+  <FranchiseUniverseNotice notice={controller.notice} onDismiss={() => controller.clearNotice()} />
 
   <FranchiseUniverseLiveOfferAlert {run} />
 
@@ -176,92 +167,8 @@
   historyKnown={resolvedUniverseSettings.historyDriftKnown}
   mode="save"
   busy={controller.busy}
+  locked={settingsLocked}
   {incomingOfferPolicyNote}
   zLayer="top"
   onApply={applyUniverseSettings}
 />
-
-<style>
-  /* The notice is dispatch feedback, so it renders as a fixed toast instead
-     of an in-flow banner — appearing or expiring never pushes panel content
-     around. The controller auto-expires it (see showNotice); the close
-     button is just an early exit. The entrance keyframe carries the
-     centering transform so the fill mode can't override it afterwards. */
-  .hs-hub-notice {
-    position: fixed;
-    left: 50%;
-    bottom: max(1rem, env(safe-area-inset-bottom, 0px));
-    z-index: 70;
-    display: flex;
-    align-items: center;
-    gap: 0.55rem;
-    width: min(30rem, calc(100vw - 1.5rem));
-    max-height: 40dvh;
-    overflow-y: auto;
-    padding: 0.6rem 0.55rem 0.6rem 0.8rem;
-    border: 1px solid var(--hs-line-strong);
-    border-radius: 0.6rem;
-    background: color-mix(in oklab, var(--hs-surface-2) 92%, #000 8%);
-    color: var(--hs-ink);
-    line-height: 1.35;
-    box-shadow: 0 18px 44px -16px rgb(0 0 0 / 0.85);
-    animation: hs-hub-notice-in 260ms ease-out both;
-  }
-  .hs-hub-notice[data-tone='negative'] {
-    border-color: rgb(239 77 77 / 0.5);
-    background: color-mix(in oklab, #2a1416 88%, var(--hs-surface-2));
-    color: #fecaca;
-  }
-  .hs-hub-notice-icon {
-    flex: none;
-    color: var(--hs-good);
-  }
-  .hs-hub-notice[data-tone='negative'] .hs-hub-notice-icon {
-    color: #f87171;
-  }
-  .hs-hub-notice-text {
-    flex: 1;
-    min-width: 0;
-  }
-  .hs-hub-notice-close {
-    display: grid;
-    flex: none;
-    place-items: center;
-    width: 2.25rem;
-    height: 2.25rem;
-    border: 0;
-    border-radius: 0.4rem;
-    background: transparent;
-    color: var(--hs-muted);
-    cursor: pointer;
-  }
-  .hs-hub-notice-close:hover {
-    background: rgb(243 241 235 / 0.08);
-    color: var(--hs-ink);
-  }
-  .hs-hub-notice-close:focus-visible {
-    outline: 2px solid var(--hs-select);
-    outline-offset: 2px;
-  }
-  @keyframes hs-hub-notice-in {
-    from {
-      opacity: 0;
-      transform: translate(-50%, 8px);
-    }
-    to {
-      opacity: 1;
-      transform: translate(-50%, 0);
-    }
-  }
-  @media (max-width: 640px) {
-    .hs-hub-notice {
-      /* Sit above the sticky offseason progress bar on narrow screens. */
-      bottom: 5.75rem;
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .hs-hub-notice {
-      animation: none;
-    }
-  }
-</style>

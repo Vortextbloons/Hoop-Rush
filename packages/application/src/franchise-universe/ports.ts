@@ -1,7 +1,7 @@
 import type {
   UniverseCommand,
   UniverseCommandResult,
-  HotSeatScenarioId,
+  UniverseScenarioId,
   UniverseState,
   UniverseSetup,
   Seed,
@@ -68,7 +68,7 @@ export interface UniverseRepositoryPort {
   loadActiveRun(): Promise<UniverseState | null>;
   /** Advances the active run; fails unless stored revision equals `expectedRevision`. */
   saveRun(state: UniverseState, expectedRevision: number): Promise<void>;
-  loadScenarioRecord(scenarioId: HotSeatScenarioId): Promise<HotSeatScenarioRecord | null>;
+  loadScenarioRecord(scenarioId: UniverseScenarioId): Promise<HotSeatScenarioRecord | null>;
   listScenarioRecords(): Promise<HotSeatScenarioRecord[]>;
   createSlot(state: UniverseState, name: string): Promise<void>;
   listSlots(): Promise<UniverseSaveSummary[]>;

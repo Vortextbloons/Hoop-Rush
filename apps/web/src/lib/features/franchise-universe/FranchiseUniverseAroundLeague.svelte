@@ -20,6 +20,8 @@
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
+  import EmptyState from '#lib/components/ui/EmptyState.svelte';
+  import LoadingState from '#lib/components/ui/LoadingState.svelte';
   import FranchiseUniverseWireAvatar from './FranchiseUniverseWireAvatar.svelte';
   import FranchiseUniverseWirePost from './FranchiseUniverseWirePost.svelte';
   import { useUniverseController } from './universe-context.js';
@@ -254,50 +256,38 @@
       {/if}
 
       {#if wireLoading && feed === null && localPosts.length === 0}
-        <div class="grid gap-3" aria-busy="true" aria-label="Loading headlines">
-          {#each [0, 1, 2] as slot (slot)}
-            <div class="hs-wire-skeleton">
-              <span class="hs-wire-skeleton-avatar"></span>
-              <div class="grid flex-1 gap-2">
-                <span class="hs-wire-skeleton-line" style="width: 42%"></span>
-                <span class="hs-wire-skeleton-line" style="width: 78%"></span>
-                <span class="hs-wire-skeleton-line" style="width: 64%"></span>
-              </div>
-            </div>
-          {/each}
-        </div>
+        <LoadingState variant="skeleton" title="Loading headlines" lines={9} />
       {:else if wireError !== null && allPosts.length === 0 && localPosts.length === 0}
-        <div class="hs-wire-empty grid text-[var(--hs-muted)] hs-type-label">
-          <strong>Wire unavailable right now.</strong>
-          <span>{wireError}</span>
-          <Button size="sm" tone="secondary" onclick={() => void controller.ensureWire(true)}>
-            <RefreshCw size={13} aria-hidden="true" /> Try again
-          </Button>
-        </div>
+        <EmptyState
+          kind="error"
+          focusOnError={false}
+          class="hs-wire-empty"
+          title="Wire unavailable right now."
+          message={wireError}
+          retry={() => void controller.ensureWire(true)}
+          retryLabel="Try again"
+        />
       {:else if showEmpty}
-        <div class="hs-wire-empty grid text-[var(--hs-muted)] hs-type-label">
-          <strong>
-            {#if topic !== null}
-              No posts about {topic} yet.
-            {:else if filter === 'all'}
-              Quiet timeline.
-            {:else}
-              Nothing from {wirePersonaMeta(filter).label} yet.
-            {/if}
-          </strong>
-          <span>
-            {#if topic !== null}
-              Try another trending topic, or clear the filter to see the full timeline.
-            {:else if filter === 'all'}
-              Sim a game or make a move to light up the Wire.
-            {:else}
-              Try another voice, or sim the next slate to get them talking.
-            {/if}
-          </span>
+        <EmptyState
+          surface="none"
+          class="hs-wire-empty"
+          title={topic !== null
+            ? `No posts about ${topic} yet.`
+            : filter === 'all'
+              ? 'Quiet timeline.'
+              : `Nothing from ${wirePersonaMeta(filter).label} yet.`}
+          message={topic !== null
+            ? 'Try another trending topic, or clear the filter to see the full timeline.'
+            : filter === 'all'
+              ? 'Sim a game or make a move to light up the Wire.'
+              : 'Try another voice, or sim the next slate to get them talking.'}
+        >
           {#if topic !== null || filter !== 'all'}
-            <Button size="sm" tone="secondary" onclick={clearFilters}>Show everything</Button>
+            {#snippet actions()}
+              <Button size="sm" tone="secondary" onclick={clearFilters}>Show everything</Button>
+            {/snippet}
           {/if}
-        </div>
+        </EmptyState>
       {:else}
         <div class="grid gap-3">
           {#each visibleLocalPosts as post, index (`${post.sparkId ?? 'local'}-${index}`)}
@@ -673,28 +663,7 @@
     color: var(--hs-ink);
     font-size: 0.78rem;
   }
-  .hs-wire-skeleton {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.65rem;
-    padding: 0.3rem 0.1rem;
-  }
-  .hs-wire-skeleton-avatar {
-    display: block;
-    width: 2.2rem;
-    height: 2.2rem;
-    flex: none;
-    border-radius: 999px;
-    background: rgb(243 241 235 / 0.08);
-    animation: hs-wire-skeleton-pulse 1.5s ease-in-out infinite;
-  }
-  .hs-wire-skeleton-line {
-    display: block;
-    height: 0.55rem;
-    border-radius: 999px;
-    background: rgb(243 241 235 / 0.08);
-    animation: hs-wire-skeleton-pulse 1.5s ease-in-out infinite;
-  }
+  /* Wire loading/empty/error states are shared LoadingState/EmptyState. */
   .hs-wire-feed-footer {
     display: flex;
     flex-wrap: wrap;
@@ -800,13 +769,13 @@
     padding: 0.08rem 0.34rem;
     border-radius: 0.18rem;
     background: rgb(243 241 235 / 0.07);
-    font-size: 0.56rem;
+    font-size: 0.62rem;
     letter-spacing: 0.04em;
   }
   .hs-around-rumor-age {
     margin-left: auto;
     color: var(--hs-dim);
-    font-size: 0.58rem;
+    font-size: 0.62rem;
   }
   .hs-around-rumor-text {
     line-height: 1.4;
@@ -853,11 +822,11 @@
     display: block;
     margin-top: 0.08rem;
     color: var(--hs-dim);
-    font-size: 0.58rem;
+    font-size: 0.62rem;
   }
   .hs-around-topic-active {
     color: var(--hs-select);
-    font-size: 0.54rem;
+    font-size: 0.62rem;
   }
   .hs-around-voice {
     display: flex;
@@ -875,11 +844,6 @@
   .hs-around-voice-meta {
     display: block;
   }
-  @keyframes hs-wire-skeleton-pulse {
-    50% {
-      opacity: 0.45;
-    }
-  }
   @media (max-width: 1023px) {
     .hs-around-grid {
       grid-template-columns: minmax(0, 1fr);
@@ -892,12 +856,6 @@
     .hs-around-feed,
     .hs-around-card {
       padding: 0.65rem;
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .hs-wire-skeleton-avatar,
-    .hs-wire-skeleton-line {
-      animation: none;
     }
   }
 </style>

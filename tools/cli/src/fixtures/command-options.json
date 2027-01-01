@@ -303,6 +303,7 @@
     "format": "string",
     "verbose": "flag"
   },
+  "import historical-splits": { "seasons": "string", "out": "string", "holdout-from": "string", "format": "string", "verbose": "flag" },
   "import pools": { "pools": "string", "all": "flag", "no-assets": "flag", "workers": "string", "format": "string", "verbose": "flag" },
   "import era-profile": { "era": "string", "format": "string", "verbose": "flag" },
   "import full-court-health": { "profiles": "string", "evidence": "string", "format": "string", "verbose": "flag" },

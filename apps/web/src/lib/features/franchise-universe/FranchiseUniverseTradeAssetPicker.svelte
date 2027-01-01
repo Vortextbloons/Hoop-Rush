@@ -4,7 +4,7 @@
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import FilterBar from '#lib/components/ui/FilterBar.svelte';
-  import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
+  import Tabs from '#lib/components/ui/Tabs.svelte';
   import PickIcon from '#lib/components/basketball/trade/PickIcon.svelte';
   import TradePieceOptionRow from '#lib/components/basketball/trade/TradePieceOptionRow.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
@@ -131,10 +131,12 @@
 
 <div class="shop-picker grid gap-3 min-w-0" style={`--team-primary:${teamColors.primary};--team-secondary:${teamColors.secondary};`}>
   <div class="shop-toolbar">
-    <SegmentedControl
+    <Tabs
       label="Target type"
       value={kind}
       onchange={changeKind}
+      variant="pill"
+      idPrefix="hs-shop-kind"
       options={[
         { value: 'player', label: 'Player' },
         { value: 'draft-asset', label: 'Pick' },
@@ -160,7 +162,7 @@
     {/if}
   </div>
 
-  <div class="shop-workspace">
+  <div class="shop-workspace" role="tabpanel" id={`hs-shop-kind-panel-${kind}`} aria-labelledby={`hs-shop-kind-tab-${kind}`}>
     <section class="shop-browser" aria-label={kind === 'player' ? 'Players available to shop' : 'Draft assets available to shop'}>
       {#if kind === 'player'}
         {#if players.length === 0}
@@ -442,7 +444,7 @@
   }
   /* Desktop: browser list beside a sticky selected-target card so the big
      portrait, facts, and Shop action stay in view while browsing. */
-  @media (min-width: 900px) {
+  @media (min-width: 960px) {
     .shop-workspace {
       grid-template-columns: minmax(0, 1fr) minmax(19rem, 22.5rem);
     }
@@ -626,12 +628,12 @@
      list (thumb + name + ring, facts in one row, full-width Shop action) so
      picking a player never requires scrolling back up to shop them. The
      roster list flows with the page instead of a nested scroll trap. */
-  @media (max-width: 899px) {
+  @media (max-width: 959px) {
     .shop-target-aside {
       order: -1;
       position: sticky;
       top: 0.5rem;
-      z-index: 20;
+      z-index: var(--hs-z-sticky);
     }
     .shop-card-scroll {
       max-height: none;

@@ -27,6 +27,7 @@
     capTierLabel,
     formatMoneyForScenario,
     playoffFinishLabel,
+    portraitByPlayerIdOf,
     seatStatusLabel,
     seatStatusTone,
     teamIdentityOf,
@@ -41,6 +42,7 @@
   }: { run: UniverseState; onBackToShelf: () => void; onReplay: () => void; onReturnToHub: () => void } = $props();
 
   const controller = useUniverseController();
+  const portraitByPlayerId = $derived(portraitByPlayerIdOf(run));
 
   const outcome = $derived(controller.outcomeView);
   const {
@@ -147,7 +149,7 @@
           class={[
             'hs-report-stamp grid min-w-36 justify-items-center gap-0.5 text-center',
             isFired
-              ? 'border-[var(--hs-bad)] bg-[rgb(239_68_68/0.12)] text-[#fca5a5]'
+              ? 'border-[var(--hs-bad)] bg-[rgb(239_68_68/0.12)] text-[var(--hs-bad-ink)]'
               : goldStamp
                 ? 'hs-gold-seal border-[var(--hs-gold)]'
                 : 'border-[rgb(240_236_225/0.35)] bg-[rgb(255_255_255/0.05)] text-[#f5f2ea]',
@@ -271,7 +273,12 @@
                   <TeamLogo team={fMeta.identity} seasonKey={row.seasonKey} size="xs" />
                 {/snippet}
                 {#snippet portrait()}
-                  <PlayerPortrait playerId={fmvp.playerId ?? ''} displayName={fmvp.displayName ?? 'Finals MVP'} variant="circle" />
+                  <PlayerPortrait
+                    playerId={fmvp.playerId ?? ''}
+                    displayName={fmvp.displayName ?? 'Finals MVP'}
+                    descriptor={fmvp.playerId ? portraitByPlayerId.get(fmvp.playerId) : undefined}
+                    variant="circle"
+                  />
                 {/snippet}
               </MvpCard>
             {/if}
@@ -424,7 +431,12 @@
                   >
                     <div class="mt-2.5 flex items-center gap-2.5">
                       <div class="h-10 w-10 shrink-0">
-                        <PlayerPortrait playerId={award.playerId ?? ''} displayName={award.displayName ?? 'Player'} variant="circle" />
+                        <PlayerPortrait
+                          playerId={award.playerId ?? ''}
+                          displayName={award.displayName ?? 'Player'}
+                          descriptor={award.playerId ? portraitByPlayerId.get(award.playerId) : undefined}
+                          variant="circle"
+                        />
                       </div>
                       <div class="min-w-0">
                         <p class="m-0 truncate font-display text-lg leading-none font-extrabold uppercase text-[var(--hs-ink)]">
@@ -449,6 +461,7 @@
                 allLeagueTeams={[...archiveLeagueTeams, ...archiveTeams.filter((t) => !isAllStarTeam(t) && !isAllLeagueTeam(t))]}
                 showAllStars={archiveAllStars.length > 0}
                 showAllLeague={archiveLeagueTeams.length > 0}
+                {portraitByPlayerId}
                 {teamById}
                 userTeamId={run.userTeamId}
                 seasonKey={archive.seasonKey}
@@ -591,8 +604,8 @@
   }
   .hs-report-stamp[data-tone='fired'] {
     border-color: var(--hs-bad);
-    background: rgb(239 77 77 / 0.12);
-    color: #fca5a5;
+    background: color-mix(in oklab, var(--hs-bad) 12%, transparent);
+    color: var(--hs-bad-ink);
   }
   .hs-report-stamp[data-tone='plain'] {
     color: var(--hs-muted);

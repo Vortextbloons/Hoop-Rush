@@ -236,6 +236,8 @@ export const prospectPortraitDescriptorSchema = z
     appearance: portraitAppearanceSchema.optional(),
     bloodlinePoolTag: z.string().min(1).max(64).nullable(),
     source: portraitSourceSchema,
+    /** Optional online portrait image used ahead of the local deck asset. */
+    photoUrl: z.string().url().max(512).optional(),
   })
   .strict()
   .superRefine((descriptor, ctx) => {

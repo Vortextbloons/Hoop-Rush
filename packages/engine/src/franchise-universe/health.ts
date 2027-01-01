@@ -28,6 +28,7 @@ import type { Rng } from '../sim/rng.ts';
 import { injuryRiskMultiplier } from './prospect-identity.ts';
 import { interpolateUniverseSlider, resolveUniverseSettings } from './universe-settings.ts';
 import { clamp, round2 } from './util.ts';
+import { isRebuildRushProtectedPlayer } from './variants/rebuild-rush/protection.ts';
 
 export const UNIVERSE_IN_GAME_INJURY_SHARE = 0.22;
 export const UNIVERSE_POST_GAME_INJURY_SHARE = 1 - UNIVERSE_IN_GAME_INJURY_SHARE;
@@ -353,7 +354,11 @@ export function sampleUniverseInjury(
     if (input.player.identity?.traits.includes('iron-man')) chance *= 0.4;
     const isCatastrophicLabel = /achilles|acl/i.test(outcome.label);
     if (isCatastrophicLabel) chance *= 1.4;
-    careerEnding = rng.chance(clamp(chance, 0.01, 0.5));
+    const rolledCareerEnding = rng.chance(clamp(chance, 0.01, 0.5));
+    // A mandatory Rebuild Rush retain-player objective cannot be lost to a
+    // career-ending injury while the attempt is active. Keep the RNG draw so
+    // every other injury outcome stays on its existing sequence.
+    careerEnding = rolledCareerEnding && !isRebuildRushProtectedPlayer(input.state, input.player.playerId);
   }
   return {
     severity: outcome.severity,

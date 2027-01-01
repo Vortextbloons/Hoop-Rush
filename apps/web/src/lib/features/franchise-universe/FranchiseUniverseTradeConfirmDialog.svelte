@@ -210,7 +210,7 @@
   :global(.trade-confirm-dialog) {
     border-radius: 0.6rem;
     background: radial-gradient(60% 40% at 0% 0%, rgb(255 218 70 / 0.06), transparent 54%), #0b0f16;
-    border-color: color-mix(in oklab, var(--hs-rim, #007ac1) 38%, rgb(243 241 235 / 0.18));
+    border-color: color-mix(in oklab, var(--hs-rim) 38%, rgb(243 241 235 / 0.18));
   }
 
   :global(.trade-confirm-title) {
@@ -221,7 +221,7 @@
 
   :global(.trade-confirm-description) {
     margin: 0.45rem 0 0;
-    color: var(--hs-muted, #a8b0be);
+    color: var(--hs-muted);
     font-size: 0.84rem;
     line-height: 1.45;
   }

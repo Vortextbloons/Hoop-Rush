@@ -3,7 +3,7 @@ import {
   universeCommandResultSchema,
   universeCommandSchema,
   universePhaseSchema,
-  hotSeatScenarioIdSchema,
+  universeScenarioIdSchema,
   universeStatusSchema,
   idSchema,
   universeRunVariantSchema,
@@ -11,7 +11,7 @@ import {
   seasonKeySchema,
   seedSchema,
   type UniverseCommand,
-  type HotSeatScenarioId,
+  type UniverseScenarioId,
   type UniverseState,
   type UniverseSetup,
   type Seed,
@@ -28,6 +28,17 @@ import {
 } from './contract.ts';
 import type { UniverseClockPort, UniverseIdPort, UniverseRepositoryPort, UniverseRngPort, UniverseWorkerPort } from './ports.ts';
 import { errorMessage } from '../runtime/index.ts';
+import { enforceRebuildRushLockedSettings, rebuildRushDefinitionForState } from '@hoop-rush/engine';
+
+function normalizeLoadedChallenge(state: UniverseState | null): UniverseState | null {
+  if (state === null) return null;
+  // Only exact supported content versions are normalized. An unsupported
+  // active attempt is left untouched so commands reject it explicitly instead
+  // of silently rewriting it under newer scenario rules.
+  const definition = rebuildRushDefinitionForState(state);
+  if (definition !== null) enforceRebuildRushLockedSettings(state, definition);
+  return state;
+}
 
 export interface UniverseSessionTimingEntry {
   readonly phase: string;
@@ -241,8 +252,8 @@ export class UniverseSession {
         throw storageError(error, 'unknown hot seat storage failure');
       }
       this.recordTiming('session-load-active', loadStart);
-      this.state = loaded;
-      return { state: loaded };
+      this.state = normalizeLoadedChallenge(loaded);
+      return { state: this.state };
     });
   }
 
@@ -337,10 +348,7 @@ export class UniverseSession {
       const seed =
         typeof record.seed === 'number' && Number.isInteger(record.seed) && record.seed >= 1 && record.seed <= 30 ? record.seed : undefined;
       const seasonIndex =
-        typeof record.seasonIndex === 'number' &&
-        Number.isInteger(record.seasonIndex) &&
-        record.seasonIndex >= 1 &&
-        record.seasonIndex <= 60
+        typeof record.seasonIndex === 'number' && Number.isInteger(record.seasonIndex) && record.seasonIndex >= 1
           ? record.seasonIndex
           : undefined;
       summaries.push({
@@ -390,8 +398,12 @@ export class UniverseSession {
       if (loaded.runId !== requestedId) {
         throw new UniverseServiceError('storage', 'that save slot could not be opened');
       }
-      this.state = loaded;
-      return loaded;
+      const normalized = normalizeLoadedChallenge(loaded);
+      if (normalized === null) {
+        throw new UniverseServiceError('storage', 'that save slot could not be opened');
+      }
+      this.state = normalized;
+      return normalized;
     });
   }
 
@@ -561,10 +573,10 @@ export class UniverseSession {
     });
   }
 
-  async loadScenarioRecord(scenarioId: HotSeatScenarioId): Promise<HotSeatScenarioRecord | null> {
-    const requested = hotSeatScenarioIdSchema.safeParse(scenarioId);
+  async loadScenarioRecord(scenarioId: UniverseScenarioId): Promise<HotSeatScenarioRecord | null> {
+    const requested = universeScenarioIdSchema.safeParse(scenarioId);
     if (!requested.success) {
-      throw new UniverseServiceError('invalid-command', `unknown hot seat scenario ${scenarioId}`);
+      throw new UniverseServiceError('invalid-command', `unknown scenario ${scenarioId}`);
     }
     try {
       return await this.repository.loadScenarioRecord(requested.data);

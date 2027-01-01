@@ -20,7 +20,7 @@ import {
   signFreeAgentToTeam,
   waivePlayerFromTeam,
 } from './roster.ts';
-import { startUniverseOffseason, advanceUniverseFreeAgencyDay } from './offseason-session.ts';
+import { startUniverseOffseason, advanceUniverseFreeAgencyDay, decideUniverseOption } from './offseason-session.ts';
 import { _payscaleForTeam } from './offseason-session-support.ts';
 import { ensureHealthForRoster } from './phases/game-sim.ts';
 import { advanceUniverseOffseason } from './phases/offseason.ts';
@@ -105,6 +105,36 @@ function buildMinimalLeague(seasonYear = 2026): UniverseState {
 }
 
 describe('franchise universe audit fixes', () => {
+  test('multi-year options resolve one summer early and do not add an extra year', () => {
+    const state = buildMinimalLeague(2026);
+    const optionPlayer = state.players.find((player) => player.teamId === state.userTeamId)!;
+    optionPlayer.contract = {
+      ...optionPlayer.contract,
+      salaryDollars: 12_000_000,
+      yearsRemaining: 2,
+      optionType: 'team',
+      signedSeasonKey: seasonKeyForYear(2026),
+    };
+    state.phase = 'options-extensions-fa';
+    const started = startUniverseOffseason(state);
+    const prompt = started.pendingOptions.find((entry) => entry.playerId === optionPlayer.playerId);
+    expect(prompt).toBeDefined();
+    decideUniverseOption(state, optionPlayer.playerId, true);
+    const afterOption = state.players.find((player) => player.playerId === optionPlayer.playerId)!;
+    expect(afterOption.contract.yearsRemaining).toBe(1);
+    expect(afterOption.contract.optionType).toBe('none');
+    expect(afterOption.contract.signedSeasonKey).toBe(seasonKeyForYear(2027));
+
+    advanceUniverseNextSeason(state);
+    const afterRoll = state.players.find((player) => player.playerId === optionPlayer.playerId)!;
+    expect(afterRoll.contract.yearsRemaining).toBe(1);
+    expect(afterRoll.contract.signedSeasonKey).toBe(seasonKeyForYear(2027));
+
+    state.phase = 'options-extensions-fa';
+    const nextOffseason = startUniverseOffseason(state);
+    expect(nextOffseason.freeAgents.some((entry) => entry.player.playerId === optionPlayer.playerId)).toBe(true);
+  });
+
   test('standard contracts cannot be converted downward to two-way', () => {
     const state = buildMinimalLeague();
     const star = state.players.find((player) => player.teamId === state.userTeamId)!;

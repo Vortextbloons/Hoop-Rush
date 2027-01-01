@@ -424,7 +424,12 @@
               <div class="hs-health-row-grid">
                 <div class="hs-health-identity">
                   <span class="hs-health-portrait">
-                    <PlayerPortrait playerId={row.player.playerId} displayName={row.player.displayName} variant="circle" />
+                    <PlayerPortrait
+                      playerId={row.player.playerId}
+                      displayName={row.player.displayName}
+                      descriptor={row.player.portrait}
+                      variant="circle"
+                    />
                   </span>
                   <div class="hs-health-id-copy">
                     <div class="hs-health-name-line">
@@ -634,7 +639,7 @@
     font-weight: 700;
   }
   :global(.hs-health-clear-btn) {
-    min-height: 2.6rem;
+    min-height: 2.75rem;
     font-weight: 700;
   }
   :global(.hs-health-monitor) {
@@ -976,13 +981,13 @@
     line-height: 1.3;
   }
   .hs-health-condition-line[data-tone='negative'] {
-    color: #fca5a5;
+    color: var(--hs-bad-ink);
   }
   .hs-health-condition-line[data-tone='accent'] {
-    color: #fcd34d;
+    color: var(--hs-warn-ink);
   }
   .hs-health-condition-line[data-tone='positive'] {
-    color: #86efac;
+    color: var(--hs-good-ink);
   }
   .hs-health-load-line {
     line-height: 1.4;
@@ -1005,10 +1010,10 @@
     font-weight: 700;
   }
   .hs-health-durability-value small[data-tone='positive'] {
-    color: #86efac;
+    color: var(--hs-good-ink);
   }
   .hs-health-durability-value small[data-tone='negative'] {
-    color: #fca5a5;
+    color: var(--hs-bad-ink);
   }
   .hs-health-durability-note {
     line-height: 1.35;
@@ -1035,13 +1040,13 @@
     color: var(--hs-muted);
   }
   .hs-health-fatigue-head strong[data-tone='positive'] {
-    color: #86efac;
+    color: var(--hs-good-ink);
   }
   .hs-health-fatigue-head strong[data-tone='warning'] {
-    color: #fcd34d;
+    color: var(--hs-warn-ink);
   }
   .hs-health-fatigue-head strong[data-tone='negative'] {
-    color: #fca5a5;
+    color: var(--hs-bad-ink);
   }
   .hs-health-rest {
     display: grid;
@@ -1061,7 +1066,7 @@
   :global(.hs-rest-pill) {
     flex: 1 1 0;
     min-width: 3.1rem;
-    min-height: 2.6rem;
+    min-height: 2.75rem;
     padding: 0.35rem 0.3rem;
     border: 0;
     border-right: 1px solid var(--hs-line-soft);
@@ -1150,7 +1155,7 @@
       font-size: 1rem;
     }
     :global(.hs-rest-pill) {
-      min-height: 2.6rem;
+      min-height: 2.75rem;
       font-size: 0.78rem;
     }
   }

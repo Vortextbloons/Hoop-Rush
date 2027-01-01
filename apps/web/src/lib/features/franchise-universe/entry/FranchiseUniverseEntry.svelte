@@ -34,8 +34,9 @@
   import Select from '#lib/components/ui/Select.svelte';
   import TextField from '#lib/components/ui/TextField.svelte';
   import type { UniverseController } from '../universe-controller.svelte.js';
-  import HotSeatEntry from '../variants/hot-seat/HotSeatEntry.svelte';
-  import { isDarkLogoTeam, scenarioMetaOf } from '../universe-presentation.js';
+  import RebuildRushEntry from '../variants/rebuild-rush/RebuildRushEntry.svelte';
+  import { isRebuildRushScenario, rebuildRushPresentationFor } from '../variants/rebuild-rush/rebuild-rush-presentation.js';
+  import { isDarkLogoTeam } from '../universe-presentation.js';
   import FantasyDraftSetup from '../variants/fantasy-draft/FantasyDraftSetup.svelte';
   import { franchiseTeamIdentity, franchiseTeamNickname, franchiseTeamVars } from './franchise-team-style.js';
   import FranchiseUniverseSaveList from './FranchiseUniverseSaveList.svelte';
@@ -176,7 +177,8 @@
     startError = null;
     if (controller.busy) return;
     const preset = UNIVERSE_AUTOMATION_PRESETS.find((entry) => entry.id === pendingAutomationPreset) ?? UNIVERSE_AUTOMATION_PRESETS[0]!;
-    const withPreset = withUniverseSettingsForSetup(rawSetup, pendingUniverseSettings);
+    const isRebuildRushSetup = typeof rawSetup === 'object' && rawSetup !== null && (rawSetup as { kind?: unknown }).kind === 'hot-seat';
+    const withPreset = isRebuildRushSetup ? rawSetup : withUniverseSettingsForSetup(rawSetup, pendingUniverseSettings);
     const withOptions =
       typeof withPreset === 'object' && withPreset !== null
         ? { ...(withPreset as Record<string, unknown>), automation: { ...preset.settings } }
@@ -249,8 +251,8 @@
         {FRANCHISE_UNIVERSE_NAME}
       </h1>
       <p class="fu-hero-lede">
-        Pick any era. Take any team. Build the front office, survive the hot seat, or draft a dream roster — every run gets its own save
-        slot.
+        Pick any era. Take any team. Build the front office, take on a Rebuild Rush disaster, or draft a dream roster — every run gets its
+        own save slot.
       </p>
       <ul class="fu-hero-pills" aria-label="Franchise Universe at a glance">
         <li><Users size={14} aria-hidden="true" /> 30 franchises</li>
@@ -376,36 +378,47 @@
     </header>
 
     <div class="fu-options">
-      <button
-        type="button"
-        class="fu-settings-trigger"
-        disabled={controller.busy}
-        aria-haspopup="dialog"
-        onclick={() => (universeSettingsOpen = true)}
-      >
-        <span class="fu-settings-trigger-icon" aria-hidden="true">
-          <SlidersHorizontal size={17} />
-        </span>
-        <span class="fu-settings-trigger-copy">
-          <span class="fu-settings-trigger-kicker hs-type-label font-bold uppercase">Universe settings</span>
-          <strong>
-            {universeSettingsChanged === 0
-              ? 'Default rules'
-              : `${String(universeSettingsChanged)} setting${universeSettingsChanged === 1 ? '' : 's'} changed`}
-          </strong>
-          <span class="fu-settings-trigger-sub">
-            {historyDriftLabel} · Injuries {pendingUniverseSettings.injuryFrequency}% · Offers {pendingUniverseSettings.incomingTradeOffers ===
-            50
-              ? 'normal'
-              : pendingUniverseSettings.incomingTradeOffers === 0
-                ? 'quiet'
-                : pendingUniverseSettings.incomingTradeOffers === 100
-                  ? 'up to 4×'
-                  : 'custom'}
+      {#if variant !== 'hot-seat'}
+        <button
+          type="button"
+          class="fu-settings-trigger"
+          disabled={controller.busy}
+          aria-haspopup="dialog"
+          onclick={() => (universeSettingsOpen = true)}
+        >
+          <span class="fu-settings-trigger-icon" aria-hidden="true">
+            <SlidersHorizontal size={17} />
           </span>
-        </span>
-        <ChevronRight size={17} class="fu-settings-trigger-chevron" aria-hidden="true" />
-      </button>
+          <span class="fu-settings-trigger-copy">
+            <span class="fu-settings-trigger-kicker hs-type-label font-bold uppercase">Universe settings</span>
+            <strong>
+              {universeSettingsChanged === 0
+                ? 'Default rules'
+                : `${String(universeSettingsChanged)} setting${universeSettingsChanged === 1 ? '' : 's'} changed`}
+            </strong>
+            <span class="fu-settings-trigger-sub">
+              {historyDriftLabel} · Injuries {pendingUniverseSettings.injuryFrequency}% · Offers {pendingUniverseSettings.incomingTradeOffers ===
+              50
+                ? 'normal'
+                : pendingUniverseSettings.incomingTradeOffers === 0
+                  ? 'quiet'
+                  : pendingUniverseSettings.incomingTradeOffers === 100
+                    ? 'up to 4×'
+                    : 'custom'}
+            </span>
+          </span>
+          <ChevronRight size={17} class="fu-settings-trigger-chevron" aria-hidden="true" />
+        </button>
+      {:else}
+        <div class="fu-locked-rules">
+          <SlidersHorizontal size={17} aria-hidden="true" />
+          <div>
+            <span class="fu-settings-trigger-kicker hs-type-label font-bold uppercase">Locked gameplay modifiers</span>
+            <strong>Each scenario owns its league rules</strong>
+            <span class="fu-settings-trigger-sub">Inspect the full preset in the challenge briefing — sliders cannot be edited.</span>
+          </div>
+        </div>
+      {/if}
       <SegmentedControl
         label="Sim style"
         value={controller.simPreference}
@@ -467,7 +480,7 @@
                     hint={`${seasons.length} real ${seasons.length === 1 ? 'season' : 'seasons'} available`}
                     onchange={(event) => onSeasonChange(event.currentTarget.value)}
                   >
-                    {#each seasons as season (season.seasonKey)}
+                    {#each [...seasons].reverse() as season (season.seasonKey)}
                       <option value={season.seasonKey}>{season.seasonKey}</option>
                     {/each}
                   </Select>
@@ -622,16 +635,15 @@
           {/if}
         </div>
       {:else if variant === 'hot-seat'}
-        <HotSeatEntry
-          activeRun={null}
-          selectedId={controller.selectedScenarioId}
+        <RebuildRushEntry
+          selectedId={isRebuildRushScenario(controller.selectedScenarioId) ? controller.selectedScenarioId : 'start-with-nothing'}
           records={controller.records}
+          slots={controller.slots}
           busy={controller.busy}
-          embedded
           onSelect={(id) => controller.selectScenario(id)}
-          onStart={(id) => void handleStart({ kind: 'hot-seat', scenarioId: id }, undefined, scenarioMetaOf(id).teamName)}
-          onResume={() => {}}
-          onOpenFrozenReport={() => {}}
+          onStart={(id) =>
+            void handleStart({ kind: 'hot-seat', scenarioId: id }, undefined, rebuildRushPresentationFor(id)?.definition.team.teamName)}
+          onResume={(slot) => void controller.selectSlot(slot.runId)}
         />
       {:else}
         <FantasyDraftSetup {controller} onstart={startFromSetupComponent} onteamchange={handleFantasyTeamChange} />
@@ -687,7 +699,7 @@
   }
 
   /* Desktop uses the preview aside's Start button; the sticky mirror
-     bar only exists on stacked layouts (see the 919px block below). */
+     bar only exists on stacked layouts (see the 959px block below). */
   .fu-mobile-startbar {
     display: none;
   }
@@ -767,7 +779,7 @@
   .fu-hero-mark {
     padding: 0.22rem 0.55rem;
     border: 1px solid color-mix(in oklab, var(--fu-team) 44%, var(--hs-line-strong));
-    border-radius: 0.25rem;
+    border-radius: var(--hs-radius-sm);
     background: rgb(8 10 14 / 0.55);
     color: var(--fu-team-text);
     letter-spacing: 0.04em;
@@ -831,7 +843,7 @@
     overflow: hidden;
     padding: 1.15rem 1rem 0.95rem;
     border: 1px solid rgb(243 241 235 / 0.14);
-    border-radius: 0.5rem;
+    border-radius: var(--hs-radius-lg);
     background: linear-gradient(
       158deg,
       color-mix(in oklab, var(--fu-team) 24%, #181d27) 0%,
@@ -890,7 +902,7 @@
   .fu-spotlight-kind {
     padding: 0.2rem 0.5rem;
     border: 1px solid color-mix(in oklab, var(--fu-team) 42%, rgb(243 241 235 / 0.18));
-    border-radius: 0.25rem;
+    border-radius: var(--hs-radius-sm);
     background: rgb(8 10 14 / 0.45);
     color: var(--fu-team-text);
     line-height: 1.2;
@@ -1011,7 +1023,7 @@
   .fu-variant-slot :global(.fu-variant-card) {
     width: 100%;
     height: 100%;
-    border-radius: 0.5rem;
+    border-radius: var(--hs-radius-lg);
     background: linear-gradient(180deg, rgb(23 28 37 / 0.92) 0%, rgb(15 18 24 / 0.98) 100%);
     box-shadow:
       inset 0 1px 0 rgb(243 241 235 / 0.06),
@@ -1269,6 +1281,37 @@
     cursor: not-allowed;
   }
 
+  .fu-locked-rules {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    min-height: 3.6rem;
+    padding: 0.55rem 0.7rem;
+    border: 1px dashed color-mix(in oklab, var(--fu-accent) 42%, var(--hs-line));
+    border-radius: 0.45rem;
+    background: color-mix(in oklab, var(--fu-accent) 7%, rgb(243 241 235 / 0.03));
+    color: var(--hs-ink);
+  }
+
+  .fu-locked-rules > :global(svg) {
+    flex: none;
+    color: var(--fu-accent);
+  }
+
+  .fu-locked-rules > div {
+    display: grid;
+    gap: 0.08rem;
+    min-width: 0;
+  }
+
+  .fu-locked-rules strong {
+    font-family: var(--hs-font-display);
+    font-size: 1.05rem;
+    font-weight: 800;
+    line-height: 1;
+    text-transform: uppercase;
+  }
+
   .fu-settings-trigger-icon {
     display: grid;
     place-items: center;
@@ -1415,7 +1458,7 @@
     overflow: hidden;
     padding: 1rem;
     border: 1px solid color-mix(in oklab, var(--fu-team) 34%, var(--hs-line-strong));
-    border-radius: 0.5rem;
+    border-radius: var(--hs-radius-lg);
     background:
       radial-gradient(90% 64% at 86% 2%, color-mix(in oklab, var(--fu-team) 36%, transparent) 0%, transparent 64%),
       radial-gradient(74% 58% at 4% 100%, color-mix(in oklab, var(--fu-team-2) 18%, transparent) 0%, transparent 70%),
@@ -1457,7 +1500,7 @@
   .fu-preview-season {
     padding: 0.18rem 0.45rem;
     border: 1px solid color-mix(in oklab, var(--fu-team) 35%, var(--hs-line));
-    border-radius: 0.25rem;
+    border-radius: var(--hs-radius-sm);
     background: rgb(8 10 14 / 0.45);
     color: var(--fu-team-text);
     line-height: 1.2;
@@ -1714,7 +1757,7 @@
     }
   }
 
-  @media (max-width: 919px) {
+  @media (max-width: 959px) {
     .fu-preview {
       grid-template-columns: auto minmax(0, 1fr);
       gap: 0.55rem 0.85rem;
@@ -1782,7 +1825,7 @@
       display: block;
       position: sticky;
       bottom: calc(env(safe-area-inset-bottom, 0px) + 0.5rem);
-      z-index: 30;
+      z-index: var(--hs-z-startbar);
       margin-top: 0.75rem;
       padding: 0.6rem 0.7rem;
       border: 1px solid var(--hs-line-strong);

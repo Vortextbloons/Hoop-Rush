@@ -397,7 +397,7 @@
     border-radius: var(--hs-radius-sm);
   }
 
-  @media (max-width: 640px) {
+  @media (max-width: 639px) {
     .hs-simple-chart {
       padding: 0.75rem 0.75rem 0.7rem;
     }

@@ -106,7 +106,7 @@
 
 <style>
   :global(.trade-offer) {
-    --ui-card-line: var(--hs-line, rgb(243 241 235 / 0.11));
+    --ui-card-line: var(--hs-line);
     --ui-card-radius: 0.5rem;
     --ui-card-bg:
       radial-gradient(90% 80% at 0% 0%, rgb(255 218 70 / 0.06), transparent 54%),
@@ -217,7 +217,7 @@
 
   /* Mobile: Accept is the decision — full-width primary pinned first, the
      secondary actions share the row under it (shop offers stack solo). */
-  @media (max-width: 599px) {
+  @media (max-width: 639px) {
     .trade-offer-logo {
       width: 2.65rem;
       height: 2.65rem;

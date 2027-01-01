@@ -78,7 +78,7 @@
   }
   .hs-schedule-deadline[data-urgent='true'] {
     border-color: rgb(239 77 77 / 0.45);
-    color: #fca5a5;
+    color: var(--hs-bad-ink);
   }
   .hs-schedule-deadline[data-open='false'] {
     color: var(--hs-dim);
