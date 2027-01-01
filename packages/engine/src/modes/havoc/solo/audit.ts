@@ -1,8 +1,8 @@
 import type { HavocAuditFinding, HavocGameAudit, HavocGameInput, HavocGameResult, HavocGameTape } from '@hoop-rush/data-contracts';
 import { havocGameResultSchema } from '@hoop-rush/data-contracts';
-import { soloToBattleInput, soloToBattleResult, soloToBattleTape } from '../core/battle-adapters.ts';
-import { auditHavocBattleGame } from '../core/battle-audit.ts';
-import { havocBattleGameInputDigest } from '../core/battle-digests.ts';
+import { soloToBattleInput, soloToBattleResult, soloToBattleTape } from '../../../simulation/battle/adapters.ts';
+import { auditHavocBattleGame } from '../../../simulation/battle/audit.ts';
+import { battleGameInputDigest } from '../../../simulation/battle/digests.ts';
 import { auditHavocSoloIdentity } from './audit-identity.ts';
 
 export { auditHavocSoloIdentity, type HavocSoloAuditFacts } from './audit-identity.ts';
@@ -21,7 +21,7 @@ export function auditHavocGame(input: HavocGameInput, result: HavocGameResult, t
   findings.push(...auditHavocSoloIdentity(input, result));
 
   const battleInput = soloToBattleInput(input);
-  const battleResult = soloToBattleResult(result, input.humanSide, havocBattleGameInputDigest(battleInput));
+  const battleResult = soloToBattleResult(result, input.humanSide, battleGameInputDigest(battleInput));
   const battleTape = tape === undefined ? undefined : soloToBattleTape(tape, input.humanSide);
   findings.push(...auditHavocBattleGame(battleInput, battleResult, battleTape).findings);
   return { ok: findings.length === 0, findings };

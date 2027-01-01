@@ -7,7 +7,7 @@ import {
   franchiseEraPoolSchema,
   hoopRushManifestSchema,
   opponentBracketSchema,
-  parseCollectionCatalog,
+  parsePlayerCatalog,
   parseProjectionModelArtifact,
   parseSeasonDraftCatalog,
   parseSeasonPlayoffProfiles,
@@ -164,7 +164,7 @@ export class PackagedData {
     if (!entry) throw new Error('no collection catalog packaged in the manifest');
     const { path, bytes } = this.artifact(entry.url);
     verifyHash(path, bytes, entry.contentHash);
-    const parsed = parseCollectionCatalog(parseJson(path, bytes));
+    const parsed = parsePlayerCatalog(parseJson(path, bytes));
     this.collectionCatalogCache = parsed;
     return parsed;
   }

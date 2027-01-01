@@ -27,7 +27,7 @@ import { resolveUniverseSettings } from '../universe-settings.ts';
 import { normalizeNameKey } from '../../prospect-gen/names.ts';
 import { buildProspectIdentity, scoutReportFor } from '../prospect-identity.ts';
 import { universeVeteranMinimumDollarsForSeason } from '../roster.ts';
-import type { UniverseHistoricalCatalog } from '../variants/hot-seat/scenarios/types.ts';
+import type { UniverseHistoricalCatalog } from '../scenarios/types.ts';
 import { clamp, compareIds } from '../util.ts';
 import { _prospectToDraftProspect, _withDealtPortraits, generateUniverseProspects } from './draft-prospects.ts';
 

@@ -1,6 +1,6 @@
 import type { CapRushLeagueAggregate, CapRushLeagueGame, CapRushLeagueTeamAggregate, LeaguePlayerTotals } from '@hoop-rush/data-contracts';
 import { CAP_RUSH_LEAGUE_AGGREGATE_VERSION, capRushLeagueAggregateSchema } from '@hoop-rush/data-contracts';
-import { accumulateLeagueAppearance, emptyLeaguePlayerTotals } from '../../challenge/league-value.ts';
+import { accumulateLeagueAppearance, emptyLeaguePlayerTotals } from '../../basketball/statistics/league-value.ts';
 import { capRushPlayerBoxScore } from './box-score.ts';
 
 interface PlayerAccumulator extends LeaguePlayerTotals {

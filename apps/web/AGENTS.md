@@ -80,7 +80,7 @@ imports engine, never the reverse.
 - `apps/web/static/data/**` is generated build-time data. Never edit it by hand.
   Regenerate through the CLI (`bun run hoop-rush import ...`, `gen-*` package
   scripts) and run `bun run hoop-rush data validate`. `static/data/collection/`
-  is the packaged **player catalog** (`loaders/collection-catalog.ts` and
+  is the packaged **player catalog** (`loaders/player-catalog.ts` and
   `collection*` schemas in data-contracts), not the removed Ultimate Run mode.
 
 ## High-risk files (read top to bottom before editing)

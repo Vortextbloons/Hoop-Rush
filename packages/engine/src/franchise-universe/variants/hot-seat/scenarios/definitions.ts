@@ -2,7 +2,7 @@ import { BKN_2013_SCENARIO } from './bkn-2013.ts';
 import { DET_2023_SCENARIO } from './det-2023.ts';
 import { OKC_2012_SCENARIO } from './okc-2012.ts';
 import { SAS_2023_SCENARIO } from './sas-2023.ts';
-import type { HotSeatScenarioDefinition, HotSeatScenarioId } from './types.ts';
+import type { HotSeatScenarioDefinition, HotSeatScenarioId } from '../../../scenarios/types.ts';
 
 /**
  * Startable scenarios. `phi-2013` (The Process) is retired: its

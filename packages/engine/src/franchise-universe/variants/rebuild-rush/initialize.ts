@@ -7,15 +7,15 @@ import {
   type RebuildRushBonusProgress,
   type RebuildRushRestriction,
   type RebuildRushScenarioDefinition,
-  type UniverseDraftAsset,
   type UniversePlayer,
   type UniverseState,
 } from '@hoop-rush/data-contracts';
-import { createUniverseBaseState, type UniverseInitialTeam } from '../../state.ts';
+import { createUniverseBaseState } from '../../state.ts';
 import { compareIds } from '../../util.ts';
-import { buildHistoricalSeasonPlayers } from '../hot-seat/scenarios/players.ts';
-import { historicalSeasonKeys, historicalSeasonOf } from '../hot-seat/scenarios/catalog.ts';
-import type { UniverseHistoricalCatalog } from '../hot-seat/scenarios/types.ts';
+import { applyPickObligations } from '../../scenarios/pick-obligations.ts';
+import { buildHistoricalSeasonPlayers } from '../../scenarios/roster-builder.ts';
+import { resolveHistoricalSeasonSetup } from '../../scenarios/initialize.ts';
+import type { UniverseHistoricalCatalog } from '../../scenarios/types.ts';
 import { buildRebuildRushSnapshot, rebuildRushConditionTarget } from './evaluation.ts';
 import { buildRebuildRushUserRoster, rebuildRushPlayerId } from './players.ts';
 import { reconcileRebuildRushState } from './lifecycle.ts';
@@ -66,94 +66,14 @@ function mandateFor(definition: RebuildRushScenarioDefinition): HotSeatMandate {
   };
 }
 
-function applyPickObligations(state: UniverseState, definition: RebuildRushScenarioDefinition): UniverseState {
-  const teamIds = new Set(state.teams.map((team) => team.teamId));
-  const assets: UniverseDraftAsset[] = state.draftAssets.map((asset) =>
-    asset.kind === 'pick' ? { ...asset, ownerTeamId: asset.originalTeamId, protection: 'unprotected' as const } : { ...asset },
-  );
-  const findPickIndex = (originalTeamId: string, draftYear: number, round: 1 | 2): number =>
-    assets.findIndex(
-      (asset) => asset.kind === 'pick' && asset.originalTeamId === originalTeamId && asset.draftYear === draftYear && asset.round === round,
-    );
-  for (const obligation of definition.pickObligations) {
-    if (obligation.kind === 'remove') {
-      if (obligation.originalTeamId === undefined) continue;
-      const index = findPickIndex(obligation.originalTeamId, obligation.draftYear, obligation.round);
-      if (index >= 0) assets.splice(index, 1);
-      continue;
-    }
-    if (obligation.kind === 'swap') {
-      if (
-        obligation.ownerTeamId === undefined ||
-        obligation.counterpartyTeamId === undefined ||
-        !teamIds.has(obligation.ownerTeamId) ||
-        !teamIds.has(obligation.counterpartyTeamId)
-      ) {
-        continue;
-      }
-      const pickId = `swap-${obligation.ownerTeamId}-${String(obligation.draftYear)}-r${String(obligation.round)}`;
-      const swap: UniverseDraftAsset = {
-        pickId,
-        kind: 'swap',
-        counterpartyTeamId: obligation.counterpartyTeamId,
-        round: obligation.round,
-        draftYear: obligation.draftYear,
-        protection: obligation.protection ?? 'unprotected',
-        ownerTeamId: obligation.ownerTeamId,
-      };
-      const existing = assets.findIndex((asset) => asset.pickId === pickId);
-      if (existing >= 0) assets[existing] = swap;
-      else assets.push(swap);
-      continue;
-    }
-    if (
-      obligation.originalTeamId === undefined ||
-      obligation.ownerTeamId === undefined ||
-      !teamIds.has(obligation.originalTeamId) ||
-      !teamIds.has(obligation.ownerTeamId)
-    ) {
-      continue;
-    }
-    const index = findPickIndex(obligation.originalTeamId, obligation.draftYear, obligation.round);
-    if (index >= 0) {
-      const current = assets[index];
-      if (current?.kind === 'pick') {
-        assets[index] = { ...current, ownerTeamId: obligation.ownerTeamId, protection: obligation.protection ?? current.protection };
-      }
-    } else {
-      assets.push({
-        pickId: `pick-${obligation.originalTeamId}-${String(obligation.draftYear)}-r${String(obligation.round)}`,
-        kind: 'pick',
-        originalTeamId: obligation.originalTeamId,
-        ownerTeamId: obligation.ownerTeamId,
-        round: obligation.round,
-        draftYear: obligation.draftYear,
-        protection: obligation.protection ?? 'unprotected',
-      });
-    }
-  }
-  return { ...state, draftAssets: assets.sort((left, right) => compareIds(left.pickId, right.pickId)) };
-}
-
 export function createRebuildRushScenarioState(input: CreateRebuildRushStateInput): UniverseState {
   const { definition } = input;
-  const season = historicalSeasonOf(input.catalog, definition.season.seasonKey);
-  if (season === undefined) {
-    throw new Error(
-      `Rebuild Rush scenario ${definition.id}: historical catalog has no ${definition.season.seasonKey} season (available: ${historicalSeasonKeys(input.catalog).join(', ') || 'none'})`,
-    );
-  }
-  if (!season.teams.some((team) => team.teamId === definition.team.teamId)) {
-    throw new Error(
-      `Rebuild Rush scenario ${definition.id}: user team ${definition.team.teamId} missing from ${definition.season.seasonKey}`,
-    );
-  }
-  const teams: UniverseInitialTeam[] = season.teams.map((team) => ({
-    teamId: team.teamId,
-    displayName: team.displayName,
-    abbreviation: team.abbreviation,
-    conference: team.conference,
-  }));
+  const { season, teams } = resolveHistoricalSeasonSetup({
+    catalog: input.catalog,
+    seasonKey: definition.season.seasonKey,
+    userTeamId: definition.team.teamId,
+    label: `Rebuild Rush scenario ${definition.id}`,
+  });
   const historical = buildHistoricalSeasonPlayers({
     season,
     runSeed: input.runSeed,
@@ -182,7 +102,7 @@ export function createRebuildRushScenarioState(input: CreateRebuildRushStateInpu
     universeSettings: { ...definition.lockedSettings },
     ...(input.automation === undefined ? {} : { automation: input.automation }),
   });
-  const withPicks = applyPickObligations(base, definition);
+  const withPicks = applyPickObligations(base, definition.pickObligations);
   const withHeader: UniverseState = { ...withPicks, header: { ...withPicks.header, scenarioId: definition.id } };
   const originalPlayers = definition.roster.players.map((player) => ({
     playerId: rebuildRushPlayerId(definition.id, player.id),

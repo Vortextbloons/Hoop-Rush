@@ -22,7 +22,7 @@ import {
   universeArchiveTotalsOf,
   tradeLedgerStats,
 } from './insights.ts';
-import { hotSeatDisplayDollars } from './variants/hot-seat/scenarios/economics.ts';
+import { historicalDisplayDollars } from './scenarios/economics.ts';
 import { buildUniverseSeasonRecordBook } from './records.ts';
 import { getHotSeatScenarioRule } from './variants/hot-seat/scenario-rules.ts';
 import { compareIds, round1 } from './util.ts';
@@ -110,7 +110,7 @@ export function archiveUniverseSeason(state: UniverseState): UniverseSeasonArchi
 }
 
 export function formatMoneyCompact(dollars: number, scenarioId?: string): string {
-  const displayDollars = hotSeatDisplayDollars(dollars, scenarioId);
+  const displayDollars = historicalDisplayDollars(dollars, scenarioId);
   return `$${(displayDollars / 1_000_000).toFixed(1)}M`;
 }
 

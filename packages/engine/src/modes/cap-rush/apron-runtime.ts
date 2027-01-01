@@ -18,7 +18,7 @@ import {
   trackApronState,
   untrackApronState,
 } from './apron-wasm-runtime.ts';
-import type { BattleKernel } from '../havoc/core/battle-wasm.ts';
+import type { BattleKernel } from '../../simulation/battle/wasm.ts';
 
 export interface CapRushApronSpec {
   readonly side: SideIndex;

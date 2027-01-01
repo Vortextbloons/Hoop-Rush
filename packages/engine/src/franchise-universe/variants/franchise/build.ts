@@ -1,10 +1,10 @@
 import { universeSetupSchema, type UniverseState, type UniverseFranchiseSetup, type Seed } from '@hoop-rush/data-contracts';
 import { compareIds } from '../../util.ts';
-import { historicalSeasonKeys, historicalSeasonOf } from '../../variants/hot-seat/scenarios/catalog.ts';
-import type { UniverseHistoricalCatalog, UniverseHistoricalTeam } from '../../variants/hot-seat/scenarios/types.ts';
-import { buildHistoricalSeasonPlayers } from '../../variants/hot-seat/scenarios/players.ts';
+import { resolveHistoricalSeasonSetup } from '../../scenarios/initialize.ts';
+import type { UniverseHistoricalCatalog, UniverseHistoricalTeam } from '../../scenarios/types.ts';
+import { buildHistoricalSeasonPlayers } from '../../scenarios/roster-builder.ts';
 import { buildCareerArcIndex } from '../../career-destiny.ts';
-import { createUniverseBaseState, type UniverseInitialTeam } from '../../state.ts';
+import { createUniverseBaseState } from '../../state.ts';
 import { resolveUniverseSettingsForSetup } from '../../universe-settings.ts';
 
 /**
@@ -31,24 +31,13 @@ export function buildFranchiseState(input: BuildFranchiseStateInput): UniverseSt
   if (setup.kind !== 'franchise') {
     throw new Error(`universe franchise: expected a franchise setup (got ${setup.kind})`);
   }
-  const season = historicalSeasonOf(input.catalog, setup.seasonKey);
-  if (season === undefined) {
-    throw new Error(
-      `universe franchise: historical catalog has no ${setup.seasonKey} season (available: ${historicalSeasonKeys(input.catalog).join(', ') || 'none'})`,
-    );
-  }
-  if (season.teams.length < 2) {
-    throw new Error(`universe franchise: season ${setup.seasonKey} needs at least 2 teams`);
-  }
-  if (!season.teams.some((team) => team.teamId === setup.userTeamId)) {
-    throw new Error(`universe franchise: user team ${setup.userTeamId} missing from ${setup.seasonKey}`);
-  }
-  const teams: UniverseInitialTeam[] = season.teams.map((team) => ({
-    teamId: team.teamId,
-    displayName: team.displayName,
-    abbreviation: team.abbreviation,
-    conference: team.conference,
-  }));
+  const { season, teams } = resolveHistoricalSeasonSetup({
+    catalog: input.catalog,
+    seasonKey: setup.seasonKey,
+    userTeamId: setup.userTeamId,
+    label: 'universe franchise',
+    requireTwoTeams: true,
+  });
   const settings = resolveUniverseSettingsForSetup(setup);
   const players = buildHistoricalSeasonPlayers({
     season,

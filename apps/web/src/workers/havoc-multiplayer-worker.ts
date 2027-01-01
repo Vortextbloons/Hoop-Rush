@@ -7,10 +7,10 @@ import {
 import {
   auditHavocBattleGame,
   createEngineContext,
-  havocBattleGameInputDigest,
-  havocBattleGameResultDigest,
-  havocBattleGameTapeDigest,
-  simulateHavocBattleGame,
+  battleGameInputDigest,
+  battleResultDigest,
+  battleGameTapeDigest,
+  simulateBattleGame,
 } from '@hoop-rush/engine';
 import * as worker from '../lib/workers/worker-protocol';
 
@@ -33,7 +33,7 @@ worker.listenForWorkerRequests(
     (() => {
       try {
         const context = createEngineContext();
-        const { result, tape } = simulateHavocBattleGame(request.input, context);
+        const { result, tape } = simulateBattleGame(request.input, context);
         const audit = auditHavocBattleGame(request.input, result, tape);
         if (!audit.ok) {
           if (token !== requestToken) return;
@@ -43,9 +43,9 @@ worker.listenForWorkerRequests(
         const output: HavocMultiplayerWorkerGameOutput = {
           result,
           tape,
-          inputDigest: havocBattleGameInputDigest(request.input),
-          resultDigest: havocBattleGameResultDigest(result),
-          tapeDigest: havocBattleGameTapeDigest(tape),
+          inputDigest: battleGameInputDigest(request.input),
+          resultDigest: battleResultDigest(result),
+          tapeDigest: battleGameTapeDigest(tape),
         };
         if (token !== requestToken) return;
         post({

@@ -13,14 +13,14 @@ import type {
 import { havocBattleInputSchema, seedFromString, seedSchema } from '@hoop-rush/data-contracts';
 import { buildHavocLockedInputs } from '@hoop-rush/test-fixtures';
 import { createEngineContext } from '../../sim/kernel.ts';
-import { auditHavocBattleGame } from './core/battle-audit.ts';
-import { havocBattleGameResultDigest, havocBattleGameTapeDigest } from './core/battle-digests.ts';
-import { simulateHavocBattleGame } from './core/battle-game.ts';
-import { havocBattleCapabilityTargets } from './core/battle-targets.ts';
+import { auditHavocBattleGame } from '../../simulation/battle/audit.ts';
+import { battleResultDigest, battleGameTapeDigest } from '../../simulation/battle/digests.ts';
+import { simulateBattleGame } from '../../simulation/battle/game.ts';
+import { havocBattleCapabilityTargets } from '../../simulation/battle/targets.ts';
 import { buildHavocGameInput } from './input.ts';
 import { buildScenarioTeam, type ScenarioSlot } from './runtime-test-support.ts';
 
-type BattleSimulation = ReturnType<typeof simulateHavocBattleGame>;
+type BattleSimulation = ReturnType<typeof simulateBattleGame>;
 
 interface BattleRun {
   input: HavocBattleInput;
@@ -68,7 +68,7 @@ function battleInput(home: HavocTeamInput, away: HavocTeamInput, seed: Seed): Ha
 }
 
 function runBattle(input: HavocBattleInput): BattleRun {
-  const simulation = simulateHavocBattleGame(input, createEngineContext());
+  const simulation = simulateBattleGame(input, createEngineContext());
   return {
     input,
     result: simulation.result,
@@ -692,11 +692,9 @@ describe('havoc battle opposing powers', () => {
     expect(run.result.away.teamBonusPoints, `${scenario} seed ${seed} bonus ledger`).toBeGreaterThan(0);
 
     const replay = runBattle(run.input);
-    expect(havocBattleGameResultDigest(replay.result), `${scenario} seed ${seed} result digest`).toBe(
-      havocBattleGameResultDigest(run.result),
-    );
-    expect(havocBattleGameTapeDigest(replay.tape), `${scenario} seed ${seed} tape digest`).toBe(havocBattleGameTapeDigest(run.tape));
-    expect(havocBattleGameResultDigest(run.result), `${scenario} seed ${seed} digest shape`).toMatch(/^[0-9a-f]{32}$/);
+    expect(battleResultDigest(replay.result), `${scenario} seed ${seed} result digest`).toBe(battleResultDigest(run.result));
+    expect(battleGameTapeDigest(replay.tape), `${scenario} seed ${seed} tape digest`).toBe(battleGameTapeDigest(run.tape));
+    expect(battleResultDigest(run.result), `${scenario} seed ${seed} digest shape`).toMatch(/^[0-9a-f]{32}$/);
     expect(run.audit.findings, `${scenario} seed ${seed} audit`).toEqual([]);
   });
 });

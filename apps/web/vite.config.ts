@@ -17,8 +17,8 @@ const ENGINE_SIM_MODULES = [
   'packages/engine/src/sim/game.ts',
   'packages/engine/src/sim/tape.ts',
   'packages/engine/src/league-game/game.ts',
-  'packages/engine/src/modes/havoc/core/battle-wasm.ts',
-  'packages/engine/src/modes/havoc/core/battle-game.ts',
+  'packages/engine/src/simulation/battle/wasm.ts',
+  'packages/engine/src/simulation/battle/game.ts',
   'packages/engine/src/modes/cap-rush/league-simulation.ts',
 ];
 

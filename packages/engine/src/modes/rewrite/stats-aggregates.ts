@@ -303,7 +303,7 @@ function rateStatsOf(line: RosterCountingStats, games: number): RosterRateStats 
     fieldGoalPct: shootingPct(line.fgm, line.fga),
     threePointPct: shootingPct(line.tpm, line.tpa),
     freeThrowPct: shootingPct(line.ftm, line.fta),
-    trueShootingPct: trueShooting(line),
+    trueShootingPct: trueShootingPct(line.points, line.fga, line.fta),
   };
 }
 

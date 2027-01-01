@@ -6,6 +6,7 @@ import type {
   UniverseState,
   FranchiseUniverseTeam,
 } from '@hoop-rush/data-contracts';
+import { trueShootingRate } from '@hoop-rush/engine';
 
 /**
  * Section ownership for the single League and History tabs. The shell only
@@ -82,8 +83,7 @@ export function perGameOf(line: UniversePlayerSeasonStats | null | undefined): P
 /** True shooting percentage from season totals, or null with no scoring attempts. */
 export function trueShootingPctOf(line: UniversePlayerSeasonStats | null | undefined): number | null {
   if (line === undefined || line === null || line.gamesPlayed <= 0) return null;
-  const denominator = 2 * (line.fga + 0.44 * line.fta);
-  return denominator > 0 ? line.points / denominator : null;
+  return trueShootingRate(line.points, line.fga, line.fta);
 }
 
 const SEASON_LINE_FIELDS = [

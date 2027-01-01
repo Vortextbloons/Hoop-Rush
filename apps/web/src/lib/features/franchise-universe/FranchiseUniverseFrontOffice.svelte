@@ -8,7 +8,7 @@
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
   import FranchiseUniverseDraftRoom from './FranchiseUniverseDraftRoom.svelte';
   import FranchiseUniverseFrontOfficeAssets from './FranchiseUniverseFrontOfficeAssets.svelte';
-  import FranchiseUniverseOffseasonDesk from './FranchiseUniverseOffseasonDesk.svelte';
+  import OffseasonDesk from './offseason/OffseasonDesk.svelte';
   import FranchiseUniverseProgressionPanel from './FranchiseUniverseProgressionPanel.svelte';
   import FranchiseUniverseTradeRoom from './FranchiseUniverseTradeRoom.svelte';
   import { useUniverseController } from './universe-context.js';
@@ -86,7 +86,7 @@
           {#if run.phase === 'lottery-and-draft'}
             <FranchiseUniverseDraftRoom {run} />
           {:else if run.phase === 'options-extensions-fa'}
-            <FranchiseUniverseOffseasonDesk {run} />
+            <OffseasonDesk {run} />
           {:else if run.phase === 'progression-and-retirements'}
             <Card as="section" padding="none" class="hs-oc-card hs-phase-bar">
               <SectionHeading level={2} size="lg" eyebrow="League progression" title="Run progression" />

@@ -18,8 +18,8 @@ import {
   capRushLeagueGameSeed,
 } from '@hoop-rush/data-contracts';
 import type { EngineContext } from '../../sim/kernel.ts';
-import { simulateHavocBattleSummary } from '../havoc/core/battle-game.ts';
-import { havocBattleGameResultDigest } from '../havoc/core/battle-digests.ts';
+import { simulateBattleSummary } from '../../simulation/battle/game.ts';
+import { battleResultDigest } from '../../simulation/battle/digests.ts';
 import { capRushParticipantOf } from './box-score.ts';
 import { capRushBattleVersionSet } from './input.ts';
 
@@ -135,7 +135,7 @@ export function simulateCapRushLeagueGame(input: {
     away: battleTeamOf(away, 'away'),
     versionSet: capRushBattleVersionSet(locked),
   };
-  const battle = simulateHavocBattleSummary(battleInput, input.context);
+  const battle = simulateBattleSummary(battleInput, input.context);
   return capRushLeagueGameSchema.parse({
     gameId: entry.gameId,
     slot: entry.slot,
@@ -146,7 +146,7 @@ export function simulateCapRushLeagueGame(input: {
     winnerTeamId: battle.result.home.points > battle.result.away.points ? entry.homeTeamId : entry.awayTeamId,
     box: capRushBoxOf(battle.result.home, battle.result.away, battle.result.overtimePeriods),
     inputDigest: battle.result.inputDigest,
-    resultDigest: havocBattleGameResultDigest(battle.result),
+    resultDigest: battleResultDigest(battle.result),
   });
 }
 

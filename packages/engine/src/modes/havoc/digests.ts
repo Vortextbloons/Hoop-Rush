@@ -1,6 +1,6 @@
 import type { HavocGameInput, HavocGameResult, HavocGameSummary, HavocGameTape } from '@hoop-rush/data-contracts';
 import { HAVOC_SCHEMA_VERSION } from '@hoop-rush/data-contracts';
-import { digestOf } from './core/battle-digests.ts';
+import { digestOf } from '../../simulation/battle/digests.ts';
 
 export const HAVOC_INPUT_DIGEST_PREFIX = 'havoc-input-v1:';
 export const HAVOC_RESULT_DIGEST_PREFIX = 'havoc-result-v1:';

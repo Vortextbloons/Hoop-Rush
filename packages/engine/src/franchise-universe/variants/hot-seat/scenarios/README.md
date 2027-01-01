@@ -86,7 +86,7 @@ import {
   season-draft-candidate schema, season/franchise ownership, and
   duplicate seasons/players, with path-tagged errors.
 - Economics: `universeSimulationDollars(amount, scenarioId?)` and
-  `hotSeatDisplayDollars(amount, scenarioId?)` (reversible to $100k
+  `historicalDisplayDollars(amount, scenarioId?)` (reversible to $100k
   rounding), plus `hotSeatScenarioDollarsScale` and opening-cap helpers.
 
 ## Data sources and approximations (disclosed)
@@ -197,7 +197,7 @@ convert from actual opening-year dollars by `capLine / realOpeningCap`
 $100k, preserving payroll/cap ratios (2013 Nets ~1.83x cap in both
 units). Estimated contracts apply cap-share directly to the same $125M
 opening cap, so all eras share one modernized economy. Source specs in definitions stay in actual dollars;
-`hotSeatDisplayDollars` converts back for presentation throughout, and
+`historicalDisplayDollars` converts back for presentation throughout, and
 `universeSimulationDollars` is its inverse. Without a scenarioId both
 helpers are identity (amounts already in simulation units).
 Rookie-scale derivations from the offseason engine are already in
@@ -224,7 +224,7 @@ modern aprons by design.
    synthetic generator.
 4. Money: state contracts are in simulation units. Presentation
    surfaces (seat, history, web presenter) format salary/payroll
-   figures with `hotSeatDisplayDollars(amount, scenarioId)`.
+   figures with `historicalDisplayDollars(amount, scenarioId)`.
 5. Mandate: `definition.goal` states the binding goal, and scenario
    mandate alignment in data-contracts derives the runtime
    `header.ownerMandate` from `header.scenarioId`; the overview renders

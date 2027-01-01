@@ -11,7 +11,7 @@ import { createRng } from '../sim/rng.ts';
 import type { HistoricalCareerFacts } from './prospect-identity.ts';
 import { universeProgressionCareerSeed } from './seeds.ts';
 import { interpolateUniverseSlider } from './universe-settings.ts';
-import type { UniverseHistoricalCatalog } from './variants/hot-seat/scenarios/types.ts';
+import type { UniverseHistoricalCatalog } from './scenarios/types.ts';
 
 /**
  * Blended-destiny seeding for real catalog players. A player's packaged

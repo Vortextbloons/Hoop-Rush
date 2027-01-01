@@ -9,7 +9,7 @@ import { buildUniverseCapSummary, capTierFor } from './insights.ts';
 import { universeTeamPayrollDollars } from './hard-cap.ts';
 import { deadMoneyDueThisSeason, twoWayGamesPlayedForTeam } from './roster.ts';
 import { universeRotationProjectionFor } from './rotation.ts';
-import { hotSeatDisplayDollars } from './variants/hot-seat/scenarios/economics.ts';
+import { historicalDisplayDollars } from './scenarios/economics.ts';
 import { compareIds } from './util.ts';
 
 export interface UniverseSeasonCapLines {
@@ -84,10 +84,10 @@ export function seasonCapLinesFor(state: UniverseState, summary?: UniverseCapSum
     taxLineDollars,
     firstApronDollars,
     secondApronDollars,
-    capLineDisplay: hotSeatDisplayDollars(capLineDollars, scenarioId),
-    taxLineDisplay: hotSeatDisplayDollars(taxLineDollars, scenarioId),
-    firstApronDisplay: hotSeatDisplayDollars(firstApronDollars, scenarioId),
-    secondApronDisplay: hotSeatDisplayDollars(secondApronDollars, scenarioId),
+    capLineDisplay: historicalDisplayDollars(capLineDollars, scenarioId),
+    taxLineDisplay: historicalDisplayDollars(taxLineDollars, scenarioId),
+    firstApronDisplay: historicalDisplayDollars(firstApronDollars, scenarioId),
+    secondApronDisplay: historicalDisplayDollars(secondApronDollars, scenarioId),
   };
 }
 

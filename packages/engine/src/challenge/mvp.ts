@@ -7,7 +7,7 @@ import {
   leagueBaselineTrueShooting,
   leagueValueRanking,
   type LeagueValueRanking,
-} from './league-value.ts';
+} from '../basketball/statistics/league-value.ts';
 
 export interface LeagueMvp extends Omit<LeagueValueRanking, 'averageCombined'> {
   playerId: string;

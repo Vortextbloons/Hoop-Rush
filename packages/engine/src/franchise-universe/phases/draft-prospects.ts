@@ -24,8 +24,8 @@ import { resolveUniverseSettings } from '../universe-settings.ts';
 import { createMockPortraitDeckManifest } from '../../prospect-gen/mock-deck.ts';
 import { dealClassPortraits, lotteryPickCountFor, retirePortraitDealsBeforeYear } from '../../prospect-gen/portrait-deck.ts';
 import type { PortraitDealCandidate } from '../../prospect-gen/portrait-deck.ts';
-import { buildHistoricalDraftClass, historicalDraftYearOf } from '../variants/hot-seat/scenarios/draft-class.ts';
-import type { UniverseHistoricalCatalog } from '../variants/hot-seat/scenarios/types.ts';
+import { buildHistoricalDraftClass, historicalDraftYearOf } from '../scenarios/draft-class.ts';
+import type { UniverseHistoricalCatalog } from '../scenarios/types.ts';
 import { clamp, compareIds } from '../util.ts';
 
 function historicalIdentityByProspectName(

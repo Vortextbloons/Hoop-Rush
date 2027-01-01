@@ -6,7 +6,7 @@
   import Alert from '#lib/components/ui/Alert.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import FranchiseUniverseAutomationSettingsDialog from './FranchiseUniverseAutomationSettingsDialog.svelte';
-  import FranchiseUniverseUniverseSettingsDialog from './FranchiseUniverseUniverseSettingsDialog.svelte';
+  import UniverseSettingsDialog from './settings/UniverseSettingsDialog.svelte';
   import FranchiseUniverseDraftPickTheater from './FranchiseUniverseDraftPickTheater.svelte';
   import FranchiseUniverseFrontOffice from './FranchiseUniverseFrontOffice.svelte';
   import FranchiseUniverseHistory from './FranchiseUniverseHistory.svelte';
@@ -160,7 +160,7 @@
 <FranchiseUniverseTradePopups {run} />
 <FranchiseUniverseDraftPickTheater {run} />
 <FranchiseUniverseAutomationSettingsDialog {run} open={controller.settingsOpen} onOpenChange={(open) => controller.setSettingsOpen(open)} />
-<FranchiseUniverseUniverseSettingsDialog
+<UniverseSettingsDialog
   open={controller.universeSettingsOpen}
   onOpenChange={(open) => controller.setUniverseSettingsOpen(open)}
   values={resolvedUniverseSettings.values}

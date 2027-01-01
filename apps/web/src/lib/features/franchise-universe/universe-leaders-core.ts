@@ -1,4 +1,5 @@
 import type { UniversePlayer, UniversePlayerSeasonStats, UniverseState, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
+import { efficiencyRating } from '@hoop-rush/engine';
 import { isRookiePlayer, isSophomorePlayer } from './universe-classes.ts';
 import {
   LEADER_CATEGORIES_BY_SCOPE,
@@ -58,7 +59,7 @@ export function meetsAttemptMinimum(row: UniversePlayerSeasonStats, category: Le
 }
 
 function efficiencyOf(row: UniversePlayerSeasonStats): number {
-  return row.points + row.rebounds + row.assists + row.steals + row.blocks - (row.fga - row.fgm) - (row.fta - row.ftm) - row.turnovers;
+  return efficiencyRating(row);
 }
 
 export function playerMetricTotal(row: UniversePlayerSeasonStats, category: LeaderCategory): number | null {

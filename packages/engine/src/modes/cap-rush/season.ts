@@ -11,8 +11,8 @@ import type {
 import { CAP_RUSH_GAME_COUNT } from '@hoop-rush/data-contracts';
 import type { EngineContext } from '../../sim/kernel.ts';
 import { havocGameInputDigest, havocGameResultDigest } from '../havoc/digests.ts';
-import { battleToSoloResultValidated, battleToSoloTapeValidated, soloToBattleInputValidated } from '../havoc/core/battle-adapters.ts';
-import { simulateHavocBattleSummary, simulateValidatedHavocBattleGame } from '../havoc/core/battle-game.ts';
+import { battleToSoloResultValidated, battleToSoloTapeValidated, soloToBattleInputValidated } from '../../simulation/battle/adapters.ts';
+import { simulateBattleSummary, simulateValidatedBattleGame } from '../../simulation/battle/game.ts';
 import { buildCapRushGameInput } from './input.ts';
 import { capRushApronRuntimeFor } from './apron-runtime.ts';
 import type { CapRushApronFact } from '@hoop-rush/data-contracts';
@@ -51,8 +51,8 @@ export function simulateCapRushGame(input: {
   const apron = capRushApronRuntimeFor(locked, humanSide);
   const battleInput = soloToBattleInputValidated(soloInput);
   const withTape = input.includeTape !== false;
-  const fullBattle = withTape ? simulateValidatedHavocBattleGame(battleInput, input.context, { apron }) : null;
-  const battle = fullBattle ?? simulateHavocBattleSummary(battleInput, input.context, { apron });
+  const fullBattle = withTape ? simulateValidatedBattleGame(battleInput, input.context, { apron }) : null;
+  const battle = fullBattle ?? simulateBattleSummary(battleInput, input.context, { apron });
   const entry = locked.schedule[gameNumber - 1];
   if (entry === undefined) {
     throw new Error(`cap rush: no schedule entry for game ${String(gameNumber)}`);

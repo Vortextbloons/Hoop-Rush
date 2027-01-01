@@ -5,7 +5,7 @@ import {
   HOT_SEAT_SCENARIO_IDS,
   createEngineContext,
   createHotSeatScenarioState,
-  hotSeatDisplayDollars,
+  historicalDisplayDollars,
   hotSeatScenarioDefinition,
   parseUniverseHistoricalCatalog,
   type UniverseCommandEnvironment,
@@ -63,7 +63,7 @@ export function loadUniverseHistoricalCatalogForLab(
 }
 
 export function formatHotSeatScenarioDollars(amountDollars: number, scenarioId?: string): string {
-  return `$${(hotSeatDisplayDollars(amountDollars, scenarioId) / 1_000_000).toFixed(1)}M`;
+  return `$${(historicalDisplayDollars(amountDollars, scenarioId) / 1_000_000).toFixed(1)}M`;
 }
 
 export function goalLabelForHotSeatScenario(scenarioId: UniverseLabScenarioId): string {

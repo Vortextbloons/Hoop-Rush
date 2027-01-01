@@ -9,6 +9,7 @@ import {
   type UniversePlayerSeasonStats,
   type UniverseState,
 } from '@hoop-rush/data-contracts';
+import { trueShootingAttempts } from '../basketball/statistics/metrics.ts';
 import { universeRegularStatsRows } from './awards.ts';
 import { buildUniverseLeagueImpact } from './impact.ts';
 import { clamp } from './util.ts';
@@ -77,8 +78,7 @@ export function performanceOverallOf(stats: UniversePlayerSeasonStats | undefine
   const ppg = stats.points / games;
   const fga = stats.fga / games;
   const fta = stats.fta / games;
-  const tsa = fga + 0.44 * fta;
-  const ts = tsa > 1e-9 ? ppg / (2 * tsa) : 0;
+  const tsa = trueShootingAttempts(fga, fta);
   const efficiencyAboveAverage = tsa > 1e-9 ? ppg - 2 * 0.56 * tsa : 0;
   const apg = stats.assists / games;
   const rpg = stats.rebounds / games;
@@ -86,7 +86,6 @@ export function performanceOverallOf(stats: UniversePlayerSeasonStats | undefine
   const bpg = stats.blocks / games;
   const tov = stats.turnovers / games;
   const value = 0.6 * ppg + 0.4 * efficiencyAboveAverage + 0.8 * apg + 0.18 * rpg + 1.2 * spg + 1.5 * bpg - 0.5 * tov;
-  void ts;
   return Math.round(interpolateAnchors(PERFORMANCE_ANCHORS, value));
 }
 

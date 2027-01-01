@@ -1,6 +1,6 @@
 ﻿import type { CapRushApronRules } from '@hoop-rush/data-contracts';
 import type { SideIndex } from '../../sim/recorder.ts';
-import { battleKernel, type BattleKernel } from '../havoc/core/battle-wasm.ts';
+import { battleKernel, type BattleKernel } from '../../simulation/battle/wasm.ts';
 
 export const APRON_FACT_STRIKE = 1;
 export const APRON_FACT_PASS_INTERCEPTION = 2;

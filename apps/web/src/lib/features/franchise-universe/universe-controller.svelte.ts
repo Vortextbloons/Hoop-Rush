@@ -26,6 +26,7 @@ import { NBA_PLAYOFF_SERIES_WINS, universeScenarioIdSchema } from '@hoop-rush/da
 import { defaultFrontOfficeSectionFor, universeAutomationSettingsOf, regularSeasonPacingOf, seriesWinnerOf } from '@hoop-rush/engine';
 import { rebuildRushPresentationFor } from './variants/rebuild-rush/rebuild-rush-presentation.js';
 import { measurePerf, startPerfTimer } from '#lib/perf/franchise-perf.js';
+import { ReactiveQueryCache } from '#lib/workers/reactive-query-cache.svelte.js';
 import { createBrowserUniverseSession } from './universe-session.js';
 import type { BrowserUniverseSession } from './universe-session.js';
 import { assetShortLabel, canOpenFrozenReport, deadlineStatusOf, friendlyErrorMessage } from './universe-presentation.js';
@@ -44,9 +45,12 @@ import type { UniverseNotice, UniversePlaybackRequest, SaveIndicator, _RevisionC
 
 export class UniverseController {
   private readonly browserSession: BrowserUniverseSession;
-  private readonly controllers = new Map<string, AbortController>();
-  private readonly queryInFlight = new Map<UniverseQueryKey, { revision: number; promise: Promise<void> }>();
   private disposed = false;
+  private readonly queries: ReactiveQueryCache<UniverseQueryKey, UniverseState> = new ReactiveQueryCache({
+    friendlyError: friendlyErrorMessage,
+    currentRevision: () => this.run?.revision ?? null,
+    isDisposed: () => this.disposed,
+  });
   private noticeTimer: ReturnType<typeof setTimeout> | null = null;
   private batchActive = false;
   private pendingShopTarget: UniverseTradeShopTarget | null = null;
@@ -112,10 +116,17 @@ export class UniverseController {
   private startingSeasonsLoaded = false;
   private readonly draftPlayersCache = new Map<string, readonly UniverseDraftPlayer[]>();
 
-  queryCache = $state.raw<Partial<Record<UniverseQueryKey, _RevisionCache<unknown>>>>({});
+  get queryCache(): Partial<Record<UniverseQueryKey, _RevisionCache<unknown>>> {
+    return this.queries.cache;
+  }
 
-  queryLoading = $state<Readonly<Record<string, boolean>>>({});
-  queryErrors = $state<Readonly<Record<string, string | null>>>({});
+  get queryLoading(): Readonly<Record<string, boolean>> {
+    return this.queries.loading;
+  }
+
+  get queryErrors(): Readonly<Record<string, string | null>> {
+    return this.queries.errors;
+  }
 
   constructor(browserSession?: BrowserUniverseSession) {
     this.browserSession = browserSession ?? createBrowserUniverseSession();
@@ -149,9 +160,7 @@ export class UniverseController {
 
   private currentQuery<K extends UniverseQueryKey>(key: K): UniverseQueryResult<K> | null {
     const state = this.run;
-    const cache = this.queryCache[key] as _RevisionCache<UniverseQueryResult<K>> | undefined;
-    if (state === null || cache === undefined || cache.revision !== state.revision) return null;
-    return cache.value;
+    return state === null ? null : this.queries.cached<UniverseQueryResult<K>>(key, state);
   }
 
   readonly capSummary = $derived(this.currentQuery('capSummary'));
@@ -272,7 +281,7 @@ export class UniverseController {
   }
 
   private activateRun(state: UniverseState, scenarioId?: UniverseScenarioId): void {
-    this.clearCaches();
+    this.queries.clear();
     this.run = state;
     this.settingsOpen = false;
     this.universeSettingsOpen = false;
@@ -293,7 +302,7 @@ export class UniverseController {
    */
   async startUniverse(setup: UniverseSetup, name: string): Promise<boolean> {
     if (this.isDisposed() || this.busy || this.batchActive) return false;
-    this.abortAllQueries();
+    this.queries.abortAll();
     this.busy = true;
     const kindLabel =
       setup.kind === 'franchise' ? 'Franchise' : setup.kind === 'fantasy-draft' ? 'Fantasy Draft' : 'Rebuild Rush challenge';
@@ -335,7 +344,7 @@ export class UniverseController {
     after: (value: T) => void,
   ): Promise<boolean> {
     if (this.isDisposed() || this.busy || this.batchActive) return false;
-    if (options.abortQueries === true) this.abortAllQueries();
+    if (options.abortQueries === true) this.queries.abortAll();
     this.busy = true;
     this.busyLabel = label;
     if (options.saving === true) this.saveStatus = 'saving';
@@ -397,7 +406,7 @@ export class UniverseController {
       () => this.browserSession.session.deleteSlot(runId),
       () => {
         if (wasActive) {
-          this.clearCaches();
+          this.queries.clear();
           this.run = null;
           this.viewMode = 'shelf';
           this.saveStatus = 'idle';
@@ -954,7 +963,7 @@ export class UniverseController {
     try {
       const outcome = await measurePerf(`fu:command ${draft.type}`, () => this.browserSession.session.dispatch(draft));
       if (this.isDisposed()) return false;
-      this.abortAllQueries();
+      this.queries.abortAll();
       this.run = outcome.state;
       if (outcome.result.status === 'rejected') {
         this.saveStatus = 'idle';
@@ -1058,15 +1067,7 @@ export class UniverseController {
   ): Promise<T | null> {
     const state = this.run;
     if (this.isDisposed() || state === null) return null;
-    const controller = this.replaceController(label);
-    try {
-      const result = await query(this.browserSession.transport, state, controller.signal);
-      if (this.isDisposed() || this.run?.revision !== state.revision) return null;
-      return result;
-    } catch (cause) {
-      if (this.isCancelled(cause)) return null;
-      throw cause;
-    }
+    return this.queries.cancellable({ label, state, run: ({ signal }) => query(this.browserSession.transport, state, signal) });
   }
 
   async loadVisibleQueries(force = false): Promise<void> {
@@ -1166,92 +1167,17 @@ export class UniverseController {
   private ensureQuery(key: UniverseQueryKey, force: boolean): Promise<void> {
     const state = this.run;
     if (this.isDisposed() || state === null) return Promise.resolve();
-    if (!force && this.queryCache[key]?.revision === state.revision) return Promise.resolve();
-    const inFlight = this.queryInFlight.get(key);
-    if (inFlight !== undefined && inFlight.revision === state.revision) {
-      // A load for this revision is already running. Share it instead of
-      // aborting and restarting: restarting rewrites loading/error state,
-      // which re-triggers any effect that read that state to call ensure
-      // again, looping until Svelte's update-depth guard throws (and the
-      // aborted query would never land). A forced retry while a load is
-      // in flight also lands here — that load is already fetching fresh
-      // data for this revision.
-      return inFlight.promise;
-    }
-    const promise = this.runQuery(key, state);
-    this.queryInFlight.set(key, { revision: state.revision, promise });
-    void promise.then(
-      () => this.clearQueryInFlight(key, promise),
-      () => this.clearQueryInFlight(key, promise),
-    );
-    return promise;
-  }
-
-  private clearQueryInFlight(key: UniverseQueryKey, promise: Promise<void>): void {
-    if (this.queryInFlight.get(key)?.promise === promise) this.queryInFlight.delete(key);
-  }
-
-  private async runQuery(key: UniverseQueryKey, state: UniverseState): Promise<void> {
-    const controller = this.replaceController(key);
-    this.setQueryLoading(key, true);
-    this.setQueryError(key, null);
-    try {
-      const options = { signal: controller.signal, expectedRevision: state.revision };
-      const value: unknown = await measurePerf<unknown>(`fu:query ${key}`, () =>
-        key === 'wireFeed'
-          ? this.browserSession.transport.query('wireFeed', state, { maxSparks: 6 }, options)
-          : this.browserSession.transport.query(key, state, undefined, options),
-      );
-      if (this.isDisposed() || this.run?.revision !== state.revision) return;
-      this.queryCache = { ...this.queryCache, [key]: { revision: state.revision, value } };
-    } catch (cause) {
-      if (this.isDisposed() || this.isCancelled(cause)) return;
-      if (this.run?.revision === state.revision) {
-        this.setQueryError(key, friendlyErrorMessage(cause));
-      }
-    } finally {
-      if (!this.isDisposed() && this.controllers.get(key) === controller) {
-        this.controllers.delete(key);
-        this.setQueryLoading(key, false);
-      }
-    }
-  }
-
-  private setQueryLoading(key: string, value: boolean): void {
-    // Skip redundant writes: a fresh object identity would re-trigger
-    // every effect/derived that read this record, even when nothing changed.
-    if (this.queryLoading[key] === value) return;
-    this.queryLoading = { ...this.queryLoading, [key]: value };
-  }
-
-  private setQueryError(key: string, value: string | null): void {
-    if ((this.queryErrors[key] ?? null) === value) return;
-    this.queryErrors = { ...this.queryErrors, [key]: value };
-  }
-
-  private replaceController(key: string): AbortController {
-    this.controllers.get(key)?.abort();
-    const controller = new AbortController();
-    this.controllers.set(key, controller);
-    return controller;
-  }
-
-  private abortAllQueries(): void {
-    for (const controller of this.controllers.values()) controller.abort();
-    this.controllers.clear();
-    // Aborted loads must not satisfy dedupe for the next run/revision;
-    // their identity-checked cleanup becomes a no-op once replaced.
-    this.queryInFlight.clear();
-  }
-
-  private clearCaches(): void {
-    this.queryCache = {};
-    this.queryLoading = {};
-    this.queryErrors = {};
-  }
-
-  private isCancelled(cause: unknown): boolean {
-    return cause instanceof Error && (/cancelled/i.test(cause.message) || cause.name === 'AbortError');
+    return this.queries.ensure({
+      key,
+      state,
+      force,
+      load: (current, options) =>
+        measurePerf<unknown>(`fu:query ${key}`, () =>
+          key === 'wireFeed'
+            ? this.browserSession.transport.query('wireFeed', current, { maxSparks: 6 }, options)
+            : this.browserSession.transport.query(key, current, undefined, options),
+        ),
+    });
   }
 
   dispose(): void {
@@ -1259,7 +1185,7 @@ export class UniverseController {
     this.disposed = true;
     this.cancelNoticeTimer();
     this.simStopRequested = true;
-    this.abortAllQueries();
+    this.queries.abortAll();
     this.browserSession.dispose();
   }
 }

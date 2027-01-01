@@ -9,6 +9,8 @@ import type {
   FranchiseUniverseTeam,
   PlayerId,
 } from '@hoop-rush/data-contracts';
+import { seasonGameScore } from '../basketball/statistics/league-value.ts';
+import { trueShootingRate } from '../basketball/statistics/metrics.ts';
 import { computeUniverseStandings } from './projections.ts';
 import { buildUniverseLeagueImpact } from './impact.ts';
 import { formatStatLine } from './phases/game-sim.ts';
@@ -78,26 +80,7 @@ function perGame(row: UniversePlayerSeasonStats, value: number): number {
 }
 
 function gameScorePg(row: UniversePlayerSeasonStats): number {
-  if (row.gamesPlayed <= 0) return 0;
-  const defRebounds = Math.max(0, row.rebounds - row.offRebounds);
-  const total =
-    row.points +
-    0.4 * row.fgm -
-    0.7 * row.fga -
-    0.4 * (row.fta - row.ftm) +
-    0.7 * row.offRebounds +
-    0.3 * defRebounds +
-    row.steals +
-    0.7 * row.assists +
-    0.7 * row.blocks -
-    0.4 * row.fouls -
-    row.turnovers;
-  return total / row.gamesPlayed;
-}
-
-function trueShooting(row: UniversePlayerSeasonStats): number {
-  const denominator = 2 * (row.fga + 0.44 * row.fta);
-  return denominator > 0 ? row.points / denominator : 0.54;
+  return row.gamesPlayed <= 0 ? 0 : seasonGameScore(row) / row.gamesPlayed;
 }
 
 /**
@@ -118,7 +101,7 @@ function jitteredScore(key: string, seasonYear: number, runSeed: string, candida
 }
 
 function mvpScore(candidate: AwardRow): number {
-  const ts = trueShooting(candidate.stats);
+  const ts = trueShootingRate(candidate.stats.points, candidate.stats.fga, candidate.stats.fta) ?? 0.54;
   return gameScorePg(candidate.stats) * 1.45 + candidate.winPct * 18 + (ts * 100 - 54) * 0.25 + (candidate.impact ?? 0) * 0.35;
 }
 

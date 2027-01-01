@@ -49,13 +49,13 @@ postseason reducers. Each reducer owns its phase-specific command set.
 `command-outcome.ts` owns shared admission and receipt construction. The
 persisted aggregate remains the compatibility boundary.
 
-Havoc's battle runtime lives in `modes/havoc/core/`. `battle-wasm.ts` is the
+The shared battle runtime lives in `simulation/battle/`. `wasm.ts` is the
 integrated `possession.rs` kernel binding and owns participant activation,
 clones, substitutions, mutations, scoring attribution, rollups, highlights, and
-the event/scoring ledger. `battle-targets.ts` ranks starters and capability
-targets. `battle-scoring.ts` owns field-goal value and attribution.
-`battle-audit.ts` re-checks recorded facts. `solo/simulate.ts` adapts the solo
-contracts to the neutral home/away battle contracts in `battle-adapters.ts`.
+the event/scoring ledger. `targets.ts` ranks starters and capability
+targets. `scoring.ts` owns field-goal value and attribution.
+`audit.ts` re-checks recorded facts. `solo/simulate.ts` adapts the solo
+contracts to the neutral home/away battle contracts in `adapters.ts`.
 `parity/battle-parity.test.ts` pins seeded scenario results, tapes, audits,
 and digests against the migration baseline.
 

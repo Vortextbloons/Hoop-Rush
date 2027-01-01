@@ -10,8 +10,8 @@ import type {
 } from '@hoop-rush/data-contracts';
 import { capRushLeagueGameSchema } from '@hoop-rush/data-contracts';
 import type { EngineContext } from '../../../sim/kernel.ts';
-import { simulateValidatedHavocBattleGame } from '../../havoc/core/battle-game.ts';
-import { havocBattleGameResultDigest } from '../../havoc/core/battle-digests.ts';
+import { simulateValidatedBattleGame } from '../../../simulation/battle/game.ts';
+import { battleResultDigest } from '../../../simulation/battle/digests.ts';
 import { capRushBoxOf } from '../league-simulation.ts';
 import { buildCapRushConferenceStandings } from '../conference-standings.ts';
 import { capRushMultiplayerGameInputFor } from './input.ts';
@@ -54,7 +54,7 @@ export function capRushMultiplayerSimulateGame(input: {
     homeTeamId: input.entry.homeTeamId,
     awayTeamId: input.entry.awayTeamId,
   });
-  const battle = simulateValidatedHavocBattleGame(battleInput, input.context, { apron: apron?.hooks });
+  const battle = simulateValidatedBattleGame(battleInput, input.context, { apron: apron?.hooks });
   const game = capRushLeagueGameSchema.parse({
     gameId: input.entry.gameId,
     slot: input.entry.slot,
@@ -65,7 +65,7 @@ export function capRushMultiplayerSimulateGame(input: {
     winnerTeamId: battle.result.home.points > battle.result.away.points ? input.entry.homeTeamId : input.entry.awayTeamId,
     box: capRushBoxOf(battle.result.home, battle.result.away, battle.result.overtimePeriods),
     inputDigest: battle.result.inputDigest,
-    resultDigest: havocBattleGameResultDigest(battle.result),
+    resultDigest: battleResultDigest(battle.result),
   });
   const facts = apron?.facts() ?? [];
   apron?.dispose();

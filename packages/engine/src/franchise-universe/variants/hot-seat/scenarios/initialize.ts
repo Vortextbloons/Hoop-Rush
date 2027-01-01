@@ -1,85 +1,16 @@
-import { universeStateSchema, type UniverseDraftAsset, type UniverseState } from '@hoop-rush/data-contracts';
-import { createUniverseBaseState, type UniverseInitialTeam } from '../../../state.ts';
+import { universeStateSchema, type UniverseState } from '@hoop-rush/data-contracts';
+import { createUniverseBaseState } from '../../../state.ts';
 import { resolveUniverseSettingsForSetup } from '../../../universe-settings.ts';
 import { compareIds } from '../../../util.ts';
-import { historicalSeasonOf, historicalSeasonKeys } from './catalog.ts';
+import { resolveHistoricalSeasonSetup } from '../../../scenarios/initialize.ts';
+import { applyPickObligations } from '../../../scenarios/pick-obligations.ts';
 import { hotSeatScenarioDefinition } from './definitions.ts';
-import { buildScenarioCustomUserRoster, buildScenarioPlayers } from './players.ts';
+import { buildScenarioCustomUserRoster, buildScenarioPlayers } from '../../../scenarios/roster-builder.ts';
 import { buildCareerArcIndex } from '../../../career-destiny.ts';
-import type { CreateHotSeatScenarioStateInput, HotSeatScenarioDefinition } from './types.ts';
+import type { CreateHotSeatScenarioStateInput, HotSeatScenarioDefinition } from '../../../scenarios/types.ts';
 
 export function applyScenarioPickObligations(state: UniverseState, definition: HotSeatScenarioDefinition): UniverseState {
-  const teamIds = new Set<string>(state.teams.map((team) => team.teamId));
-  // Historical scenarios carry no randomized debt: every baseline pick is
-  // the original team's own unprotected pick, then modeled obligations
-  // (and only modeled obligations) move or protect picks below.
-  const assets: UniverseDraftAsset[] = state.draftAssets.map((asset) =>
-    asset.kind === 'pick' ? { ...asset, ownerTeamId: asset.originalTeamId, protection: 'unprotected' as const } : { ...asset },
-  );
-  const findPickIndex = (originalTeamId: string, draftYear: number, round: 1 | 2): number =>
-    assets.findIndex(
-      (asset) => asset.kind === 'pick' && asset.originalTeamId === originalTeamId && asset.draftYear === draftYear && asset.round === round,
-    );
-
-  for (const obligation of definition.pickObligations) {
-    if (obligation.kind === 'remove') {
-      if (obligation.originalTeamId === undefined) continue;
-      const index = findPickIndex(obligation.originalTeamId, obligation.draftYear, obligation.round);
-      if (index >= 0) assets.splice(index, 1);
-      continue;
-    }
-    if (obligation.kind === 'swap') {
-      if (
-        obligation.ownerTeamId === undefined ||
-        obligation.counterpartyTeamId === undefined ||
-        !teamIds.has(obligation.ownerTeamId) ||
-        !teamIds.has(obligation.counterpartyTeamId)
-      ) {
-        continue;
-      }
-      const pickId = `swap-${obligation.ownerTeamId}-${String(obligation.draftYear)}-r${String(obligation.round)}`;
-      const existing = assets.findIndex((asset) => asset.pickId === pickId);
-      const swap: UniverseDraftAsset = {
-        pickId,
-        kind: 'swap',
-        counterpartyTeamId: obligation.counterpartyTeamId,
-        round: obligation.round,
-        draftYear: obligation.draftYear,
-        protection: obligation.protection ?? 'unprotected',
-        ownerTeamId: obligation.ownerTeamId,
-      };
-      if (existing >= 0) assets[existing] = swap;
-      else assets.push(swap);
-      continue;
-    }
-    if (
-      obligation.originalTeamId === undefined ||
-      obligation.ownerTeamId === undefined ||
-      !teamIds.has(obligation.originalTeamId) ||
-      !teamIds.has(obligation.ownerTeamId)
-    ) {
-      continue;
-    }
-    const index = findPickIndex(obligation.originalTeamId, obligation.draftYear, obligation.round);
-    if (index >= 0) {
-      const current = assets[index];
-      if (current?.kind === 'pick') {
-        assets[index] = { ...current, ownerTeamId: obligation.ownerTeamId, protection: obligation.protection ?? current.protection };
-      }
-    } else {
-      assets.push({
-        pickId: `pick-${obligation.originalTeamId}-${String(obligation.draftYear)}-r${String(obligation.round)}`,
-        kind: 'pick',
-        originalTeamId: obligation.originalTeamId,
-        ownerTeamId: obligation.ownerTeamId,
-        round: obligation.round,
-        draftYear: obligation.draftYear,
-        protection: obligation.protection ?? 'unprotected',
-      });
-    }
-  }
-
-  return { ...state, draftAssets: assets.sort((left, right) => compareIds(left.pickId, right.pickId)) };
+  return applyPickObligations(state, definition.pickObligations);
 }
 
 /** Attach `header.scenarioId`; the state schema carries the optional field. */
@@ -89,24 +20,13 @@ export function withHeaderScenarioId(state: UniverseState, scenarioId: string): 
 
 export function createHotSeatScenarioState(input: CreateHotSeatScenarioStateInput): UniverseState {
   const definition = hotSeatScenarioDefinition(input.scenarioId);
-  const season = historicalSeasonOf(input.catalog, definition.seasonKey);
-  if (season === undefined) {
-    throw new Error(
-      `hot seat scenario ${definition.id}: historical catalog has no ${definition.seasonKey} season (available: ${historicalSeasonKeys(input.catalog).join(', ') || 'none'})`,
-    );
-  }
-  if (season.teams.length < 2) {
-    throw new Error(`hot seat scenario ${definition.id}: season ${definition.seasonKey} needs at least 2 teams`);
-  }
-  if (!season.teams.some((team) => team.teamId === definition.userTeamId)) {
-    throw new Error(`hot seat scenario ${definition.id}: user team ${definition.userTeamId} missing from ${definition.seasonKey}`);
-  }
-  const teams: UniverseInitialTeam[] = season.teams.map((team) => ({
-    teamId: team.teamId,
-    displayName: team.displayName,
-    abbreviation: team.abbreviation,
-    conference: team.conference,
-  }));
+  const { season, teams } = resolveHistoricalSeasonSetup({
+    catalog: input.catalog,
+    seasonKey: definition.seasonKey,
+    userTeamId: definition.userTeamId,
+    label: `hot seat scenario ${definition.id}`,
+    requireTwoTeams: true,
+  });
   const settings = resolveUniverseSettingsForSetup({
     ...(input.settings === undefined ? {} : { settings: input.settings }),
     ...(input.injuryFrequency === undefined ? {} : { injuryFrequency: input.injuryFrequency }),

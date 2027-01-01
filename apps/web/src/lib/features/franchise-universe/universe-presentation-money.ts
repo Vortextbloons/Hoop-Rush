@@ -1,11 +1,11 @@
 import type { HotSeatSeatStatus, UniverseState } from '@hoop-rush/data-contracts';
-import { frozenPickAssetIdsForState, hotSeatDisplayDollars, universeSimulationDollars } from '@hoop-rush/engine';
+import { frozenPickAssetIdsForState, historicalDisplayDollars, universeSimulationDollars } from '@hoop-rush/engine';
 import { formatFixed, formatMillions } from '#lib/format.js';
 import { economicsYearLabelForRun } from './entry/universe-shell.js';
 import { scenarioMetaForId } from './universe-presentation-theme.ts';
 
 export function displayDollarsOf(simulationDollars: number, scenarioId: string | undefined): number {
-  return hotSeatDisplayDollars(Math.max(0, simulationDollars), scenarioId);
+  return historicalDisplayDollars(Math.max(0, simulationDollars), scenarioId);
 }
 
 export function simulationDollarsFromDisplay(displayDollars: number, scenarioId: string | undefined): number {

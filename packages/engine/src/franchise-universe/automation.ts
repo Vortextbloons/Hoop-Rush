@@ -24,7 +24,7 @@ import {
 } from './phases/draft.ts';
 import { advanceUniverseProgression } from './phases/progression.ts';
 import { advanceUniverseNextSeason } from './phases/next-season.ts';
-import type { UniverseHistoricalCatalog } from './variants/hot-seat/scenarios/types.ts';
+import type { UniverseHistoricalCatalog } from './scenarios/types.ts';
 import { autoDeclineIncomingOffers } from './trade-desk.ts';
 import { universePendingIncomingOffers } from './trade-offers.ts';
 import { compareIds } from './util.ts';

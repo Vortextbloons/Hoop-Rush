@@ -20,7 +20,7 @@ import { contractYearlySalariesFor, rookieScaleDollarsForPick } from '../../offs
 import { universeLedgerEntryId, universeProgressionCareerSeed } from '../seeds.ts';
 import { syncSecondApronPickFreezes } from '../hard-cap.ts';
 import { addPlayerToFreeAgentPool, rosterSlotOf } from '../roster.ts';
-import type { UniverseHistoricalCatalog } from '../variants/hot-seat/scenarios/types.ts';
+import type { UniverseHistoricalCatalog } from '../scenarios/types.ts';
 import { clamp, compareIds, seasonKeyForYear } from '../util.ts';
 import { generateUniverseProspects } from './draft-prospects.ts';
 import { _freezeUniverseUdfaPool } from './draft-board.ts';

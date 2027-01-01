@@ -42,7 +42,7 @@ workers embed.
   artifacts, not the removed Ultimate Run mode), `projection*.ts`, `worker.ts`,
   `league-worker.ts`.
 - `src/loaders/`: packaged-artifact parsing helpers used by the web client
-  (`collection-catalog.ts` for `static/data/collection/`).
+  (`player-catalog.ts` for `static/data/collection/`).
 `canonicalJsonData` and `canonicalJsonDataDigest` accept `JsonData` that has
 already passed the owning runtime schema. They preserve the canonical bytes of
 the dense JSON objects and arrays used by game contracts: object keys use

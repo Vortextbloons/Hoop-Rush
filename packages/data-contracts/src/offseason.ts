@@ -2,17 +2,25 @@ import { z } from 'zod';
 import { addIssue } from './validation-issue.ts';
 import { franchiseIdSchema, playerIdSchema } from './ids.ts';
 import { positionSchema } from './positions.ts';
-import { CAP_RUSH_CAP_LINE_DOLLARS, CAP_RUSH_FIRST_APRON_DOLLARS, CAP_RUSH_HARD_LIMIT_DOLLARS } from './cap-rush-versions.ts';
+import { CAP_RUSH_CAP_LINE_DOLLARS } from './cap-rush-versions.ts';
 export const OFFSEASON_CAP_BASE_SEASON_YEAR = 2026;
-export const OFFSEASON_CAP_GROWTH_RATE = 0.04;
+/**
+ * Scaling cap: the offseason cap line (and every line derived from it)
+ * grows at the typical contract-raise rate, so payroll/cap ratios stay
+ * stable over a multi-season run instead of drifting every team above
+ * the aprons. Market salaries scale by the same growth factor (see
+ * `offseasonCapRulesFor`), keeping new deals priced against the cap.
+ */
+export const OFFSEASON_CAP_GROWTH_RATE = 0.06;
 export const OFFSEASON_TAX_LINE_RATIO = 1.12;
-export const OFFSEASON_FIRST_APRON_RATIO = 1.2;
-export const OFFSEASON_SECOND_APRON_RATIO = 1.4;
+export const OFFSEASON_FIRST_APRON_RATIO = 1.38;
+export const OFFSEASON_SECOND_APRON_RATIO = 1.58;
 
 export const OFFSEASON_CAP_LINE_DOLLARS = CAP_RUSH_CAP_LINE_DOLLARS;
 export const OFFSEASON_TAX_LINE_DOLLARS = Math.round(CAP_RUSH_CAP_LINE_DOLLARS * OFFSEASON_TAX_LINE_RATIO);
-export const OFFSEASON_FIRST_APRON_DOLLARS = CAP_RUSH_FIRST_APRON_DOLLARS;
-export const OFFSEASON_SECOND_APRON_DOLLARS = CAP_RUSH_HARD_LIMIT_DOLLARS;
+/** Offseason aprons are decoupled from Cap Rush's tighter 1.2x/1.4x lines. */
+export const OFFSEASON_FIRST_APRON_DOLLARS = Math.round(CAP_RUSH_CAP_LINE_DOLLARS * OFFSEASON_FIRST_APRON_RATIO);
+export const OFFSEASON_SECOND_APRON_DOLLARS = Math.round(CAP_RUSH_CAP_LINE_DOLLARS * OFFSEASON_SECOND_APRON_RATIO);
 
 export const OFFSEASON_FULL_MLE_DOLLARS = 14_000_000;
 export const OFFSEASON_FULL_MLE_MAX_YEARS = 4;

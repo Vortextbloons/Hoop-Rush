@@ -16,9 +16,9 @@ import {
   havocBattleInputSchema,
 } from '@hoop-rush/data-contracts';
 import type { EngineContext } from '../../sim/kernel.ts';
-import { battleToSoloResultValidated } from '../havoc/core/battle-adapters.ts';
-import { simulateHavocBattleSummary, simulateValidatedHavocBattleGame } from '../havoc/core/battle-game.ts';
-import { havocBattleGameResultDigest } from '../havoc/core/battle-digests.ts';
+import { battleToSoloResultValidated } from '../../simulation/battle/adapters.ts';
+import { simulateBattleSummary, simulateValidatedBattleGame } from '../../simulation/battle/game.ts';
+import { battleResultDigest } from '../../simulation/battle/digests.ts';
 import { havocGameResultDigest } from '../havoc/digests.ts';
 import { capRushApronRuntimeFor } from './apron-runtime.ts';
 import { capRushBattleVersionSet } from './input.ts';
@@ -87,11 +87,11 @@ export function simulateCapRushPlayoffGame(input: {
   });
   const apron = humanSide === null ? undefined : capRushApronRuntimeFor(locked, humanSide);
   const withTape = input.includeTape !== false;
-  const fullBattle = withTape ? simulateValidatedHavocBattleGame(battleInput, input.context, { apron }) : null;
-  const battle = fullBattle ?? simulateHavocBattleSummary(battleInput, input.context, { apron });
+  const fullBattle = withTape ? simulateValidatedBattleGame(battleInput, input.context, { apron }) : null;
+  const battle = fullBattle ?? simulateBattleSummary(battleInput, input.context, { apron });
   const inputDigest = battle.result.inputDigest;
   const userResult = humanSide === null ? null : battleToSoloResultValidated(battle.result, humanSide, inputDigest);
-  const resultDigest = userResult === null ? havocBattleGameResultDigest(battle.result) : havocGameResultDigest(userResult);
+  const resultDigest = userResult === null ? battleResultDigest(battle.result) : havocGameResultDigest(userResult);
   const summary: CapRushPlayoffGameSummary = capRushPlayoffSummaryOf({
     plan,
     result: battle.result,

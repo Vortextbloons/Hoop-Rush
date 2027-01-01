@@ -391,8 +391,8 @@
  * Lite mode & reduced motion
  * ------------------------------------------------------------------------ */
 
-:global([data-lite]) .hs-glass,
-:global([data-lite]) .hs-glass-rim {
+[data-lite] .hs-glass,
+[data-lite] .hs-glass-rim {
   background: var(--hs-surface-1);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;

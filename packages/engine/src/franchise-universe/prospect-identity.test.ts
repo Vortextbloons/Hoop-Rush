@@ -40,7 +40,7 @@ import {
   type UniverseInitialTeam,
 } from './index.ts';
 import { UNIVERSE_TWO_WAY_SALARY_DOLLARS, rosterCountsForTeam } from './roster.ts';
-import type { UniverseHistoricalCatalog } from './variants/hot-seat/scenarios/types.ts';
+import type { UniverseHistoricalCatalog } from './scenarios/types.ts';
 import { createUniverseBaseState } from './state.ts';
 import { seasonKeyForYear } from './util.ts';
 import {
@@ -51,7 +51,7 @@ import {
   workEthicGrowthMultiplier,
   type HistoricalCareerFacts,
 } from './prospect-identity.ts';
-import { toUniverseHistoricalPlayer } from './variants/hot-seat/scenarios/players.ts';
+import { toUniverseHistoricalPlayer } from './scenarios/roster-builder.ts';
 
 const RUN_SEED: Seed = seedSchema.parse('0123456789abcdef0123456789abcdef');
 

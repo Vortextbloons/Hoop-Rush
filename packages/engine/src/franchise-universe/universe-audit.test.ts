@@ -29,7 +29,7 @@ import {
   createSyntheticUniversePlayer,
   emptySeasonState,
   executeUniverseTrade,
-  hotSeatDisplayDollars,
+  historicalDisplayDollars,
   hotSeatGradeForScore,
   universeLegalTradeCounters,
   universePartnerTradeAcceptance,
@@ -502,7 +502,7 @@ describe('hot seat audit corrections', () => {
     expect(assessment.scoreBreakdown?.reduce((sum, entry) => sum + entry.points, 0) ?? 0).toBeCloseTo(assessment.score, 0);
   });
 
-  test('report card and seat receipts format scenario money through hotSeatDisplayDollars', () => {
+  test('report card and seat receipts format scenario money through historicalDisplayDollars', () => {
     const state = buildLeague({
       scenarioId: 'okc-2012',
       seasonYear: 2012,
@@ -511,7 +511,7 @@ describe('hot seat audit corrections', () => {
     const payroll = state.players
       .filter((player) => player.teamId === state.userTeamId)
       .reduce((sum, player) => sum + player.contract.salaryDollars, 0);
-    const expected = `$${(hotSeatDisplayDollars(payroll, 'okc-2012') / 1_000_000).toFixed(1)}M`;
+    const expected = `$${(historicalDisplayDollars(payroll, 'okc-2012') / 1_000_000).toFixed(1)}M`;
     const card = buildUniverseReportCard(state);
     const cardCap = card.receipts.find((receipt) => receipt.id === 'cap-sheet');
     expect(cardCap?.stat).toBe(expected);

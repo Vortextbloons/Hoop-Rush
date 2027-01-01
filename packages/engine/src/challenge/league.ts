@@ -19,7 +19,7 @@ import {
 import type { EngineContext } from '../sim/kernel.ts';
 import { createGameBatchSimulator } from '../sim/game.ts';
 import { checkGameResult } from '../sim/invariants.ts';
-import { accumulateLeagueAppearance, emptyLeaguePlayerTotals } from './league-value.ts';
+import { accumulateLeagueAppearance, emptyLeaguePlayerTotals } from '../basketball/statistics/league-value.ts';
 import { deriveLeagueGameSeed } from './seeds.ts';
 
 export const LEAGUE_GAMES_PER_TEAM = 82;

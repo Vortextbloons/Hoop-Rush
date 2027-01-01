@@ -31,7 +31,7 @@ import {
   emptyLeaguePlayerTotals,
   leagueBaselineTrueShooting,
   leagueValueRanking,
-} from '../../challenge/league-value.ts';
+} from '../../basketball/statistics/league-value.ts';
 import { capRushHavocBoxScore, capRushPlayerBoxScore } from './box-score.ts';
 import { capRushLeaguePlayerKey, capRushLeaguePlayerTotals } from './league-aggregate.ts';
 

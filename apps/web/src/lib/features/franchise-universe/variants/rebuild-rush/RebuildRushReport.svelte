@@ -6,6 +6,8 @@
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import Disclosure from '#lib/components/ui/Disclosure.svelte';
+  import StatGrid from '#lib/components/ui/StatGrid.svelte';
+  import StatTile from '#lib/components/ui/StatTile.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import { useUniverseController } from '../../universe-context.js';
@@ -234,24 +236,12 @@
               <strong>{result.before.seasonKey}</strong>
             </div>
           </div>
-          <dl class="rr-ba-stats">
-            <div>
-              <dt>Payroll</dt>
-              <dd>${(result.before.payrollDollars / 1_000_000).toFixed(1)}M</dd>
-            </div>
-            <div>
-              <dt>Cap space</dt>
-              <dd>${(result.before.capSpaceDollars / 1_000_000).toFixed(1)}M</dd>
-            </div>
-            <div>
-              <dt>Average OVR</dt>
-              <dd>{result.before.averageOverall.toFixed(1)}</dd>
-            </div>
-            <div>
-              <dt>Future firsts</dt>
-              <dd>{result.before.firstRoundPickCount}</dd>
-            </div>
-          </dl>
+          <StatGrid class="rr-ba-stats" columns={2} mobile={2} gap="sm">
+            <StatTile label="Payroll" value={`$${(result.before.payrollDollars / 1_000_000).toFixed(1)}M`} size="sm" variant="compact" />
+            <StatTile label="Cap space" value={`$${(result.before.capSpaceDollars / 1_000_000).toFixed(1)}M`} size="sm" variant="compact" />
+            <StatTile label="Average OVR" value={result.before.averageOverall.toFixed(1)} size="sm" variant="compact" />
+            <StatTile label="Future firsts" value={result.before.firstRoundPickCount} size="sm" variant="compact" />
+          </StatGrid>
           <ul class="rr-ba-roster">
             {#each result.before.roster.slice(0, 6) as player (player.playerId)}
               <li><span>{player.displayName}</span><span>{player.overall} OVR · {player.position}</span></li>
@@ -282,24 +272,12 @@
               <strong>{result.after.seasonKey}</strong>
             </div>
           </div>
-          <dl class="rr-ba-stats">
-            <div>
-              <dt>Payroll</dt>
-              <dd>${(result.after.payrollDollars / 1_000_000).toFixed(1)}M</dd>
-            </div>
-            <div>
-              <dt>Cap space</dt>
-              <dd>${(result.after.capSpaceDollars / 1_000_000).toFixed(1)}M</dd>
-            </div>
-            <div>
-              <dt>Average OVR</dt>
-              <dd>{result.after.averageOverall.toFixed(1)}</dd>
-            </div>
-            <div>
-              <dt>Future firsts</dt>
-              <dd>{result.after.firstRoundPickCount}</dd>
-            </div>
-          </dl>
+          <StatGrid class="rr-ba-stats" columns={2} mobile={2} gap="sm">
+            <StatTile label="Payroll" value={`$${(result.after.payrollDollars / 1_000_000).toFixed(1)}M`} size="sm" variant="compact" />
+            <StatTile label="Cap space" value={`$${(result.after.capSpaceDollars / 1_000_000).toFixed(1)}M`} size="sm" variant="compact" />
+            <StatTile label="Average OVR" value={result.after.averageOverall.toFixed(1)} size="sm" variant="compact" />
+            <StatTile label="Future firsts" value={result.after.firstRoundPickCount} size="sm" variant="compact" />
+          </StatGrid>
           <ul class="rr-ba-roster">
             {#each result.after.roster.slice(0, 6) as player (player.playerId)}
               <li>
@@ -737,29 +715,6 @@
     font-weight: 800;
     line-height: 1;
     text-transform: uppercase;
-  }
-  .rr-ba-stats {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.4rem 0.75rem;
-    margin: 0;
-    padding-top: 0.55rem;
-    border-top: 1px solid var(--hs-line-soft);
-  }
-  .rr-ba-stats dt {
-    color: var(--hs-muted);
-    font-family: var(--hs-font-body);
-    font-size: 0.62rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-  }
-  .rr-ba-stats dd {
-    margin: 0.12rem 0 0;
-    color: var(--hs-ink);
-    font-family: var(--hs-font-body);
-    font-size: 0.76rem;
-    font-weight: 700;
   }
   .rr-ba-roster {
     display: grid;

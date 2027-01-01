@@ -46,7 +46,7 @@ import {
   syncSecondApronPickFreezes,
 } from '../hard-cap.ts';
 import { deadMoneyDueThisSeason, universeTwoWaySalaryDollarsForSeason, rosterCountsForTeam, twoWayEligibilityReason } from '../roster.ts';
-import type { UniverseHistoricalCatalog } from '../variants/hot-seat/scenarios/types.ts';
+import type { UniverseHistoricalCatalog } from '../scenarios/types.ts';
 import { clamp, compareIds, seasonKeyForYear } from '../util.ts';
 import { _mapGmPersonality } from './draft-support.ts';
 import { executeUniverseDraftTrade } from './draft-trade.ts';

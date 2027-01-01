@@ -33,7 +33,7 @@ import {
   capRushProfileAwards,
   capRushEmptyLeagueAggregate,
   capRushFoldLeagueAggregate,
-  havocBattleGameInputDigest,
+  battleGameInputDigest,
   soloToBattleResult,
   capRushStateDigest,
 } from '@hoop-rush/engine';
@@ -369,7 +369,7 @@ export class DexieCapRushRepository {
       const playback = broadcastGame.playback;
       const broadcastResult = broadcastGame.result;
       invariant(broadcastResult !== null && playback.cursor === 0, 'a new broadcast requires an initial cursor and user result');
-      const inputDigest = havocBattleGameInputDigest(playback.input);
+      const inputDigest = battleGameInputDigest(playback.input);
       const audit = auditHavocBattleGame(
         playback.input,
         soloToBattleResult(broadcastResult, broadcastResult.humanSide, inputDigest),

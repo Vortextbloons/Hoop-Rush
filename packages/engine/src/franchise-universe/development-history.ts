@@ -1,4 +1,5 @@
 import type { UniverseDevelopmentStats, UniversePlayerSeasonStats } from '@hoop-rush/data-contracts';
+import { trueShootingRate } from '../basketball/statistics/metrics.ts';
 import { clamp, round1 } from './util.ts';
 
 export interface UniverseDevelopmentImpactSnapshot {
@@ -27,8 +28,8 @@ export function buildUniverseDevelopmentStats(
 ): UniverseDevelopmentStats | null {
   if (row === undefined || row === null || row.gamesPlayed <= 0) return null;
   const games = row.gamesPlayed;
-  const trueShootingDenominator = 2 * (row.fga + 0.44 * row.fta);
-  const trueShootingPct = trueShootingDenominator > 0 ? round3(Math.max(0, Math.min(2, row.points / trueShootingDenominator))) : null;
+  const trueShooting = trueShootingRate(row.points, row.fga, row.fta);
+  const trueShootingPct = trueShooting === null ? null : round3(Math.max(0, Math.min(2, trueShooting)));
   return {
     gamesPlayed: games,
     starts: row.starts,

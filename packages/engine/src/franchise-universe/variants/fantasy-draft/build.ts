@@ -14,16 +14,16 @@ import {
 } from '@hoop-rush/data-contracts';
 import { createRng, shuffle } from '../../../sim/rng.ts';
 import { createUniverseReplacementPlayer } from '../../replacement-player.ts';
-import { historicalSeasonOf } from '../../variants/hot-seat/scenarios/catalog.ts';
-import { toUniverseHistoricalPlayer } from '../../variants/hot-seat/scenarios/players.ts';
+import { resolveHistoricalSeasonSetup } from '../../scenarios/initialize.ts';
+import { toUniverseHistoricalPlayer } from '../../scenarios/roster-builder.ts';
 import { buildCareerArcIndex } from '../../career-destiny.ts';
 import type {
   UniverseHistoricalCatalog,
   UniverseHistoricalPlayer,
   UniverseHistoricalSeason,
   UniverseHistoricalTeam,
-} from '../../variants/hot-seat/scenarios/types.ts';
-import { createUniverseBaseState, type UniverseInitialTeam } from '../../state.ts';
+} from '../../scenarios/types.ts';
+import { createUniverseBaseState } from '../../state.ts';
 import { resolveUniverseSettingsForSetup } from '../../universe-settings.ts';
 import { compareIds } from '../../util.ts';
 
@@ -177,19 +177,14 @@ function takeBest(remaining: DraftPoolPlayer[], focusSlot: Position | null): Dra
 
 export function buildFantasyDraftState(input: BuildFantasyDraftStateInput): FantasyDraftState {
   const { setup, catalog, runId, runSeed, nowIso } = input;
-  const season = historicalSeasonOf(catalog, setup.seasonKey);
-  if (season === undefined) {
-    throw new Error(
-      `fantasy draft: historical catalog has no ${setup.seasonKey} season (available: ${catalog.seasons.map((entry) => entry.seasonKey).join(', ') || 'none'})`,
-    );
-  }
-  if (season.teams.length < 2) {
-    throw new Error(`fantasy draft: season ${setup.seasonKey} needs at least 2 teams`);
-  }
   const userTeamId = setup.userTeamId;
-  if (!season.teams.some((team) => team.teamId === userTeamId)) {
-    throw new Error(`fantasy draft: user team ${setup.userTeamId} is not in ${setup.seasonKey}`);
-  }
+  const { season, teams } = resolveHistoricalSeasonSetup({
+    catalog,
+    seasonKey: setup.seasonKey,
+    userTeamId,
+    label: 'fantasy draft',
+    requireTwoTeams: true,
+  });
 
   const pool = seasonPool(season);
   const validation = validateFantasyDraftSelection(
@@ -282,19 +277,13 @@ export function buildFantasyDraftState(input: BuildFantasyDraftStateInput): Fant
     .filter((entry) => !rosteredIds.has(entry.candidate.playerId))
     .map((entry) => convert(entry, entry.sourceTeamId));
 
-  const initialTeams: UniverseInitialTeam[] = teamsSorted.map((team) => ({
-    teamId: team.teamId,
-    displayName: team.displayName,
-    abbreviation: team.abbreviation,
-    conference: team.conference,
-  }));
   const base = createUniverseBaseState({
     runId,
     runSeed,
     nowIso,
     seasonYear: season.seasonYear,
     userTeamId,
-    teams: initialTeams,
+    teams,
     players,
     healthSettings: { injuryFrequency: settings.injuryFrequency, trainingStaffQuality: 'standard' },
     universeSettings: settings,

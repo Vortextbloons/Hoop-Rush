@@ -1,0 +1,737 @@
+.hs-coaching-tabs {
+  max-width: min(100%, 52rem);
+  border-bottom: 1px solid var(--hs-line-soft);
+}
+
+@media (max-width: 620px) {
+  .hs-coaching-tabs .ui-tab {
+    padding-inline: 0.35rem;
+    font-size: 0.76rem;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+  }
+}
+
+.hs-rot-presets {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.2rem;
+  border: 1px solid var(--hs-line, rgb(243 241 235 / 0.14));
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--hs-surface-well, #080a0e) 82%, transparent);
+}
+
+.hs-rot-preset {
+  min-height: 2rem;
+  padding: 0.22rem 0.78rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--hs-muted);
+  font-family: var(--hs-font-mono, var(--font-mono));
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  line-height: 1.2;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease,
+    color 140ms ease;
+}
+
+.hs-rot-preset:hover:not(:disabled) {
+  color: var(--hs-ink);
+  background: rgb(255 255 255 / 0.06);
+}
+
+.hs-rot-preset[data-active='true'] {
+  border-color: var(--ui-accent-border, var(--ui-accent));
+  background: var(--ui-accent-soft, color-mix(in oklab, var(--ui-accent) 18%, transparent));
+  color: var(--ui-accent-text, var(--ui-accent));
+}
+
+.hs-rot-preset:focus-visible {
+  outline: 2px solid var(--ui-select-bg, #ffda46);
+  outline-offset: 2px;
+}
+
+.hs-rot-preset:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.hs-rot-sep {
+  width: 1px;
+  height: 1.25rem;
+  background: var(--hs-line, rgb(243 241 235 / 0.14));
+}
+
+.hs-coaching-panel-rotation:focus-visible,
+.hs-coaching-panel-warroom:focus-visible,
+.hs-coaching-panel-methodology:focus-visible {
+  outline: 2px solid var(--hs-select);
+  outline-offset: 2px;
+  border-radius: var(--hs-radius-sm);
+}
+
+.hs-coaching-blocks {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  align-items: start;
+}
+
+/* Blocks stack in reading order — load, dev focus, skill plan — so nothing
+     is stranded in an empty second column. */
+.hs-intensity-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.hs-intensity-detail {
+  display: none;
+}
+
+.hs-coaching-block {
+  display: grid;
+  align-content: start;
+  gap: 0.85rem;
+  min-width: 0;
+  padding: 0.9rem 0 0;
+  border-top: 1px solid var(--hs-line-soft);
+}
+
+.hs-coaching-block:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.hs-intensity-card {
+  display: grid;
+  align-content: start;
+  gap: 0.45rem;
+  min-height: 8.5rem;
+  padding: 0.7rem 0.75rem;
+  border: 1px solid var(--hs-line);
+  border-radius: var(--hs-radius-sm);
+  background: linear-gradient(180deg, rgb(23 28 37 / 0.88) 0%, rgb(11 14 19 / 0.94) 100%);
+  color: var(--hs-muted);
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+  transition:
+    border-color 120ms ease,
+    background-color 120ms ease,
+    transform 120ms ease;
+}
+
+.hs-intensity-card:hover:not(:disabled) {
+  border-color: var(--hs-line-strong);
+  color: var(--hs-ink);
+}
+
+.hs-intensity-card:focus-visible {
+  outline: 2px solid var(--hs-select);
+  outline-offset: 2px;
+}
+
+.hs-intensity-card[data-selected='true'] {
+  border-color: var(--hs-select);
+  background:
+    radial-gradient(90% 120% at 0% 0%, color-mix(in oklab, var(--hs-rim) 22%, transparent) 0%, transparent 68%),
+    linear-gradient(180deg, rgb(26 32 42 / 0.96) 0%, rgb(12 15 21 / 0.98) 100%);
+  color: var(--hs-ink);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklab, var(--hs-select) 46%, transparent),
+    0 12px 24px -18px rgb(255 218 70 / 0.65);
+}
+
+.hs-intensity-card:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.hs-intensity-top strong {
+  font-family: var(--hs-font-display);
+  font-size: 1.4rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.015em;
+  text-transform: uppercase;
+  color: var(--hs-ink);
+}
+
+.hs-intensity-pips {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 0.16rem;
+}
+
+.hs-intensity-pips i {
+  display: block;
+  width: 0.28rem;
+  height: 0.55rem;
+  border-radius: 1px;
+  background: rgb(243 241 235 / 0.14);
+}
+
+.hs-intensity-pips i:nth-child(2) {
+  height: 0.75rem;
+}
+
+.hs-intensity-pips i:nth-child(3) {
+  height: 0.95rem;
+}
+
+.hs-intensity-pips i[data-on='true'] {
+  background: var(--hs-select);
+}
+
+.hs-intensity-hint {
+  line-height: 1.4;
+}
+
+.hs-intensity-state {
+  align-self: end;
+  margin-top: auto;
+  font-size: 0.5625rem;
+  letter-spacing: 0.06em;
+}
+
+.hs-intensity-card[data-selected='true'] .hs-intensity-state {
+  color: var(--hs-select);
+}
+
+.hs-coaching-note {
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--hs-line-soft);
+  line-height: 1.45;
+}
+
+.hs-option-row,
+.hs-option-tile {
+  border: 1px solid var(--hs-line);
+  border-radius: var(--hs-radius-sm);
+  background: linear-gradient(180deg, rgb(23 28 37 / 0.88) 0%, rgb(11 14 19 / 0.94) 100%);
+  color: var(--hs-muted);
+  cursor: pointer;
+  outline: none;
+  transition:
+    border-color 120ms ease,
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.hs-option-row:hover:not(:disabled),
+.hs-option-tile:hover:not(:disabled) {
+  border-color: var(--hs-line-strong);
+  color: var(--hs-ink);
+}
+
+.hs-option-row:focus-visible,
+.hs-option-tile:focus-visible {
+  outline: 2px solid var(--hs-select);
+  outline-offset: 2px;
+}
+
+.hs-option-row[aria-pressed='true'],
+.hs-option-tile[aria-pressed='true'] {
+  border-color: var(--hs-select);
+  background:
+    radial-gradient(90% 120% at 0% 0%, color-mix(in oklab, var(--hs-rim) 20%, transparent) 0%, transparent 68%),
+    linear-gradient(180deg, rgb(26 32 42 / 0.96) 0%, rgb(12 15 21 / 0.98) 100%);
+  color: var(--hs-ink);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--hs-select) 46%, transparent);
+}
+
+.hs-option-row:disabled,
+.hs-option-tile:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.hs-option-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.55rem 0.7rem;
+  text-align: left;
+}
+
+.hs-option-icon {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.3rem;
+  background: rgb(243 241 235 / 0.06);
+}
+
+.hs-option-row[aria-pressed='true'] .hs-option-icon {
+  color: var(--hs-select);
+}
+
+.hs-option-text {
+  display: grid;
+  flex: 1;
+  gap: 0.08rem;
+  min-width: 0;
+}
+
+.hs-option-text strong {
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--hs-ink);
+}
+
+.hs-option-text small {
+  font-size: 0.7rem;
+  line-height: 1.35;
+  color: var(--hs-muted);
+}
+
+.hs-option-check {
+  display: grid;
+  place-items: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  flex: none;
+  border-radius: 999px;
+  background: var(--hs-select);
+  color: var(--hs-select-ink, #171409);
+}
+
+.hs-option-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+@media (min-width: 640px) {
+  .hs-option-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.hs-option-tile {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.65rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-align: left;
+}
+
+.hs-option-tile span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hs-option-tile[aria-pressed='true'] svg {
+  color: var(--hs-select);
+}
+
+.hs-dev-layout {
+  display: grid;
+  align-items: start;
+  gap: 1rem;
+  min-width: 0;
+}
+
+@media (min-width: 1024px) {
+  .hs-dev-layout {
+    grid-template-columns: minmax(0, 1.15fr) minmax(16rem, 0.85fr);
+  }
+}
+
+.hs-dev-picker {
+  display: grid;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.hs-dev-list {
+  max-height: 20rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 0.4rem;
+}
+
+.hs-dev-empty {
+  padding: 0.8rem;
+  border: 1px dashed var(--hs-line);
+  border-radius: var(--hs-radius-sm);
+}
+
+.hs-dev-picker-hint {
+  line-height: 1.45;
+}
+
+.hs-dev-side {
+  display: grid;
+  align-content: start;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.hs-dev-minutes {
+  display: grid;
+  gap: 0.4rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--hs-line-soft);
+}
+
+.hs-dev-minutes-head {
+  font-size: 0.5625rem;
+  letter-spacing: 0.07em;
+}
+
+.hs-dev-minutes-head strong {
+  color: var(--hs-ink);
+  font-family: var(--hs-font-display);
+  font-size: 0.85rem;
+  letter-spacing: 0;
+  text-transform: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.hs-dev-minutes[data-tone='warn'] .hs-dev-minutes-head strong {
+  color: var(--hs-warn);
+}
+
+/* Minutes bar is shared Meter (markerPercent = the 10-minute mark);
+     warn tint stays the local semantic color. */
+.hs-dev-minutes[data-tone='warn'] .ui-meter-fill {
+  background: var(--hs-warn);
+}
+
+.hs-dev-minutes p {
+  margin: 0;
+  color: var(--hs-muted);
+  font-size: 0.72rem;
+  line-height: 1.45;
+}
+
+.hs-skill-layout {
+  display: grid;
+  align-items: start;
+  gap: 1rem;
+  min-width: 0;
+}
+
+@media (min-width: 1024px) {
+  .hs-skill-layout {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.25rem;
+  }
+  .hs-skill-sub + .hs-skill-sub {
+    padding-left: 1.25rem;
+    border-left: 1px solid var(--hs-line-soft);
+  }
+}
+
+.hs-skill-sub {
+  display: grid;
+  align-content: start;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.hs-skill-sub-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.35rem 0.6rem;
+}
+
+.hs-skill-sub-head h5 {
+  margin: 0;
+  color: var(--hs-ink);
+  font-family: var(--hs-font-display);
+  font-size: 1.05rem;
+  font-weight: 800;
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+
+.hs-skill-sub-head span {
+  color: var(--hs-muted);
+  font-size: 0.68rem;
+}
+
+.hs-skill-detail {
+  min-height: 2.62rem;
+  line-height: 1.45;
+}
+
+.hs-dev-card {
+  display: grid;
+  gap: 0.7rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--hs-line-soft);
+}
+
+.hs-dev-card[data-active='true'] {
+  border-top-color: var(--hs-rim);
+}
+
+.hs-dev-card[data-empty='true'] {
+  border-top-style: dashed;
+  color: var(--hs-muted);
+}
+
+.hs-dev-card[data-empty='true'] strong {
+  color: var(--hs-ink);
+  font-family: var(--hs-font-display);
+  font-size: 1.2rem;
+  font-weight: 800;
+  letter-spacing: 0.015em;
+  text-transform: uppercase;
+}
+
+.hs-dev-card[data-empty='true'] span {
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+
+.hs-dev-card-head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.hs-dev-portrait {
+  display: block;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: none;
+  overflow: hidden;
+  border: 1px solid var(--hs-line);
+  border-radius: 999px;
+  background: var(--hs-surface-2);
+}
+
+.hs-dev-name {
+  display: block;
+  line-height: 1.2;
+}
+
+.hs-dev-meta {
+  display: block;
+  margin-top: 0.1rem;
+  line-height: 1.3;
+}
+
+@media (max-width: 959px) {
+  /* Below the two-pane coaching layout the picker flows with the page. */
+  .hs-dev-list {
+    max-height: none;
+    overflow: visible;
+    overscroll-behavior: auto;
+  }
+}
+
+@media (max-width: 639px) {
+  /* Intensity tiles go compact: label + pips only, with the selected
+       hint spelled out in the detail line below the row. */
+  .hs-intensity-card {
+    min-height: 3.25rem;
+    gap: 0.3rem;
+    padding: 0.55rem 0.5rem;
+  }
+
+  .hs-intensity-top strong {
+    font-size: 1rem;
+  }
+
+  .hs-intensity-pips i {
+    height: 0.4rem;
+  }
+
+  .hs-intensity-pips i:nth-child(2) {
+    height: 0.55rem;
+  }
+
+  .hs-intensity-pips i:nth-child(3) {
+    height: 0.7rem;
+  }
+
+  .hs-intensity-hint,
+  .hs-intensity-state {
+    display: none;
+  }
+
+  .hs-intensity-detail {
+    display: block;
+    margin: 0;
+    color: var(--hs-muted);
+    font-size: 0.72rem;
+    line-height: 1.45;
+  }
+
+  .hs-intensity-detail strong {
+    color: var(--hs-ink);
+    text-transform: uppercase;
+  }
+
+  .hs-dev-list {
+    /* Stacked layout: page scrolls through the whole picker instead
+         of trapping the thumb in a ~4-row well. */
+    max-height: none;
+    overflow: visible;
+    overscroll-behavior: auto;
+  }
+
+  .hs-skill-detail {
+    min-height: 0;
+  }
+
+  .hs-plan-savebar {
+    padding: 0.6rem;
+  }
+
+  .hs-plan-savebar-text {
+    min-width: 0;
+  }
+
+  .hs-plan-savebar-actions {
+    flex: 1;
+    justify-content: flex-end;
+  }
+
+  /* Compact phone bar: one-line summary + Save only (Discard lives in
+       the panel header so the bar never grows tall enough to hide rows). */
+  .hs-plan-savebar-text span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .hs-plan-savebar-actions > :first-child {
+    display: none;
+  }
+}
+
+/* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
+     and bigger player wells. Mobile keeps the compact sizes above. */
+@media (min-width: 1024px) {
+  .hs-coaching-blocks {
+    gap: 1.22rem;
+  }
+  .hs-coaching-block {
+    gap: 1.037rem;
+    padding: 1.098rem 0 0;
+  }
+  .hs-coaching-block:first-child {
+    padding-top: 0;
+  }
+  .hs-intensity-card {
+    gap: 0.549rem;
+    padding: 0.854rem 0.915rem;
+  }
+  .hs-intensity-top {
+    gap: 0.61rem;
+  }
+  .hs-intensity-top strong {
+    font-size: 1.498rem;
+  }
+  .hs-intensity-pips {
+    gap: 0.1952rem;
+  }
+  .hs-intensity-hint {
+    font-size: 0.9144rem;
+  }
+  .hs-intensity-state {
+    font-size: 0.7425rem;
+  }
+  .hs-coaching-note {
+    padding-top: 0.793rem;
+    font-size: 0.9144rem;
+  }
+  .hs-dev-card {
+    gap: 0.854rem;
+    padding-top: 0.915rem;
+  }
+  .hs-dev-card[data-empty='true'] strong {
+    font-size: 1.344rem;
+  }
+  .hs-dev-card[data-empty='true'] span {
+    font-size: 0.915rem;
+  }
+  .hs-dev-card-head {
+    gap: 0.732rem;
+  }
+  .hs-dev-portrait {
+    width: 3.41rem;
+    height: 3.41rem;
+  }
+  .hs-dev-name {
+    font-size: 1.062rem;
+  }
+  .hs-dev-meta {
+    font-size: 0.7937rem;
+  }
+  /* Compact tiles re-grow through the shared type-scale token. */
+  .hs-dev-metrics,
+  .hs-plan-strip {
+    --ui-type-scale: 1.18;
+  }
+  .hs-option-row {
+    min-height: 3.36rem;
+    gap: 0.67rem;
+    padding: 0.616rem 0.782rem;
+  }
+  .hs-option-icon {
+    width: 2.24rem;
+    height: 2.24rem;
+  }
+  .hs-option-text strong {
+    font-size: 0.952rem;
+  }
+  .hs-option-text small {
+    font-size: 0.8064rem;
+  }
+  .hs-option-tile {
+    min-height: 3.08rem;
+    padding: 0.56rem 0.728rem;
+    font-size: 0.9184rem;
+  }
+  .hs-dev-list {
+    max-height: 22.4rem;
+  }
+  .hs-dev-picker-hint,
+  .hs-dev-minutes p,
+  .hs-skill-detail {
+    font-size: 0.8064rem;
+  }
+  .hs-dev-minutes-head {
+    font-size: 0.66rem;
+  }
+  .hs-dev-minutes-head strong {
+    font-size: 0.952rem;
+  }
+  .hs-skill-sub-head h5 {
+    font-size: 1.176rem;
+  }
+  .hs-skill-sub-head span {
+    font-size: 0.7616rem;
+  }
+  .hs-plan-savebar-text span {
+    font-size: 0.84rem;
+  }
+  .hs-plan-savebar-text strong {
+    font-size: 0.66rem;
+  }
+}

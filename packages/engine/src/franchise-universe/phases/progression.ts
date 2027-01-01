@@ -5,8 +5,10 @@ import type {
   UniverseState,
   UniverseTrainingFocus,
   UniverseTrainingIntensity,
+  PlayerProgressionResult,
   ProgressionMentorship,
-  ProgressionRole,
+  ProgressionYearRow,
+  Seed,
   SimulationAnchors,
   SimulationRatings,
   SimulationTendencies,
@@ -21,11 +23,12 @@ import {
   type CareerTrajectoryProfile,
   type GrowthFamily,
 } from '../../progression/index.ts';
+import { trueShootingAttempts, trueShootingRate } from '../../basketball/statistics/metrics.ts';
 import { currentAbilityForPlayer, evaluateUniverseOverall, priorQualifyingSeasonsOf, rawSkillSummaryFor } from '../overall.ts';
 import { createRng } from '../../sim/rng.ts';
 import { minutesBaselineOf } from '../../league/rotation.ts';
 import { ensureUniverseAwardsLocks, universeRegularStatsRows } from '../awards.ts';
-import { buildUniverseDevelopmentStats } from '../development-history.ts';
+import { buildUniverseDevelopmentStats, type UniverseDevelopmentImpactSnapshot } from '../development-history.ts';
 import { buildUniverseLeagueImpact } from '../impact.ts';
 import { ensureHealthForRoster } from './game-sim.ts';
 import { UNIVERSE_FREE_AGENT_HEALTH_KEY } from '../roster.ts';
@@ -154,6 +157,36 @@ function applyFractionalDelta(current: number, extra: number, seedKey: string): 
   return createRng(seedKey).next() < fraction ? floor + 1 : floor;
 }
 
+/**
+ * Distribute family-level growth/decline deltas back onto individual ratings.
+ * Every progression adjustment (training, identity, environment scaling) goes
+ * through this one owner so fractional rounding stays deterministic and each
+ * adjustment only has to describe its multipliers.
+ */
+function applyFamilyMultipliers(input: {
+  readonly ratings: SimulationRatings;
+  readonly familyDeltas: Readonly<Record<GrowthFamily, number>>;
+  readonly seedKey: string;
+  readonly growthTag: string;
+  readonly declineTag?: string;
+  readonly growthMultiplier: (family: GrowthFamily) => number;
+  readonly declineMultiplier: (family: GrowthFamily) => number;
+}): SimulationRatings {
+  const next: Record<string, number> = { ...(input.ratings as Record<string, number>) };
+  for (const family of Object.keys(GROWTH_FAMILY_RATINGS) as GrowthFamily[]) {
+    const delta = input.familyDeltas[family];
+    if (delta === 0) continue;
+    const multiplier = delta > 0 ? input.growthMultiplier(family) : input.declineMultiplier(family);
+    const extra = delta * (multiplier - 1);
+    if (extra === 0) continue;
+    const seedTag = delta > 0 ? input.growthTag : (input.declineTag ?? input.growthTag);
+    for (const key of GROWTH_FAMILY_RATINGS[family]) {
+      next[key] = clamp(applyFractionalDelta(next[key] ?? 0, extra, `${input.seedKey}:${seedTag}:${family}:${key}`), 0, 100);
+    }
+  }
+  return next as SimulationRatings;
+}
+
 function applyTrainingToRatings(input: {
   readonly ratings: SimulationRatings;
   readonly familyDeltas: Readonly<Record<GrowthFamily, number>>;
@@ -172,21 +205,15 @@ function applyTrainingToRatings(input: {
       : input.offseasonProgram === 'strength'
         ? ['athleticism', 'rebounding']
         : [];
-  const next: Record<string, number> = { ...(input.ratings as Record<string, number>) };
-  for (const family of Object.keys(GROWTH_FAMILY_RATINGS) as GrowthFamily[]) {
-    const delta = input.familyDeltas[family];
-    let multiplier = delta >= 0 ? modifiers.growth : modifiers.decline;
-    if (delta >= 0) {
-      if (modifiers.focusFamily === family) multiplier *= modifiers.focusGrowth;
-      else if (extraFamilies.includes(family)) multiplier *= 1.25;
-    }
-    const extra = delta * (multiplier - 1);
-    for (const key of GROWTH_FAMILY_RATINGS[family]) {
-      const current = next[key] ?? 0;
-      next[key] = clamp(applyFractionalDelta(current, extra, `${input.seedKey}:training:${family}:${key}`), 0, 100);
-    }
-  }
-  return next as SimulationRatings;
+  return applyFamilyMultipliers({
+    ratings: input.ratings,
+    familyDeltas: input.familyDeltas,
+    seedKey: input.seedKey,
+    growthTag: 'training',
+    growthMultiplier: (family) =>
+      modifiers.growth * (modifiers.focusFamily === family ? modifiers.focusGrowth : extraFamilies.includes(family) ? 1.25 : 1),
+    declineMultiplier: () => modifiers.decline,
+  });
 }
 
 /**
@@ -204,17 +231,14 @@ function applyIdentityToRatings(input: {
   const growth = workEthicGrowthMultiplier(input.identity);
   if (growth === 1) return input.ratings;
   const decline = clamp(2 - growth, 0.75, 1.25);
-  const next: Record<string, number> = { ...(input.ratings as Record<string, number>) };
-  for (const family of Object.keys(GROWTH_FAMILY_RATINGS) as GrowthFamily[]) {
-    const delta = input.familyDeltas[family];
-    const multiplier = delta >= 0 ? growth : decline;
-    const extra = delta * (multiplier - 1);
-    if (extra === 0) continue;
-    for (const key of GROWTH_FAMILY_RATINGS[family]) {
-      next[key] = clamp(applyFractionalDelta(next[key] ?? 0, extra, `${input.seedKey}:identity:${family}:${key}`), 0, 100);
-    }
-  }
-  return next as SimulationRatings;
+  return applyFamilyMultipliers({
+    ratings: input.ratings,
+    familyDeltas: input.familyDeltas,
+    seedKey: input.seedKey,
+    growthTag: 'identity',
+    growthMultiplier: () => growth,
+    declineMultiplier: () => decline,
+  });
 }
 
 /**
@@ -337,8 +361,7 @@ export function universePerformanceContextOf(input: {
     return { efficiencyTerm: 0, earnedRole: false, gamesPlayed: 0 };
   }
   const minutesPerGame = stats.seconds / 60 / stats.gamesPlayed;
-  const tsDenom = 2 * (stats.fga + 0.44 * stats.fta);
-  const ts = tsDenom > 0 ? stats.points / tsDenom : 0;
+  const ts = trueShootingRate(stats.points, stats.fga, stats.fta) ?? 0;
   const baseline = input.trueShootingBaseline ?? 0.555;
   const reliability = clamp(Math.min(stats.gamesPlayed / 40, 1) * Math.min(1, stats.fga / 200 + 0.25), 0, 1);
   // Relative to the league's own efficiency environment rather than a fixed
@@ -360,7 +383,7 @@ function leagueTrueShootingBaselineOf(rows: readonly UniversePlayerSeasonStats[]
   for (const row of rows) {
     if (row.gamesPlayed < 10) continue;
     points += row.points;
-    tsa += row.fga + 0.44 * row.fta;
+    tsa += trueShootingAttempts(row.fga, row.fta);
   }
   if (tsa <= 0) return 0.555;
   return clamp(points / (2 * tsa), 0.5, 0.62);
@@ -604,24 +627,15 @@ function applyGrowthScaleToRatings(input: {
 }): SimulationRatings {
   const declineScale = input.declineScale ?? 1;
   if (input.scale === 1 && declineScale === 1) return input.ratings;
-  const next: Record<string, number> = { ...(input.ratings as Record<string, number>) };
-  for (const family of Object.keys(GROWTH_FAMILY_RATINGS) as GrowthFamily[]) {
-    const delta = input.familyDeltas[family];
-    if (delta > 0) {
-      if (input.scale === 1) continue;
-      const extra = delta * (input.scale - 1);
-      for (const key of GROWTH_FAMILY_RATINGS[family]) {
-        next[key] = clamp(applyFractionalDelta(next[key] ?? 0, extra, `${input.seedKey}:growthscale:${family}:${key}`), 0, 100);
-      }
-    } else if (delta < 0) {
-      if (declineScale === 1) continue;
-      const extra = delta * (declineScale - 1);
-      for (const key of GROWTH_FAMILY_RATINGS[family]) {
-        next[key] = clamp(applyFractionalDelta(next[key] ?? 0, extra, `${input.seedKey}:growthdecline:${family}:${key}`), 0, 100);
-      }
-    }
-  }
-  return next as SimulationRatings;
+  return applyFamilyMultipliers({
+    ratings: input.ratings,
+    familyDeltas: input.familyDeltas,
+    seedKey: input.seedKey,
+    growthTag: 'growthscale',
+    declineTag: 'growthdecline',
+    growthMultiplier: () => input.scale,
+    declineMultiplier: () => declineScale,
+  });
 }
 
 /**
@@ -854,6 +868,183 @@ function growthFamilyDeltasOf(before: SimulationRatings, after: SimulationRating
   };
 }
 
+function removeFreeAgentHealth(poolHealth: UniverseState['season']['health'][string] | undefined, playerId: string): void {
+  if (poolHealth === undefined) return;
+  poolHealth.players = Object.fromEntries(Object.entries(poolHealth.players).filter(([entryId]) => entryId !== playerId));
+}
+
+function simulatePlayerYear(input: {
+  readonly state: UniverseState;
+  readonly player: UniversePlayer;
+  readonly seasonIndex: number;
+  readonly minutesPerGame: number;
+  readonly mentorship: ProgressionMentorship;
+  readonly recentProduction?: number;
+  readonly contractYearsRemaining: number;
+}): {
+  readonly careerSeed: Seed;
+  readonly startAbility: number;
+  readonly startOffense: number;
+  readonly startDefense: number;
+  readonly result: PlayerProgressionResult;
+  readonly last: ProgressionYearRow | undefined;
+} {
+  const { player } = input;
+  const careerSeed = universeProgressionCareerSeed(input.state.runSeed, player.playerId);
+  const startAbility = currentAbilityForPlayer(player);
+  const startOffense = Math.round(player.summaryRatings.offenseRating);
+  const startDefense = Math.round(player.summaryRatings.defenseRating);
+  const result = simulatePlayerProgression({
+    seed: careerSeed,
+    years: 1,
+    yearOffset: input.seasonIndex,
+    player: {
+      playerId: player.playerId,
+      displayName: player.displayName,
+      positions: player.positions.playable,
+      age: player.age,
+      ratings: player.detailedRatings,
+      tendencies: player.tendencies,
+      minutesPerGame: input.minutesPerGame,
+      mentorship: input.mentorship,
+      trajectory: player.trajectory,
+      ...(player.boomOrBustOutcome === undefined ? {} : { boomOrBustOutcome: player.boomOrBustOutcome }),
+      role: progressionRoleOf(startAbility, input.minutesPerGame),
+      peakOverall: player.peakOverall,
+      potentialOverall: player.potentialOverall,
+      baselineSummary: { overallRating: Math.round(startAbility), offenseRating: startOffense, defenseRating: startDefense },
+      ...(input.recentProduction === undefined ? {} : { recentProduction: input.recentProduction }),
+      contractYearsRemaining: input.contractYearsRemaining,
+    },
+  });
+  return { careerSeed, startAbility, startOffense, startDefense, result, last: result.rows[result.rows.length - 1] };
+}
+
+function finishProgressionYear(input: {
+  readonly state: UniverseState;
+  readonly player: UniversePlayer;
+  readonly result: PlayerProgressionResult;
+  readonly last: ProgressionYearRow;
+  readonly careerSeed: Seed;
+  readonly startAbility: number;
+  readonly startOffense: number;
+  readonly startDefense: number;
+  readonly finalRatings: SimulationRatings;
+  readonly finalTendencies: SimulationTendencies;
+  readonly mode: 'offseason' | 'free-agent';
+  readonly durabilityLoss: number;
+  readonly regularStats: UniversePlayerSeasonStats | undefined;
+  readonly impactSnapshot?: UniverseDevelopmentImpactSnapshot;
+  readonly protectedPlayer: boolean;
+  readonly retirementReason?: string;
+  readonly actualMpg: number | null;
+  readonly recordDevelopmentHistory: boolean;
+}):
+  | { readonly kind: 'retired'; readonly retirement: UniverseRetirementRecord }
+  | { readonly kind: 'progressed'; readonly player: UniversePlayer } {
+  const { state, player, result, last, finalRatings, finalTendencies } = input;
+  const rawBefore = rawSkillSummaryFor({
+    ratings: player.detailedRatings,
+    tendencies: player.tendencies,
+    positions: player.positions.playable,
+  });
+  const rawAfter = rawSkillSummaryFor({ ratings: finalRatings, tendencies: finalTendencies, positions: player.positions.playable });
+  const abilityAfter = clamp(input.startAbility + (rawAfter.overall - rawBefore.overall), 0, 100);
+  const offenseAfter = clamp(input.startOffense + (rawAfter.offense - rawBefore.offense), 0, 100);
+  const defenseAfter = clamp(input.startDefense + (rawAfter.defense - rawBefore.defense), 0, 100);
+  if ((result.retirement !== null || last.age > 45) && !input.protectedPlayer) {
+    return {
+      kind: 'retired',
+      retirement: {
+        playerId: player.playerId,
+        displayName: player.displayName,
+        teamId: player.teamId,
+        age: Math.min(60, last.age),
+        overall: Math.round(abilityAfter),
+        seasonKey: state.seasonKey,
+        ...(input.retirementReason === undefined ? {} : { reason: input.retirementReason }),
+      },
+    };
+  }
+  const review = evaluateUniverseOverall({
+    ratings: finalRatings,
+    tendencies: finalTendencies,
+    positions: player.positions.playable,
+    age: last.age,
+    currentOverall: player.summaryRatings.overallRating,
+    seasonKey: state.seasonKey,
+    stats: input.regularStats,
+    ...(input.impactSnapshot === undefined ? {} : { impactIndex: input.impactSnapshot.index }),
+    priorSeasons: priorQualifyingSeasonsOf(player),
+    mode: input.mode,
+    ...(player.overallReview === undefined ? {} : { previousReview: player.overallReview }),
+    abilityOverride: Math.round(abilityAfter),
+    offenseAbilityOverride: Math.round(offenseAfter),
+    defenseAbilityOverride: Math.round(defenseAfter),
+  });
+  const finalOverall = review.overall;
+  const nextDurability = { ...player.durability, rating: clamp(Math.round(player.durability.rating - input.durabilityLoss), 45, 95) };
+  const statsSnapshot = input.recordDevelopmentHistory
+    ? buildUniverseDevelopmentStats(input.regularStats, input.impactSnapshot ?? null)
+    : null;
+  const developmentEntry = input.recordDevelopmentHistory
+    ? {
+        seasonYear: state.seasonYear,
+        seasonKey: state.seasonKey,
+        age: clamp(player.age, 18, 45),
+        overall: Math.round(player.summaryRatings.overallRating),
+        offense: Math.round(player.summaryRatings.offenseRating),
+        defense: Math.round(player.summaryRatings.defenseRating),
+        potentialOverall: Math.round(player.potentialOverall),
+        ...(statsSnapshot === null ? {} : { stats: statsSnapshot }),
+      }
+    : null;
+  const nextPotentialOverall = dynamicPotentialAfterSeason({
+    runSeed: state.runSeed,
+    seasonYear: state.seasonYear,
+    player,
+    profile: resolveCareerTrajectoryProfile(input.careerSeed, player.playerId, player.trajectory),
+    previousOverall: Math.round(input.startAbility),
+    finalOverall: Math.round(abilityAfter),
+    nextAge: last.age,
+    resultPotentialOverall: result.potentialOverall,
+    resultPeakOverall: result.peakOverall,
+  });
+  const newBaselineMpg = thawedMinutesBaseline({ priorBaseline: minutesBaselineOf(player), actualMpg: input.actualMpg, finalOverall });
+  const thawed = thawedAnchorsFor({
+    anchors: player.anchors,
+    reconstructed: player.reconstructedThreePoint,
+    ratings: finalRatings,
+    tendencies: finalTendencies,
+    stats: input.regularStats,
+    newBaselineMpg,
+  });
+  return {
+    kind: 'progressed',
+    player: {
+      ...player,
+      ...(thawed.anchors === undefined ? {} : { anchors: thawed.anchors }),
+      ...(thawed.reconstructed === undefined ? {} : { reconstructedThreePoint: thawed.reconstructed }),
+      positions: evolvedPositionsFor(player, finalRatings),
+      stamina: {
+        ...player.stamina,
+        historicalMpg: newBaselineMpg,
+        rating: clamp(player.stamina.rating - (last.age >= 34 ? 1 : 0) - (last.age >= 38 ? 1 : 0), 40, 95),
+      },
+      ...(developmentEntry === null ? {} : { developmentHistory: [...(player.developmentHistory ?? []), developmentEntry].slice(-20) }),
+      age: clamp(last.age, 18, 45),
+      detailedRatings: finalRatings,
+      tendencies: finalTendencies,
+      durability: nextDurability,
+      summaryRatings: { overallRating: finalOverall, offenseRating: review.offenseAbility, defenseRating: review.defenseAbility },
+      overallReview: review.review,
+      peakOverall: Math.max(player.peakOverall, result.peakOverall, finalOverall, Math.round(abilityAfter)),
+      potentialOverall: nextPotentialOverall,
+      trajectory: result.trajectory,
+    },
+  };
+}
+
 export function advanceUniverseProgression(
   state: UniverseState,
   options?: { readonly experiment?: UniverseRuntimeHooks },
@@ -952,36 +1143,16 @@ export function advanceUniverseProgression(
       baselineMinutes: minutesBaselineOf(player),
       trueShootingBaseline,
     });
-    const startAbility = currentAbilityForPlayer(player);
-    const startOffense = Math.round(player.summaryRatings.offenseRating);
-    const startDefense = Math.round(player.summaryRatings.defenseRating);
-    const role: ProgressionRole = progressionRoleOf(startAbility, minutesPerGame);
-    const careerSeed = universeProgressionCareerSeed(state.runSeed, player.playerId);
     const mentorshipLevel = mentorshipFor(state, player);
-    const result = simulatePlayerProgression({
-      seed: careerSeed,
-      years: 1,
-      yearOffset: seasonIndex,
-      player: {
-        playerId: player.playerId,
-        displayName: player.displayName,
-        positions: player.positions.playable,
-        age: player.age,
-        ratings: player.detailedRatings,
-        tendencies: player.tendencies,
-        minutesPerGame,
-        mentorship: mentorshipLevel,
-        trajectory: player.trajectory,
-        ...(player.boomOrBustOutcome === undefined ? {} : { boomOrBustOutcome: player.boomOrBustOutcome }),
-        role,
-        peakOverall: player.peakOverall,
-        potentialOverall: player.potentialOverall,
-        baselineSummary: { overallRating: Math.round(startAbility), offenseRating: startOffense, defenseRating: startDefense },
-        recentProduction: performance.efficiencyTerm,
-        contractYearsRemaining: player.contract.yearsRemaining,
-      },
+    const { careerSeed, startAbility, startOffense, startDefense, result, last } = simulatePlayerYear({
+      state,
+      player,
+      seasonIndex,
+      minutesPerGame,
+      mentorship: mentorshipLevel,
+      recentProduction: performance.efficiencyTerm,
+      contractYearsRemaining: player.contract.yearsRemaining,
     });
-    const last = result.rows[result.rows.length - 1];
     if (last === undefined) {
       nextPlayers.push(player);
       continue;
@@ -1123,118 +1294,36 @@ export function advanceUniverseProgression(
       developmentMinutes,
       age: player.age,
     });
-    // Ability moves with the realized skill change (1:1 with the calibrated
-    // progression pace), while performance/impact are reconciled separately so
-    // an inaccurate starting overall cannot persist for a career.
-    const rawBefore = rawSkillSummaryFor({
-      ratings: player.detailedRatings,
-      tendencies: player.tendencies,
-      positions: player.positions.playable,
-    });
-    const rawAfter = rawSkillSummaryFor({ ratings: finalRatings, tendencies: finalTendencies, positions: player.positions.playable });
-    const abilityAfter = clamp(startAbility + (rawAfter.overall - rawBefore.overall), 0, 100);
-    const offenseAfter = clamp(startOffense + (rawAfter.offense - rawBefore.offense), 0, 100);
-    const defenseAfter = clamp(startDefense + (rawAfter.defense - rawBefore.defense), 0, 100);
-    if ((result.retirement !== null || last.age > 45) && !protectedPlayer) {
-      retirements.push({
-        playerId: player.playerId,
-        displayName: player.displayName,
-        teamId: player.teamId,
-        age: Math.min(60, last.age),
-        overall: Math.round(abilityAfter),
-        seasonKey: state.seasonKey,
-      });
-      continue;
-    }
-
     const impactRow = impactByPlayer.get(player.playerId);
-    const review = evaluateUniverseOverall({
-      ratings: finalRatings,
-      tendencies: finalTendencies,
-      positions: player.positions.playable,
-      age: last.age,
-      currentOverall: player.summaryRatings.overallRating,
-      seasonKey: state.seasonKey,
-      stats: regularStats,
-      ...(impactRow === undefined ? {} : { impactIndex: impactRow.index }),
-      priorSeasons: priorQualifyingSeasonsOf(player),
-      mode: 'offseason',
-      ...(player.overallReview === undefined ? {} : { previousReview: player.overallReview }),
-      abilityOverride: Math.round(abilityAfter),
-      offenseAbilityOverride: Math.round(offenseAfter),
-      defenseAbilityOverride: Math.round(defenseAfter),
-    });
-    const finalOverall = review.overall;
-
     const isIronman = player.identity?.traits.includes('iron-man') === true;
     const durabilityLoss =
       (last.age >= 32 && !(isIronman && last.age <= 35 && last.age % 2 === 1) ? 1 : 0) +
       (injuryGamesMissed >= 25 && last.age <= 30 ? 1 : 0);
-    const nextDurability = { ...player.durability, rating: clamp(Math.round(player.durability.rating - durabilityLoss), 45, 95) };
-
-    progressed += 1;
-    // Snapshot the season just played before ratings are overwritten, so the
-    // profile can show season-by-season gains/losses. Purely additive:
-    // recording history never feeds back into progression math or seeds.
-    const statsSnapshot = buildUniverseDevelopmentStats(
-      regularStatsByPlayer.get(player.playerId),
-      impactByPlayer.get(player.playerId) ?? null,
-    );
-    const developmentEntry = {
-      seasonYear: state.seasonYear,
-      seasonKey: state.seasonKey,
-      age: clamp(player.age, 18, 45),
-      overall: Math.round(player.summaryRatings.overallRating),
-      offense: Math.round(player.summaryRatings.offenseRating),
-      defense: Math.round(player.summaryRatings.defenseRating),
-      potentialOverall: Math.round(player.potentialOverall),
-      ...(statsSnapshot === null ? {} : { stats: statsSnapshot }),
-    };
-    const nextPotentialOverall = dynamicPotentialAfterSeason({
-      runSeed: state.runSeed,
-      seasonYear: state.seasonYear,
+    const finished = finishProgressionYear({
+      state,
       player,
-      profile: resolveCareerTrajectoryProfile(careerSeed, player.playerId, player.trajectory),
-      previousOverall: Math.round(startAbility),
-      finalOverall: Math.round(abilityAfter),
-      nextAge: last.age,
-      resultPotentialOverall: result.potentialOverall,
-      resultPeakOverall: result.peakOverall,
-    });
-    const newBaselineMpg = thawedMinutesBaseline({
-      priorBaseline: minutesBaselineOf(player),
+      result,
+      last,
+      careerSeed,
+      startAbility,
+      startOffense,
+      startDefense,
+      finalRatings,
+      finalTendencies,
+      mode: 'offseason',
+      durabilityLoss,
+      regularStats,
+      ...(impactRow === undefined ? {} : { impactSnapshot: impactRow }),
+      protectedPlayer,
       actualMpg: regularStats !== undefined && regularStats.gamesPlayed > 0 ? minutesPerGame : null,
-      finalOverall,
+      recordDevelopmentHistory: true,
     });
-    const thawed = thawedAnchorsFor({
-      anchors: player.anchors,
-      reconstructed: player.reconstructedThreePoint,
-      ratings: finalRatings,
-      tendencies: finalTendencies,
-      stats: regularStats,
-      newBaselineMpg,
-    });
-    nextPlayers.push({
-      ...player,
-      ...(thawed.anchors === undefined ? {} : { anchors: thawed.anchors }),
-      ...(thawed.reconstructed === undefined ? {} : { reconstructedThreePoint: thawed.reconstructed }),
-      positions: evolvedPositionsFor(player, finalRatings),
-      stamina: {
-        ...player.stamina,
-        historicalMpg: newBaselineMpg,
-        rating: clamp(player.stamina.rating - (last.age >= 34 ? 1 : 0) - (last.age >= 38 ? 1 : 0), 40, 95),
-      },
-      developmentHistory: [...(player.developmentHistory ?? []), developmentEntry].slice(-20),
-      age: clamp(last.age, 18, 45),
-      detailedRatings: finalRatings,
-      tendencies: finalTendencies,
-      durability: nextDurability,
-      summaryRatings: { overallRating: finalOverall, offenseRating: review.offenseAbility, defenseRating: review.defenseAbility },
-      overallReview: review.review,
-      peakOverall: Math.max(player.peakOverall, result.peakOverall, finalOverall, Math.round(abilityAfter)),
-      potentialOverall: nextPotentialOverall,
-      trajectory: result.trajectory,
-    });
+    if (finished.kind === 'retired') {
+      retirements.push(finished.retirement);
+      continue;
+    }
+    progressed += 1;
+    nextPlayers.push(finished.player);
   }
   state.players = nextPlayers.sort((left, right) => compareIds(left.playerId, right.playerId));
   // Age, regress/develop, and retire unsigned free agents so the pool never
@@ -1253,122 +1342,47 @@ export function advanceUniverseProgression(
         seasonKey: state.seasonKey,
         reason: `Career-ending ${healthEntry.injuryLabel ?? 'catastrophic injury'}`.slice(0, 120),
       });
-      if (poolHealth !== undefined) {
-        poolHealth.players = Object.fromEntries(Object.entries(poolHealth.players).filter(([entryId]) => entryId !== player.playerId));
-      }
+      removeFreeAgentHealth(poolHealth, player.playerId);
       continue;
     }
     const faMinutes = player.age <= 24 ? 6 : 2;
-    const careerSeed = universeProgressionCareerSeed(state.runSeed, player.playerId);
-    const faStartAbility = currentAbilityForPlayer(player);
-    const faStartOffense = Math.round(player.summaryRatings.offenseRating);
-    const faStartDefense = Math.round(player.summaryRatings.defenseRating);
-    const result = simulatePlayerProgression({
-      seed: careerSeed,
-      years: 1,
-      yearOffset: seasonIndex,
-      player: {
-        playerId: player.playerId,
-        displayName: player.displayName,
-        positions: player.positions.playable,
-        age: player.age,
-        ratings: player.detailedRatings,
-        tendencies: player.tendencies,
-        minutesPerGame: faMinutes,
-        mentorship: 'none',
-        trajectory: player.trajectory,
-        ...(player.boomOrBustOutcome === undefined ? {} : { boomOrBustOutcome: player.boomOrBustOutcome }),
-        role: progressionRoleOf(faStartAbility, faMinutes),
-        peakOverall: player.peakOverall,
-        potentialOverall: player.potentialOverall,
-        baselineSummary: { overallRating: Math.round(faStartAbility), offenseRating: faStartOffense, defenseRating: faStartDefense },
-        contractYearsRemaining: 0,
-      },
+    const { careerSeed, startAbility, startOffense, startDefense, result, last } = simulatePlayerYear({
+      state,
+      player,
+      seasonIndex,
+      minutesPerGame: faMinutes,
+      mentorship: 'none',
+      contractYearsRemaining: 0,
     });
-    const last = result.rows[result.rows.length - 1];
     if (last === undefined) {
       nextFreeAgents.push({ ...player, age: clamp(player.age + 1, 18, 45) });
       continue;
     }
-    const faRawBefore = rawSkillSummaryFor({
-      ratings: player.detailedRatings,
-      tendencies: player.tendencies,
-      positions: player.positions.playable,
+    const finished = finishProgressionYear({
+      state,
+      player,
+      result,
+      last,
+      careerSeed,
+      startAbility,
+      startOffense,
+      startDefense,
+      finalRatings: last.ratings,
+      finalTendencies: last.tendencies,
+      mode: 'free-agent',
+      durabilityLoss: last.age >= 32 ? 1 : 0,
+      regularStats: undefined,
+      protectedPlayer: false,
+      retirementReason: 'Retired from free agency',
+      actualMpg: null,
+      recordDevelopmentHistory: false,
     });
-    const faRawAfter = rawSkillSummaryFor({ ratings: last.ratings, tendencies: last.tendencies, positions: player.positions.playable });
-    const faAbilityAfter = clamp(faStartAbility + (faRawAfter.overall - faRawBefore.overall), 0, 100);
-    if (result.retirement !== null || last.age > 45) {
-      retirements.push({
-        playerId: player.playerId,
-        displayName: player.displayName,
-        teamId: player.teamId,
-        age: Math.min(60, last.age),
-        overall: Math.round(faAbilityAfter),
-        seasonKey: state.seasonKey,
-        reason: 'Retired from free agency',
-      });
-      if (poolHealth !== undefined) {
-        poolHealth.players = Object.fromEntries(Object.entries(poolHealth.players).filter(([entryId]) => entryId !== player.playerId));
-      }
+    if (finished.kind === 'retired') {
+      retirements.push(finished.retirement);
+      removeFreeAgentHealth(poolHealth, player.playerId);
       continue;
     }
-    const faReview = evaluateUniverseOverall({
-      ratings: last.ratings,
-      tendencies: last.tendencies,
-      positions: player.positions.playable,
-      age: last.age,
-      currentOverall: player.summaryRatings.overallRating,
-      seasonKey: state.seasonKey,
-      priorSeasons: priorQualifyingSeasonsOf(player),
-      mode: 'free-agent',
-      ...(player.overallReview === undefined ? {} : { previousReview: player.overallReview }),
-      abilityOverride: Math.round(faAbilityAfter),
-      offenseAbilityOverride: Math.round(clamp(faStartOffense + (faRawAfter.offense - faRawBefore.offense), 0, 100)),
-      defenseAbilityOverride: Math.round(clamp(faStartDefense + (faRawAfter.defense - faRawBefore.defense), 0, 100)),
-    });
-    const finalOverall = faReview.overall;
-    const durabilityLoss = last.age >= 32 ? 1 : 0;
-    const nextDurability = { ...player.durability, rating: clamp(Math.round(player.durability.rating - durabilityLoss), 45, 95) };
-    const nextPotentialOverall = dynamicPotentialAfterSeason({
-      runSeed: state.runSeed,
-      seasonYear: state.seasonYear,
-      player,
-      profile: resolveCareerTrajectoryProfile(careerSeed, player.playerId, player.trajectory),
-      previousOverall: Math.round(faStartAbility),
-      finalOverall: Math.round(faAbilityAfter),
-      nextAge: last.age,
-      resultPotentialOverall: result.potentialOverall,
-      resultPeakOverall: result.peakOverall,
-    });
-    const faBaselineMpg = thawedMinutesBaseline({ priorBaseline: minutesBaselineOf(player), actualMpg: null, finalOverall });
-    const faThawed = thawedAnchorsFor({
-      anchors: player.anchors,
-      reconstructed: player.reconstructedThreePoint,
-      ratings: last.ratings,
-      tendencies: last.tendencies,
-      stats: undefined,
-      newBaselineMpg: faBaselineMpg,
-    });
-    nextFreeAgents.push({
-      ...player,
-      ...(faThawed.anchors === undefined ? {} : { anchors: faThawed.anchors }),
-      ...(faThawed.reconstructed === undefined ? {} : { reconstructedThreePoint: faThawed.reconstructed }),
-      positions: evolvedPositionsFor(player, last.ratings),
-      stamina: {
-        ...player.stamina,
-        historicalMpg: faBaselineMpg,
-        rating: clamp(player.stamina.rating - (last.age >= 34 ? 1 : 0) - (last.age >= 38 ? 1 : 0), 40, 95),
-      },
-      age: clamp(last.age, 18, 45),
-      detailedRatings: last.ratings,
-      tendencies: last.tendencies,
-      durability: nextDurability,
-      summaryRatings: { overallRating: finalOverall, offenseRating: faReview.offenseAbility, defenseRating: faReview.defenseAbility },
-      overallReview: faReview.review,
-      peakOverall: Math.max(player.peakOverall, result.peakOverall, finalOverall, Math.round(faAbilityAfter)),
-      potentialOverall: nextPotentialOverall,
-      trajectory: result.trajectory,
-    });
+    nextFreeAgents.push(finished.player);
   }
   nextFreeAgents.sort(
     (left, right) => right.summaryRatings.overallRating - left.summaryRatings.overallRating || compareIds(left.playerId, right.playerId),

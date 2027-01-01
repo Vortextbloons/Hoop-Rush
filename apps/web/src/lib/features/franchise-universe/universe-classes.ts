@@ -1,5 +1,5 @@
 import type { UniversePlayer, UniversePlayerSeasonStats, UniverseState } from '@hoop-rush/data-contracts';
-import { universeRegularStatsRows } from '@hoop-rush/engine';
+import { efficiencyRating, universeRegularStatsRows } from '@hoop-rush/engine';
 
 export interface ClassBoardEntry {
   readonly playerId: string;
@@ -37,10 +37,7 @@ export function isSophomorePlayer(player: UniversePlayer, seasonYear: number): b
 }
 
 function efficiencyPerGameOf(row: UniversePlayerSeasonStats): number {
-  if (row.gamesPlayed <= 0) return 0;
-  const total =
-    row.points + row.rebounds + row.assists + row.steals + row.blocks - (row.fga - row.fgm) - (row.fta - row.ftm) - row.turnovers;
-  return total / row.gamesPlayed;
+  return row.gamesPlayed <= 0 ? 0 : efficiencyRating(row) / row.gamesPlayed;
 }
 
 export function buildUniverseClassBoards(state: UniverseState): UniverseClassBoards {

@@ -6,6 +6,8 @@
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
+  import StatGrid from '#lib/components/ui/StatGrid.svelte';
+  import StatTile from '#lib/components/ui/StatTile.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import {
     REBUILD_RUSH_UI_LIST,
@@ -58,20 +60,11 @@
         deadline, no owner patience meter, just the result you earn.
       </p>
     </div>
-    <dl class="rr-collection">
-      <div>
-        <dt>Challenges cleared</dt>
-        <dd>{collection.completed} / {collection.totalScenarios}</dd>
-      </div>
-      <div>
-        <dt>Stars collected</dt>
-        <dd>{collection.stars} / {collection.totalStars}</dd>
-      </div>
-      <div>
-        <dt>Best grade</dt>
-        <dd>{collection.bestGrade ?? '—'}</dd>
-      </div>
-    </dl>
+    <StatGrid class="rr-collection" columns={3} mobile={3} gap="sm">
+      <StatTile label="Challenges cleared" value={`${collection.completed} / ${collection.totalScenarios}`} surface="tile" size="sm" />
+      <StatTile label="Stars collected" value={`${collection.stars} / ${collection.totalStars}`} surface="tile" size="sm" />
+      <StatTile label="Best grade" value={collection.bestGrade ?? '—'} surface="tile" size="sm" />
+    </StatGrid>
   </header>
 
   <ScenarioShelf
@@ -275,20 +268,11 @@
               </li>
             {/each}
           </ul>
-          <dl class="rr-mini-stats">
-            <div>
-              <dt>Roster</dt>
-              <dd>{scenario.rosterCount} players</dd>
-            </div>
-            <div>
-              <dt>Payroll</dt>
-              <dd>${(scenario.startingPayrollDollars / 1_000_000).toFixed(1)}M</dd>
-            </div>
-            <div>
-              <dt>Draft assets</dt>
-              <dd>{scenario.startingFirstRoundPicksNote}</dd>
-            </div>
-          </dl>
+          <StatGrid class="rr-mini-stats" columns={3} mobile={3} gap="sm">
+            <StatTile label="Roster" value={`${scenario.rosterCount} players`} size="sm" variant="compact" />
+            <StatTile label="Payroll" value={`$${(scenario.startingPayrollDollars / 1_000_000).toFixed(1)}M`} size="sm" variant="compact" />
+            <StatTile label="Draft assets" value={scenario.startingFirstRoundPicksNote} size="sm" variant="compact" />
+          </StatGrid>
         </article>
 
         <article class="rr-panel grid gap-2">
@@ -323,14 +307,11 @@
           <p class="m-0 hs-type-label text-[var(--hs-muted)]">
             This challenge owns its league rules. Sliders are visible but locked before and during the run.
           </p>
-          <dl class="rr-modifier-grid">
+          <StatGrid class="rr-modifier-grid" columns={2} mobile={2} gap="sm">
             {#each scenario.lockedModifiers as modifier (modifier.key)}
-              <div>
-                <dt>{modifier.label}</dt>
-                <dd>{modifier.value}</dd>
-              </div>
+              <StatTile label={modifier.label} value={modifier.value} size="sm" variant="compact" />
             {/each}
-          </dl>
+          </StatGrid>
         </article>
 
         <article class="rr-panel grid gap-2">
@@ -399,40 +380,33 @@
               {/each}
             </span>
           </div>
-          <dl class="rr-record-grid">
-            <div>
-              <dt>Best result</dt>
-              <dd>{personal.bestResult ? `${personal.bestResult.grade} · ${personal.bestResult.score.toFixed(1)}` : '—'}</dd>
-            </div>
-            <div>
-              <dt>Fastest completion</dt>
-              <dd>
-                {personal.fastest
-                  ? `${String(personal.fastest.seasonsTaken)} season${personal.fastest.seasonsTaken === 1 ? '' : 's'} (${personal.fastest.grade} · ${personal.fastest.score.toFixed(1)})`
-                  : '—'}
-              </dd>
-            </div>
-            <div>
-              <dt>Attempts / completions</dt>
-              <dd>{personal.attempts} / {personal.completions}</dd>
-            </div>
-            <div>
-              <dt>Best season</dt>
-              <dd>
-                {personal.bestSeasonRecord
-                  ? `${String(personal.bestSeasonRecord.wins)}–${String(personal.bestSeasonRecord.losses)} (${personal.bestSeasonRecord.seasonKey})`
-                  : '—'}
-              </dd>
-            </div>
-            <div>
-              <dt>Championships</dt>
-              <dd>{personal.championships}</dd>
-            </div>
-            <div>
-              <dt>Stars</dt>
-              <dd>{stars} / {scenario.bonuses.length}</dd>
-            </div>
-          </dl>
+          <StatGrid class="rr-record-grid" columns={3} mobile={2} gap="sm">
+            <StatTile
+              label="Best result"
+              value={personal.bestResult ? `${personal.bestResult.grade} · ${personal.bestResult.score.toFixed(1)}` : '—'}
+              size="sm"
+              variant="compact"
+            />
+            <StatTile
+              label="Fastest completion"
+              value={personal.fastest
+                ? `${String(personal.fastest.seasonsTaken)} season${personal.fastest.seasonsTaken === 1 ? '' : 's'} (${personal.fastest.grade} · ${personal.fastest.score.toFixed(1)})`
+                : '—'}
+              size="sm"
+              variant="compact"
+            />
+            <StatTile label="Attempts / completions" value={`${personal.attempts} / ${personal.completions}`} size="sm" variant="compact" />
+            <StatTile
+              label="Best season"
+              value={personal.bestSeasonRecord
+                ? `${String(personal.bestSeasonRecord.wins)}–${String(personal.bestSeasonRecord.losses)} (${personal.bestSeasonRecord.seasonKey})`
+                : '—'}
+              size="sm"
+              variant="compact"
+            />
+            <StatTile label="Championships" value={personal.championships} size="sm" variant="compact" />
+            <StatTile label="Stars" value={`${stars} / ${scenario.bonuses.length}`} size="sm" variant="compact" />
+          </StatGrid>
           {#if personal.earnedBonusIds.length > 0}
             <p class="rr-personal-note m-0">
               Stars collected across attempts:
@@ -464,35 +438,6 @@
     font-size: clamp(2.1rem, 4vw, 3.2rem);
     line-height: 0.86;
     letter-spacing: -0.015em;
-  }
-  .rr-collection {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.75rem;
-    margin: 0;
-  }
-  .rr-collection > div {
-    min-width: 7.5rem;
-    padding: 0.55rem 0.75rem;
-    border: 1px solid var(--hs-line);
-    border-radius: 0.4rem;
-    background: rgb(243 241 235 / 0.04);
-  }
-  .rr-collection dt {
-    color: var(--hs-muted);
-    font-family: var(--hs-font-body);
-    font-size: 0.66rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-  }
-  .rr-collection dd {
-    margin: 0.15rem 0 0;
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
-    font-size: 1.3rem;
-    font-weight: 800;
-    line-height: 1;
   }
   .rr-hero-grid {
     min-width: 0;
@@ -641,34 +586,6 @@
   .rr-panel-title :global(svg) {
     color: var(--rr-accent);
   }
-  .rr-mini-stats {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.45rem;
-    margin: 0.15rem 0 0;
-    padding-top: 0.65rem;
-    border-top: 1px solid var(--hs-line-soft);
-  }
-  .rr-mini-stats dt,
-  .rr-modifier-grid dt,
-  .rr-record-grid dt {
-    color: var(--hs-muted);
-    font-family: var(--hs-font-body);
-    font-size: 0.64rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-  }
-  .rr-mini-stats dd,
-  .rr-modifier-grid dd,
-  .rr-record-grid dd {
-    margin: 0.15rem 0 0;
-    color: var(--hs-ink);
-    font-family: var(--hs-font-body);
-    font-size: 0.78rem;
-    font-weight: 700;
-    line-height: 1.25;
-  }
   .rr-objective {
     display: flex;
     align-items: flex-start;
@@ -718,12 +635,6 @@
     flex: none;
     margin-top: 0.2rem;
     color: var(--rr-accent);
-  }
-  .rr-modifier-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.5rem 0.85rem;
-    margin: 0;
   }
   .rr-scoring-row {
     padding: 0.45rem 0.55rem;
@@ -792,17 +703,6 @@
   }
   .rr-personal {
     border-color: color-mix(in oklab, var(--rr-accent) 34%, var(--hs-line));
-  }
-  .rr-record-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.55rem 0.9rem;
-    margin: 0;
-  }
-  @media (min-width: 760px) {
-    .rr-record-grid {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
   }
   .rr-personal-note {
     color: var(--hs-muted);

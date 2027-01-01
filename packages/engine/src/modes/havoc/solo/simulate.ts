@@ -2,9 +2,9 @@ import type { HavocGameAudit, HavocGameInput, HavocGameResult, HavocGameTape } f
 import { havocGameInputSchema } from '@hoop-rush/data-contracts';
 import type { EngineContext } from '../../../sim/kernel.ts';
 import { havocGameInputDigest } from '../digests.ts';
-import { battleToSoloResultValidated, battleToSoloTapeValidated, soloToBattleInputValidated } from '../core/battle-adapters.ts';
-import { simulateHavocBattleSummary, simulateValidatedHavocBattleGame } from '../core/battle-game.ts';
-import { simulateAuditedHavocBattleGame } from '../core/battle-game-audited.ts';
+import { battleToSoloResultValidated, battleToSoloTapeValidated, soloToBattleInputValidated } from '../../../simulation/battle/adapters.ts';
+import { simulateBattleSummary, simulateValidatedBattleGame } from '../../../simulation/battle/game.ts';
+import { simulateAuditedBattleGame } from '../../../simulation/battle/game-audited.ts';
 import { auditHavocSoloIdentity } from './audit-identity.ts';
 
 function soloInputsOf(rawInput: HavocGameInput) {
@@ -15,19 +15,19 @@ function soloInputsOf(rawInput: HavocGameInput) {
 
 function simulateSoloBattle(rawInput: HavocGameInput, context: EngineContext) {
   const { input, battleInput, soloInputDigest } = soloInputsOf(rawInput);
-  const simulation = simulateValidatedHavocBattleGame(battleInput, context);
+  const simulation = simulateValidatedBattleGame(battleInput, context);
   return { input, simulation, soloInputDigest };
 }
 
 function simulateAuditedSoloBattle(rawInput: HavocGameInput, context: EngineContext) {
   const { input, battleInput, soloInputDigest } = soloInputsOf(rawInput);
-  const simulation = simulateAuditedHavocBattleGame(battleInput, context);
+  const simulation = simulateAuditedBattleGame(battleInput, context);
   return { input, simulation, soloInputDigest };
 }
 
 function simulateSoloBattleSummary(rawInput: HavocGameInput, context: EngineContext) {
   const { input, battleInput, soloInputDigest } = soloInputsOf(rawInput);
-  const simulation = simulateHavocBattleSummary(battleInput, context);
+  const simulation = simulateBattleSummary(battleInput, context);
   return { input, simulation, soloInputDigest };
 }
 

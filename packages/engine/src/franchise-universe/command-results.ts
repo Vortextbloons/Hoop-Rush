@@ -9,7 +9,7 @@ import {
 import type { EraSimulationProfile } from '@hoop-rush/data-contracts';
 import type { EngineContext } from '../sim/kernel.ts';
 import type { UniverseRuntimeHooks } from './runtime-hooks.ts';
-import type { UniverseHistoricalCatalog } from './variants/hot-seat/scenarios/types.ts';
+import type { UniverseHistoricalCatalog } from './scenarios/types.ts';
 
 export interface UniverseCommandEnvironment {
   readonly nowIso: string;

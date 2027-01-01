@@ -20,8 +20,8 @@ import { createUniverseProspect, createSyntheticUniversePlayer } from './player-
 import { runUniverseDraft, startUniverseDraft } from './phases/draft.ts';
 import { ensureHealthForRoster, simulateUniverseGame } from './phases/game-sim.ts';
 import { createUniverseBaseState, type UniverseInitialTeam } from './state.ts';
-import { buildHistoricalDraftClass } from './variants/hot-seat/scenarios/draft-class.ts';
-import type { UniverseHistoricalCatalog, UniverseHistoricalPlayer } from './variants/hot-seat/scenarios/types.ts';
+import { buildHistoricalDraftClass } from './scenarios/draft-class.ts';
+import type { UniverseHistoricalCatalog, UniverseHistoricalPlayer } from './scenarios/types.ts';
 import { seasonKeyForYear } from './util.ts';
 
 const RUN_SEED: Seed = seedSchema.parse(seedFromString('hot-seat-audited-regressions'));

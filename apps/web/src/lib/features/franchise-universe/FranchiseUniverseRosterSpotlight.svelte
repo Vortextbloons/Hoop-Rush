@@ -4,6 +4,8 @@
   import PlayerSpotlight from '#lib/components/basketball/PlayerSpotlight.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
+  import StatGrid from '#lib/components/ui/StatGrid.svelte';
+  import StatTile from '#lib/components/ui/StatTile.svelte';
   import type { SpotlightBadge, SpotlightProduction, SpotlightStatusCell } from '#lib/ui/player-view.js';
   import { formatMillions } from '#lib/format.js';
   import type { PlayerPerGame } from './universe-league.ts';
@@ -249,14 +251,11 @@
           {player.contract.yearsRemaining} yr left · {salaryLabel}
         </span>
       </div>
-      <dl class="hs-spot-facts">
+      <StatGrid class="hs-spot-facts" columns={3} mobile={2} gap="sm">
         {#each contractFacts as fact (fact.label)}
-          <div>
-            <dt>{fact.label}</dt>
-            <dd>{fact.value}</dd>
-          </div>
+          <StatTile label={fact.label} value={fact.value} size="sm" variant="compact" />
         {/each}
-      </dl>
+      </StatGrid>
       {#if salarySchedule.length > 0}
         <div class="hs-spot-schedule">
           <span class="hs-spot-schedule-label font-bold uppercase">Salary by year</span>
@@ -306,37 +305,6 @@
     color: var(--ui-muted, #a8b0be);
     font-family: var(--ui-font-mono, var(--font-mono));
     letter-spacing: 0.05em;
-  }
-  .hs-spot-facts {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
-    gap: 0.4rem;
-    margin: 0;
-  }
-  .hs-spot-facts > div {
-    display: grid;
-    gap: 0.12rem;
-    min-width: 0;
-    padding: 0.1rem 0.25rem;
-  }
-  .hs-spot-facts dt {
-    color: var(--ui-muted, #a8b0be);
-    font-family: var(--ui-font-mono, var(--font-mono));
-    font-size: 0.5625rem;
-    font-weight: 700;
-    letter-spacing: 0.07em;
-    text-transform: uppercase;
-  }
-  .hs-spot-facts dd {
-    margin: 0;
-    overflow: hidden;
-    color: var(--ui-ink, #f3f1eb);
-    font-family: var(--ui-font-display, var(--font-display));
-    font-size: 1rem;
-    font-weight: 800;
-    line-height: 1.1;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
   .hs-spot-schedule {
     display: flex;

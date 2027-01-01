@@ -54,11 +54,16 @@ export function expectedMarketSalaryDollars(
   baseSeasonYear = OFFSEASON_CAP_BASE_SEASON_YEAR,
 ): number {
   const rules = offseasonCapRulesFor(seasonYear, baseSeasonYear);
-  let fair = fairSalaryDollarsFor(player.overall, seasonYear);
+  // Scaling cap: the flat overall salary anchors are expressed in
+  // base-season dollars, so market value scales with the cap growth
+  // factor instead of shrinking relative to the cap every later season.
+  let fair = fairSalaryDollarsFor(player.overall, seasonYear) * rules.growthFactor;
   if (player.potentialOverall !== undefined && player.potentialOverall > player.overall) {
     const upsideWeight = player.age <= 23 ? 0.4 : player.age <= 26 ? 0.28 : player.age <= 29 ? 0.15 : player.age <= 31 ? 0.07 : 0;
     if (upsideWeight > 0) {
-      fair = Math.round(fair * (1 - upsideWeight) + fairSalaryDollarsFor(player.potentialOverall, seasonYear) * upsideWeight);
+      fair = Math.round(
+        fair * (1 - upsideWeight) + fairSalaryDollarsFor(player.potentialOverall, seasonYear) * rules.growthFactor * upsideWeight,
+      );
     }
   }
   const adjusted = fair * ageSalaryFactor(player.age);

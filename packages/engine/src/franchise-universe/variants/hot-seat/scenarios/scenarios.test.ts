@@ -11,24 +11,21 @@ import {
   seedSchema,
 } from '@hoop-rush/data-contracts';
 import { buildSeasonDraftCandidate, buildSeasonDraftCatalog } from '@hoop-rush/test-fixtures';
+import { HOT_SEAT_SCENARIOS, createHotSeatScenarioState, hotSeatScenarioDefinition, withHeaderScenarioId } from './index.ts';
 import {
   HOT_SEAT_SCENARIO_IDS,
-  HOT_SEAT_SCENARIOS,
   buildHistoricalDraftClass,
-  createHotSeatScenarioState,
   historicalCatalogFromDraftCatalog,
   historicalCatalogFromRewrite,
+  historicalDisplayDollars,
   historicalOpeningCapDollarsForScenario,
   historicalOpeningCapDollarsForYear,
-  hotSeatDisplayDollars,
   hotSeatScenarioDollarsScale,
-  universeSimulationDollars,
-  hotSeatScenarioDefinition,
   parseUniverseHistoricalCatalog,
-  withHeaderScenarioId,
+  universeSimulationDollars,
   type UniverseHistoricalCatalog,
   type UniverseHistoricalPlayer,
-} from './index.ts';
+} from '../../../scenarios/index.ts';
 
 const RUN_SEED = seedSchema.parse(seedFromString('hot-seat-scenario-test'));
 const testSeed = (label: string) => seedSchema.parse(seedFromString(label));
@@ -419,7 +416,7 @@ describe('createHotSeatScenarioState', () => {
     expect(state.players.some((player) => player.displayName === 'James Harden' && player.teamId === 'rockets')).toBe(false);
     const durant = thunder.find((player) => player.displayName === 'Kevin Durant');
     expect(durant?.contract.salaryDollars).toBe(universeSimulationDollars(16_804_524, 'okc-2012'));
-    expect(Math.abs(hotSeatDisplayDollars(durant?.contract.salaryDollars ?? 0, 'okc-2012') - 16_804_524)).toBeLessThanOrEqual(25_000);
+    expect(Math.abs(historicalDisplayDollars(durant?.contract.salaryDollars ?? 0, 'okc-2012') - 16_804_524)).toBeLessThanOrEqual(25_000);
     expect(durant?.contract.yearsRemaining).toBe(4);
     const harden = thunder.find((player) => player.displayName === 'James Harden');
     expect(harden?.contract.rookieScale).toBe(true);
@@ -687,7 +684,7 @@ describe('historical economics', () => {
     );
     expect(universeSimulationDollars(1_234_567, 'sas-2023') % 100_000).toBe(0);
     expect(universeSimulationDollars(5_000_000)).toBe(5_000_000);
-    expect(hotSeatDisplayDollars(5_000_000)).toBe(5_000_000);
+    expect(historicalDisplayDollars(5_000_000)).toBe(5_000_000);
     expect(() => universeSimulationDollars(-1, 'okc-2012')).toThrow(/nonnegative/);
   });
 
@@ -713,7 +710,7 @@ describe('historical economics', () => {
   test('display conversion reverses simulation conversion within rounding', () => {
     for (const scenarioId of HOT_SEAT_SCENARIO_IDS) {
       for (const actual of [1_000_000, 5_828_000, 16_804_524, 21_466_000, 32_000_000]) {
-        const roundTripped = hotSeatDisplayDollars(universeSimulationDollars(actual, scenarioId), scenarioId);
+        const roundTripped = historicalDisplayDollars(universeSimulationDollars(actual, scenarioId), scenarioId);
         expect(Math.abs(roundTripped - actual)).toBeLessThanOrEqual(60_000);
       }
     }

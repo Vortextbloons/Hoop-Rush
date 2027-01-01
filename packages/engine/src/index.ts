@@ -2,6 +2,7 @@
 // Add the file/area, then run: bun scripts/generate-barrels.mjs
 // <generated>
 export * from './achievements/index.ts';
+export * from './basketball/index.ts';
 export * from './bracket/index.ts';
 export * from './challenge/index.ts';
 export * from './domain/index.ts';
@@ -17,6 +18,7 @@ export * from './progression/index.ts';
 export * from './projection/index.ts';
 export * from './prospect-gen/index.ts';
 export * from './sim/index.ts';
+export * from './simulation/index.ts';
 export * from './trade/index.ts';
 export * from './wire/index.ts';
 // </generated>

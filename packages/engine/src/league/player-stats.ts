@@ -1,3 +1,16 @@
+import { possessionsFromTotals, type BoxScorePossessionLine } from '../basketball/statistics/metrics.ts';
+
+export {
+  effectiveFieldGoalPct,
+  perGameValue,
+  possessionsFromTotals,
+  shootingPct,
+  teamPaceRatingsOf,
+  trueShootingPct,
+  type BoxScorePossessionLine,
+  type TeamPaceRatings,
+} from '../basketball/statistics/metrics.ts';
+
 export const BOX_SCORE_COUNTING_FIELDS = [
   'points',
   'rebounds',
@@ -35,17 +48,6 @@ export function addBoxScoreCountingTotals(target: MutableBoxScoreCountingTotals,
   for (const field of BOX_SCORE_COUNTING_FIELDS) target[field] += source[field];
 }
 
-export interface BoxScorePossessionLine {
-  readonly fga: number;
-  readonly fta: number;
-  readonly turnovers: number;
-  readonly offRebounds: number;
-}
-
-export function possessionsFromTotals(line: BoxScorePossessionLine): number {
-  return line.fga + 0.44 * line.fta + line.turnovers - line.offRebounds;
-}
-
 export interface TeamBoxTotals extends BoxScorePossessionLine {
   readonly benchPoints: number;
   readonly possessions: number;
@@ -69,44 +71,8 @@ export function teamBoxTotalsOf(
   return { fga, fta, turnovers, offRebounds, benchPoints, possessions: possessionsFromTotals({ fga, fta, turnovers, offRebounds }) };
 }
 
-export function shootingPct(makes: number, attempts: number): number {
-  return attempts === 0 ? 0 : makes / attempts;
-}
-
-export function trueShootingPct(points: number, fga: number, fta: number): number {
-  return shootingPct(points, 2 * (fga + 0.44 * fta));
-}
-
-export function effectiveFieldGoalPct(fgm: number, tpm: number, fga: number): number {
-  return shootingPct(fgm + 0.5 * tpm, fga);
-}
-
 export function formatShootingPct(value: number): string {
   if (value <= 0) return '.000';
   const text = value.toFixed(3);
   return text.startsWith('0.') ? text.slice(1) : text;
-}
-
-export function perGameValue(total: number, games: number): number {
-  return games === 0 ? 0 : total / games;
-}
-
-export interface TeamPaceRatings {
-  readonly pace: number;
-  readonly offRtg: number;
-  readonly defRtg: number;
-}
-
-export function teamPaceRatingsOf(input: {
-  readonly games: number;
-  readonly pointsFor: number;
-  readonly pointsAgainst: number;
-  readonly possessionsFor: number;
-  readonly possessionsAgainst: number;
-}): TeamPaceRatings {
-  return {
-    pace: input.games === 0 ? 0 : input.possessionsFor / input.games,
-    offRtg: input.possessionsFor === 0 ? 0 : (100 * input.pointsFor) / input.possessionsFor,
-    defRtg: input.possessionsAgainst === 0 ? 0 : (100 * input.pointsAgainst) / input.possessionsAgainst,
-  };
 }

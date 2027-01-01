@@ -69,7 +69,7 @@ import { archiveUniverseSeason } from './history.ts';
 import { _generateOfferForTeam } from './offseason-offers.ts';
 import { emptySeasonState } from './state.ts';
 import { simulateUniverseDraftPicks } from './phases/draft.ts';
-import type { UniverseHistoricalCatalog } from './variants/hot-seat/scenarios/types.ts';
+import type { UniverseHistoricalCatalog } from './scenarios/types.ts';
 import { validateTrade } from '../trade/legality.ts';
 import { toTradeLeagueSnapshot } from './projections.ts';
 

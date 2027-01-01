@@ -1,3 +1,4 @@
+import { trueShootingAttempts as trueShootingAttemptsOf } from '../basketball/statistics/metrics.ts';
 import { addLineupTotals, emptyLineupTotals, lineupPossessions, rawLineupNetRatingPer100, type LineupTotals } from './lineup-totals.ts';
 import { fitRidge, type RidgeRow } from './regression.ts';
 
@@ -226,7 +227,7 @@ function offensiveInvolvement(row: BoxStatsLike): number {
 }
 
 function trueShootingAttempts(row: { readonly fga: number; readonly fta: number }): number {
-  return row.fga + 0.44 * row.fta;
+  return trueShootingAttemptsOf(row.fga, row.fta);
 }
 
 const boxFactors = [

@@ -22,8 +22,8 @@ import {
   capRushSeriesWinner,
 } from '@hoop-rush/data-contracts';
 import type { EngineContext } from '../../../sim/kernel.ts';
-import { simulateValidatedHavocBattleGame } from '../../havoc/core/battle-game.ts';
-import { havocBattleGameResultDigest } from '../../havoc/core/battle-digests.ts';
+import { simulateValidatedBattleGame } from '../../../simulation/battle/game.ts';
+import { battleResultDigest } from '../../../simulation/battle/digests.ts';
 import {
   capRushConferenceFinalsMvp,
   capRushConferenceOpeningSeries,
@@ -115,7 +115,7 @@ export function simulateCapRushMultiplayerPlayoffGame(input: {
 }): CapRushMultiplayerPlayoffSimulation {
   const battleInput = capRushMultiplayerPlayoffInputFor({ locked: input.locked, plan: input.plan });
   const apron = capRushMultiplayerApronFor({ locked: input.locked, homeTeamId: input.plan.homeTeamId, awayTeamId: input.plan.awayTeamId });
-  const battle = simulateValidatedHavocBattleGame(battleInput, input.context, { apron: apron?.hooks });
+  const battle = simulateValidatedBattleGame(battleInput, input.context, { apron: apron?.hooks });
   const homeTeam =
     input.plan.homeTeamId === input.locked.seats.p1.franchise.franchiseId
       ? input.locked.seats.p1.team
@@ -136,7 +136,7 @@ export function simulateCapRushMultiplayerPlayoffGame(input: {
       plan: input.plan,
       result: battle.result,
       inputDigest: battle.result.inputDigest,
-      resultDigest: havocBattleGameResultDigest(battle.result),
+      resultDigest: battleResultDigest(battle.result),
       userSide: input.plan.userSide,
       homeTeam,
       awayTeam,

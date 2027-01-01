@@ -4,6 +4,8 @@
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import FilterBar from '#lib/components/ui/FilterBar.svelte';
+  import StatGrid from '#lib/components/ui/StatGrid.svelte';
+  import StatTile from '#lib/components/ui/StatTile.svelte';
   import Tabs from '#lib/components/ui/Tabs.svelte';
   import PickIcon from '#lib/components/basketball/trade/PickIcon.svelte';
   import TradePieceOptionRow from '#lib/components/basketball/trade/TradePieceOptionRow.svelte';
@@ -285,24 +287,18 @@
             {/if}
           </div>
 
-          <dl class="shop-target-facts">
-            <div>
-              <dt>Salary</dt>
-              <dd>{formatMoneyForScenario(player.contract.salaryDollars, scenarioId)}</dd>
-            </div>
-            <div>
-              <dt>Contract</dt>
-              <dd>{player.contract.yearsRemaining} yr</dd>
-            </div>
-            <div>
-              <dt>Offense</dt>
-              <dd>{Math.round(player.summaryRatings.offenseRating)}</dd>
-            </div>
-            <div>
-              <dt>Defense</dt>
-              <dd>{Math.round(player.summaryRatings.defenseRating)}</dd>
-            </div>
-          </dl>
+          <StatGrid class="shop-target-facts" columns={2} mobile={2} gap="sm">
+            <StatTile
+              label="Salary"
+              value={formatMoneyForScenario(player.contract.salaryDollars, scenarioId)}
+              size="sm"
+              variant="compact"
+              surface="tile"
+            />
+            <StatTile label="Contract" value={`${player.contract.yearsRemaining} yr`} size="sm" variant="compact" surface="tile" />
+            <StatTile label="Offense" value={Math.round(player.summaryRatings.offenseRating)} size="sm" variant="compact" surface="tile" />
+            <StatTile label="Defense" value={Math.round(player.summaryRatings.defenseRating)} size="sm" variant="compact" surface="tile" />
+          </StatGrid>
 
           <div class="shop-target-action">
             <Button
@@ -355,24 +351,12 @@
             </span>
           </div>
 
-          <dl class="shop-target-facts">
-            <div>
-              <dt>Club</dt>
-              <dd>{selectedAssetClub}</dd>
-            </div>
-            <div>
-              <dt>Round</dt>
-              <dd>{asset.round === 1 ? '1st' : '2nd'}</dd>
-            </div>
-            <div>
-              <dt>Type</dt>
-              <dd>{asset.kind === 'swap' ? 'Swap' : 'Pick'}</dd>
-            </div>
-            <div>
-              <dt>Protection</dt>
-              <dd>{asset.protection}</dd>
-            </div>
-          </dl>
+          <StatGrid class="shop-target-facts" columns={2} mobile={2} gap="sm">
+            <StatTile label="Club" value={selectedAssetClub} size="sm" variant="compact" surface="tile" />
+            <StatTile label="Round" value={asset.round === 1 ? '1st' : '2nd'} size="sm" variant="compact" surface="tile" />
+            <StatTile label="Type" value={asset.kind === 'swap' ? 'Swap' : 'Pick'} size="sm" variant="compact" surface="tile" />
+            <StatTile label="Protection" value={asset.protection} size="sm" variant="compact" surface="tile" />
+          </StatGrid>
 
           <div class="shop-target-action">
             <Button
@@ -543,34 +527,6 @@
     width: 8.25rem;
     height: 10.5rem;
   }
-  .shop-target-facts {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.4rem;
-    margin: 0;
-  }
-  .shop-target-facts > div {
-    display: grid;
-    gap: 0.08rem;
-    padding: 0.45rem 0.55rem;
-    border: 1px solid var(--hs-line-soft);
-    border-radius: var(--hs-radius-sm);
-    background: rgb(243 241 235 / 0.03);
-  }
-  .shop-target-facts dt {
-    color: var(--hs-dim);
-    font-size: 0.6rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-  }
-  .shop-target-facts dd {
-    margin: 0;
-    color: var(--hs-ink);
-    font-family: var(--hs-font-mono);
-    font-size: 0.8rem;
-    font-variant-numeric: tabular-nums;
-  }
   .shop-target-pick-hero {
     display: grid;
     justify-items: center;
@@ -700,11 +656,6 @@
     }
     .shop-target-tags {
       display: none;
-    }
-    .shop-target-facts {
-      grid-column: 1 / -1;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 0.3rem;
     }
     .shop-target-facts > div {
       padding: 0.32rem 0.4rem;

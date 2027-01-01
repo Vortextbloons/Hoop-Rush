@@ -115,11 +115,11 @@ export * from './worker.ts';
 
 export * from './loaders/assets.ts';
 export * from './loaders/bracket.ts';
-export * from './loaders/collection-catalog.ts';
 export * from './loaders/draft-catalog.ts';
 export * from './loaders/index.ts';
 export * from './loaders/load-json.ts';
 export * from './loaders/manifest.ts';
+export * from './loaders/player-catalog.ts';
 export * from './loaders/players-index.ts';
 export * from './loaders/pool.ts';
 export * from './loaders/projection-model.ts';

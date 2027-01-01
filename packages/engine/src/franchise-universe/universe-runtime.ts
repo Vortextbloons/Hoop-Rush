@@ -7,7 +7,7 @@ import type {
   ProgressionSkillFamily,
   UniverseTrainingIntensity,
 } from '@hoop-rush/data-contracts';
-import { createUniverseFranchiseAiDriver } from './ai-experiment.ts';
+import { createUniverseFranchiseAiDriver } from './ai/franchise-ai.ts';
 import { createUniverseCoachingExperiment, universeCoachingExperimentApplies, universeCpuTimelineForTeam } from './game-plan.ts';
 import { universeGameSeed, universeLedgerEntryId } from './seeds.ts';
 import type { UniverseRuntimeGameExperiment, UniverseRuntimeHooks, UniverseRuntimeProgressionPlan } from './runtime-hooks.ts';

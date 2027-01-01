@@ -6,6 +6,7 @@
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import RatingRing from '#lib/components/basketball/RatingRing.svelte';
+  import CelebrationSparks from '#lib/components/screens/CelebrationSparks.svelte';
   import CeremonyControls from '#lib/components/screens/CeremonyControls.svelte';
   import { useCeremonyDeck } from '#lib/ui/ceremony.svelte.js';
   import { draftPickRevealHoldMs } from './universe-draft-flow.js';
@@ -63,6 +64,15 @@
   const stageStyle = $derived(
     `--pick-primary:${currentColors.primary};--pick-secondary:${currentColors.secondary};--pick-hold:${holdMs}ms;`,
   );
+  const theaterSparks = SPARKS.map((spark) => ({
+    sx: spark.sx,
+    sy: spark.sy,
+    rot: spark.rot,
+    delay: spark.delay,
+    dur: spark.dur,
+    tone: spark.tone,
+    shape: 'streamer',
+  }));
 
   $effect(() => {
     const runId = run.runId;
@@ -159,13 +169,7 @@
           <span class="hs-theater-shock" data-ring="0"></span>
           <span class="hs-theater-shock" data-ring="1"></span>
           <span class="hs-theater-shock" data-ring="2"></span>
-          {#each SPARKS as spark (spark.delay)}
-            <span
-              class="hs-theater-spark"
-              data-tone={spark.tone}
-              style={`--spark-sx:${spark.sx};--spark-sy:${spark.sy};--spark-rot:${spark.rot};--spark-delay:${spark.delay};--spark-dur:${spark.dur};`}
-            ></span>
-          {/each}
+          <CelebrationSparks sparks={theaterSparks} originX="80%" originY="44%" />
         </div>
 
         <div class="hs-theater-reveal">
@@ -409,28 +413,6 @@
   .hs-theater-shock[data-ring='2'] {
     border-color: color-mix(in oklab, var(--pick-primary) 80%, #fff);
     animation-delay: 200ms;
-  }
-  .hs-theater-spark {
-    position: absolute;
-    top: 44%;
-    left: 80%;
-    width: 0.38rem;
-    height: 1rem;
-    border-radius: 999px;
-    background: currentColor;
-    opacity: 0;
-    animation: hs-theater-spark var(--spark-dur, 1000ms) cubic-bezier(0.16, 1, 0.3, 1) var(--spark-delay, 0ms) both;
-  }
-  .hs-theater-spark[data-tone='gold'] {
-    color: var(--hs-gold-bright);
-    box-shadow: 0 0 12px color-mix(in oklab, var(--hs-gold) 80%, transparent);
-  }
-  .hs-theater-spark[data-tone='white'] {
-    color: #fff;
-  }
-  .hs-theater-spark[data-tone='team'] {
-    color: var(--pick-primary);
-    box-shadow: 0 0 12px color-mix(in oklab, var(--pick-primary) 80%, transparent);
   }
   .hs-theater-reveal {
     position: relative;
@@ -799,19 +781,6 @@
       transform: scale(2.7);
     }
   }
-  @keyframes hs-theater-spark {
-    0% {
-      opacity: 0;
-      transform: translate(-50%, -50%) rotate(0deg) scale(0.3);
-    }
-    16% {
-      opacity: 1;
-    }
-    100% {
-      opacity: 0;
-      transform: translate(calc(-50% + var(--spark-sx, 0px)), calc(-50% + var(--spark-sy, 0px))) rotate(var(--spark-rot, 0deg)) scale(1);
-    }
-  }
   @media (max-width: 760px) {
     :global(.ui-dialog-center.hs-draft-theater-dialog) {
       width: calc(100vw - 1rem) !important;
@@ -844,8 +813,7 @@
         transparent 72%
       );
     }
-    .hs-theater-shock,
-    .hs-theater-spark {
+    .hs-theater-shock {
       top: 15%;
       left: 50%;
     }
@@ -869,7 +837,6 @@
     .hs-theater-flash,
     .hs-theater-beam,
     .hs-theater-shock,
-    .hs-theater-spark,
     .hs-theater-tags,
     .hs-theater-team-logo,
     .hs-theater-team-copy,

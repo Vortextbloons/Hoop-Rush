@@ -38,7 +38,7 @@ import { toTradeLeagueIndex } from './projections.ts';
 import { universeDraftClassSeed, universeProspectProfileSeed, universeScoutingSeed } from './seeds.ts';
 import { _completeDraft } from './phases/draft-picks.ts';
 import { createUniverseBaseState } from './state.ts';
-import { buildHistoricalDraftClass } from './variants/hot-seat/scenarios/draft-class.ts';
+import { buildHistoricalDraftClass } from './scenarios/draft-class.ts';
 import { seasonKeyForYear } from './util.ts';
 
 const RUN_SEED: Seed = seedSchema.parse('0123456789abcdef0123456789abcdef');

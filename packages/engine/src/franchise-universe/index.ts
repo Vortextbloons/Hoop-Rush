@@ -153,7 +153,7 @@ export {
   type UniversePlayerRole,
   type UniverseTeamSeasonPlan,
   type UniverseTeamTimeline,
-} from './ai-experiment.ts';
+} from './ai/franchise-ai.ts';
 export {
   universeAutoDraftSeed,
   universeDraftClassSeed,
@@ -401,6 +401,7 @@ export {
   type FranchiseUniversePowerBoard,
   type UniversePowerRankRow,
 } from './power.ts';
+export * from './scenarios/index.ts';
 export * from './variants/hot-seat/scenarios/index.ts';
 export {
   FANTASY_DRAFT_ROSTER_SIZE,

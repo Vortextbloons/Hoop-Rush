@@ -42,9 +42,9 @@ import {
   buildHavocMultiplayerTeam,
   createHavocCommandEnvironment,
   createRng,
-  havocBattleGameInputDigest,
-  havocBattleGameResultDigest,
-  havocBattleGameTapeDigest,
+  battleGameInputDigest,
+  battleResultDigest,
+  battleGameTapeDigest,
   havocMultiplayerSeriesMvp,
   havocMultiplayerTimeoutPick,
   replayHavocMultiplayerDraft,
@@ -479,14 +479,14 @@ export class HavocMultiplayerSession extends SeriesRoomSession<
   }
 
   private assertRunnerOutput(input: HavocBattleInput, output: HavocMultiplayerWorkerGameOutput): void {
-    const inputDigest = havocBattleGameInputDigest(input);
+    const inputDigest = battleGameInputDigest(input);
     if (inputDigest !== output.inputDigest) {
       throw new Error('the simulated game input digest is inconsistent.');
     }
-    if (havocBattleGameResultDigest(output.result) !== output.resultDigest) {
+    if (battleResultDigest(output.result) !== output.resultDigest) {
       throw new Error('the simulated game result digest is inconsistent.');
     }
-    if (havocBattleGameTapeDigest(output.tape) !== output.tapeDigest) {
+    if (battleGameTapeDigest(output.tape) !== output.tapeDigest) {
       throw new Error('the simulated game tape digest is inconsistent.');
     }
     const audit = auditHavocBattleGame(input, output.result, output.tape, { inputDigest });

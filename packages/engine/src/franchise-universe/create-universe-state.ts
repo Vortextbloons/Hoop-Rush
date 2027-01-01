@@ -10,7 +10,7 @@ import {
 import { buildFantasyDraftState } from './variants/fantasy-draft/build.ts';
 import { buildFranchiseState } from './variants/franchise/build.ts';
 import { createHotSeatScenarioState } from './variants/hot-seat/scenarios/initialize.ts';
-import type { UniverseHistoricalCatalog } from './variants/hot-seat/scenarios/types.ts';
+import type { UniverseHistoricalCatalog } from './scenarios/types.ts';
 import { resolveUniverseSettingsForSetup } from './universe-settings.ts';
 import { createRebuildRushScenarioState } from './variants/rebuild-rush/initialize.ts';
 import { rebuildRushScenarioDefinitionOrNull } from './variants/rebuild-rush/catalog.ts';
