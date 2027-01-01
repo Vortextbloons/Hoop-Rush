@@ -4,6 +4,7 @@ import type {
   UniverseOffseasonOptionPrompt,
   UniverseOffseasonState,
   UniverseOfferInterest,
+  UniversePlayer,
   UniverseState,
   OffseasonExtension,
   OffseasonOptionDecision,
@@ -20,6 +21,7 @@ import {
   formatOffseasonMoneyCompact,
   isEarlyExtensionEligible,
   isExtensionRefused,
+  offseasonCapRulesFor,
   patienceBandFor,
   roundToHundredThousands,
 } from '../offseason/index.ts';
@@ -31,7 +33,7 @@ import { applyUniverseStarPatience } from './patience.ts';
 import { ensureHealthForRoster } from './phases/game-sim.ts';
 import { universeOffseasonSeed, universeOffseasonSessionSeed } from './seeds.ts';
 import { syncUniverseCoaching } from './state.ts';
-import { pruneHardCapLocksForOffseason } from './hard-cap.ts';
+import { pruneHardCapLocksForOffseason, universeTeamPayrollDollars } from './hard-cap.ts';
 import { clamp, compareIds, seasonKeyForYear } from './util.ts';
 import {
   _freeAgencyDayOf,
@@ -55,6 +57,29 @@ import { _boardFromSession } from './offseason-board.ts';
 import { _counterAskForBid, _legalityForUserOffer } from './offseason-user-offer.ts';
 import { _advanceOneFreeAgencyDay, _autoUserBidsForWave } from './offseason-signing.ts';
 import { universeAutomationSettingsOf } from './automation-settings.ts';
+
+/**
+ * Apron escape valve (CPU team options): a team projected over next
+ * season's 2nd apron declines team options on non-core veterans instead
+ * of exercising into a freeze. Core players (84+ OVR or under 25) are
+ * exempt. Returns the replacement decision, or null to keep `decideOption`.
+ */
+function _apronValveDecision(
+  state: UniverseState,
+  player: UniversePlayer,
+  decision: OffseasonOptionDecision,
+): OffseasonOptionDecision | null {
+  if (decision.optionType !== 'team' || decision.exercised !== true) return null;
+  const overall = player.summaryRatings.overallRating;
+  if (overall >= 84 || player.age < 25) return null;
+  const rules = offseasonCapRulesFor(state.seasonYear + 1, state.header.startedSeasonYear);
+  if (universeTeamPayrollDollars(state, player.teamId) <= rules.secondApronDollars) return null;
+  return {
+    ...decision,
+    exercised: false,
+    reason: `${decision.teamName} declined ${player.displayName}'s team option for second-apron relief.`,
+  };
+}
 
 export function startUniverseOffseason(state: UniverseState): UniverseOffseasonState {
   const existing = state.offseason;
@@ -138,7 +163,7 @@ export function startUniverseOffseason(state: UniverseState): UniverseOffseasonS
       baseSeasonYear: state.header.startedSeasonYear,
       seed,
     });
-    _applyOptionDecisionToPlayer(state, session, player, decision, nextSeasonKey);
+    _applyOptionDecisionToPlayer(state, session, player, _apronValveDecision(state, player, decision) ?? decision, nextSeasonKey);
   }
   _resolveAiExtensions(state, session, nextSeasonKey);
   session.expiredPlayerIds = [...new Set(session.expiredPlayerIds)].sort(compareIds);

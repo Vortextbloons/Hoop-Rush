@@ -63,6 +63,10 @@ interface AwardRow {
   readonly isRookie: boolean;
   readonly positions: readonly string[];
   readonly winPct: number;
+  /** Team wins scaled to an 82-game season (award voters see the full year). */
+  readonly teamWins: number;
+  /** League defensive rank (1 = best point prevention … 30 = worst). */
+  readonly teamDefRank: number;
   readonly impact?: number;
 }
 
@@ -103,6 +107,40 @@ function jitteredScore(key: string, seasonYear: number, runSeed: string, candida
 function mvpScore(candidate: AwardRow): number {
   const ts = trueShootingRate(candidate.stats.points, candidate.stats.fga, candidate.stats.fta) ?? 0.54;
   return gameScorePg(candidate.stats) * 1.45 + candidate.winPct * 18 + (ts * 100 - 54) * 0.25 + (candidate.impact ?? 0) * 0.35;
+}
+
+/**
+ * MVP team-wins curve (race only; honor teams keep the base score): voters
+ * reward winning steeply below 45 wins and near-disqualify sub-40-win
+ * lottery teams, so a huge line on a 26-win team cannot steal MVP from a
+ * top seed.
+ */
+function mvpWinsMultiplier(teamWins: number): number {
+  if (teamWins >= 50) return 1;
+  if (teamWins >= 45) return 0.82;
+  if (teamWins >= 40) return 0.45;
+  return 0.08;
+}
+
+function mvpRaceScore(candidate: AwardRow): number {
+  return mvpScore(candidate) * mvpWinsMultiplier(candidate.teamWins);
+}
+
+/**
+ * DPOY team-defense anchor (race only): anchoring a real top-10 defense is
+ * what the award means, so raw steals/blocks on bottom-third defenses are
+ * heavily discounted instead of outscoring elite anchors on volume stats.
+ */
+function dpoyDefRankMultiplier(teamDefRank: number): number {
+  if (teamDefRank <= 10) return 1.18;
+  if (teamDefRank <= 15) return 1;
+  if (teamDefRank <= 20) return 0.78;
+  if (teamDefRank <= 25) return 0.58;
+  return 0.42;
+}
+
+function dpoyRaceScore(candidate: AwardRow): number {
+  return defensiveScore(candidate) * dpoyDefRankMultiplier(candidate.teamDefRank);
 }
 
 function defensiveScore(candidate: AwardRow): number {
@@ -333,7 +371,23 @@ function buildMipRace(state: UniverseState, qualified: readonly AwardRow[]): Uni
     const reboundsGap = currentRpg - baseline.reboundsPerGame;
     const assistsGap = currentApg - baseline.assistsPerGame;
     const rawScore = 0.5 * rawGap + 0.5 * minuteAdjustedGap + 0.15 * reboundsGap + 0.15 * assistsGap + (candidate.winPct - 0.5) * 6;
-    const score = jitteredScore('mip', state.seasonYear, state.runSeed, candidate, rawScore);
+    // Breakout guardrails: established scorers (18+ prior PPG) are dampened
+    // so a 24→28 PPG star cannot steal MIP from a genuine leap, and a
+    // candidate needs a real leap somewhere — scoring, role (minutes), or
+    // playmaking/rebounding — not just a +2 PPG drift.
+    const establishedFactor = baseline.pointsPerGame >= 24 ? 0.5 : baseline.pointsPerGame >= 18 ? 0.62 : 1;
+    const hasRealLeap =
+      rawGap >= 3 ||
+      minuteAdjustedGap >= 3 ||
+      currentMpg - baseline.minutesPerGame >= 6 ||
+      reboundsGap + assistsGap >= 4;
+    const score = jitteredScore(
+      'mip',
+      state.seasonYear,
+      state.runSeed,
+      candidate,
+      rawScore * establishedFactor * (hasRealLeap ? 1 : 0.35),
+    );
     scored.push({ candidate, score });
   }
   scored.sort((left, right) => right.score - left.score || compareIds(left.candidate.playerId, right.candidate.playerId));
@@ -355,6 +409,14 @@ function awardContext(
   const teamsById = new Map<string, FranchiseUniverseTeam>(state.teams.map((team) => [team.teamId, team]));
   const standings = computeUniverseStandings(state);
   const standingsByTeam = new Map([...standings.east, ...standings.west].map((row) => [row.teamId, row]));
+  const defRankByTeam = new Map<string, number>();
+  [...[...standings.east, ...standings.west]]
+    .sort((a, b) => {
+      const pa = a.gamesPlayed > 0 ? a.pointsAgainst / a.gamesPlayed : Number.POSITIVE_INFINITY;
+      const pb = b.gamesPlayed > 0 ? b.pointsAgainst / b.gamesPlayed : Number.POSITIVE_INFINITY;
+      return pa - pb || compareIds(a.teamId, b.teamId);
+    })
+    .forEach((row, index) => defRankByTeam.set(row.teamId as string, index + 1));
   const maxGames = Math.max(0, ...[...standings.east, ...standings.west].map((row) => row.gamesPlayed));
   const qualification = Math.max(1, Math.min(50, Math.round(0.6 * maxGames)));
   const impactByPlayer = new Map(buildUniverseLeagueImpact(state).rows.map((row) => [row.player.playerId, row.index] as const));
@@ -377,6 +439,9 @@ function awardContext(
         isRookie: player?.isRookie === true,
         positions: player?.positions.playable ?? [],
         winPct,
+        teamWins:
+          standing !== undefined && standing.gamesPlayed > 0 ? Math.round(standing.winPct * 82) : Math.round(winPct * 82),
+        teamDefRank: defRankByTeam.get(teamId as string) ?? defRankByTeam.get(stats.teamId as string) ?? 15,
         impact: impactByPlayer.get(stats.playerId),
       };
     });
@@ -389,18 +454,22 @@ function computeAwardsProjection(state: UniverseState, statsRows: readonly Unive
   const defenseOf = (candidate: AwardRow) =>
     jitteredScore('defense', state.seasonYear, state.runSeed, candidate, defensiveScore(candidate));
   const sixthOf = (candidate: AwardRow) => jitteredScore('sixth', state.seasonYear, state.runSeed, candidate, sixthManScore(candidate));
+  const mvpRaceOf = (candidate: AwardRow) =>
+    jitteredScore('mvp', state.seasonYear, state.runSeed, candidate, mvpRaceScore(candidate));
+  const dpoyRaceOf = (candidate: AwardRow) =>
+    jitteredScore('defense', state.seasonYear, state.runSeed, candidate, dpoyRaceScore(candidate));
   const mvpRace = buildRace({
     awardId: 'mvp',
     title: AWARD_TITLES.mvp,
     pool: qualified,
-    scoreOf: mvpOf,
+    scoreOf: mvpRaceOf,
     emptyReason: 'No qualified players yet.',
   });
   const dpoyRace = buildRace({
     awardId: 'dpoy',
     title: AWARD_TITLES.dpoy,
     pool: qualified,
-    scoreOf: defenseOf,
+    scoreOf: dpoyRaceOf,
     emptyReason: 'No qualified defenders yet.',
   });
   const rookies = qualified.filter((candidate) => candidate.isRookie);

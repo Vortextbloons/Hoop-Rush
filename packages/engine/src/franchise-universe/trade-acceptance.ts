@@ -8,6 +8,7 @@ import {
   UNIVERSE_AI_TRADE_NEUTRAL_MAX_RATIO,
   UNIVERSE_AI_TRADE_NEUTRAL_MIN_RATIO,
   UNIVERSE_TRADE_GAIN_RATIO_LIMIT,
+  UNIVERSE_YOUNG_CORE_DEMAND_RETURN_RATIO,
   UNIVERSE_YOUNG_CORE_MAX_AGE,
   UNIVERSE_YOUNG_CORE_MIN_OVERALL,
   UNIVERSE_YOUNG_CORE_MIN_RETURN_RATIO,
@@ -25,6 +26,8 @@ export interface UniverseTeamTradeAcceptance {
   readonly fleecing: boolean;
   readonly fleeced: boolean;
   readonly youngCoreBlocked: boolean;
+  /** Lowest young-cornerstone return floor applied (0.9 normally, 0.75 under formal demand). */
+  readonly youngCoreReturnFloor?: number;
   readonly reasons: readonly string[];
 }
 
@@ -50,7 +53,9 @@ export function _rawPackageValueFor(
  * undiminished per-team values: `fleecing` means this team receives more
  * than the run's gain-ratio limit (1.6x at neutral standards) in raw value, `fleeced` is the mirror image, and
  * `youngCoreBlocked` means the team is sending a player aged 23 or younger
- * at 85+ overall for under 90% of that player's raw value to the sender.
+ * at 85+ overall for under 90% of that player's raw value to the sender
+ * (75% once that player is in formal-demand status — see
+ * UNIVERSE_YOUNG_CORE_DEMAND_RETURN_RATIO).
  * Callers decide which flags block: rival-facing offers filter out fleeced
  * partners, fleecing returns, and young-core dumps, while a user may still
  * freely overpay (a low gain ratio for the user is never itself a block).
@@ -82,21 +87,31 @@ export function _teamTradeAcceptanceWithIndex(
   const fleecing = gainRatio !== null && gainRatio > gainRatioLimit;
   const fleeced = gainRatio !== null && gainRatio < 1 / gainRatioLimit;
   let youngCoreBlocked = false;
+  let youngCoreReturnFloor = UNIVERSE_YOUNG_CORE_MIN_RETURN_RATIO;
   for (const playerId of side.playerIds) {
     const player = index.playerById.get(playerId);
     if (player === undefined) continue;
     if (player.age > UNIVERSE_YOUNG_CORE_MAX_AGE || player.overall < UNIVERSE_YOUNG_CORE_MIN_OVERALL) {
       continue;
     }
+    // Formal-demand override: once the player has publicly forced his way
+    // out, the seller's leverage collapses — a ~75% return clears.
+    const floor =
+      player.demandStage === 'formal-demand'
+        ? UNIVERSE_YOUNG_CORE_DEMAND_RETURN_RATIO
+        : UNIVERSE_YOUNG_CORE_MIN_RETURN_RATIO;
+    youngCoreReturnFloor = Math.min(youngCoreReturnFloor, floor);
     const playerValue = playerTradeValue(index, playerId, teamId);
-    if (playerValue > 0 && incomingRawValue < playerValue * UNIVERSE_YOUNG_CORE_MIN_RETURN_RATIO) {
+    if (playerValue > 0 && incomingRawValue < playerValue * floor) {
       youngCoreBlocked = true;
     }
   }
   const reasons: string[] = [...evaluation.vetoes];
   if (fleecing) reasons.push(`Raw return exceeds ${gainRatioLimit}x the outgoing raw value.`);
   if (fleeced) reasons.push(`Raw return is below ${Number((1 / gainRatioLimit).toFixed(3))}x the outgoing raw value.`);
-  if (youngCoreBlocked) reasons.push('Young franchise player moved below 90% of his raw value.');
+  if (youngCoreBlocked) {
+    reasons.push(`Young franchise player moved below ${String(Math.round(youngCoreReturnFloor * 100))}% of his raw value.`);
+  }
   return {
     teamId,
     accepted: evaluation.accepted,
@@ -107,6 +122,7 @@ export function _teamTradeAcceptanceWithIndex(
     fleecing,
     fleeced,
     youngCoreBlocked,
+    youngCoreReturnFloor,
     reasons,
   };
 }

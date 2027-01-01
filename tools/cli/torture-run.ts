@@ -22,7 +22,7 @@ import { buildInitialUniverseLeague, resolveUniverseSeed } from './src/commands/
 import { createPackagedData, eraIdForSeasonYear, resolveEraProfile } from './src/commands/data-loader.ts';
 import { summarizeRegularSeason } from './src/commands/lab-universe-stress.ts';
 import { universeTradeVerdict } from '../../packages/engine/src/franchise-universe/trade-verdict.ts';
-import { applyEraFidelityToProfile, eraEconomicSnapshot, eraStyleForSeason } from '../../packages/engine/src/franchise-universe/systems/era-fidelity.ts';
+import { applyEraFidelityToProfile, eraEconomicSnapshot, eraStyleForSeason, priorSeasonLeaguePpg } from '../../packages/engine/src/franchise-universe/systems/era-fidelity.ts';
 import { NBA_LOTTERY_ODDS_PCT } from '../../packages/engine/src/draft-lab/lottery.ts';
 import { emptyUniversePlayerHealth } from '../../packages/engine/src/franchise-universe/health.ts';
 
@@ -55,7 +55,7 @@ function makeDriver(initial: UniverseState, opts: { fixedProfile?: never } = {})
       } as unknown as UniverseCommand;
       const env: UniverseCommandEnvironment = {
         nowIso: NOW,
-        profile: opts.fixedProfile ?? universeEraProfileForSeason(baseProfile, { seasonYear: driver.state.seasonYear, baseSeasonYear: driver.state.header.startedSeasonYear }),
+        profile: opts.fixedProfile ?? universeEraProfileForSeason(baseProfile, { seasonYear: driver.state.seasonYear, baseSeasonYear: driver.state.header.startedSeasonYear, ...(priorSeasonLeaguePpg(driver.state) === undefined ? {} : { leaguePpg: priorSeasonLeaguePpg(driver.state) }) }),
         context,
         experiment: createUniverseRuntimeDriver(driver.state),
       };

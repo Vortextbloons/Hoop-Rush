@@ -8,7 +8,7 @@ import { spawn } from 'node:child_process';
 import { readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { applyUniverseCommand, createEngineContext, createUniverseRuntimeDriver, universeEraProfileForSeason, buildUniversePatienceBoard, type UniverseCommandEnvironment } from '@hoop-rush/engine';
+import { applyUniverseCommand, createEngineContext, createUniverseRuntimeDriver, seasonKeyForYear, universeEraProfileForSeason, buildUniversePatienceBoard, type UniverseCommandEnvironment } from '@hoop-rush/engine';
 import type { UniverseCommand, UniversePlayer, UniverseState } from '@hoop-rush/data-contracts';
 import { buildInitialUniverseLeague, resolveUniverseSeed } from './src/commands/lab-franchise-universe.ts';
 import { createPackagedData, eraIdForSeasonYear, resolveEraProfile } from './src/commands/data-loader.ts';
@@ -41,6 +41,11 @@ function makeDriver(initial: UniverseState) {
 function probeSignFlipNeutral() {
   const built = buildInitialUniverseLeague({ seed: resolveUniverseSeed('torture-cheese'), teamCount: 30, years: 5, variant: 'franchise' });
   const state = structuredClone(built.state);
+  // Roll the calendar to season 2: opening-day rosters are grandfathered
+  // from the December-15 lock (their signedSeasonKey is synthetic), so the
+  // lock only bites on real in-save signings after the first rollover.
+  state.seasonYear += 1;
+  state.seasonKey = seasonKeyForYear(state.seasonYear);
   const user = state.userTeamId as string;
   const cpuBench = state.players.filter((p) => (p.teamId as string) !== user).sort((a, b) => ovr(a) - ovr(b))[5]!;
   (cpuBench.contract as unknown as Record<string, unknown>).signedSeasonKey = state.seasonKey;

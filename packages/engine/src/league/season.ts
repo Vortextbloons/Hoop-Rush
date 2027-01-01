@@ -136,6 +136,8 @@ export interface SimulateLeagueGameInput {
   // Per-player in-game injury hazards (chance per second on court). Passing
   // hazards changes the seeded simulation; recording never does.
   readonly inGameInjuryHazards?: Readonly<Partial<Record<'home' | 'away', Readonly<Record<string, number>>>>>;
+  /** Multiplies the era-scaled home-court make bonus (playoffs: >1). */
+  readonly homeCourtBonusScale?: number;
 }
 
 function makeTeamBox(sideResult: FullCourtGameResult['home']): LeagueTeamGameBox {
@@ -190,6 +192,7 @@ export function simulateLeagueGame(input: SimulateLeagueGameInput): {
     ...(input.effects === undefined ? {} : { effects: input.effects }),
     ...(input.coach === undefined ? {} : { coach: input.coach }),
     ...(input.inGameInjuryHazards === undefined ? {} : { inGameInjuryHazards: input.inGameInjuryHazards }),
+    ...(input.homeCourtBonusScale === undefined ? {} : { homeCourtBonusScale: input.homeCourtBonusScale }),
   });
   const failures = checkFullCourtGameResult(run.result);
   if (failures.length > 0) {

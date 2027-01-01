@@ -25,6 +25,13 @@ export const UNIVERSE_TRADE_GAIN_RATIO_LIMIT = 1.6;
 export const UNIVERSE_YOUNG_CORE_MAX_AGE = 23;
 export const UNIVERSE_YOUNG_CORE_MIN_OVERALL = 85;
 export const UNIVERSE_YOUNG_CORE_MIN_RETURN_RATIO = 0.9;
+/**
+ * Return floor once a young cornerstone has formally demanded a trade:
+ * public leverage collapse means a realistic ~75% haul (weighted to picks
+ * and young talent) clears instead of the star being mathematically
+ * untradeable at the full 90% floor forever.
+ */
+export const UNIVERSE_YOUNG_CORE_DEMAND_RETURN_RATIO = 0.75;
 /** Neutral fairness band for AI-generated deals (see trade-acceptance.ts). */
 export const UNIVERSE_AI_TRADE_NEUTRAL_MIN_RATIO = 0.85;
 export const UNIVERSE_AI_TRADE_NEUTRAL_MAX_RATIO = 1.18;

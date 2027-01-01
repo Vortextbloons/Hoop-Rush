@@ -487,6 +487,22 @@ interface SimulationPlayerCacheEntry {
 
 const universeSimulationPlayerCache = new WeakMap<UniversePlayer, SimulationPlayerCacheEntry>();
 
+/**
+ * Ultra-usage drag: tendencies authored at extreme volume (usageRate above
+ * ~34%) are pulled back toward the threshold so a single heliocentric
+ * profile cannot monopolize possessions into 43-PPG seasons. Ordinary
+ * hubs (≤34%) pass through untouched; the excess is roughly halved.
+ */
+const ULTRA_USAGE_THRESHOLD = 34;
+function dragUltraUsage(candidate: SimulationPlayer): SimulationPlayer {
+  const usage = candidate.tendencies?.usageRate;
+  if (usage === undefined || !(usage > ULTRA_USAGE_THRESHOLD)) return candidate;
+  return {
+    ...candidate,
+    tendencies: { ...candidate.tendencies, usageRate: ULTRA_USAGE_THRESHOLD + (usage - ULTRA_USAGE_THRESHOLD) * 0.55 },
+  };
+}
+
 function simulationPlayerFor(state: UniverseState, player: UniversePlayer): SimulationPlayer {
   const physical = physicalAdjustmentsFor(player, state.phase);
   const cached = universeSimulationPlayerCache.get(player);
@@ -530,6 +546,7 @@ function simulationPlayerFor(state: UniverseState, player: UniversePlayer): Simu
     const ratings = applyPhysicalAdjustments(adjusted.ratings, physical.adjustments, physical.key);
     candidate = { ...base, ratings, tendencies: adjusted.tendencies };
   }
+  candidate = dragUltraUsage(candidate);
   universeSimulationPlayerCache.set(player, {
     player: candidate,
     base,
@@ -1190,6 +1207,9 @@ export function simulateUniverseGame(
     away: awayInput,
     context,
     label: 'hot seat',
+    // Playoff crowds amplify home court beyond the regular-season edge
+    // (real NBA: ~63% playoff vs ~55% regular-season home win rates).
+    ...(descriptor.phase === 'playoff' ? { homeCourtBonusScale: 1.4 } : {}),
     ...(record ? { record: true } : {}),
     ...(collectLineups ? { lineupFacts: true } : {}),
     ...(labGame?.effects === undefined ? {} : { effects: labGame.effects }),

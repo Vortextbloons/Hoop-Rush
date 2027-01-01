@@ -13,6 +13,7 @@ import {
   universeTradeRosterBoundsForPhase,
 } from './trade-tools.ts';
 import { toTradeLeagueIndex } from './projections.ts';
+import { _recentlySignedLockViolations } from './trade-verdict.ts';
 import { universeLedgerEntryId } from './seeds.ts';
 import { recordUniverseCareerEvent } from './career-history.ts';
 import { round1 } from './util.ts';
@@ -262,6 +263,9 @@ export function _executeAiTrade(
 ): boolean {
   if (_proposalTotalPlayers(proposal) === 0) return false;
   if (_aiTradePolicyViolation(state, proposal) !== null) return false;
+  // December-15 rule: AI deals respect the same recently-signed lock as
+  // user trades (no-op outside the early regular-season window).
+  if (slot !== null && _recentlySignedLockViolations(state, proposal, slot).length > 0) return false;
   const index = toTradeLeagueIndex(state);
   const legality = validateTrade(index.snapshot, proposal);
   if (!legality.legal) return false;

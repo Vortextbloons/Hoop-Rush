@@ -269,16 +269,38 @@ export interface EraStyleSnapshot {
   readonly style: EraStyleAnchor;
 }
 
+/**
+ * Counter-meta threshold: when the prior season's league scoring climbs
+ * past this (points per team-game), era evolution pulls back — defenses
+ * adapt, and the league mean-reverts instead of climbing lineary forever.
+ */
+export const ERA_COUNTER_META_PPG_THRESHOLD = 117;
+
 export function eraStyleForSeason(input: {
   readonly seasonYear: number;
   readonly baseSeasonYear: number;
   readonly eraEvolution: boolean;
+  /** Prior-season league points per team-game; enables the counter-meta pull. */
+  readonly leaguePpg?: number;
 }): EraStyleSnapshot {
   let style = interpolateAnchor(input.seasonYear);
   const evolutionSteps = input.eraEvolution ? Math.max(0, input.seasonYear - input.baseSeasonYear) : 0;
   if (evolutionSteps > 0) {
-    const threePointShare = clamp(style.league3PARate + evolutionSteps * 0.0075, 0, 0.58);
-    const styleDrift = clamp(evolutionSteps * 0.006, 0, 0.06);
+    // Bounded mean-reverting waves (replaces the old unconditional linear
+    // drift): an asymptotic approach toward a small modern offset plus a
+    // gentle multi-year oscillation, hard-railed so long saves stabilize
+    // around realistic modern bands (~38–46% 3PAr, pace ≲102) instead of
+    // marching to the caps. The counter-meta pull subtracts further
+    // whenever last season's scoring ran hot.
+    const approach = 1 - Math.exp(-evolutionSteps / 16);
+    const wave = Math.sin(evolutionSteps / 3.1);
+    const paceWave = Math.sin(evolutionSteps / 3.7);
+    const excess = input.leaguePpg === undefined ? 0 : Math.max(0, input.leaguePpg - ERA_COUNTER_META_PPG_THRESHOLD);
+    const pull3P = Math.min(0.035, excess * 0.0035);
+    const pullPace = Math.min(3, excess * 0.35);
+    const pullTs = Math.min(0.012, excess * 0.0012);
+    const threePointShare = clamp(style.league3PARate + 0.052 * approach + 0.011 * wave - pull3P, 0, 0.46);
+    const styleDrift = clamp(0.055 * approach + 0.008 * Math.sin(evolutionSteps / 2.6), 0, 0.06);
     const zoneMix: Record<ShotZone, number> = {
       rim: clamp(style.zoneMix.rim + styleDrift * 0.1, 0.05, 0.6),
       shortMid: clamp(style.zoneMix.shortMid - styleDrift * 0.35, 0.02, 0.6),
@@ -288,19 +310,38 @@ export function eraStyleForSeason(input: {
     };
     const zoneTotal = Object.values(zoneMix).reduce((sum, value) => sum + value, 0);
     for (const key of Object.keys(zoneMix) as ShotZone[]) zoneMix[key] /= Math.max(1e-9, zoneTotal);
+    // Modern anchors (pace ≤110) rail at 102.5; genuinely old high-pace
+    // anchors keep the historical ceiling so early eras are untouched.
+    const paceCap = style.pace <= 110 ? 102.5 : 125;
     style = {
       ...style,
-      pace: clamp(style.pace + evolutionSteps * 0.35, 80, 125),
+      pace: clamp(style.pace + 2.2 * approach + 0.8 * paceWave - pullPace, 80, paceCap),
       league3PARate: threePointShare,
-      leagueTsPct: clamp(style.leagueTsPct + evolutionSteps * 0.0012, 0.4, 0.65),
-      leagueFtaPerFga: clamp(style.leagueFtaPerFga - evolutionSteps * 0.002, 0.1, 0.5),
-      assistRate: clamp(style.assistRate + evolutionSteps * 0.0025, 0.3, 0.85),
-      turnoverPerPossession: clamp(style.turnoverPerPossession - evolutionSteps * 0.0007, 0.08, 0.3),
-      offensiveReboundRate: clamp(style.offensiveReboundRate - evolutionSteps * 0.001, 0.15, 0.4),
+      leagueTsPct: clamp(style.leagueTsPct + 0.014 * approach - pullTs, 0.4, 0.6),
+      leagueFtaPerFga: clamp(style.leagueFtaPerFga - 0.02 * approach, 0.1, 0.5),
+      assistRate: clamp(style.assistRate + 0.03 * approach, 0.3, 0.85),
+      turnoverPerPossession: clamp(style.turnoverPerPossession - 0.008 * approach, 0.08, 0.3),
+      offensiveReboundRate: clamp(style.offensiveReboundRate - 0.012 * approach, 0.15, 0.4),
       zoneMix,
     };
   }
   return { seasonYear: input.seasonYear, baseSeasonYear: input.baseSeasonYear, evolved: evolutionSteps > 0, style };
+}
+
+/**
+ * Prior completed season's league scoring (points per team-game) from the
+ * archived standings, or undefined when no season is archived yet.
+ */
+export function priorSeasonLeaguePpg(state: Pick<UniverseState, 'history'>): number | undefined {
+  const archive = state.history[state.history.length - 1];
+  if (archive === undefined || archive.standings.length === 0) return undefined;
+  let pointsFor = 0;
+  let teamGames = 0;
+  for (const row of archive.standings) {
+    pointsFor += row.pointsFor;
+    teamGames += row.wins + row.losses;
+  }
+  return teamGames > 0 ? pointsFor / teamGames : undefined;
 }
 
 export function eraEconomicSnapshot(input: {
@@ -347,7 +388,7 @@ export function eraEconomicSnapshot(input: {
  */
 export function universeEraProfileForSeason(
   profile: EraSimulationProfile,
-  input: { readonly seasonYear: number; readonly baseSeasonYear: number },
+  input: { readonly seasonYear: number; readonly baseSeasonYear: number; readonly leaguePpg?: number },
 ): EraSimulationProfile {
   return applyEraFidelityToProfile({
     profile,
@@ -355,6 +396,7 @@ export function universeEraProfileForSeason(
     baseSeasonYear: input.baseSeasonYear,
     eraFidelity: true,
     eraEvolution: true,
+    ...(input.leaguePpg === undefined ? {} : { leaguePpg: input.leaguePpg }),
   });
 }
 
@@ -364,12 +406,15 @@ export function applyEraFidelityToProfile(input: {
   readonly baseSeasonYear: number;
   readonly eraFidelity: boolean;
   readonly eraEvolution: boolean;
+  /** Prior-season league PPG enabling the counter-meta pull (see eraStyleForSeason). */
+  readonly leaguePpg?: number;
 }): EraSimulationProfile {
   if (!input.eraFidelity && !input.eraEvolution) return input.profile;
   const snapshot = eraStyleForSeason({
     seasonYear: input.seasonYear,
     baseSeasonYear: input.baseSeasonYear,
     eraEvolution: input.eraEvolution,
+    ...(input.leaguePpg === undefined ? {} : { leaguePpg: input.leaguePpg }),
   });
   const style = snapshot.style;
   return {

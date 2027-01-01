@@ -122,6 +122,42 @@ export function tradePayrollSnapshotOf(state: UniverseState): TradePayrollSnapsh
   return { salaryByPlayer, payrollByTeam };
 }
 
+/**
+ * December-15 rule (NBA-style): a player signed this season
+ * (`signedSeasonKey` === current season) cannot be traded until slot
+ * {@link RECENTLY_SIGNED_TRADE_LOCK_SLOT} of the regular season. Offseason
+ * sign-and-trade remains a designed feature and is not gated here; the
+ * lock only applies while the regular season is live and early.
+ */
+export const RECENTLY_SIGNED_TRADE_LOCK_SLOT = 25;
+
+export function _recentlySignedLockViolations(
+  state: UniverseState,
+  proposal: TradeProposal,
+  slot: number,
+): UniverseTradeViolation[] {
+  if (state.phase !== 'regular-season' || slot >= RECENTLY_SIGNED_TRADE_LOCK_SLOT) return [];
+  // Opening-day rosters are grandfathered: at creation every contract is
+  // stamped with the starting season key synthetically, so the lock would
+  // freeze the entire league until slot 25 of season 1. From the first
+  // rollover onward, signedSeasonKey marks real in-save signings.
+  if (state.seasonYear <= state.header.startedSeasonYear) return [];
+  const playerById = new Map(state.players.map((player) => [String(player.playerId), player]));
+  const violations: UniverseTradeViolation[] = [];
+  for (const side of proposal.sides) {
+    for (const playerId of side.playerIds) {
+      const player = playerById.get(String(playerId));
+      if (player === undefined || player.contract.signedSeasonKey !== state.seasonKey) continue;
+      violations.push({
+        code: 'recently-signed-lock',
+        teamId: String(player.teamId),
+        message: `${player.displayName} signed this season and cannot be traded until slot ${String(RECENTLY_SIGNED_TRADE_LOCK_SLOT)} (December-15 rule).`,
+      });
+    }
+  }
+  return violations;
+}
+
 export function _hardCapViolationsForProposal(
   state: UniverseState,
   proposal: TradeProposal,
@@ -159,6 +195,7 @@ export function _universeTradeVerdictWithIndex(
   const partnerTeamId = partnerSide?.teamId ?? null;
   const partnerName = partnerTeamId === null ? 'Partner' : teamNameOf(state, partnerTeamId);
   const hardCapViolations = _hardCapViolationsForProposal(state, proposal);
+  const recentlySignedViolations = _recentlySignedLockViolations(state, proposal, state.season.completedRegularSlots);
   const protectedOutgoingViolations =
     userSide === undefined || partnerSides.length === 0
       ? []
@@ -214,7 +251,7 @@ export function _universeTradeVerdictWithIndex(
   const youngCoreAcceptance = partnerAcceptances.find((entry) => entry.youngCoreBlocked) ?? null;
   const youngCoreMessage =
     youngCoreAcceptance !== null
-      ? `${teamNameOf(state, youngCoreAcceptance.teamId)} will not move a young franchise cornerstone for under 90% of his raw value.`
+      ? `${teamNameOf(state, youngCoreAcceptance.teamId)} will not move a young franchise cornerstone for under ${String(Math.round((youngCoreAcceptance.youngCoreReturnFloor ?? 0.9) * 100))}% of his raw value.`
       : null;
   const userFleecingMessage =
     userAcceptance?.fleecing === true
@@ -265,6 +302,9 @@ export function _universeTradeVerdictWithIndex(
   if (rejection === null && hardCapViolations[0] !== undefined) {
     rejection = { code: hardCapViolations[0].code, message: hardCapViolations[0].message.slice(0, 320) };
   }
+  if (rejection === null && recentlySignedViolations[0] !== undefined) {
+    rejection = { code: recentlySignedViolations[0].code, message: recentlySignedViolations[0].message.slice(0, 320) };
+  }
   if (rejection === null && (partnerAcceptances.length !== partnerSides.length || userAcceptance === null)) {
     rejection = { code: 'trade-invalid', message: sidesMessage ?? 'Trade needs your team and at least one partner team.' };
   }
@@ -299,6 +339,7 @@ export function _universeTradeVerdictWithIndex(
   addReason(sidesMessage);
   for (const violation of legality.violations) addReason(violation.message);
   for (const violation of hardCapViolations) addReason(violation.message);
+  for (const violation of recentlySignedViolations) addReason(violation.message);
   for (const violation of protectedOutgoingViolations) addReason(violation.message);
   for (const violation of challengeRestrictionViolations) addReason(violation.message);
   addReason(fleecedMessage);
@@ -316,6 +357,9 @@ export function _universeTradeVerdictWithIndex(
     message: violation.message.slice(0, 320),
   }));
   for (const violation of hardCapViolations) {
+    violations.push({ ...violation, message: violation.message.slice(0, 320) });
+  }
+  for (const violation of recentlySignedViolations) {
     violations.push({ ...violation, message: violation.message.slice(0, 320) });
   }
   for (const violation of protectedOutgoingViolations) {
@@ -376,6 +420,7 @@ export function _universeTradeVerdictWithIndex(
       phaseRejection === null &&
       sidesMessage === null &&
       hardCapViolations.length === 0 &&
+      recentlySignedViolations.length === 0 &&
       protectedOutgoingViolations.length === 0 &&
       challengeRestrictionViolations.length === 0 &&
       rosterViolations.length === 0 &&

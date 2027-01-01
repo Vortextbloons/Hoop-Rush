@@ -140,6 +140,8 @@ export interface FullCourtGameOptions {
   readonly inGameInjuryHazards?: Readonly<Partial<Record<'home' | 'away', Readonly<Record<string, number>>>>>;
   /** Calibration/experiment switch: disables home-court make bonus. */
   readonly neutralVenue?: boolean;
+  /** Multiplies the era-scaled home-court make bonus (playoff crowds: >1). */
+  readonly homeCourtBonusScale?: number;
   /** Scales on-court fatigue drain; 0 keeps everyone fresh for experiments. */
   readonly fatigueScale?: number;
   /** Disables the league interaction pass when false (default true). */

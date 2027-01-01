@@ -13,7 +13,7 @@ import {
   type UniverseTeamHealth,
   type PlayerId,
 } from '@hoop-rush/data-contracts';
-import { allocateMinutes, minutesBaselineOf, pickStarters, rotationForPlayers, type RotationTier } from '../league/rotation.ts';
+import { allocateMinutes, ensurePositiveMinutes, minutesBaselineOf, pickStarters, rotationForPlayers, type RotationTier } from '../league/rotation.ts';
 import { canPlay } from '../domain/positions.ts';
 import { universeInjurySeverityOf, universeRestingForDay } from './health.ts';
 import { compareIds } from './util.ts';
@@ -144,6 +144,50 @@ function normalisedFullPlan(
   return new Map(roster.map((player, index) => [player.playerId, values[index] ?? 0]));
 }
 
+/**
+ * Auto-rotation concentration + ironman clamp (Universe layer only; the
+ * shared allocator and user-pinned plans are untouched).
+ *
+ * The allocator alone spreads 240 minutes over ~11 players at ~27 MPG for
+ * starters — flatter than any real NBA rotation. This rank-based curve
+ * shifts tail minutes into the top 5 (regular season) / top 8 (playoffs),
+ * lifting starter targets into the low-30s and trimming the active
+ * rotation toward ~9–10, while the allocation caps (38 regular / 41
+ * playoffs) keep any single target from becoming a 44+ MPG ironman plan.
+ * Players the allocator already zeroed stay zeroed.
+ */
+function concentrateAutoMinutes(values: readonly number[], roster: readonly UniversePlayer[], phase?: string): number[] {
+  const playoffs = phase === 'playoffs';
+  const rankOf = new Map<string, number>();
+  [...roster]
+    .map((player, index) => ({ player, index, value: values[index] ?? 0 }))
+    .sort(
+      (a, b) =>
+        b.value - a.value ||
+        b.player.summaryRatings.overallRating - a.player.summaryRatings.overallRating ||
+        compareIds(a.player.playerId, b.player.playerId),
+    )
+    .forEach((entry, rank) => rankOf.set(entry.player.playerId, rank));
+  const multiplierFor = (rank: number): number => {
+    if (playoffs) return rank <= 4 ? 1.85 : rank <= 7 ? 1.3 : rank <= 9 ? 0.65 : 0.3;
+    return rank <= 4 ? 1.55 : rank <= 6 ? 1.2 : rank <= 8 ? 0.75 : 0.4;
+  };
+  const weighted = roster.map((player, index) => {
+    const value = values[index] ?? 0;
+    return value > 0 ? value * multiplierFor(rankOf.get(player.playerId) ?? 99) : 0;
+  });
+  const concentrated = allocateMinutes(weighted, UNIVERSE_MINUTE_TOTAL, playoffs ? 41 : 38);
+  // Keep every allocator-active player at ≥1 minute without resurrecting
+  // players the allocator zeroed (roster-length array includes both).
+  const activeIndices = weighted.map((weight, index) => (weight > 0 ? index : -1)).filter((index) => index >= 0);
+  const activeValues = activeIndices.map((index) => concentrated[index] ?? 0);
+  ensurePositiveMinutes(activeValues);
+  activeIndices.forEach((rosterIndex, activeIndex) => {
+    concentrated[rosterIndex] = activeValues[activeIndex] ?? 0;
+  });
+  return concentrated;
+}
+
 function automaticMinutes(
   roster: readonly UniversePlayer[],
   developmentPlayerId: string | null | undefined,
@@ -155,9 +199,8 @@ function automaticMinutes(
     ...(developmentPlayerId ? { developmentPlayerId } : {}),
   });
   const values = roster.map((player) => clampUniversePlayerMinutes(selection.minuteTargets[player.playerId] ?? 0));
-  const total = values.reduce((sum, minutes) => sum + minutes, 0);
-  const normalised = total === UNIVERSE_MINUTE_TOTAL ? values : allocateMinutes(values, UNIVERSE_MINUTE_TOTAL, UNIVERSE_MAX_PLAYER_MINUTES);
-  return new Map(roster.map((player, index) => [player.playerId, normalised[index] ?? 0]));
+  const concentrated = concentrateAutoMinutes(values, roster, phase);
+  return new Map(roster.map((player, index) => [player.playerId, concentrated[index] ?? 0]));
 }
 
 /**
@@ -217,7 +260,10 @@ function legacyPinnedMinutes(
   });
   const values = roster.map((player) => clampUniversePlayerMinutes(selection.minuteTargets[player.playerId] ?? 0));
   const total = values.reduce((sum, minutes) => sum + minutes, 0);
-  const normalised = total === UNIVERSE_MINUTE_TOTAL ? values : allocateMinutes(values, UNIVERSE_MINUTE_TOTAL, UNIVERSE_MAX_PLAYER_MINUTES);
+  // Legacy pinned plans are renormalized under the same ironman ceiling as
+  // auto rotations (39); only a fully user-specified plan (normalisedFullPlan)
+  // may exceed it, since those targets are the user's explicit choice.
+  const normalised = total === UNIVERSE_MINUTE_TOTAL ? values : allocateMinutes(values, UNIVERSE_MINUTE_TOTAL, 39);
   return new Map(roster.map((player, index) => [player.playerId, normalised[index] ?? 0]));
 }
 

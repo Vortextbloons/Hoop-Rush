@@ -12,7 +12,9 @@ import {
   evaluateEarlyExtensionDecision,
   isEarlyExtensionEligible,
   isNoTradeClauseEligible,
+  offseasonCapRulesFor,
 } from '../offseason/index.ts';
+import { universeTeamPayrollDollars } from './hard-cap.ts';
 import { UNIVERSE_FREE_AGENT_HEALTH_KEY, preservePlayerHealthForPool, restorePlayerHealthToTeam } from './roster.ts';
 import { universeOffseasonSeed } from './seeds.ts';
 import { compareIds, seasonKeyForYear } from './util.ts';
@@ -220,12 +222,23 @@ export function _resolveAiExtensions(
   nextSeasonKey: UniverseState['seasonKey'],
 ): void {
   const seed = universeOffseasonSeed(state.runSeed, state.seasonYear);
+  const nextSeasonRules = offseasonCapRulesFor(state.seasonYear + 1, state.header.startedSeasonYear);
   for (const team of [...state.teams].sort((left, right) => compareIds(left.teamId, right.teamId))) {
     if (team.teamId === state.userTeamId) continue;
+    // Apron escape valve: a team projected over next season's 2nd apron
+    // lets non-core aging veterans walk rather than extending into a freeze.
+    const apronPressured = universeTeamPayrollDollars(state, team.teamId) > nextSeasonRules.secondApronDollars;
     const roster = state.players
       .filter((player) => player.teamId === team.teamId)
       .sort((left, right) => compareIds(left.playerId, right.playerId));
     for (const player of roster) {
+      if (
+        apronPressured &&
+        player.summaryRatings.overallRating < 84 &&
+        (player.age >= 29 || player.summaryRatings.overallRating < 78)
+      ) {
+        continue;
+      }
       const tradePlayer = _toTradePlayer(player);
       if (!isEarlyExtensionEligible(tradePlayer)) continue;
       const decision = evaluateEarlyExtensionDecision({

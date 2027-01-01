@@ -6,6 +6,7 @@ import { patienceBandFor } from '../offseason/patience.ts';
 import { buildUniverseMoraleContext, evaluateUniverseMoraleWithContext } from './morale.ts';
 import { buildUniversePatienceBoard } from './patience.ts';
 import { _passesNeutralFairnessForIndex, universeTeamTradeAcceptanceForIndex } from './trade-tools.ts';
+import { universeCapRulesFor, universeTeamPayrollDollars } from './hard-cap.ts';
 import { compareIds } from './util.ts';
 import { _proposalTotalPlayers } from './ai-gm-support.ts';
 
@@ -78,6 +79,25 @@ export function _marketCandidates(state: UniverseState, rng: Rng, includeUserTea
       .sort((left, right) => compareIds(left.playerId, right.playerId));
     for (const player of sample(expiring, 2)) {
       add({ sellerTeamId: team.teamId, playerId: player.playerId, assetId: null, kind: 'salary-dump' });
+    }
+    // Apron escape valve: a team at/over the 2nd apron actively shops its
+    // expensive non-core contracts (not just expiring ones) so the market
+    // produces dump deals — vet (+ pick sweetener via proposal search)
+    // onto under-cap teams — instead of freezing with nobody able to match.
+    const capRules = universeCapRulesFor(state);
+    if (universeTeamPayrollDollars(state, team.teamId) > capRules.secondApronDollars) {
+      const dumps = roster
+        .filter(
+          (player) =>
+            !untouchableIds.has(player.playerId) &&
+            player.contract.salaryDollars >= capRules.salaryCapDollars * 0.06 &&
+            player.summaryRatings.overallRating <= 84 &&
+            player.age >= 25,
+        )
+        .sort((left, right) => right.contract.salaryDollars - left.contract.salaryDollars || compareIds(left.playerId, right.playerId));
+      for (const player of sample(dumps, 3)) {
+        add({ sellerTeamId: team.teamId, playerId: player.playerId, assetId: null, kind: 'salary-dump' });
+      }
     }
     // Rotation swaps keep the market from being only expiring veterans and
     // unhappy stars: mid-level teams dangle a middle piece, contenders

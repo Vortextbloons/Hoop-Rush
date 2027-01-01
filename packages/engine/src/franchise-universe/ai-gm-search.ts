@@ -9,6 +9,8 @@ import { compareIds } from './util.ts';
 import { _aiTradePolicyViolation, _baselineStandardCounts, _proposalHardCapLegal, _rosterCountsAfter } from './ai-gm-support.ts';
 import { _proposalPassesSafeguards } from './ai-gm-market.ts';
 import type { _FoundProposal, _MarketCandidate } from './ai-gm-market.ts';
+import { universeCapRulesFor, universeTeamPayrollDollars } from './hard-cap.ts';
+import { computeUniverseStandings } from './projections.ts';
 
 /**
  * Dedicated blockbuster package builder for players formally demanding a
@@ -124,6 +126,68 @@ function findStarDemandBlockbuster(
   return best?.found ?? null;
 }
 
+/**
+ * Salary-dump builder for the apron escape valve: an over-2nd-apron seller
+ * moves an expensive non-core vet for a materially cheaper, roughly
+ * value-equivalent return (plus the cheapest pick sweetener that balances
+ * the package), landing the salary on an under-apron partner. Packages
+ * must pass the same safeguards as every other AI deal — the relief is
+ * the salary delta, not a value fleecing.
+ */
+function findSalaryDumpProposal(
+  state: UniverseState,
+  sellerTeamId: FranchiseId,
+  playerId: PlayerId,
+  includeUserTeamAsAi = false,
+  index: ReturnType<typeof toTradeLeagueIndex> = toTradeLeagueIndex(state),
+): _FoundProposal | null {
+  const vet = index.playerById.get(playerId);
+  if (vet === undefined || vet.teamId !== sellerTeamId) return null;
+  const rules = universeCapRulesFor(state);
+  if (universeTeamPayrollDollars(state, sellerTeamId) <= rules.secondApronDollars) return null;
+  const vetSalary = vet.contract.salaryDollars;
+  if (vetSalary < rules.salaryCapDollars * 0.06) return null;
+  const standings = computeUniverseStandings(state);
+  const winsByTeam = new Map([...standings.east, ...standings.west].map((row) => [row.teamId as string, row.wins]));
+  const partners = [...state.teams]
+    .filter((team) => team.teamId !== sellerTeamId && (includeUserTeamAsAi || team.teamId !== state.userTeamId))
+    .sort((a, b) => (winsByTeam.get(a.teamId as string) ?? 41) - (winsByTeam.get(b.teamId as string) ?? 41) || compareIds(a.teamId, b.teamId));
+  const sellerAssets = [...(index.assetsByTeam.get(sellerTeamId) ?? [])].filter((asset) => asset.kind === 'pick');
+  const sweeteners: string[][] = [[]];
+  const nearestSecond = sellerAssets
+    .filter((asset) => asset.round === 2 && asset.year > state.seasonYear)
+    .sort((a, b) => a.year - b.year || compareIds(a.assetId, b.assetId))[0];
+  if (nearestSecond !== undefined) sweeteners.push([nearestSecond.assetId]);
+  const nearestFirst = sellerAssets
+    .filter((asset) => asset.round === 1 && asset.year > state.seasonYear && asset.protection !== 'lottery')
+    .sort((a, b) => a.year - b.year || compareIds(a.assetId, b.assetId))[0];
+  if (nearestFirst !== undefined) sweeteners.push([nearestFirst.assetId]);
+  for (const partner of partners) {
+    const partnerPayroll = universeTeamPayrollDollars(state, partner.teamId);
+    if (partnerPayroll + vetSalary > rules.firstApronDollars) continue;
+    const incomingPlayers = [...(index.playersByTeam.get(partner.teamId) ?? [])]
+      .filter((player) => player.contract.salaryDollars <= vetSalary * 0.55)
+      .sort((a, b) => playerTradeValue(index, b.playerId, sellerTeamId) - playerTradeValue(index, a.playerId, sellerTeamId) || compareIds(a.playerId, b.playerId))
+      .slice(0, 5);
+    for (const sweetener of sweeteners) {
+      for (const incoming of incomingPlayers) {
+        const proposal: TradeProposal = {
+          sides: [
+            { teamId: sellerTeamId, playerIds: [playerId], assetIds: sweetener },
+            { teamId: partner.teamId, playerIds: [incoming.playerId], assetIds: [] },
+          ],
+        };
+        if (_aiTradePolicyViolation(state, proposal) !== null) continue;
+        if (!_proposalHardCapLegal(state, proposal)) continue;
+        if (_proposalPassesSafeguards(index, proposal)) {
+          return { proposal, partnerTeamId: partner.teamId };
+        }
+      }
+    }
+  }
+  return null;
+}
+
 export function _findProposalForCandidate(
   state: UniverseState,
   candidate: _MarketCandidate,
@@ -139,6 +203,10 @@ export function _findProposalForCandidate(
   if (candidate.kind === 'star-demand' && candidate.playerId !== null) {
     const blockbuster = findStarDemandBlockbuster(state, candidate.sellerTeamId, candidate.playerId, rng, includeUserTeamAsAi, index);
     if (blockbuster !== null) return blockbuster;
+  }
+  if (candidate.kind === 'salary-dump' && candidate.playerId !== null) {
+    const dump = findSalaryDumpProposal(state, candidate.sellerTeamId, candidate.playerId, includeUserTeamAsAi, index);
+    if (dump !== null) return dump;
   }
   let offers: TradeOffer[];
   try {

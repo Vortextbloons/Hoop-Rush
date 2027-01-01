@@ -36,6 +36,7 @@ import {
   evaluateUniverseDraftTrade,
   evaluateTradeProposal,
   universeDraftBoard,
+  priorSeasonLeaguePpg,
   universeEraProfileForSeason,
   universeLegalTradeCounters,
   universeLotteryRevealView,
@@ -525,9 +526,11 @@ export class UniverseWorkerCore {
     }
     const baseProfile = await this.profileForSeason(request.manifestUrl, state.seasonYear);
     this.throwIfCancelled(request.requestId);
+    const priorLeaguePpg = priorSeasonLeaguePpg(state);
     const profile = universeEraProfileForSeason(baseProfile, {
       seasonYear: state.seasonYear,
       baseSeasonYear: state.header.startedSeasonYear,
+      ...(priorLeaguePpg === undefined ? {} : { leaguePpg: priorLeaguePpg }),
     });
     const historicalCatalog = DRAFT_COMMAND_TYPES.has(command.type) ? await this.catalogFor(request.catalogUrl) : undefined;
     this.throwIfCancelled(request.requestId);
