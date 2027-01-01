@@ -39,8 +39,25 @@ export const appearanceEarIdSchema = z.enum(APPEARANCE_EAR_IDS);
 export type AppearanceEarId = z.infer<typeof appearanceEarIdSchema>;
 
 export const APPEARANCE_EYE_IDS = [
-  'eye1', 'eye2', 'eye3', 'eye4', 'eye5', 'eye6', 'eye7', 'eye8', 'eye9', 'eye10',
-  'eye11', 'eye12', 'eye13', 'eye14', 'eye15', 'eye16', 'eye17', 'eye18', 'eye19',
+  'eye1',
+  'eye2',
+  'eye3',
+  'eye4',
+  'eye5',
+  'eye6',
+  'eye7',
+  'eye8',
+  'eye9',
+  'eye10',
+  'eye11',
+  'eye12',
+  'eye13',
+  'eye14',
+  'eye15',
+  'eye16',
+  'eye17',
+  'eye18',
+  'eye19',
 ] as const;
 export const appearanceEyeIdSchema = z.enum(APPEARANCE_EYE_IDS);
 export type AppearanceEyeId = z.infer<typeof appearanceEyeIdSchema>;
@@ -50,42 +67,170 @@ export const appearanceEyeLineIdSchema = z.enum(APPEARANCE_EYE_LINE_IDS);
 export type AppearanceEyeLineId = z.infer<typeof appearanceEyeLineIdSchema>;
 
 export const APPEARANCE_EYEBROW_IDS = [
-  'eyebrow1', 'eyebrow2', 'eyebrow3', 'eyebrow4', 'eyebrow5', 'eyebrow6', 'eyebrow7', 'eyebrow8', 'eyebrow9', 'eyebrow10',
-  'eyebrow11', 'eyebrow12', 'eyebrow13', 'eyebrow14', 'eyebrow15', 'eyebrow16', 'eyebrow17', 'eyebrow18', 'eyebrow19', 'eyebrow20',
+  'eyebrow1',
+  'eyebrow2',
+  'eyebrow3',
+  'eyebrow4',
+  'eyebrow5',
+  'eyebrow6',
+  'eyebrow7',
+  'eyebrow8',
+  'eyebrow9',
+  'eyebrow10',
+  'eyebrow11',
+  'eyebrow12',
+  'eyebrow13',
+  'eyebrow14',
+  'eyebrow15',
+  'eyebrow16',
+  'eyebrow17',
+  'eyebrow18',
+  'eyebrow19',
+  'eyebrow20',
 ] as const;
 export const appearanceEyebrowIdSchema = z.enum(APPEARANCE_EYEBROW_IDS);
 export type AppearanceEyebrowId = z.infer<typeof appearanceEyebrowIdSchema>;
 
 export const APPEARANCE_FACIAL_HAIR_IDS = [
-  'beard-point', 'beard1', 'beard2', 'beard3', 'beard4', 'beard5', 'beard6', 'chin-strap', 'chin-strapStache',
-  'fullgoatee', 'fullgoatee2', 'fullgoatee3', 'fullgoatee4', 'fullgoatee5', 'fullgoatee6',
-  'goatee-thin-stache', 'goatee-thin', 'goatee1-stache', 'goatee1', 'goatee10', 'goatee11', 'goatee12',
-  'goatee15', 'goatee16', 'goatee17', 'goatee18', 'goatee19', 'goatee2', 'goatee3', 'goatee4-stache',
-  'goatee4', 'goatee5', 'goatee6', 'goatee7', 'goatee8', 'goatee9', 'harley1-sb-1', 'harley1-sb-2',
-  'harley1', 'harley2-sb-1', 'harley2-sb-2', 'harley2', 'harly3-sb-1', 'harly3-sb-2', 'harly3',
-  'honest-abe-stache', 'honest-abe', 'logan', 'loganGoatee2', 'loganGoatee2Stache', 'loganGoatee3',
-  'loganGoatee3soul', 'loganGoatee3soulStache', 'loganSoul', 'mustache-thin', 'mustache1', 'mustache1SB1',
-  'mustache1SB2', 'mutton', 'muttonGoatee1', 'muttonGoatee1Stache', 'muttonGoatee2', 'muttonGoatee2Stache',
-  'muttonGoatee5', 'muttonGoatee5Stache', 'muttonSoul', 'muttonStache', 'muttonStacheSoul',
-  'neckbeard', 'neckbeard2', 'neckbeard2SB1', 'neckbeard2SB2', 'neckbeardSB1', 'neckbeardSB2', 'none',
-  'sideburns1', 'sideburns2', 'sideburns3', 'soul-stache', 'soul', 'wilt-sideburns-long',
-  'wilt-sideburns-short', 'wilt',
+  'beard-point',
+  'beard1',
+  'beard2',
+  'beard3',
+  'beard4',
+  'beard5',
+  'beard6',
+  'chin-strap',
+  'chin-strapStache',
+  'fullgoatee',
+  'fullgoatee2',
+  'fullgoatee3',
+  'fullgoatee4',
+  'fullgoatee5',
+  'fullgoatee6',
+  'goatee-thin-stache',
+  'goatee-thin',
+  'goatee1-stache',
+  'goatee1',
+  'goatee10',
+  'goatee11',
+  'goatee12',
+  'goatee15',
+  'goatee16',
+  'goatee17',
+  'goatee18',
+  'goatee19',
+  'goatee2',
+  'goatee3',
+  'goatee4-stache',
+  'goatee4',
+  'goatee5',
+  'goatee6',
+  'goatee7',
+  'goatee8',
+  'goatee9',
+  'harley1-sb-1',
+  'harley1-sb-2',
+  'harley1',
+  'harley2-sb-1',
+  'harley2-sb-2',
+  'harley2',
+  'harly3-sb-1',
+  'harly3-sb-2',
+  'harly3',
+  'honest-abe-stache',
+  'honest-abe',
+  'logan',
+  'loganGoatee2',
+  'loganGoatee2Stache',
+  'loganGoatee3',
+  'loganGoatee3soul',
+  'loganGoatee3soulStache',
+  'loganSoul',
+  'mustache-thin',
+  'mustache1',
+  'mustache1SB1',
+  'mustache1SB2',
+  'mutton',
+  'muttonGoatee1',
+  'muttonGoatee1Stache',
+  'muttonGoatee2',
+  'muttonGoatee2Stache',
+  'muttonGoatee5',
+  'muttonGoatee5Stache',
+  'muttonSoul',
+  'muttonStache',
+  'muttonStacheSoul',
+  'neckbeard',
+  'neckbeard2',
+  'neckbeard2SB1',
+  'neckbeard2SB2',
+  'neckbeardSB1',
+  'neckbeardSB2',
+  'none',
+  'sideburns1',
+  'sideburns2',
+  'sideburns3',
+  'soul-stache',
+  'soul',
+  'wilt-sideburns-long',
+  'wilt-sideburns-short',
+  'wilt',
 ] as const;
 export const appearanceFacialHairIdSchema = z.enum(APPEARANCE_FACIAL_HAIR_IDS);
 export type AppearanceFacialHairId = z.infer<typeof appearanceFacialHairIdSchema>;
 
 export const APPEARANCE_GLASSES_IDS = [
-  'facemask', 'glasses1-primary', 'glasses1-secondary', 'glasses2-black', 'glasses2-primary', 'glasses2-secondary', 'none',
+  'facemask',
+  'glasses1-primary',
+  'glasses1-secondary',
+  'glasses2-black',
+  'glasses2-primary',
+  'glasses2-secondary',
+  'none',
 ] as const;
 export const appearanceGlassesIdSchema = z.enum(APPEARANCE_GLASSES_IDS);
 export type AppearanceGlassesId = z.infer<typeof appearanceGlassesIdSchema>;
 
 export const APPEARANCE_HAIR_IDS = [
-  'afro', 'afro2', 'bald', 'blowoutFade', 'cornrows', 'crop-fade', 'crop-fade2', 'crop', 'curly', 'curly2',
-  'curly3', 'curlyFade1', 'curlyFade2', 'dreads', 'emo', 'faux-hawk', 'fauxhawk-fade', 'hair', 'high',
-  'juice', 'longHair', 'messy-short', 'messy', 'middle-part', 'parted', 'shaggy1', 'shaggy2', 'short-bald',
-  'short-fade-2', 'short-fade', 'short', 'short2', 'short3', 'shortBangs', 'spike', 'spike2', 'spike3',
-  'spike4', 'tall-fade',
+  'afro',
+  'afro2',
+  'bald',
+  'blowoutFade',
+  'cornrows',
+  'crop-fade',
+  'crop-fade2',
+  'crop',
+  'curly',
+  'curly2',
+  'curly3',
+  'curlyFade1',
+  'curlyFade2',
+  'dreads',
+  'emo',
+  'faux-hawk',
+  'fauxhawk-fade',
+  'hair',
+  'high',
+  'juice',
+  'longHair',
+  'messy-short',
+  'messy',
+  'middle-part',
+  'parted',
+  'shaggy1',
+  'shaggy2',
+  'short-bald',
+  'short-fade-2',
+  'short-fade',
+  'short',
+  'short2',
+  'short3',
+  'shortBangs',
+  'spike',
+  'spike2',
+  'spike3',
+  'spike4',
+  'tall-fade',
 ] as const;
 export const appearanceHairIdSchema = z.enum(APPEARANCE_HAIR_IDS);
 export type AppearanceHairId = z.infer<typeof appearanceHairIdSchema>;
@@ -95,8 +240,24 @@ export const appearanceHairBgIdSchema = z.enum(APPEARANCE_HAIR_BG_IDS);
 export type AppearanceHairBgId = z.infer<typeof appearanceHairBgIdSchema>;
 
 export const APPEARANCE_HEAD_IDS = [
-  'head1', 'head2', 'head3', 'head4', 'head5', 'head6', 'head7', 'head8', 'head9', 'head10',
-  'head11', 'head12', 'head13', 'head14', 'head15', 'head16', 'head17', 'head18',
+  'head1',
+  'head2',
+  'head3',
+  'head4',
+  'head5',
+  'head6',
+  'head7',
+  'head8',
+  'head9',
+  'head10',
+  'head11',
+  'head12',
+  'head13',
+  'head14',
+  'head15',
+  'head16',
+  'head17',
+  'head18',
 ] as const;
 export const appearanceHeadIdSchema = z.enum(APPEARANCE_HEAD_IDS);
 export type AppearanceHeadId = z.infer<typeof appearanceHeadIdSchema>;
@@ -107,21 +268,61 @@ export const appearanceJerseyIdSchema = z.enum(APPEARANCE_JERSEY_IDS);
 export type AppearanceJerseyId = z.infer<typeof appearanceJerseyIdSchema>;
 
 export const APPEARANCE_MISC_LINE_IDS = [
-  'blush', 'chin1', 'chin2', 'forehead1', 'forehead2', 'forehead3', 'forehead4', 'forehead5', 'freckles1', 'freckles2', 'none',
+  'blush',
+  'chin1',
+  'chin2',
+  'forehead1',
+  'forehead2',
+  'forehead3',
+  'forehead4',
+  'forehead5',
+  'freckles1',
+  'freckles2',
+  'none',
 ] as const;
 export const appearanceMiscLineIdSchema = z.enum(APPEARANCE_MISC_LINE_IDS);
 export type AppearanceMiscLineId = z.infer<typeof appearanceMiscLineIdSchema>;
 
 export const APPEARANCE_MOUTH_IDS = [
-  'angry', 'closed', 'mouth', 'mouth2', 'mouth3', 'mouth4', 'mouth5', 'mouth6', 'mouth7', 'mouth8',
-  'side', 'smile-closed', 'smile', 'smile2', 'smile3', 'smile4', 'straight',
+  'angry',
+  'closed',
+  'mouth',
+  'mouth2',
+  'mouth3',
+  'mouth4',
+  'mouth5',
+  'mouth6',
+  'mouth7',
+  'mouth8',
+  'side',
+  'smile-closed',
+  'smile',
+  'smile2',
+  'smile3',
+  'smile4',
+  'straight',
 ] as const;
 export const appearanceMouthIdSchema = z.enum(APPEARANCE_MOUTH_IDS);
 export type AppearanceMouthId = z.infer<typeof appearanceMouthIdSchema>;
 
 export const APPEARANCE_NOSE_IDS = [
-  'honker', 'nose1', 'nose2', 'nose3', 'nose4', 'nose5', 'nose6', 'nose7', 'nose8', 'nose9', 'nose10',
-  'nose11', 'nose12', 'nose13', 'nose14', 'pinocchio', 'small',
+  'honker',
+  'nose1',
+  'nose2',
+  'nose3',
+  'nose4',
+  'nose5',
+  'nose6',
+  'nose7',
+  'nose8',
+  'nose9',
+  'nose10',
+  'nose11',
+  'nose12',
+  'nose13',
+  'nose14',
+  'pinocchio',
+  'small',
 ] as const;
 export const appearanceNoseIdSchema = z.enum(APPEARANCE_NOSE_IDS);
 export type AppearanceNoseId = z.infer<typeof appearanceNoseIdSchema>;
@@ -176,9 +377,7 @@ const SHAGGY_BACK_HAIR: ReadonlySet<string> = new Set(['shaggy1', 'shaggy2', 'me
  * visibly break (a hat swallowing a tall hairstyle, background hair
  * floating behind a haircut that has no back volume).
  */
-export function appearanceCompatibilityIssues(
-  config: Pick<PlayerAppearanceConfig, 'hair' | 'hairBg' | 'accessories'>,
-): string[] {
+export function appearanceCompatibilityIssues(config: Pick<PlayerAppearanceConfig, 'hair' | 'hairBg' | 'accessories'>): string[] {
   const issues: string[] = [];
   if (HAT_ACCESSORIES.has(config.accessories.id) && VOLUME_HAIR.has(config.hair.id)) {
     issues.push(`a hat cannot sit over ${config.hair.id} hair`);
@@ -328,7 +527,9 @@ const LEGACY_NOSE_BY_SHAPE: Readonly<Record<string, readonly AppearanceNoseId[]>
   long: ['honker', 'nose8'],
 };
 
-const LEGACY_GEAR_TO_FACE: Readonly<Record<string, { readonly accessories?: AppearanceAccessoryId; readonly glasses?: AppearanceGlassesId }>> = {
+const LEGACY_GEAR_TO_FACE: Readonly<
+  Record<string, { readonly accessories?: AppearanceAccessoryId; readonly glasses?: AppearanceGlassesId }>
+> = {
   'terry-headband': { accessories: 'headband' },
   'ninja-headband': { accessories: 'headband-high' },
   'rec-spec-goggles': { glasses: 'glasses1-primary' },

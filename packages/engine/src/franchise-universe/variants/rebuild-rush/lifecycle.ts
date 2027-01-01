@@ -1,6 +1,5 @@
 import {
   UNIVERSE_DEFAULT_HEALTH_SETTINGS,
-  rebuildRushChallengeStateSchema,
   type RebuildRushChallengeState,
   type RebuildRushResult,
   type RebuildRushScenarioDefinition,
@@ -12,8 +11,6 @@ import {
   buildRebuildRushSnapshot,
   buildRebuildRushTimelineEntry,
   rebuildRushArchiveSeriesWins,
-  rebuildRushCareerSeriesWins,
-  rebuildRushPlayoffSeriesWinsFor,
   rebuildRushSeasonIndexOf,
   reconcileRebuildRushProgress,
   type RebuildRushReconcileResult,

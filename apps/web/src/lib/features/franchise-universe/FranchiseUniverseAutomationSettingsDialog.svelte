@@ -17,6 +17,7 @@
   import Button from '#lib/components/ui/Button.svelte';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
   import { useUniverseController } from './universe-context.js';
+  import { UNIVERSE_PAUSE_CONDITION_META, UNIVERSE_PAUSE_PRESETS } from './universe-pause-conditions.js';
   import { themeVarsForScenario } from './universe-presentation.js';
 
   let { run, open, onOpenChange }: { run: UniverseState; open: boolean; onOpenChange: (open: boolean) => void } = $props();
@@ -621,6 +622,54 @@
         </ul>
       </section>
     {/if}
+
+    <section class="automation-section" aria-labelledby="automation-pauses-heading">
+      <SectionHeading
+        level={3}
+        size="sm"
+        eyebrow="Simulation"
+        eyebrowTone="muted"
+        title="Pause while simming"
+        headingId="automation-pauses-heading"
+        description="Stop a sim batch the moment something that matters happens — injuries, demands, promises slipping, a rival deal, your playoff picture flipping. Saved on this device. The live-offer pause above still governs the inbox short-circuit inside a chunk."
+        class="automation-section-head"
+      />
+
+      <ul class="automation-list">
+        {#each UNIVERSE_PAUSE_PRESETS as preset (preset.id)}
+          <li class="automation-row">
+            <span class="automation-row-copy">
+              <strong>{preset.label}</strong>
+              <span>{preset.description}</span>
+            </span>
+            <TogglePill
+              class="w-16 shrink-0 justify-center"
+              active={controller.pauseSettings.preset === preset.id}
+              aria-label={`${preset.label} pause preset`}
+              onclick={() => controller.setPausePreset(preset.id)}
+            >
+              {controller.pauseSettings.preset === preset.id ? 'Active' : 'Use'}
+            </TogglePill>
+          </li>
+        {/each}
+        {#each UNIVERSE_PAUSE_CONDITION_META as condition (condition.id)}
+          <li class="automation-row">
+            <span class="automation-row-copy">
+              <strong>{condition.label}</strong>
+              <span>{condition.description}</span>
+            </span>
+            <TogglePill
+              class="w-16 shrink-0 justify-center"
+              active={controller.pauseSettings.conditions[condition.id]}
+              aria-label={`${condition.label}: ${controller.pauseSettings.conditions[condition.id] ? 'on' : 'off'}`}
+              onclick={() => controller.setPauseCondition(condition.id, !controller.pauseSettings.conditions[condition.id])}
+            >
+              {controller.pauseSettings.conditions[condition.id] ? 'On' : 'Off'}
+            </TogglePill>
+          </li>
+        {/each}
+      </ul>
+    </section>
 
     <section class="automation-section" aria-labelledby="automation-display-heading">
       <SectionHeading

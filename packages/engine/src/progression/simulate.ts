@@ -29,7 +29,6 @@ import {
   PROGRESSION_MAX_YEARLY_GAIN,
   PROGRESSION_MAX_YEARLY_LOSS,
   PROGRESSION_RATING_DECLINE_FACTOR,
-  PROGRESSION_RATING_GROWTH_FACTOR,
   progressionGrowthBaseDelta,
   progressionSoftCapFactor,
   skillFamilyScores,
@@ -264,7 +263,7 @@ export function simulatePlayerProgression(input: PlayerProgressionInput): Player
       for (const key of GROWTH_FAMILY_RATINGS[family]) {
         // Skill-specific aging: explosive traits fall first while touch,
         // passing vision and positional IQ hold up.
-        let ratingDelta = delta * (delta >= 0 ? PROGRESSION_RATING_GROWTH_FACTOR[key] : PROGRESSION_RATING_DECLINE_FACTOR[key]);
+        let ratingDelta = delta >= 0 ? delta : delta * PROGRESSION_RATING_DECLINE_FACTOR[key];
         if (key === 'strength' && delta < 0) ratingDelta *= targetAge <= 34 ? 0.85 : 1;
         // Per-skill soft caps: bound any single rating's yearly move and
         // shrink gains near the ceiling so multiplier stacks cannot push

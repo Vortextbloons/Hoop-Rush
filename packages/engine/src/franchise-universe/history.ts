@@ -23,6 +23,7 @@ import {
   tradeLedgerStats,
 } from './insights.ts';
 import { historicalDisplayDollars } from './scenarios/economics.ts';
+import { recordUniverseCareerEvent } from './career-history.ts';
 import { buildUniverseSeasonRecordBook } from './records.ts';
 import { getHotSeatScenarioRule } from './variants/hot-seat/scenario-rules.ts';
 import { compareIds, round1 } from './util.ts';
@@ -97,6 +98,18 @@ export function archiveUniverseSeason(state: UniverseState): UniverseSeasonArchi
   ensureUniverseAwardsLocks(state);
   const archive = buildUniverseSeasonArchive(state);
   state.history.push(archive);
+  if (archive.championTeamId !== null) {
+    for (const player of state.players) {
+      if (player.teamId !== archive.championTeamId) continue;
+      recordUniverseCareerEvent(
+        state,
+        player,
+        'champion',
+        archive.championTeamId,
+        `NBA champion with ${archive.championTeamName ?? archive.championTeamId}`,
+      );
+    }
+  }
   // Endless runs can outlive the detailed archive window. Fold evicted
   // seasons into durable career totals before dropping their detail.
   if (state.history.length > UNIVERSE_MAX_HISTORY_SEASONS) {

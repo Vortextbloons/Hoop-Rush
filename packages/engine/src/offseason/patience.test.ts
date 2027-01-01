@@ -2,17 +2,16 @@ import { describe, expect, it } from 'bun:test';
 import {
   STAR_PATIENCE_CONTENT_MIN,
   STAR_PATIENCE_EXTENSION_REFUSAL_MIN,
+  STAR_PATIENCE_INITIAL,
   STAR_PATIENCE_RESTLESS_MIN,
   starPatienceEventSchema,
 } from '@hoop-rush/data-contracts';
 import {
   STAR_PATIENCE_BAND_LABELS,
-  buildStarPatienceStressTest,
   evaluateStarPatienceCheck,
   evaluateStarPatienceSeason,
   isExtensionRefused,
   patienceBandFor,
-  runStarPatienceTimeline,
 } from './index.ts';
 import type { ProjectedRole } from './motivation.ts';
 
@@ -152,25 +151,66 @@ describe('star patience thresholds', () => {
   });
 });
 
-describe('star patience stress test and timelines', () => {
+describe('star patience seasonal loops (stress scenarios)', () => {
+  interface LoopSeason {
+    readonly seasonYear: number;
+    readonly wins: number;
+    readonly losses: number;
+    readonly playoffResult: 'missed-playoffs' | 'first-round' | 'second-round' | 'conference-finals' | 'finals' | 'champion';
+    readonly contractYearsRemaining: number;
+    readonly extensionOffered?: boolean;
+  }
+
+  // The old timeline/stress builder was a lab-only loop over
+  // evaluateStarPatienceSeason; the loop now lives in the test.
+  function runSeasons(seasons: readonly LoopSeason[], initialPatience: number = STAR_PATIENCE_INITIAL) {
+    let patience = initialPatience;
+    const rows: { patience: number; band: string; extensionOutcome: string }[] = [];
+    const events: ReturnType<typeof evaluateStarPatienceSeason>['events'][number][] = [];
+    seasons.forEach((season, index) => {
+      const evaluation = evaluateStarPatienceSeason({
+        seasonYear: season.seasonYear,
+        player: {
+          playerId: 'p-star',
+          displayName: 'Test Star',
+          overall: 99,
+          age: 27 + index,
+          salaryDollars: MAX_SALARY,
+          contractYearsRemaining: season.contractYearsRemaining,
+        },
+        team: { teamId: 'alpha', teamName: 'Alpha', wins: season.wins, losses: season.losses, playoffResult: season.playoffResult },
+        role: STAR_ROLE,
+        previousPatience: patience,
+      });
+      rows.push({
+        patience: evaluation.patience,
+        band: evaluation.band,
+        extensionOutcome: season.extensionOffered === true ? (isExtensionRefused(evaluation.patience) ? 'refused' : 'accepted') : 'none',
+      });
+      events.push(...evaluation.events);
+      patience = evaluation.patience;
+    });
+    return { rows, events, finalPatience: patience, finalBand: patienceBandFor(patience) };
+  }
+
+  const STUCK: readonly LoopSeason[] = [
+    { seasonYear: 2026, wins: 28, losses: 54, playoffResult: 'missed-playoffs', contractYearsRemaining: 3 },
+    { seasonYear: 2027, wins: 27, losses: 55, playoffResult: 'missed-playoffs', contractYearsRemaining: 2, extensionOffered: true },
+    { seasonYear: 2028, wins: 30, losses: 52, playoffResult: 'missed-playoffs', contractYearsRemaining: 1 },
+    { seasonYear: 2029, wins: 31, losses: 51, playoffResult: 'missed-playoffs', contractYearsRemaining: 1 },
+  ];
+  const CONTENDER: readonly LoopSeason[] = [
+    { seasonYear: 2026, wins: 58, losses: 24, playoffResult: 'conference-finals', contractYearsRemaining: 3 },
+    { seasonYear: 2027, wins: 58, losses: 24, playoffResult: 'finals', contractYearsRemaining: 2, extensionOffered: true },
+    { seasonYear: 2028, wins: 60, losses: 22, playoffResult: 'champion', contractYearsRemaining: 4 },
+    { seasonYear: 2029, wins: 62, losses: 20, playoffResult: 'champion', contractYearsRemaining: 3 },
+  ];
+
   it('decays a 28-win superstar to extension refusal and formal trade demand', () => {
-    const subject = {
-      playerId: 'p-star',
-      displayName: 'Test Star',
-      overall: 99,
-      age: 27,
-      salaryDollars: MAX_SALARY,
-      teamId: 'alpha',
-      teamName: 'Alpha',
-    };
-    const stress = buildStarPatienceStressTest({ subject, seasonYear: 2026 });
-    const stuck = stress.stuck;
+    const stuck = runSeasons(STUCK);
     expect(stuck.finalBand).toBe('trade-demand');
     expect(stuck.finalPatience).toBe(0);
     expect(stuck.events.map((event) => event.kind)).toEqual(['leak-rumor', 'extension-refusal', 'trade-demand']);
-    expect(stuck.extensionRefused).toBe(true);
-    expect(stuck.extensionAccepted).toBe(false);
-    expect(stuck.tradeDemanded).toBe(true);
     expect(stuck.rows).toHaveLength(4);
     expect(stuck.rows[0]?.patience).toBe(50);
     expect(stuck.rows[0]?.band).toBe('restless');
@@ -179,89 +219,34 @@ describe('star patience stress test and timelines', () => {
     expect(stuck.rows[2]?.band).toBe('trade-demand');
     expect(stuck.rows[2]?.extensionOutcome).toBe('none');
     expect(stuck.rows[3]?.patience).toBe(0);
+    expect(stuck.events.every((event) => starPatienceEventSchema.safeParse(event).success)).toBe(true);
   });
 
   it('keeps a 58-win contender superstar Content with an accepted extension', () => {
-    const subject = {
-      playerId: 'p-star',
-      displayName: 'Test Star',
-      overall: 99,
-      age: 27,
-      salaryDollars: MAX_SALARY,
-      teamId: 'alpha',
-      teamName: 'Alpha',
-    };
-    const stress = buildStarPatienceStressTest({ subject, seasonYear: 2026 });
-    const contender = stress.contender;
+    const contender = runSeasons(CONTENDER);
     expect(contender.finalBand).toBe('content');
     expect(contender.finalPatience).toBe(100);
     expect(contender.events).toEqual([]);
-    expect(contender.extensionRefused).toBe(false);
-    expect(contender.extensionAccepted).toBe(true);
-    expect(contender.tradeDemanded).toBe(false);
     expect(contender.rows[0]?.patience).toBe(98);
     expect(contender.rows[1]?.extensionOutcome).toBe('accepted');
     expect(contender.rows[3]?.patience).toBe(100);
   });
 
-  it('is deterministic and validates timeline output against the schema', () => {
-    const subject = {
-      playerId: 'p-star',
-      displayName: 'Test Star',
-      overall: 99,
-      age: 27,
-      salaryDollars: MAX_SALARY,
-      teamId: 'alpha',
-      teamName: 'Alpha',
-    };
-    const first = buildStarPatienceStressTest({ subject, seasonYear: 2026 });
-    const second = buildStarPatienceStressTest({ subject, seasonYear: 2026 });
-    expect(second).toEqual(first);
-    expect(first.stuck.events.every((event) => starPatienceEventSchema.safeParse(event).success)).toBe(true);
+  it('is deterministic across repeated seasonal loops', () => {
+    expect(runSeasons(STUCK)).toEqual(runSeasons(STUCK));
+    expect(runSeasons(CONTENDER)).toEqual(runSeasons(CONTENDER));
   });
 
-  it('can run a custom timeline and flags extension refusal only once patience is low', () => {
-    const base = {
-      scenarioId: 'custom',
-      scenarioLabel: 'Custom Star',
-      player: { playerId: 'p-star', displayName: 'Test Star', overall: 95, age: 29, salaryDollars: MAX_SALARY },
-      team: { teamId: 'alpha', teamName: 'Alpha' },
-      initialPatience: 48,
-    };
-    const high = runStarPatienceTimeline({
-      ...base,
-      seasons: [
-        {
-          seasonYear: 2026,
-          teamWins: 45,
-          teamLosses: 37,
-          playoffResult: 'first-round',
-          role: STAR_ROLE,
-          contractYearsRemaining: 3,
-          extensionOffered: true,
-        },
-      ],
-    });
+  it('flags extension refusal only once patience is low', () => {
+    const high = runSeasons(
+      [{ seasonYear: 2026, wins: 45, losses: 37, playoffResult: 'first-round', contractYearsRemaining: 3, extensionOffered: true }],
+      48,
+    );
     expect(high.rows[0]?.extensionOutcome).toBe('accepted');
-    expect(high.extensionAccepted).toBe(true);
-
-    const low = runStarPatienceTimeline({
-      ...base,
-      initialPatience: 44,
-      seasons: [
-        {
-          seasonYear: 2026,
-          teamWins: 25,
-          teamLosses: 57,
-          playoffResult: 'missed-playoffs',
-          role: STAR_ROLE,
-          contractYearsRemaining: 1,
-          extensionOffered: true,
-        },
-      ],
-    });
+    const low = runSeasons(
+      [{ seasonYear: 2026, wins: 25, losses: 57, playoffResult: 'missed-playoffs', contractYearsRemaining: 1, extensionOffered: true }],
+      44,
+    );
     expect(low.rows[0]?.extensionOutcome).toBe('refused');
-    expect(low.extensionRefused).toBe(true);
-    expect(low.rows[0]?.extensionReason).toContain('Early extension refused');
   });
 });

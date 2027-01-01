@@ -10,7 +10,7 @@
   import { formatMillions } from '#lib/format.js';
   import type { PlayerPerGame } from './universe-league.ts';
   import { playerProfileProductionOf, playerProfileTagsOf } from './universe-player-profile.ts';
-  import { optionTypeLabel  appearanceWithTeamJersey, from './universe-presentation.js';
+  import { optionTypeLabel, appearanceWithTeamJersey } from './universe-presentation.js';
   import { playerNameParts, rosterSlotLabelOf } from './universe-roster-presenter.js';
   import type { UniversePlayerFlavor } from './universe-flavor.js';
 

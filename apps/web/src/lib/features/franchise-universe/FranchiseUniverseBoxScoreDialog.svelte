@@ -49,6 +49,7 @@
             seasonKey={run.seasonKey}
             gameLabel={boxModal.gameLabel}
             boxScore={boxModal.boxScore}
+            coachingNotes={boxModal.coachingNotes ?? []}
           />
         </div>
       {/key}
@@ -63,6 +64,7 @@
         seasonKey={run.seasonKey}
         gameLabel={boxModal.gameLabel}
         boxScore={boxModal.boxScore}
+        coachingNotes={boxModal.coachingNotes ?? []}
       />
     {/if}
   {/if}

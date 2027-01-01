@@ -65,7 +65,7 @@ export const universeLeagueTransactionSchema = z.object({
  * the notable ones on state lets the wire surface them so the league reads
  * as something that happens between the user's games, not just to them.
  */
-export const UNIVERSE_LEAGUE_STORY_KINDS = ['timeline-pivot', 'rest', 'shutdown', 'signing', 'callup'] as const;
+export const UNIVERSE_LEAGUE_STORY_KINDS = ['timeline-pivot', 'rest', 'shutdown', 'signing', 'callup', 'role-promise'] as const;
 export const universeLeagueStoryKindSchema = z.enum(UNIVERSE_LEAGUE_STORY_KINDS);
 export type UniverseLeagueStoryKind = z.infer<typeof universeLeagueStoryKindSchema>;
 

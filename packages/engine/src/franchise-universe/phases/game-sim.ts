@@ -9,6 +9,7 @@ import type {
   UniversePlayerSeasonStats,
   UniverseState,
   UniverseTeamHealth,
+  Seed,
   PlayerId,
   SimulationPlayer,
   SimulationRatings,
@@ -55,7 +56,6 @@ import {
   updateUniverseTrainingLoadAfterGame,
 } from '../health.ts';
 import { resolveUniverseSettings } from '../universe-settings.ts';
-import { mergeUniverseStatsRows } from '../stats-rows.ts';
 import { universeGameInjurySeed, universeGameSeed } from '../seeds.ts';
 
 import { clamp, compareIds, round1, round2 } from '../util.ts';
@@ -65,6 +65,7 @@ import { createCoachingRuntimeStats } from '../systems/coaching.ts';
 import { rotationOptionsForState } from '../roster.ts';
 import { createUniverseCoachingExperiment, universeCoachingExperimentApplies } from '../game-plan.ts';
 import type { UniverseRuntimeHooks, UniverseRuntimeGameExperiment, UniverseRuntimeRotationPlan } from '../runtime-hooks.ts';
+import type { FranchiseEventDraft } from '../systems/events.ts';
 
 import { scheduleForState } from '../systems/util.ts';
 export { scheduleForState };
@@ -975,6 +976,50 @@ export interface UniverseGameSimulation {
   readonly playback: UniverseGamePlayback | null;
 }
 
+function fallbackCoachingExperiment(
+  state: UniverseState,
+  descriptor: LeagueGameDescriptor,
+  seed: Seed,
+  gameNumber: number,
+): UniverseRuntimeGameExperiment | null {
+  if (!universeCoachingExperimentApplies(state, descriptor.homeTeamId, descriptor.awayTeamId)) return null;
+  const collected: FranchiseEventDraft[] = [];
+  const base = createUniverseCoachingExperiment({
+    state,
+    descriptor,
+    seed,
+    gameNumber,
+    emit: (draft) => {
+      if (collected.length < 24) collected.push(draft);
+    },
+    stats: createCoachingRuntimeStats(),
+  });
+  return { ...base, collectedEvents: () => collected };
+}
+
+/** Sideline decisions worth showing after a user game: importance first, then game order, deduped by headline. */
+function coachingNotesFor(labGame: UniverseRuntimeGameExperiment | null, homeTeamId: string, awayTeamId: string) {
+  const events = labGame?.collectedEvents?.() ?? [];
+  const seen = new Set<string>();
+  const notes: Array<{ teamId: string; headline: string; detail: string; importance: number; order: number }> = [];
+  events.forEach((draft, order) => {
+    if (draft.teamId !== homeTeamId && draft.teamId !== awayTeamId) return;
+    if (seen.has(draft.headline)) return;
+    seen.add(draft.headline);
+    notes.push({
+      teamId: draft.teamId as string,
+      headline: draft.headline.slice(0, 160),
+      detail: draft.detail.slice(0, 320),
+      importance: draft.importance,
+      order,
+    });
+  });
+  return notes
+    .sort((left, right) => right.importance - left.importance || left.order - right.order)
+    .slice(0, 6)
+    .map(({ teamId, headline, detail }) => ({ teamId: teamId as FranchiseId, headline, detail }));
+}
+
 export function simulateUniverseGame(
   state: UniverseState,
   descriptor: LeagueGameDescriptor,
@@ -987,11 +1032,7 @@ export function simulateUniverseGame(
   const seed = universeGameSeed(state.runSeed, state.seasonYear, descriptor.gameId);
   const gameNumber = descriptor.phase === 'regular' ? descriptor.slot : 100 + (descriptor.round ?? 1) * 10 + (descriptor.gameOrdinal ?? 1);
   const externalLabGame = options?.experiment?.gameExperimentFor?.({ state, descriptor, profile, gameNumber }) ?? null;
-  const labGame =
-    externalLabGame ??
-    (universeCoachingExperimentApplies(state, descriptor.homeTeamId, descriptor.awayTeamId)
-      ? createUniverseCoachingExperiment({ state, descriptor, seed, gameNumber, emit: () => {}, stats: createCoachingRuntimeStats() })
-      : null);
+  const labGame = externalLabGame ?? fallbackCoachingExperiment(state, descriptor, seed, gameNumber);
   const homeSide = selectSide(
     state,
     descriptor.homeTeamId as FranchiseId,
@@ -1089,6 +1130,7 @@ export function simulateUniverseGame(
   accumulateBoxStats(state.season.playerStats, result);
   applyFinalsStats(state, descriptor, result);
   const boxScore = compactBoxScoreForUserGame(state, result, [homeSide, awaySide]);
+  const coachingNotes = isUserGame ? coachingNotesFor(labGame, descriptor.homeTeamId, descriptor.awayTeamId) : [];
   const lineups = collectLineups && lineupFacts !== null ? compactGameLineups(raw, lineupFacts, userSide) : undefined;
   const summary: UniverseGameSummary = {
     gameId: result.gameId,
@@ -1105,6 +1147,7 @@ export function simulateUniverseGame(
     overtimePeriods: result.overtimePeriods,
     largestDeficit: { home: result.largestDeficit.home, away: result.largestDeficit.away },
     ...(boxScore === undefined ? {} : { boxScore }),
+    ...(coachingNotes.length > 0 ? { coachingNotes } : {}),
     ...(lineups === undefined ? {} : { lineups }),
   };
   state.season.games.push(summary);

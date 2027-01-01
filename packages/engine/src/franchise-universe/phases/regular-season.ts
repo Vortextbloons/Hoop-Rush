@@ -130,6 +130,13 @@ export function advanceUniverseRegular(
   let staffDeclinedOffers = 0;
   while (simulatedSlots < requested && state.season.completedRegularSlots < 82) {
     const slot = state.season.completedRegularSlots + 1;
+    // Snapshot the inbox BEFORE any slot hook runs: the living driver
+    // creates rival offers from its afterSlot market, and snapshotting
+    // after those hooks (the old placement, just before the default
+    // market tick) counted its fresh offers as already-seen — so batch
+    // pauses never fired for them and deadline-week offers could be
+    // created and expire inside one quick-sim command unseen.
+    const pendingBefore = new Set(universePendingIncomingOffers(state).map((offer) => offer.offerId));
     if (experiment?.beforeSlot !== undefined) {
       experiment.beforeSlot(state, slot, 'regular');
       syncUniverseCoaching(state);
@@ -188,17 +195,21 @@ export function advanceUniverseRegular(
     ensureUniverseAwardsLocks(state);
     simulatedSlots += 1;
     updateInSeasonBadge(state);
-    const pendingBefore = new Set(universePendingIncomingOffers(state).map((offer) => offer.offerId));
-    const market =
-      experiment?.skipDefaultAiMarket === true
-        ? { tradesExecuted: 0, rumorsCreated: 0, offersCreated: 0 }
-        : runProactiveAiTrades(state, slot);
+    if (experiment?.skipDefaultAiMarket !== true) {
+      runProactiveAiTrades(state, slot);
+    }
+    // Fresh offers from EITHER market (default tick or living driver)
+    // count against the pre-slot snapshot, before staff policy resolves
+    // any of them inside this chunk.
+    const freshOfferIds = universePendingIncomingOffers(state)
+      .map((offer) => offer.offerId)
+      .filter((offerId) => !pendingBefore.has(offerId));
+    offersCreated += freshOfferIds.length;
     // Apply the inbox policy immediately so staff-filtered offers never
     // waste a batch pause or burn their clock inside a chunk.
     const inbox = autoDeclineIncomingOffers(state);
     staffAcceptedOffers += inbox.acceptedIds.length;
     staffDeclinedOffers += inbox.declinedIds.length;
-    offersCreated += market.offersCreated;
     const hasFreshPending = universePendingIncomingOffers(state).some((offer) => !pendingBefore.has(offer.offerId));
     // Opt-in interactive batches stop right after the slot that produced
     // a fresh offer, so the offer's clock cannot run out later in the

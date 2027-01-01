@@ -26,7 +26,7 @@ import type {
   HotSeatScenarioDefinition,
 } from './types.ts';
 
-import { historicalOpeningCapDollarsForYear, universeSimulationDollarsForSeasonYear } from './economics.ts';
+import { universeSimulationDollarsForSeasonYear } from './economics.ts';
 import { estimatedHistoricalContract } from './historical-contract.ts';
 
 /**

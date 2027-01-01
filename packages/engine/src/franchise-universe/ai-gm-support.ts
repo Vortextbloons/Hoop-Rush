@@ -14,6 +14,7 @@ import {
 } from './trade-tools.ts';
 import { toTradeLeagueIndex } from './projections.ts';
 import { universeLedgerEntryId } from './seeds.ts';
+import { recordUniverseCareerEvent } from './career-history.ts';
 import { round1 } from './util.ts';
 
 export type UniverseTradeWindow = UniverseTradeMarketWindow;
@@ -71,6 +72,15 @@ function applyAiTradeMutation(state: UniverseState, proposal: TradeProposal): vo
       const player = state.players.find((entry) => entry.playerId === playerId);
       if (player === undefined) continue;
       moveHealth(state, playerId, side.teamId, destination.teamId);
+      if (side.teamId !== destination.teamId) {
+        recordUniverseCareerEvent(
+          state,
+          player,
+          'traded',
+          destination.teamId,
+          `Traded from ${teamNameOf(state, side.teamId)} to ${teamNameOf(state, destination.teamId)}`,
+        );
+      }
       player.teamId = destination.teamId;
       player.starPatience = universePatienceAfterTeamMove(player.starPatience);
     }

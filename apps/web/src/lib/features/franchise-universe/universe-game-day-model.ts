@@ -80,6 +80,8 @@ export interface UniverseGameDayModel {
   readonly nextHomeTeam: FranchiseUniverseTeam | null;
   readonly selectedOpponent: FranchiseUniverseTeam | null;
   readonly selectedUserResult: UniverseSelectedUserResult | null;
+  readonly nextStorylines: readonly string[];
+  readonly selectedStorylines: readonly string[];
   readonly simLatest: SeasonSimLatestResult | null;
   readonly simEyebrow: string;
   readonly simTitle: string;
@@ -283,6 +285,184 @@ export function buildUniverseGameDayModel(input: UniverseGameDayModelInput): Uni
   const selectedCrossesDeadline =
     selectedEntry !== null && selectedEntry.playedGame === null && pacing.beforeDeadline && selectedEntry.slot > pacing.lastOpenTradeGame;
 
+  // Factual storylines for a matchup: former teams and title teammates
+  // (career memory), pick ownership, seed races, streaks, scoring duels,
+  // and the last meeting's margin. No invented stakes.
+  const streakOf = (teamId: string): number => {
+    let streak = 0;
+    for (let index = run.season.games.length - 1; index >= 0; index -= 1) {
+      const game = run.season.games[index];
+      if (game === undefined || game.phase !== 'regular') continue;
+      const isHome = game.homeTeamId === teamId;
+      if (!isHome && game.awayTeamId !== teamId) continue;
+      const won = isHome ? game.homePoints > game.awayPoints : game.awayPoints > game.homePoints;
+      if (streak === 0) streak = won ? 1 : -1;
+      else if (won && streak > 0) streak += 1;
+      else if (!won && streak < 0) streak -= 1;
+      else break;
+    }
+    return streak;
+  };
+  const pointsPerGameOf = (teamId: string, scored: boolean): number => {
+    let total = 0;
+    let games = 0;
+    for (const game of run.season.games) {
+      if (game.phase !== 'regular') continue;
+      if (game.homeTeamId === teamId) {
+        total += scored ? game.homePoints : game.awayPoints;
+        games += 1;
+      } else if (game.awayTeamId === teamId) {
+        total += scored ? game.awayPoints : game.homePoints;
+        games += 1;
+      }
+    }
+    return games === 0 ? 0 : total / games;
+  };
+  const teamRankBy = (teamId: string, scored: boolean, ascending: boolean): number => {
+    const values = run.teams
+      .map((team) => ({ teamId: team.teamId, value: pointsPerGameOf(team.teamId, scored) }))
+      .sort((a, b) => (ascending ? a.value - b.value : b.value - a.value) || a.teamId.localeCompare(b.teamId));
+    return values.findIndex((entry) => entry.teamId === teamId) + 1;
+  };
+
+  const storylinesFor = (opponent: FranchiseUniverseTeam | null, includeRematch: boolean): string[] => {
+    if (opponent === null) return [];
+    const lines: string[] = [];
+    const opponentName = opponent.displayName;
+    const userRoster = run.players.filter((player) => player.teamId === run.userTeamId);
+    const opponentRoster = run.players.filter((player) => player.teamId === opponent.teamId);
+
+    const formerFace = [...userRoster]
+      .sort((a, b) => b.summaryRatings.overallRating - a.summaryRatings.overallRating)
+      .find((player) =>
+        (player.careerEvents ?? []).some(
+          (event) => event.teamId === opponent.teamId && (event.kind === 'traded' || event.kind === 'drafted' || event.kind === 'signed'),
+        ),
+      );
+    if (formerFace !== undefined) {
+      const event = (formerFace.careerEvents ?? []).find(
+        (entry) => entry.teamId === opponent.teamId && (entry.kind === 'traded' || entry.kind === 'drafted' || entry.kind === 'signed'),
+      );
+      lines.push(
+        event?.kind === 'drafted'
+          ? `${formerFace.displayName} faces ${opponentName} — ${event.summary}.`
+          : `${formerFace.displayName} faces ${opponentName}, a former home.`,
+      );
+    }
+
+    const championPair = userRoster
+      .flatMap((mine) =>
+        opponentRoster.flatMap((theirs) =>
+          (mine.careerEvents ?? [])
+            .filter((event) => event.kind === 'champion')
+            .flatMap((event) =>
+              (theirs.careerEvents ?? [])
+                .filter((other) => other.kind === 'champion' && other.seasonKey === event.seasonKey && other.teamId === event.teamId)
+                .map((other) => ({ mine, theirs, seasonKey: event.seasonKey })),
+            ),
+        ),
+      )
+      .sort((a, b) => b.mine.summaryRatings.overallRating - a.mine.summaryRatings.overallRating)[0];
+    if (championPair !== undefined && formerFace === undefined) {
+      lines.push(
+        `Former teammates reunite: ${championPair.mine.displayName} and ${championPair.theirs.displayName} won a title together in ${championPair.seasonKey}.`,
+      );
+    }
+
+    const nextFirstYear = run.seasonYear + 1;
+    const rivalOwnsMine = run.draftAssets.find(
+      (asset) =>
+        asset.kind === 'pick' &&
+        asset.round === 1 &&
+        asset.draftYear === nextFirstYear &&
+        asset.originalTeamId === run.userTeamId &&
+        asset.ownerTeamId === opponent.teamId,
+    );
+    const mineOwnsTheirs = run.draftAssets.find(
+      (asset) =>
+        asset.kind === 'pick' &&
+        asset.round === 1 &&
+        asset.draftYear === nextFirstYear &&
+        asset.originalTeamId === opponent.teamId &&
+        asset.ownerTeamId === run.userTeamId,
+    );
+    if (rivalOwnsMine !== undefined) {
+      lines.push(`${opponentName} own your ${String(nextFirstYear)} first-rounder — tonight moves its value.`);
+    } else if (mineOwnsTheirs !== undefined) {
+      lines.push(`You own ${opponentName}'s ${String(nextFirstYear)} first-rounder — their wins cost you position.`);
+    }
+
+    const userSeed = seedByTeamId.get(run.userTeamId);
+    const oppSeed = seedByTeamId.get(opponent.teamId);
+    const userRecord = teamRecords.get(run.userTeamId);
+    const oppRecord = teamRecords.get(opponent.teamId);
+    if (
+      userSeed !== undefined &&
+      oppSeed !== undefined &&
+      userRecord !== undefined &&
+      oppRecord !== undefined &&
+      Math.abs(userSeed - oppSeed) <= 1 &&
+      Math.abs(userRecord.wins - oppRecord.wins) <= 3
+    ) {
+      lines.push(`Seed battle: #${String(userSeed)} vs #${String(oppSeed)} with almost nothing between you.`);
+    }
+
+    const myStreak = streakOf(run.userTeamId);
+    const oppStreak = streakOf(opponent.teamId);
+    if (myStreak >= 4) lines.push(`You have won ${String(myStreak)} straight.`);
+    else if (oppStreak >= 4) lines.push(`${opponentName} arrive on a ${String(oppStreak)}-game win streak.`);
+    else if (myStreak <= -4) lines.push(`You have lost ${String(-myStreak)} straight — this one matters.`);
+    else if (oppStreak <= -4) lines.push(`${opponentName} are reeling after ${String(-oppStreak)} straight losses.`);
+
+    if (includeRematch) {
+      const meetings = run.season.games.filter(
+        (game) =>
+          game.phase === 'regular' &&
+          ((game.homeTeamId === run.userTeamId && game.awayTeamId === opponent.teamId) ||
+            (game.awayTeamId === run.userTeamId && game.homeTeamId === opponent.teamId)),
+      );
+      const lastMeeting = meetings.at(-1);
+      if (lastMeeting !== undefined) {
+        const userPts = lastMeeting.homeTeamId === run.userTeamId ? lastMeeting.homePoints : lastMeeting.awayPoints;
+        const oppPts = lastMeeting.homeTeamId === run.userTeamId ? lastMeeting.awayPoints : lastMeeting.homePoints;
+        if (oppPts - userPts >= 18) {
+          lines.push(`Revenge spot: ${opponentName} handed you a ${String(oppPts - userPts)}-point loss last meeting.`);
+        }
+      }
+    }
+
+    const bestPpgOf = (players: typeof userRoster): { name: string; ppg: number } | null => {
+      let best: { name: string; ppg: number } | null = null;
+      for (const player of players) {
+        const row = run.season.playerStats.find((entry) => entry.playerId === player.playerId);
+        if (row === undefined || row.gamesPlayed < 10) continue;
+        const ppg = row.points / row.gamesPlayed;
+        if (best === null || ppg > best.ppg) best = { name: player.displayName, ppg };
+      }
+      return best;
+    };
+    const mine = bestPpgOf(userRoster);
+    const theirs = bestPpgOf(opponentRoster);
+    if (mine !== null && theirs !== null && mine.ppg >= 24 && theirs.ppg >= 24) {
+      lines.push(`Scoring-title duel: ${mine.name} (${mine.ppg.toFixed(1)}) vs ${theirs.name} (${theirs.ppg.toFixed(1)}).`);
+    }
+
+    const userOffRank = teamRankBy(run.userTeamId, true, false);
+    const oppDefRank = teamRankBy(opponent.teamId, false, true);
+    const oppOffRank = teamRankBy(opponent.teamId, true, false);
+    const userDefRank = teamRankBy(run.userTeamId, false, true);
+    if (userOffRank >= 1 && userOffRank <= 3 && oppDefRank >= 1 && oppDefRank <= 3) {
+      lines.push(`Elite offense vs elite defense: your attack draws ${opponentName}'s wall.`);
+    } else if (oppOffRank >= 1 && oppOffRank <= 3 && userDefRank >= 1 && userDefRank <= 3) {
+      lines.push(`Elite offense vs elite defense: your defense has to solve ${opponentName}.`);
+    }
+
+    return lines.slice(0, 3);
+  };
+
+  const nextStorylines = storylinesFor(nextOpponent, true);
+  const selectedStorylines = storylinesFor(selectedOpponent, selectedEntry?.playedGame === null);
+
   return {
     teamById,
     userTeam,
@@ -310,6 +490,8 @@ export function buildUniverseGameDayModel(input: UniverseGameDayModelInput): Uni
     nextHomeTeam,
     selectedOpponent,
     selectedUserResult,
+    nextStorylines,
+    selectedStorylines,
     simLatest,
     simEyebrow,
     simTitle,

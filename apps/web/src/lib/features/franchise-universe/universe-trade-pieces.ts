@@ -9,7 +9,7 @@ import type {
 } from '@hoop-rush/data-contracts';
 import { universePendingIncomingOffers } from '@hoop-rush/engine';
 import type { TradePieceOptionView } from '#lib/components/basketball/trade/trade-view.ts';
-import { formatMoneyForScenario, formatSignedMoneyForScenario  appearanceWithTeamJersey, from './universe-presentation.js';
+import { formatMoneyForScenario, formatSignedMoneyForScenario, appearanceWithTeamJersey } from './universe-presentation.js';
 
 export const TRADE_GOLD = '#ffda46';
 

@@ -11,7 +11,7 @@ import {
   neutralInteractionBlock,
   shootingThreat,
 } from './interactions.ts';
-import { prepareTeam } from './prepare.ts';
+import { prepareTeam, roleDisciplineLineupRamp } from './prepare.ts';
 import { checkGameResult } from './invariants.ts';
 import { createEngineContext } from './kernel.ts';
 import { createGameBatchSimulator, simulateGame } from './game.ts';
@@ -22,6 +22,7 @@ import { seedSchema } from '@hoop-rush/data-contracts';
 import { seedFromString } from '@hoop-rush/test-fixtures';
 import { createRng, type Rng } from './rng.ts';
 import { createGameState, createTripContext, resolveTrip } from './possession.ts';
+import { shotVolumePenalty } from './offense.ts';
 import { GameRecorder } from './recorder.ts';
 
 function player(patch: Omit<Partial<SimulationPlayer>, 'playerId'> & { playerId: string }): SimulationPlayer {
@@ -613,5 +614,277 @@ describe('interaction-pass accounting', () => {
     expect(fixedFiveDuelGameTapeDigest(recorded.tape)).toBe(
       contentHashSchema.parse('dee56b965f52cd6ab2f875a8adac9b46afb1602de58798b1dc42d1031fe35d9d'),
     );
+  });
+});
+
+describe('extreme volume tier', () => {
+  const at = (share: number, creatorScore: number, extremeUsage = true): number =>
+    shotVolumePenalty({ baselineAtt36: 26, projectedAtt36: share * 61.5, teamFgaPer36: 61.5, creatorScore, extremeUsage });
+
+  it('leaves established workloads untouched and prices hero-ball above 40% of team FGA', () => {
+    expect(at(0.35, 0.5)).toBe(0);
+    expect(at(0.4, 0.5)).toBe(0);
+    expect(at(0.45, 0.5)).toBeGreaterThan(0);
+    expect(at(0.55, 0.5)).toBeGreaterThan(at(0.45, 0.5));
+    expect(at(0.65, 0.45)).toBeGreaterThan(at(0.55, 0.45));
+    expect(at(0.65, 0.45)).toBeLessThanOrEqual(0.15);
+  });
+
+  it('charges weak creators more than elite creators at the same extreme share', () => {
+    expect(at(0.55, 0.9)).toBeLessThan(at(0.55, 0.45));
+    expect(at(0.55, 0.9)).toBeGreaterThan(at(0.4, 0.9));
+  });
+
+  it('distinguishes good creators from elite creators', () => {
+    expect(at(0.55, 0.9)).toBeLessThan(at(0.55, 0.75));
+    expect(at(0.65, 0.9)).toBeLessThan(at(0.65, 0.75));
+    expect(at(0.55, 0.75)).toBeLessThan(at(0.55, 0.6));
+  });
+
+  it('reproduces the legacy curve exactly when the tier is gated off', () => {
+    // Legacy curve pinned numerically (baseline-relative only): excess
+    // (0.55*61.5-26)/61.5*100 = 12.72 points, minus 3 deadband, x0.5 = 4.86
+    // TS points = 0.0486 probability. Not a self-comparison.
+    const legacy = shotVolumePenalty({ baselineAtt36: 26, projectedAtt36: 0.55 * 61.5, teamFgaPer36: 61.5 });
+    expect(legacy).toBeCloseTo(0.0486, 3);
+    expect(at(0.55, 0.45, false)).toBe(legacy);
+    expect(at(0.55, 0.9, false)).toBe(legacy);
+    expect(at(0.8, 0.45, false)).toBeCloseTo(0.09, 6);
+  });
+
+  it('loads rim deterrence and trims creation for a projected hero-ball driver', () => {
+    const flat = (value: number): SimulationPlayer['ratings'] =>
+      Object.fromEntries(Object.keys(SIMULATION_RATINGS).map((key) => [key, value])) as SimulationPlayer['ratings'];
+    const alphaRatings = { ...flat(76), insideScoring: 88, closeShot: 84, threePoint: 70, ballHandling: 82, passing: 76, offensiveIq: 82 };
+    const mates = [69, 70, 68, 69].map((rating, i) => player({ playerId: `mate${String(i)}`, ratings: flat(rating) }));
+    const heroAlpha = player({
+      playerId: 'alpha',
+      ratings: alphaRatings,
+      tendencies: { ...SIMULATION_TENDENCIES, shotRate: 80, usageRate: 42, driveRate: 40, isolationRate: 35, passRate: 12 },
+    });
+    const balancedAlpha = player({
+      playerId: 'alpha',
+      ratings: alphaRatings,
+      tendencies: { ...SIMULATION_TENDENCIES, shotRate: 45, usageRate: 24, driveRate: 40, isolationRate: 15, passRate: 30 },
+    });
+    const heroPlayers = [heroAlpha, ...mates];
+    const balancedPlayers = [balancedAlpha, ...mates];
+    const heroPrep = prepareTeam({ teamId: 'h', displayName: 'H', players: heroPlayers }, profile, { interactionPass: true });
+    const balancedPrep = prepareTeam({ teamId: 'b', displayName: 'B', players: balancedPlayers }, profile, { interactionPass: true });
+    // Precondition: only the hero lineup crosses the workload threshold.
+    expect(heroPrep.offense.shotShares[0] ?? 0).toBeGreaterThan(0.4);
+    expect(balancedPrep.offense.shotShares[0] ?? 0).toBeLessThan(0.4);
+    const defense = [
+      player({ playerId: 'd0', ratings: { ...flat(74), ballHandling: 70, passing: 68 } }),
+      player({ playerId: 'd1', ratings: { ...flat(74), ballHandling: 70, passing: 68 } }),
+      player({ playerId: 'd2', ratings: { ...flat(74), ballHandling: 70, passing: 68 } }),
+      player({ playerId: 'd3', ratings: { ...flat(74), ballHandling: 70, passing: 68 } }),
+      player({
+        playerId: 'd4',
+        ratings: { ...flat(76), block: 92, interiorDefense: 90, rimProtection: 92, ballHandling: 68, passing: 66 },
+      }),
+    ];
+    const defensePrep = prepareTeam({ teamId: 'd', displayName: 'D', players: defense }, profile, { interactionPass: true });
+    const blockFor = (players: SimulationPlayer[], prep: ReturnType<typeof prepareTeam>) =>
+      buildInteractionBlock({ offense: players, offensePrep: prep, defense, defensePrep, turnoverBase: players.map(() => 0.12) }).tables;
+    const hero = blockFor(heroPlayers, heroPrep);
+    const balanced = blockFor(balancedPlayers, balancedPrep);
+    // Cell 0 = isolation at the rim for shooter 0 in both tables.
+    expect(hero.rimDeterrence[0] ?? 0).toBeGreaterThan(balanced.rimDeterrence[0] ?? 0);
+    expect(hero.creationSelf[0] ?? 0).toBeLessThan(balanced.creationSelf[0] ?? 0);
+  });
+});
+
+describe('role-player shot discipline', () => {
+  const flat = (value: number): SimulationPlayer['ratings'] =>
+    Object.fromEntries(Object.keys(SIMULATION_RATINGS).map((key) => [key, value])) as SimulationPlayer['ratings'];
+  const wing = (id: string, shooting: number): SimulationPlayer =>
+    player({
+      playerId: id,
+      ratings: {
+        ...flat(60),
+        insideScoring: shooting + 4,
+        closeShot: shooting + 2,
+        midrange: shooting + 3,
+        threePoint: shooting,
+        catchAndShootThree: shooting,
+        pullUpThree: shooting - 3,
+        cornerThree: shooting + 2,
+        ballHandling: 58,
+        passing: 60,
+        offensiveIq: 64,
+        dribbleCreation: 56,
+        ballSecurity: 58,
+        passAccuracy: 58,
+        courtVision: 58,
+        shotSelection: 60,
+        perimeterDefense: 88,
+        defensiveIq: 84,
+        speed: 80,
+        onBallContainment: 86,
+        perimeterContest: 86,
+      },
+      anchors: {
+        gamesPlayed: 70,
+        minutesPerGame: 30,
+        pointsPerGame: 8,
+        reboundsPerGame: 5,
+        offensiveReboundsPerGame: 1,
+        defensiveReboundsPerGame: 4,
+        assistsPerGame: 2,
+        stealsPerGame: 1.2,
+        blocksPerGame: 0.4,
+        turnoversPerGame: 1.2,
+        fieldGoalPct: shooting >= 75 ? 0.47 : 0.405,
+        threePointPct: shooting >= 75 ? 0.36 : 0.298,
+        freeThrowPct: 0.72,
+        threePointAttemptRate: 0.3,
+        freeThrowAttemptRate: 0.18,
+      },
+    });
+  const creators = (): SimulationPlayer[] => [
+    player({
+      playerId: 'pg',
+      ratings: { ...flat(76), insideScoring: 78, midrange: 80, threePoint: 78, ballHandling: 88, passing: 88, offensiveIq: 86 },
+    }),
+    player({
+      playerId: 'sg',
+      ratings: { ...flat(76), insideScoring: 78, midrange: 80, threePoint: 78, ballHandling: 82, passing: 80, offensiveIq: 86 },
+    }),
+  ];
+  const bigs = (): SimulationPlayer[] => [
+    player({ playerId: 'pf', ratings: { ...flat(74), threePoint: 80, catchAndShootThree: 82, midrange: 76, insideScoring: 74 } }),
+    player({ playerId: 'c', ratings: { ...flat(74), insideScoring: 86, closeShot: 84, threePoint: 52, midrange: 66 } }),
+  ];
+  const shareOfWing = (lineup: SimulationPlayer[]): number => {
+    const prep = prepareTeam({ teamId: 't', displayName: 'T', players: lineup }, profile, { interactionPass: true });
+    return prep.offense.shotShares[2] ?? 0;
+  };
+
+  it('defers shots from an established poor shooter when creators can absorb them', () => {
+    const [pg, sg] = creators();
+    const [pf, c] = bigs();
+    const poorWingShare = shareOfWing([pg!, sg!, wing('wing-poor', 58), pf!, c!]);
+    const goodWingShare = shareOfWing([pg!, sg!, wing('wing-good', 82), pf!, c!]);
+    expect(poorWingShare).toBeLessThan(goodWingShare);
+  });
+
+  it('ramp is exactly zero for creator-less lineups and full for strong ones', () => {
+    expect(roleDisciplineLineupRamp([0.6, 0.58, 0.52, 0.5, 0.5])).toBe(0);
+    expect(roleDisciplineLineupRamp([0.55, 0.55, 0.5, 0.5, 0.5])).toBe(0);
+    expect(roleDisciplineLineupRamp([0.9, 0.86, 0.6, 0.6, 0.6])).toBe(1);
+    expect(roleDisciplineLineupRamp([0.72, 0.72, 0.6, 0.6, 0.6])).toBeCloseTo(0.5, 6);
+  });
+
+  it('does not discipline an efficient three-point specialist or rim runner', () => {
+    const [pg, sg] = creators();
+    const [pf, c] = bigs();
+    const poorShare = shareOfWing([pg!, sg!, wing('wing-poor', 58), pf!, c!]);
+    const specialist = player({
+      playerId: 'specialist',
+      ratings: {
+        ...flat(62),
+        insideScoring: 55,
+        closeShot: 60,
+        midrange: 65,
+        threePoint: 92,
+        catchAndShootThree: 93,
+        pullUpThree: 80,
+        cornerThree: 90,
+        ballHandling: 66,
+        passing: 68,
+        offensiveIq: 72,
+        perimeterDefense: 82,
+      },
+      tendencies: {
+        ...SIMULATION_TENDENCIES,
+        threePointRate: 55,
+        aboveBreakThreeFrequency: 34,
+        cornerThreeFrequency: 22,
+        rimFrequency: 8,
+        spotUpRate: 38,
+        cutRate: 12,
+      },
+      anchors: {
+        gamesPlayed: 70,
+        minutesPerGame: 30,
+        pointsPerGame: 9,
+        reboundsPerGame: 4,
+        offensiveReboundsPerGame: 0.6,
+        defensiveReboundsPerGame: 3.4,
+        assistsPerGame: 1.8,
+        stealsPerGame: 0.9,
+        blocksPerGame: 0.3,
+        turnoversPerGame: 1.0,
+        fieldGoalPct: 0.4,
+        threePointPct: 0.4,
+        freeThrowPct: 0.85,
+        threePointAttemptRate: 0.85,
+        freeThrowAttemptRate: 0.12,
+      },
+    });
+    const specialistShare = shareOfWing([pg!, sg!, specialist, pf!, c!]);
+    expect(specialistShare).toBeGreaterThan(poorShare);
+    const rimRunner = player({
+      playerId: 'lob',
+      ratings: {
+        ...flat(66),
+        insideScoring: 94,
+        closeShot: 90,
+        midrange: 45,
+        threePoint: 25,
+        drivingLayup: 92,
+        drivingDunk: 94,
+        contactFinishing: 90,
+        postScoring: 78,
+        ballHandling: 58,
+        passing: 56,
+        offensiveIq: 66,
+        perimeterDefense: 78,
+      },
+      tendencies: {
+        ...SIMULATION_TENDENCIES,
+        threePointRate: 2,
+        rimFrequency: 58,
+        shortMidFrequency: 14,
+        longMidFrequency: 4,
+        pickAndRollRollManRate: 34,
+        cutRate: 26,
+      },
+      anchors: {
+        gamesPlayed: 70,
+        minutesPerGame: 28,
+        pointsPerGame: 11,
+        reboundsPerGame: 8,
+        offensiveReboundsPerGame: 2.8,
+        defensiveReboundsPerGame: 5.2,
+        assistsPerGame: 1.4,
+        stealsPerGame: 0.6,
+        blocksPerGame: 1.8,
+        turnoversPerGame: 1.3,
+        fieldGoalPct: 0.62,
+        threePointPct: 0.1,
+        freeThrowPct: 0.62,
+        threePointAttemptRate: 0.05,
+        freeThrowAttemptRate: 0.3,
+      },
+    });
+    const rimRunnerShare = shareOfWing([pg!, sg!, rimRunner, pf!, c!]);
+    expect(rimRunnerShare).toBeGreaterThan(poorShare);
+  });
+
+  it('does not discipline the same wing on a creator-less roster', () => {
+    const weak = [
+      player({ playerId: 'pg', ratings: flat(66) }),
+      player({ playerId: 'sg', ratings: flat(66) }),
+      wing('wing-poor', 58),
+      player({ playerId: 'pf', ratings: flat(65) }),
+      player({ playerId: 'c', ratings: { ...flat(68), insideScoring: 80, threePoint: 50 } }),
+    ];
+    const weakShare = shareOfWing(weak);
+    const [pg, sg] = creators();
+    const [pf, c] = bigs();
+    const creatorShare = shareOfWing([pg!, sg!, wing('wing-poor', 58), pf!, c!]);
+    expect(creatorShare).toBeLessThan(weakShare);
   });
 });

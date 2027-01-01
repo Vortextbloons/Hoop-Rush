@@ -5,6 +5,7 @@ import { describeTradePieces } from '../insights.ts';
 import { universePatienceAfterTeamMove } from '../patience.ts';
 import { toTradeLeagueIndex } from '../projections.ts';
 import { universeLedgerEntryId } from '../seeds.ts';
+import { recordUniverseCareerEvent } from '../career-history.ts';
 import { syncUniverseCoaching } from '../state.ts';
 import { expireUniverseIncomingOffers, isUniverseIncomingOfferExpired } from '../trade-tools.ts';
 import { _universeTradeVerdictWithIndex } from '../trade-verdict.ts';
@@ -47,6 +48,15 @@ function applyTradeMutation(
       const player = next.players.find((entry) => entry.playerId === playerId);
       if (player === undefined) continue;
       movePlayerHealth(next, playerId, side.teamId, destination.teamId);
+      if (side.teamId !== destination.teamId) {
+        recordUniverseCareerEvent(
+          next,
+          player,
+          'traded',
+          destination.teamId,
+          `Traded from ${next.teams.find((team) => team.teamId === side.teamId)?.displayName ?? side.teamId} to ${next.teams.find((team) => team.teamId === destination.teamId)?.displayName ?? destination.teamId}`,
+        );
+      }
       player.starPatience = universePatienceAfterTeamMove(player.starPatience);
       player.teamId = destination.teamId;
     }

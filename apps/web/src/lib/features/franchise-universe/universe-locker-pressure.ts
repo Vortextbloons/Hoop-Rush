@@ -1,4 +1,6 @@
 import type { UniverseState } from '@hoop-rush/data-contracts';
+import { universityMentorshipForRoster } from '@hoop-rush/engine';
+import { promiseTrackerForRun } from './universe-promise-tracker.ts';
 import type { UniverseFrontOfficeSection, UniverseTeamSection } from './universe-presentation-theme.ts';
 
 /**
@@ -20,6 +22,10 @@ export interface LockerPressureItem {
   readonly actionLabel: string | null;
   readonly teamSection: UniverseTeamSection | null;
   readonly frontOfficeSection: UniverseFrontOfficeSection | null;
+  /** Player this item is about, when the surface can act on them directly. */
+  readonly playerId?: string | null;
+  /** One-click minutes target offered alongside the item (promise/request fixes). */
+  readonly raiseMinutesTo?: number | null;
 }
 
 const SEVERITY_RANK: Readonly<Record<LockerPressureSeverity, number>> = { danger: 0, warning: 1, note: 2, positive: 3 };
@@ -104,6 +110,126 @@ export function lockerPressureForRun(run: UniverseState): LockerPressureItem[] {
       teamSection: 'rotation',
       frontOfficeSection: null,
     });
+  }
+
+  // --- Requests before demands, promise risks, rotation battles ---
+  // The middle ground between contentment and a press leak: a young
+  // player producing in buried minutes asks for a bigger role before he
+  // makes demands. One click raises his target minutes toward the ask.
+  const statsOf = (playerId: string) => run.season.playerStats.find((row) => row.playerId === playerId) ?? null;
+  const hasItemFor = (playerId: string): boolean => items.some((item) => item.id.endsWith(`:${playerId}`));
+
+  for (const row of promiseTrackerForRun(run)) {
+    if (row.status !== 'at-risk' && row.status !== 'falling-behind') continue;
+    items.push({
+      id: `promise-risk:${row.playerId}`,
+      severity: row.status === 'falling-behind' ? 'danger' : 'warning',
+      title: `${row.playerName}'s role promise is ${row.status === 'falling-behind' ? 'falling behind' : 'at risk'}`,
+      detail: `Promised the ${row.role} role at ${String(row.promisedMinutes)} MPG through ${row.expiresSeasonYear === null ? 'this window' : String(row.expiresSeasonYear)} — actual ${row.actualMinutes?.toFixed(1) ?? '—'} MPG over ${String(row.gamesPlayed)} games. Restore the minutes or the room hears about it.`,
+      actionLabel: `Restore ${String(row.promisedMinutes)} MPG`,
+      teamSection: 'rotation',
+      frontOfficeSection: null,
+      playerId: row.playerId,
+      raiseMinutesTo: row.promisedMinutes,
+    });
+  }
+
+  for (const player of roster) {
+    const injuredNow = (health[player.playerId]?.injuryGamesRemaining ?? 0) > 0;
+    if (injuredNow || hasItemFor(player.playerId)) continue;
+    const row = statsOf(player.playerId);
+    if (row === null || row.gamesPlayed < 10) continue;
+    const mpg = row.seconds / 60 / row.gamesPlayed;
+    const ppg = row.points / row.gamesPlayed;
+    const benchHeavy = row.starts < row.gamesPlayed * 0.5;
+    if (player.age <= 24 && ppg >= 13 && mpg < 22) {
+      const target = Math.min(30, Math.round(mpg) + 8);
+      items.push({
+        id: `role-request:${player.playerId}`,
+        severity: 'warning',
+        title: `Agent request: ${player.displayName} wants a bigger role`,
+        detail: `Averaging ${ppg.toFixed(1)} PPG in just ${mpg.toFixed(1)} MPG at age ${String(player.age)} — his camp is asking for a real opportunity before it becomes a problem.`,
+        actionLabel: `Raise to ${String(target)} MPG`,
+        teamSection: 'rotation',
+        frontOfficeSection: null,
+        playerId: player.playerId,
+        raiseMinutesTo: target,
+      });
+      continue;
+    }
+    if (benchHeavy && player.age <= 28 && ppg >= 14 && mpg < 24) {
+      const target = Math.min(30, Math.round(mpg) + 6);
+      items.push({
+        id: `earning-minutes:${player.playerId}`,
+        severity: 'positive',
+        title: `${player.displayName} is earning more minutes`,
+        detail: `${ppg.toFixed(1)} PPG off the bench in ${mpg.toFixed(1)} MPG — production says the rotation battle is his to lose.`,
+        actionLabel: `Raise to ${String(target)} MPG`,
+        teamSection: 'rotation',
+        frontOfficeSection: null,
+        playerId: player.playerId,
+        raiseMinutesTo: target,
+      });
+    }
+  }
+
+  // Mentorship made visible: a veteran actually lifting a young player's
+  // development environment (engine rule) is a roster-building reason to
+  // keep him, and the room should say so.
+  const mentor = [...roster]
+    .filter((player) => player.age >= 32 && player.summaryRatings.overallRating >= 72)
+    .sort((a, b) => b.summaryRatings.overallRating - a.summaryRatings.overallRating)[0];
+  if (mentor !== undefined) {
+    const mentees = roster.filter(
+      (player) =>
+        player.playerId !== mentor.playerId &&
+        player.age <= 23 &&
+        player.positions.playable.some((pos) => mentor.positions.playable.includes(pos)) &&
+        universityMentorshipForRoster(roster, player) !== 'none',
+    );
+    const [firstMentee] = mentees;
+    if (firstMentee !== undefined) {
+      items.push({
+        id: `mentorship:${mentor.playerId}`,
+        severity: 'positive',
+        title: `${mentor.displayName} is bringing the kids along`,
+        detail: `His presence lifts the development environment for ${firstMentee.displayName}${mentees.length > 1 ? ` and ${String(mentees.length - 1)} more` : ''} — the kind of value that never shows in his own line.`,
+        actionLabel: null,
+        teamSection: null,
+        frontOfficeSection: null,
+        playerId: mentor.playerId,
+        raiseMinutesTo: null,
+      });
+    }
+  }
+
+  // Injuries create opportunities: name the next man up while the starter
+  // is out, instead of leaving the hole abstract.
+  const majorOut = [...roster]
+    .filter((player) => (health[player.playerId]?.injuryGamesRemaining ?? 0) >= 12)
+    .sort((a, b) => b.summaryRatings.overallRating - a.summaryRatings.overallRating)[0];
+  if (majorOut !== undefined) {
+    const replacement = roster
+      .filter(
+        (player) =>
+          player.playerId !== majorOut.playerId &&
+          (health[player.playerId]?.injuryGamesRemaining ?? 0) === 0 &&
+          player.positions.playable.includes(majorOut.positions.primary),
+      )
+      .sort((a, b) => b.summaryRatings.overallRating - a.summaryRatings.overallRating)[0];
+    if (replacement !== undefined) {
+      items.push({
+        id: `next-man-up:${majorOut.playerId}`,
+        severity: 'note',
+        title: `Next man up: ${replacement.displayName}`,
+        detail: `${majorOut.displayName} is out ~${String(health[majorOut.playerId]?.injuryGamesRemaining ?? 0)} games. ${replacement.displayName} (${String(Math.round(replacement.summaryRatings.overallRating))} OVR) is the cleanest cover at his spot — his minutes are the opportunity.`,
+        actionLabel: 'Open the rotation',
+        teamSection: 'rotation',
+        frontOfficeSection: null,
+        playerId: replacement.playerId,
+        raiseMinutesTo: null,
+      });
+    }
   }
 
   const chemistry = store?.teamChemistry[run.userTeamId] ?? null;

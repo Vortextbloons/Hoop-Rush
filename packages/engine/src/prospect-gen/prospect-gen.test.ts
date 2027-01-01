@@ -1,12 +1,15 @@
 import { describe, expect, test } from 'bun:test';
 import {
+  NEUTRAL_JERSEY_COLORS,
   PROGRESSION_TENDENCY_KEYS,
   PROSPECT_HIDDEN_ARCS,
   PROSPECT_REGIONS,
   REQUIRED_RATING_KEYS,
+  appearanceCompatibilityIssues,
   bloodlineParentSchema,
   draftProspectSchema,
   franchiseIdSchema,
+  playerAppearanceConfigSchema,
   prospectClassThemeSchema,
   prospectDraftClassSchema,
   prospectProfileSchema,
@@ -162,20 +165,11 @@ describe('full basketball profile validity and background effects', () => {
       expect(prospect.nickname === null || prospect.nickname.length > 0).toBe(true);
       expect(prospect.scoutingBio.toLowerCase()).not.toContain('ovr');
       expect(prospect.scoutingBio.toLowerCase()).not.toContain('baseline');
-      expect(prospect.portrait.source.kind).toBe('deck');
-      expect(prospect.portrait.styleTag).not.toBeNull();
-      expect(prospect.portrait.recipe.rimTintTeamId).toBeNull();
-      expect('agingPairId' in prospect.portrait.recipe).toBe(false);
-      if (prospect.portrait.recipe.mirror) {
-        expect(prospect.portrait.symmetrical).toBe(true);
-      }
-      if (prospect.portrait.recipe.faceGear !== 'none') {
-        expect(prospect.portrait.supportsFaceGear).toBe(true);
-      }
-      if (!prospect.isGenerationalUnicorn) {
-        expect(prospect.portrait.tier).toBe('standard');
-        expect(prospect.portrait.recipe.faceGear).toBe('none');
-      }
+      expect(playerAppearanceConfigSchema.safeParse(prospect.appearance).success).toBe(true);
+      expect(appearanceCompatibilityIssues(prospect.appearance)).toEqual([]);
+      // Unsigned prospects wear the neutral kit until a club signs them.
+      expect([...prospect.appearance.teamColors]).toEqual([...NEUTRAL_JERSEY_COLORS]);
+      expect(prospect.appearance.jersey.id.startsWith('jersey')).toBe(true);
     }
   });
 
@@ -217,7 +211,7 @@ describe('full basketball profile validity and background effects', () => {
     expect(average(overseas, (player) => player.ratings.passing)).toBeGreaterThan(average(oneAndDone, (player) => player.ratings.passing));
   });
 
-  test('themes vary, unicorns are hero-dealt and top-three, and all hidden arcs appear', () => {
+  test('themes vary, unicorns are top-three, and all hidden arcs appear', () => {
     expect(Object.values(dynasty.audit.themeCounts).filter((count) => count > 0).length).toBeGreaterThanOrEqual(4);
     expect(PROSPECT_HIDDEN_ARCS.filter((arc) => dynasty.audit.arcCounts[arc] > 0).length).toBe(PROSPECT_HIDDEN_ARCS.length);
     expect(dynasty.audit.unicornCount).toBeGreaterThan(0);
@@ -225,12 +219,8 @@ describe('full basketball profile validity and background effects', () => {
       for (const [index, prospect] of draftClass.prospects.entries()) {
         if (prospect.isGenerationalUnicorn) {
           expect(index).toBeLessThan(3);
-          expect(prospect.portrait.tier).toBe('hero');
-          expect(prospect.portrait.portraitId.startsWith('pp-hero-')).toBe(true);
           expect(prospect.hypeTag).toBe('Generational Unicorn');
           expect(prospect.nickname).not.toBeNull();
-        } else {
-          expect(prospect.portrait.tier).toBe('standard');
         }
       }
     }
@@ -249,9 +239,7 @@ describe('bloodline hooks', () => {
       expect(prospect.bloodline?.inheritedTrait.length).toBeGreaterThan(0);
       expect(prospect.suffix).not.toBeNull();
       expect(prospect.bloodline?.lookalikePoolTag.length).toBeGreaterThan(0);
-      if (prospect.portrait.bloodlinePoolTag !== null) {
-        expect(prospect.portrait.bloodlinePoolTag.startsWith('bloodline:')).toBe(true);
-      }
+      expect(playerAppearanceConfigSchema.safeParse(prospect.appearance).success).toBe(true);
     }
   });
 
@@ -288,7 +276,7 @@ describe('bloodline hooks', () => {
     expect(found?.heritageBucket).toBe('north-american');
     expect(found?.originPath).toBe('bloodline');
     expect(found?.originDetail ?? '').toContain('LeBron James');
-    expect(found?.portrait.bloodlinePoolTag).toBe('bloodline:na-w-01');
+    expect(found?.appearance).toBeDefined();
   });
 
   test('a direct bloodline core shares surname/heritage and inherited trait', () => {

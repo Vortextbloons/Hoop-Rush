@@ -83,6 +83,30 @@ export function prepDescription(prepId: FranchisePrepId): string {
   return PREP_META[prepId].description;
 }
 
+/**
+ * The roster a prep profile should describe: players expected to actually
+ * be available on `dayOffset`. A dominant scorer who is injured (or being
+ * rested) must not shape the opponent's tendency read — preparation is
+ * built for the rotation that will take the floor. Falls back to the full
+ * roster when nobody is available (e.g. a health record not yet created).
+ */
+export function universeAvailableRosterForProfile(
+  state: UniverseState,
+  teamId: string,
+  roster: readonly UniversePlayer[],
+  dayOffset: number,
+): UniversePlayer[] {
+  const health = state.season.health[teamId]?.players ?? {};
+  const available = roster.filter((player) => {
+    const entry = health[player.playerId];
+    if (entry === undefined) return true;
+    if ((entry.injuryGamesRemaining ?? 0) > 0) return false;
+    if (entry.restUntilDay !== null && entry.restUntilDay !== undefined && entry.restUntilDay >= dayOffset) return false;
+    return true;
+  });
+  return available.length > 0 ? available : [...roster];
+}
+
 export function opponentTendencyProfile(roster: readonly UniversePlayer[]): OpponentTendencyProfile {
   if (roster.length === 0) {
     return { alpha: 0.3, shooting: 0.3, paint: 0.3, weakLink: 0.3, primaryThreat: 'weak-link' };
@@ -429,8 +453,9 @@ export function createCoachingGameExperiment(input: CoachingGameInput): Universe
   const awayRoster = input.state.players
     .filter((player) => player.teamId === input.awayTeamId)
     .sort((left, right) => compareIds(left.playerId, right.playerId));
-  const homeProfile = opponentTendencyProfile(homeRoster);
-  const awayProfile = opponentTendencyProfile(awayRoster);
+  const dayOffset = (input.descriptor as { readonly dayOffset?: number }).dayOffset ?? 0;
+  const homeProfile = opponentTendencyProfile(universeAvailableRosterForProfile(input.state, input.homeTeamId, homeRoster, dayOffset));
+  const awayProfile = opponentTendencyProfile(universeAvailableRosterForProfile(input.state, input.awayTeamId, awayRoster, dayOffset));
   const prepRngSeed = franchiseSeed(input.seed, 'coaching-prep', input.homeTeamId, input.awayTeamId, input.gameNumber);
   const homeBest = bestPrepFor(awayProfile).prepId;
   const awayBest = bestPrepFor(homeProfile).prepId;

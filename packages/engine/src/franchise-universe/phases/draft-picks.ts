@@ -17,6 +17,7 @@ import type {
 import { assignProgressionTrajectory } from '../../progression/index.ts';
 import { progressionTrajectoryForArc } from '../../prospect-gen/adapters.ts';
 import { contractYearlySalariesFor, rookieScaleDollarsForPick } from '../../offseason/index.ts';
+import { recordUniverseCareerEvent } from '../career-history.ts';
 import { universeLedgerEntryId, universeProgressionCareerSeed } from '../seeds.ts';
 import { syncSecondApronPickFreezes } from '../hard-cap.ts';
 import { addPlayerToFreeAgentPool, rosterSlotOf } from '../roster.ts';
@@ -183,7 +184,15 @@ export function _completeDraft(state: UniverseState, draft: UniverseDraftState, 
     // No-op for stamped graduates; recalibrates legacy-class graduates
     // (and stamps their provenance) so no rostered player stays on the
     // old attribute scale after draft night.
-    state.players.push(migrateUniversePlayerRatingModel(graduateProspect(state, draft, pick, prospect)));
+    const graduate = migrateUniversePlayerRatingModel(graduateProspect(state, draft, pick, prospect));
+    recordUniverseCareerEvent(
+      state,
+      graduate,
+      'drafted',
+      graduate.teamId,
+      `Drafted #${String(pick.pickNumber)} by ${state.teams.find((team) => team.teamId === graduate.teamId)?.displayName ?? graduate.teamId}`,
+    );
+    state.players.push(graduate);
   }
   const usedPickIds = new Set(draft.order.map((slot) => slot.pickId));
   state.draftAssets = state.draftAssets.filter((asset) => {

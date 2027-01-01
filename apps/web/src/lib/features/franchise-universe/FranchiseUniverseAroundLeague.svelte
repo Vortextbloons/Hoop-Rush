@@ -29,7 +29,7 @@
   import { teamMapOf, teamOf } from './universe-presentation-teams.js';
   import { leaguePulseForRun } from './universe-league-pulse.js';
   import { wireLeagueRumors } from './universe-wire-rumors.js';
-  import { findWireTeam, personasInFeed, wireTrendingTopics } from './universe-wire-social.js';
+  import { findWireTeam, personasInFeed, wirePostAgeLabelFor, wireTrendingTopics } from './universe-wire-social.js';
 
   let { run }: { run: UniverseState } = $props();
 
@@ -311,6 +311,7 @@
               {post}
               team={findWireTeam(run.teams, post.teamName)}
               seasonKey={run.seasonKey}
+              timestamp={wirePostAgeLabelFor(post, run)}
               threaded={index < visibleFeedPosts.length - 1}
             />
           {/each}

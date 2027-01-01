@@ -7,6 +7,7 @@
   import FranchiseUniverseOverviewMarquee from './FranchiseUniverseOverviewMarquee.svelte';
   import FranchiseUniverseOverviewSchedule from './FranchiseUniverseOverviewSchedule.svelte';
   import FranchiseUniverseOverviewStakes from './FranchiseUniverseOverviewStakes.svelte';
+  import FranchiseUniverseSimRecap from './FranchiseUniverseSimRecap.svelte';
   import FranchiseUniversePhaseDesk from './FranchiseUniversePhaseDesk.svelte';
   import { useUniverseController } from './universe-context.js';
   import {
@@ -45,6 +46,11 @@
       {#key run.phase}
         <div class="hs-enter grid min-w-0 gap-[0.9rem]">
           {#if run.phase === 'regular-season'}
+            {#if controller.simRecap !== null}
+              <div class="hs-ov-slot">
+                <FranchiseUniverseSimRecap recap={controller.simRecap} />
+              </div>
+            {/if}
             <div class="hs-ov-slot hs-ov-slot-marquee">
               <FranchiseUniverseOverviewMarquee {run} />
             </div>

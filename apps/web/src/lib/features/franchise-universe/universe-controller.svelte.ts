@@ -23,7 +23,25 @@ import type {
   TradeProposal,
 } from '@hoop-rush/data-contracts';
 import { NBA_PLAYOFF_SERIES_WINS, universeScenarioIdSchema } from '@hoop-rush/data-contracts';
-import { defaultFrontOfficeSectionFor, universeAutomationSettingsOf, regularSeasonPacingOf, seriesWinnerOf } from '@hoop-rush/engine';
+import {
+  defaultFrontOfficeSectionFor,
+  rebalanceUniverseMinuteTargets,
+  universeAutomationSettingsOf,
+  regularSeasonPacingOf,
+  seriesWinnerOf,
+} from '@hoop-rush/engine';
+import { buildUniverseSimRecap, type UniverseSimRecap } from './universe-sim-recap.js';
+import {
+  loadUniversePauseSettings,
+  pauseSettingsForPreset,
+  saveUniversePauseSettings,
+  universePauseHitFor,
+  universePauseNeedsFineSteps,
+  withPauseCondition,
+  type UniversePauseConditionId,
+  type UniversePausePresetId,
+  type UniversePauseSettings,
+} from './universe-pause-conditions.js';
 import { rebuildRushPresentationFor } from './variants/rebuild-rush/rebuild-rush-presentation.js';
 import { measurePerf, startPerfTimer } from '#lib/perf/franchise-perf.js';
 import { ReactiveQueryCache } from '#lib/workers/reactive-query-cache.svelte.js';
@@ -34,11 +52,13 @@ import type { UniverseFrontOfficeSection, UniverseHubTab, UniverseTeamSection } 
 import {
   _initialViewModeFor,
   _loadSimPreference,
+  _loadWatchlist,
   _loadWireSeenCount,
   _newOfferPauseText,
   _newPendingOffers,
   _pendingOfferIdsOf,
   _saveSimPreference,
+  _saveWatchlist,
   _saveWireSeenCount,
 } from './universe-controller-storage.ts';
 import type { UniverseNotice, UniversePlaybackRequest, SaveIndicator, _RevisionCache } from './universe-controller-storage.ts';
@@ -77,6 +97,12 @@ export class UniverseController {
   teamSection = $state<UniverseTeamSection>('roster');
   frontOfficeSection = $state<UniverseFrontOfficeSection>('trade');
   simPreference = $state<'stepped' | 'quick'>(_loadSimPreference());
+  /** Configurable simulation pause conditions (view preference, per browser). */
+  pauseSettings = $state<UniversePauseSettings>(loadUniversePauseSettings());
+  /** Factual diff of the last sim batch, shown as a dismissible Overview card. */
+  simRecap = $state.raw<UniverseSimRecap | null>(null);
+  /** League-wide watched players for the active run (view preference). */
+  watchlistIds = $state.raw<readonly string[]>([]);
   selectedScenarioId = $state<UniverseScenarioId>('start-with-nothing');
   wireOpen = $state(false);
   /** Staff & trade policy dialog visibility (per session, not persisted). */
@@ -141,6 +167,93 @@ export class UniverseController {
   /** Adopts the persisted Wire seen-count for a newly active run (0 for none/new runs). */
   private syncWireSeenForRun(runId: string | null): void {
     this.wireSeenCount = runId === null ? 0 : _loadWireSeenCount(runId);
+    this.watchlistIds = runId === null ? [] : _loadWatchlist(runId);
+    this.simRecap = null;
+  }
+
+  setPausePreset(preset: Exclude<UniversePausePresetId, 'custom'>): void {
+    this.pauseSettings = pauseSettingsForPreset(preset);
+    saveUniversePauseSettings(this.pauseSettings);
+  }
+
+  setPauseCondition(id: UniversePauseConditionId, enabled: boolean): void {
+    this.pauseSettings = withPauseCondition(this.pauseSettings, id, enabled);
+    saveUniversePauseSettings(this.pauseSettings);
+  }
+
+  dismissSimRecap(): void {
+    this.simRecap = null;
+  }
+
+  toggleWatchedPlayer(playerId: string): void {
+    const runId = this.run?.runId;
+    if (runId === null || runId === undefined) return;
+    const next = this.watchlistIds.includes(playerId)
+      ? this.watchlistIds.filter((entry) => entry !== playerId)
+      : [...this.watchlistIds, playerId].slice(0, 24);
+    this.watchlistIds = next;
+    _saveWatchlist(runId, next);
+  }
+
+  isWatchedPlayer(playerId: string): boolean {
+    return this.watchlistIds.includes(playerId);
+  }
+
+  /**
+   * One-click rotation fix used by promise/request surfaces: raise a
+   * player's target minutes (typically to a promised level), funded by
+   * the lowest-target healthy bench players, then let the shared
+   * rebalancer normalize the 240-minute budget.
+   */
+  async adjustPlayerMinuteTarget(playerId: string, targetMinutes: number): Promise<boolean> {
+    const run = this.run;
+    if (run === null || this.busy || this.batchActive || run.phase !== 'regular-season') return false;
+    const player = run.players.find((entry) => entry.playerId === playerId && entry.teamId === run.userTeamId);
+    if (player === undefined) return false;
+    const projection = this.rotationProjection;
+    const rosterForRebalance = run.players.filter((entry) => entry.teamId === run.userTeamId);
+    const current: Record<string, number> = {};
+    if (projection !== null && projection.players.length > 0) {
+      for (const entry of projection.players) current[entry.playerId] = Math.round(entry.projectedMinutes);
+    } else if (run.coaching.minuteTargets !== undefined) {
+      Object.assign(current, run.coaching.minuteTargets);
+    } else {
+      return false;
+    }
+    const desired = Math.max(0, Math.min(40, Math.round(targetMinutes)));
+    const delta = desired - (current[playerId] ?? 0);
+    if (delta === 0) return false;
+    const next = { ...current };
+    next[playerId] = desired;
+    if (delta > 0) {
+      let remaining = delta;
+      const health = run.season.health[run.userTeamId]?.players ?? {};
+      const donors = run.players
+        .filter((entry) => entry.teamId === run.userTeamId && entry.playerId !== playerId)
+        .filter((entry) => (health[entry.playerId]?.injuryGamesRemaining ?? 0) === 0)
+        .map((entry) => ({ playerId: entry.playerId, minutes: next[entry.playerId] ?? 0 }))
+        .filter((entry) => entry.minutes > 4)
+        .sort((a, b) => a.minutes - b.minutes);
+      for (const donor of donors) {
+        if (remaining <= 0) break;
+        const give = Math.min(remaining, donor.minutes - 4);
+        next[donor.playerId] = donor.minutes - give;
+        remaining -= give;
+      }
+      if (remaining > 0) return false;
+    }
+    const starterIds =
+      run.coaching.startingFive ?? projection?.players.filter((entry) => entry.starter).map((entry) => entry.playerId) ?? undefined;
+    const minuteTargets = rebalanceUniverseMinuteTargets(
+      rosterForRebalance,
+      next,
+      new Set(),
+      starterIds === undefined ? {} : { starterIds },
+    );
+    return this.dispatch(
+      { type: 'set-hot-seat-rotation', minuteTargets },
+      { busyLabel: 'Adjusting rotation…', successPrefix: `Rotation updated for ${player.displayName}.` },
+    );
   }
 
   private markWireSeen(): void {
@@ -715,6 +828,9 @@ export class UniverseController {
     this.batchActive = true;
     this.batchSimulating = true;
     this.simStopRequested = false;
+    this.simRecap = null;
+    const batchStartState = this.currentRegularState();
+    let pausedByCondition = false;
     let advancedAny = false;
     try {
       while (this.shouldContinueBatch()) {
@@ -729,9 +845,16 @@ export class UniverseController {
         const pauseForOffers =
           mode.quick && mode.pauseForNewOffers === true && pacing.beforeDeadline && universeAutomationSettingsOf(current).pauseOnLiveOffer;
         const offersBefore = _pendingOfferIdsOf(current);
+        // Pause conditions beyond live offers need slot-by-slot dispatches
+        // so mid-batch triggers are caught the game they happen.
+        const fineSteps = universePauseNeedsFineSteps(this.pauseSettings);
         const ok = await this.dispatch(
           mode.quick
-            ? { type: 'advance-hot-seat-regular', slots: Math.min(10, remaining), ...(pauseForOffers ? { pauseForNewOffers: true } : {}) }
+            ? {
+                type: 'advance-hot-seat-regular',
+                slots: fineSteps ? 1 : Math.min(10, remaining),
+                ...(pauseForOffers ? { pauseForNewOffers: true } : {}),
+              }
             : { type: 'advance-hot-seat-regular', slots: 1 },
           {
             busyLabel: mode.quick
@@ -748,7 +871,16 @@ export class UniverseController {
         if (shouldPause) {
           const freshOffers = _newPendingOffers(offersBefore, after);
           if (freshOffers.length > 0) {
+            pausedByCondition = true;
             this.showNotice({ tone: 'positive', text: _newOfferPauseText(freshOffers) }, 7000);
+            break;
+          }
+        }
+        if (after.season.completedRegularSlots < effectiveTarget) {
+          const hit = universePauseHitFor(current, after, this.pauseSettings, new Set(this.watchlistIds));
+          if (hit !== null) {
+            pausedByCondition = true;
+            this.showNotice({ tone: 'positive', text: `${hit.detail} (${hit.label} pause)` }, 7000);
             break;
           }
         }
@@ -758,6 +890,13 @@ export class UniverseController {
       this.batchActive = false;
       this.batchSimulating = false;
       this.simStopRequested = false;
+      if (advancedAny && batchStartState !== null && !this.isDisposed()) {
+        const endState = this.currentRegularState();
+        const slotsAdvanced = endState === null ? 0 : endState.season.completedRegularSlots - batchStartState.season.completedRegularSlots;
+        if (endState !== null && (slotsAdvanced >= 2 || pausedByCondition)) {
+          this.simRecap = buildUniverseSimRecap(batchStartState, endState, { watchedPlayerIds: new Set(this.watchlistIds) });
+        }
+      }
       this.refreshAfterBatch(advancedAny);
     }
   }

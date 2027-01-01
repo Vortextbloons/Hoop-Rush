@@ -16,7 +16,7 @@
   import TextField from '#lib/components/ui/TextField.svelte';
   import { formatPositions } from '#lib/player-positions.js';
   import { useUniverseController } from './universe-context.js';
-  import { deadMoneyDollarsOf, formatMoneyForScenario, userRosterOf  appearanceWithTeamJersey, from './universe-presentation.js';
+  import { deadMoneyDollarsOf, formatMoneyForScenario, userRosterOf, appearanceWithTeamJersey } from './universe-presentation.js';
   import { rosterSlotLabelOf, tenDayGamesRemainingOf } from './universe-roster-presenter.js';
   import RatingRing from '#lib/components/basketball/RatingRing.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
@@ -402,7 +402,12 @@
         <li class="hs-agent-card">
           <div class="hs-agent-head">
             <span class="hs-agent-portrait">
-              <PlayerPortrait playerId={player.playerId} displayName={player.displayName} appearance={appearanceWithTeamJersey(player)} variant="circle" />
+              <PlayerPortrait
+                playerId={player.playerId}
+                displayName={player.displayName}
+                appearance={appearanceWithTeamJersey(player)}
+                variant="circle"
+              />
             </span>
             <span class="min-w-0 flex-1">
               <strong class="hs-agent-name font-display font-extrabold text-[var(--hs-ink)] uppercase truncate">{player.displayName}</strong

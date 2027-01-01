@@ -21,6 +21,7 @@ import {
   offseasonCapRulesFor,
   yearsOfServiceForPlayer,
 } from '../offseason/index.ts';
+import { recordUniverseCareerEvent } from './career-history.ts';
 import { universeTradeVerdict } from './trade-tools.ts';
 import { universePatienceAfterTeamMove } from './patience.ts';
 import { restorePlayerHealthToTeam } from './roster.ts';
@@ -316,6 +317,13 @@ export function executeUniverseSignAndTrade(
     const player = state.players.find((entry) => entry.playerId === playerId);
     if (player !== undefined) {
       const fromTeamId = player.teamId;
+      recordUniverseCareerEvent(
+        state,
+        player,
+        'traded',
+        incumbentTeamId as FranchiseId,
+        `Sign-and-trade: ${teamNameOf(state, fromTeamId)} to ${teamNameOf(state, incumbentTeamId)}`,
+      );
       player.starPatience = universePatienceAfterTeamMove(player.starPatience);
       player.teamId = incumbentTeamId as FranchiseId;
       restorePlayerHealthToTeam(state, incumbentTeamId, player.playerId, fromTeamId);

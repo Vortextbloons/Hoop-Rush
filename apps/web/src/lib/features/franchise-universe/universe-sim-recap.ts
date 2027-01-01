@@ -1,0 +1,230 @@
+import type { UniverseState } from '@hoop-rush/data-contracts';
+import { computeUniverseStandings } from '@hoop-rush/engine';
+import { promiseTrackerForRun } from './universe-promise-tracker.ts';
+
+/**
+ * Post-simulation recap: a factual diff between the state before a batch
+ * and the state after it. Everything here is computed from recorded
+ * facts (results, transactions, injury events, offers, stats) — no new
+ * simulation state. The controller captures the two snapshots around a
+ * batch; this builder turns them into the "everything that changed"
+ * card shown on the Overview.
+ */
+
+export interface UniverseSimRecap {
+  readonly kind: 'sim-recap';
+  readonly gamesSimulated: number;
+  readonly recordLine: string;
+  readonly seedLine: string | null;
+  readonly trending: readonly string[];
+  readonly rotation: readonly string[];
+  readonly medical: readonly string[];
+  readonly aroundLeague: readonly string[];
+  readonly offers: readonly string[];
+  readonly attention: readonly string[];
+}
+
+function standingsRowOf(state: UniverseState): { seed: number; wins: number; losses: number; conference: 'east' | 'west' } | null {
+  const standings = computeUniverseStandings(state);
+  for (const [conference, rows] of [
+    ['east', standings.east],
+    ['west', standings.west],
+  ] as const) {
+    const row = rows.find((entry) => entry.teamId === state.userTeamId);
+    if (row !== undefined) return { seed: row.seed, wins: row.wins, losses: row.losses, conference };
+  }
+  return null;
+}
+
+function statsByPlayer(state: UniverseState): Map<string, { games: number; points: number; seconds: number }> {
+  const map = new Map<string, { games: number; points: number; seconds: number }>();
+  for (const row of state.season.playerStats) {
+    map.set(row.playerId, { games: row.gamesPlayed, points: row.points, seconds: row.seconds });
+  }
+  return map;
+}
+
+function userResultStreakAfter(state: UniverseState): number {
+  let streak = 0;
+  for (let index = state.season.games.length - 1; index >= 0; index -= 1) {
+    const game = state.season.games[index];
+    if (game === undefined || game.phase !== 'regular') continue;
+    const isHome = game.homeTeamId === state.userTeamId;
+    if (!isHome && game.awayTeamId !== state.userTeamId) continue;
+    const won = isHome ? game.homePoints > game.awayPoints : game.awayPoints > game.homePoints;
+    if (streak === 0) streak = won ? 1 : -1;
+    else if (won && streak > 0) streak += 1;
+    else if (!won && streak < 0) streak -= 1;
+    else break;
+  }
+  return streak;
+}
+
+export function buildUniverseSimRecap(
+  before: UniverseState,
+  after: UniverseState,
+  options: { readonly watchedPlayerIds?: ReadonlySet<string> } = {},
+): UniverseSimRecap | null {
+  if (before.runId !== after.runId || before.seasonYear !== after.seasonYear) return null;
+  const slots = after.season.completedRegularSlots - before.season.completedRegularSlots;
+  const newGames = after.season.games.filter((game) => game.slot > before.season.completedRegularSlots && game.phase === 'regular');
+  const userGames = newGames.filter((game) => game.homeTeamId === after.userTeamId || game.awayTeamId === after.userTeamId);
+  if (slots <= 0 && userGames.length === 0) return null;
+
+  const beforeRow = standingsRowOf(before);
+  const afterRow = standingsRowOf(after);
+  const recordLine =
+    afterRow === null || beforeRow === null
+      ? `${String(userGames.length)} game${userGames.length === 1 ? '' : 's'} simulated`
+      : `${String(afterRow.wins - beforeRow.wins)}–${String(afterRow.losses - beforeRow.losses)} in the stretch · now ${String(afterRow.wins)}–${String(afterRow.losses)}`;
+  const seedLine =
+    afterRow === null || beforeRow === null
+      ? null
+      : beforeRow.seed === afterRow.seed
+        ? `${afterRow.conference === 'east' ? 'East' : 'West'} #${String(afterRow.seed)} — holding seed`
+        : `${beforeRow.conference === 'east' ? 'East' : 'West'} #${String(beforeRow.seed)} → #${String(afterRow.seed)}`;
+
+  // Trending: segment scoring vs prior scoring for your players.
+  const beforeStats = statsByPlayer(before);
+  const afterStats = statsByPlayer(after);
+  const trending: string[] = [];
+  const climbers: Array<{ text: string; delta: number }> = [];
+  for (const player of after.players.filter((entry) => entry.teamId === after.userTeamId)) {
+    const b = beforeStats.get(player.playerId) ?? { games: 0, points: 0, seconds: 0 };
+    const a = afterStats.get(player.playerId) ?? { games: 0, points: 0, seconds: 0 };
+    const segGames = a.games - b.games;
+    if (segGames < 3 || a.games < 5) continue;
+    const beforePpg = b.games > 0 ? b.points / b.games : 0;
+    const segPpg = (a.points - b.points) / segGames;
+    const delta = segPpg - beforePpg;
+    if (delta >= 2.5) {
+      climbers.push({
+        text: `${player.displayName} averaged ${segPpg.toFixed(1)} PPG in the stretch (was ${beforePpg.toFixed(1)})`,
+        delta,
+      });
+    }
+  }
+  climbers.sort((left, right) => right.delta - left.delta);
+  trending.push(...climbers.slice(0, 2).map((entry) => entry.text));
+
+  // Rotation feel: bench scoring in your window games (top-5 seconds = starters).
+  const rotation: string[] = [];
+  let benchWins = 0;
+  let benchGames = 0;
+  for (const game of userGames) {
+    const lines = game.boxScore ?? [];
+    const mine = lines.filter((line) => line.teamId === after.userTeamId);
+    const theirs = lines.filter((line) => line.teamId !== after.userTeamId);
+    if (mine.length < 6 || theirs.length < 6) continue;
+    const benchPoints = (side: typeof mine): number => {
+      const sorted = [...side].sort((x, y) => y.seconds - x.seconds || x.displayName.localeCompare(y.displayName));
+      return sorted.slice(5).reduce((sum, line) => sum + line.points, 0);
+    };
+    benchGames += 1;
+    if (benchPoints(mine) > benchPoints(theirs)) benchWins += 1;
+  }
+  if (benchGames >= 3) {
+    rotation.push(
+      benchWins * 2 >= benchGames
+        ? `Your bench outscored the opponent's in ${String(benchWins)} of ${String(benchGames)} games.`
+        : `Opposing benches got the better of yours in ${String(benchGames - benchWins)} of ${String(benchGames)} games.`,
+    );
+  }
+  const streak = userResultStreakAfter(after);
+  if (Math.abs(streak) >= 4) {
+    rotation.push(
+      streak > 0 ? `You are on a ${String(streak)}-game win streak.` : `You have lost ${String(-streak)} straight — something has to give.`,
+    );
+  }
+
+  // Medical: new injury events + returns + imminent returns.
+  const medical: string[] = [];
+  const beforeInjuryIds = new Set(before.injuryEvents.map((event) => event.eventId));
+  for (const event of after.injuryEvents) {
+    if (event.teamId !== after.userTeamId || beforeInjuryIds.has(event.eventId)) continue;
+    medical.push(
+      event.gamesOut >= 10
+        ? `${event.displayName} is out ~${String(event.gamesOut)} games (${event.injuryLabel}).`
+        : `${event.displayName} picked up a ${event.injuryLabel} — ~${String(event.gamesOut)} games out.`,
+    );
+  }
+  const beforeHealth = before.season.health[after.userTeamId]?.players ?? {};
+  const afterHealth = after.season.health[after.userTeamId]?.players ?? {};
+  for (const player of after.players.filter((entry) => entry.teamId === after.userTeamId)) {
+    const wasOut = (beforeHealth[player.playerId]?.injuryGamesRemaining ?? 0) > 0;
+    const nowOut = afterHealth[player.playerId]?.injuryGamesRemaining ?? 0;
+    if (wasOut && nowOut === 0) medical.push(`${player.displayName} is back and available.`);
+    else if (nowOut > 0 && nowOut <= 2 && !wasOut) {
+      // newly near return tracked loosely; skip noise
+    }
+  }
+
+  // Around the league: every AI deal in the window.
+  const aroundLeague: string[] = [];
+  const beforeTxIds = new Set(before.leagueTransactions.map((tx) => tx.transactionId));
+  for (const tx of after.leagueTransactions.slice().reverse()) {
+    if (beforeTxIds.has(tx.transactionId)) continue;
+    aroundLeague.push(tx.summary);
+    if (aroundLeague.length >= 3) break;
+  }
+  // Notebook novelty: executed rumors landing in the window.
+  const beforeRumorStatus = new Map(before.tradeRumors.map((rumor) => [rumor.rumorId, rumor.status]));
+  for (const rumor of after.tradeRumors) {
+    if (rumor.status !== 'executed' || beforeRumorStatus.get(rumor.rumorId) !== 'open') continue;
+    const line = `The Wire called it: ${rumor.headline}`;
+    if (!aroundLeague.includes(line)) aroundLeague.unshift(line);
+    break;
+  }
+
+  // Offers: fresh pending ones, plus any that were created and expired inside the batch.
+  const offers: string[] = [];
+  const beforeOfferIds = new Set(before.incomingTradeOffers.map((offer) => offer.offerId));
+  for (const offer of after.incomingTradeOffers) {
+    if (beforeOfferIds.has(offer.offerId)) continue;
+    if (offer.status === 'pending') {
+      offers.push(
+        `New offer from ${offer.partnerTeamName}${offer.expiresSlot !== null ? ` — expires after G${String(offer.expiresSlot)}` : ''}.`,
+      );
+    } else if (offer.status === 'expired' && offer.createdSlot !== null && offer.createdSlot > before.season.completedRegularSlots) {
+      offers.push(`A ${offer.partnerTeamName} offer came and went during the sim (expired untouched).`);
+    }
+  }
+
+  // Needs attention: promise risk, watched players in fresh rumors, deadline.
+  const attention: string[] = [];
+  for (const row of promiseTrackerForRun(after)) {
+    if (row.status === 'falling-behind' || row.status === 'at-risk') {
+      attention.push(
+        `${row.playerName}'s role promise is ${row.status === 'falling-behind' ? 'falling behind' : 'at risk'}: ${row.actualMinutes?.toFixed(1) ?? '—'} MPG vs ${String(row.promisedMinutes)} promised.`,
+      );
+    }
+  }
+  const watched = options.watchedPlayerIds ?? new Set<string>();
+  if (watched.size > 0) {
+    const beforeRumorIds = new Set(before.tradeRumors.map((rumor) => rumor.rumorId));
+    for (const rumor of after.tradeRumors) {
+      if (rumor.status !== 'open' || beforeRumorIds.has(rumor.rumorId) || rumor.playerId === null || !watched.has(rumor.playerId)) continue;
+      attention.push(`Watched player in the rumor mill: ${rumor.playerName ?? 'your watchlist player'} — ${rumor.headline}`);
+    }
+  }
+  const deadlineIn = after.header.tradeDeadlineSlot - after.season.completedRegularSlots;
+  if (deadlineIn > 0 && deadlineIn <= 5) {
+    attention.push(`Trade deadline in ${String(deadlineIn)} slot${deadlineIn === 1 ? '' : 's'} — the market is about to lock.`);
+  }
+  if (slots >= 5 && attention.length === 0 && offers.length === 0) {
+    attention.push('No fires. The league held its shape while you simmed.');
+  }
+
+  return {
+    kind: 'sim-recap',
+    gamesSimulated: userGames.length,
+    recordLine,
+    seedLine,
+    trending: trending.slice(0, 2),
+    rotation: rotation.slice(0, 2),
+    medical: medical.slice(0, 3),
+    aroundLeague: aroundLeague.slice(0, 3),
+    offers: offers.slice(0, 3),
+    attention: attention.slice(0, 3),
+  };
+}

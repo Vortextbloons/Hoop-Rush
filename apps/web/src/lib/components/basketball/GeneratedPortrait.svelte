@@ -56,6 +56,8 @@
     <span class="generated-monogram">{initials}</span>
   </div>
   <div class="generated-face" aria-hidden="true">
+    <!-- Safe: svg is Faces.js output built solely from schema-validated enum ids and hex colors. -->
+    <!-- eslint-disable-next-line svelte/no-at-html-tags -->
     {@html svg}
   </div>
   {#if showPlaceholderMeta}

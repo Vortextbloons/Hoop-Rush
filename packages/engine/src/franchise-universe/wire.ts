@@ -516,6 +516,133 @@ function buildLeagueStorySparks(state: UniverseState): StorySpark[] {
   return sparks;
 }
 
+/**
+ * Game-reactive sparks: the Wire responds to what just happened on the
+ * floor — an eruption line in the latest user game, a streak worth
+ * talking about, and a losing skid that opens a veteran's market
+ * (availability flips with circumstances, per the audit). All derived
+ * from recorded results/rosters at read time.
+ */
+function buildGameSparks(state: UniverseState): StorySpark[] {
+  const sparks: StorySpark[] = [];
+  const userGames = state.season.games
+    .filter((game) => game.homeTeamId === state.userTeamId || game.awayTeamId === state.userTeamId)
+    .sort((a, b) => a.slot - b.slot || a.dayOffset - b.dayOffset);
+  const last = userGames.at(-1);
+  if (last !== undefined && last.boxScore !== undefined && last.boxScore.length > 0) {
+    const star = [...last.boxScore].sort(
+      (a, b) => b.points + b.rebounds + b.assists - (a.points + a.rebounds + a.assists) || b.points - a.points,
+    )[0];
+    if (
+      star !== undefined &&
+      (star.points >= 28 || (star.points >= 22 && star.rebounds >= 12) || (star.points >= 20 && star.assists >= 12))
+    ) {
+      const isHome = last.homeTeamId === state.userTeamId;
+      const userPts = isHome ? last.homePoints : last.awayPoints;
+      const oppPts = isHome ? last.awayPoints : last.homePoints;
+      const opponentName = teamName(state, isHome ? last.awayTeamId : last.homeTeamId);
+      const spark = makeSpark({
+        sparkId: `hot-seat:game:${last.gameId}`,
+        kind: 'chaos-deck',
+        dramaScore: Math.min(92, 48 + star.points),
+        title: `${star.displayName} erupts for ${String(star.points)}`,
+        summary: `${star.displayName} went for ${String(star.points)} PTS · ${String(star.rebounds)} REB · ${String(star.assists)} AST in the ${userPts > oppPts ? 'win' : 'loss'} over ${opponentName} (${String(userPts)}–${String(oppPts)}).`,
+        playerId: star.playerId,
+        playerName: star.displayName,
+        teamId: star.teamId,
+        teamName: teamName(state, star.teamId),
+        gameId: `hot-seat:game:${last.gameId}`,
+        facts: {
+          flavorNote: `Last time out: ${star.displayName} ${String(star.points)}/${String(star.rebounds)}/${String(star.assists)} vs ${opponentName}.`,
+          points: star.points,
+          rebounds: star.rebounds,
+          assists: star.assists,
+          seasonYear: state.seasonYear,
+        },
+      });
+      if (spark !== null) sparks.push(spark);
+    }
+  }
+
+  // User streak worth narrating.
+  let streak = 0;
+  for (let index = userGames.length - 1; index >= 0; index -= 1) {
+    const game = userGames[index];
+    if (game === undefined) break;
+    const won = game.homeTeamId === state.userTeamId ? game.homePoints > game.awayPoints : game.awayPoints > game.homePoints;
+    if (streak === 0) streak = won ? 1 : -1;
+    else if (won && streak > 0) streak += 1;
+    else if (!won && streak < 0) streak -= 1;
+    else break;
+  }
+  if (Math.abs(streak) >= 5) {
+    const teamLabel = teamName(state, state.userTeamId);
+    const spark = makeSpark({
+      sparkId: `hot-seat:streak:${state.seasonKey}:${String(streak)}:${String(userGames.length)}`,
+      kind: 'chaos-deck',
+      dramaScore: streak > 0 ? 66 : 74,
+      title: streak > 0 ? `${teamLabel} have won ${String(streak)} straight` : `${teamLabel} have lost ${String(-streak)} straight`,
+      summary:
+        streak > 0
+          ? `${teamLabel} keep stacking wins — ${String(streak)} in a row and the market is starting to price them as believers.`
+          : `${teamLabel} cannot buy a basket — ${String(-streak)} straight losses, and rival front offices are circling their veterans.`,
+      teamId: state.userTeamId,
+      teamName: teamLabel,
+      gameId: `hot-seat:streak:${state.seasonKey}`,
+      facts: { flavorNote: `Streak watch: ${teamLabel} at ${String(streak)}.`, streak },
+    });
+    if (spark !== null) sparks.push(spark);
+  }
+
+  // Availability flip: the league's coldest team with an expiring veteran
+  // is exactly who rival execs call first.
+  let skidTeam: { teamId: string; losses: number } | null = null;
+  for (const team of state.teams) {
+    if (team.teamId === state.userTeamId) continue;
+    const results: boolean[] = [];
+    for (const game of state.season.games) {
+      if (game.phase !== 'regular') continue;
+      if (game.homeTeamId === team.teamId) results.push(game.homePoints > game.awayPoints);
+      else if (game.awayTeamId === team.teamId) results.push(game.awayPoints > game.homePoints);
+    }
+    let skid = 0;
+    for (let index = results.length - 1; index >= 0; index -= 1) {
+      if (!results[index]) skid += 1;
+      else break;
+    }
+    if (skid >= 5 && (skidTeam === null || skid > skidTeam.losses)) skidTeam = { teamId: team.teamId, losses: skid };
+  }
+  if (skidTeam !== null) {
+    const veteran = state.players
+      .filter(
+        (player) =>
+          player.teamId === skidTeam.teamId &&
+          player.age >= 29 &&
+          player.contract.yearsRemaining <= 2 &&
+          player.summaryRatings.overallRating >= 73 &&
+          player.contract.noTradeClause !== true,
+      )
+      .sort((a, b) => b.summaryRatings.overallRating - a.summaryRatings.overallRating || a.playerId.localeCompare(b.playerId))[0];
+    if (veteran !== undefined) {
+      const spark = makeSpark({
+        sparkId: `hot-seat:availability:${veteran.playerId}:${state.seasonKey}:${String(skidTeam.losses)}`,
+        kind: 'chaos-deck',
+        dramaScore: 62,
+        title: `${teamName(state, skidTeam.teamId)} shop could open: ${veteran.displayName}`,
+        summary: `${teamName(state, skidTeam.teamId)} have lost ${String(skidTeam.losses)} straight, and rival execs are calling about ${veteran.displayName} (${String(Math.round(veteran.summaryRatings.overallRating))} OVR, ${String(veteran.contract.yearsRemaining)} year${veteran.contract.yearsRemaining === 1 ? '' : 's'} left).`,
+        playerId: veteran.playerId,
+        playerName: veteran.displayName,
+        teamId: skidTeam.teamId,
+        teamName: teamName(state, skidTeam.teamId),
+        gameId: `hot-seat:availability:${veteran.playerId}`,
+        facts: { flavorNote: `Availability watch: ${veteran.displayName} could move if the skid deepens.`, skid: skidTeam.losses },
+      });
+      if (spark !== null) sparks.push(spark);
+    }
+  }
+  return sparks;
+}
+
 export function projectUniverseStorySparks(state: UniverseState, options: UniverseWireOptions = {}): StorySpark[] {
   const maxSparks = Math.max(1, Math.min(12, options.maxSparks ?? 6));
   const sparks: StorySpark[] = [];
@@ -532,6 +659,7 @@ export function projectUniverseStorySparks(state: UniverseState, options: Univer
     ...buildLeagueStorySparks(state),
     ...buildInjurySparks(state),
     ...buildAiTradeSparks(state),
+    ...buildGameSparks(state),
     ...buildOffseasonSparks(state),
   );
   const seen = new Set<string>();

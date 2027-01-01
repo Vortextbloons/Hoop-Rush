@@ -579,6 +579,7 @@ export function universeRotationProjectionFor(
     const injurySeverity = entry === undefined ? null : universeInjurySeverityOf(entry);
     return {
       playerId: player.playerId,
+      teamId: player.teamId,
       displayName: player.displayName,
       overall: Math.max(0, Math.min(100, Math.round(player.summaryRatings.overallRating))),
       projectedMinutes: Math.max(0, Math.min(UNIVERSE_MAX_PLAYER_MINUTES, Math.round(resolution.minuteTargets[player.playerId] ?? 0))),

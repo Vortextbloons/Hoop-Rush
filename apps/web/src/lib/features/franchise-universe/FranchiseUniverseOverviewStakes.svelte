@@ -21,6 +21,7 @@
     variantOfRun,
   } from './universe-presentation.js';
   import { UNIVERSE_WATCHOUT_LIMIT, watchoutsForRun } from './universe-watchouts.js';
+  import { stretchStakesFor } from './universe-stretch-stakes.js';
 
   let { run }: { run: UniverseState } = $props();
 
@@ -45,6 +46,7 @@
   const confLabel = $derived(team.conference === 'east' ? 'East' : 'West');
 
   const watchouts = $derived(watchoutsForRun(run));
+  const stretch = $derived(stretchStakesFor(run, controller.standings));
   const visibleWatchouts = $derived(watchouts.slice(0, UNIVERSE_WATCHOUT_LIMIT));
   const overflowWatchouts = $derived(Math.max(0, watchouts.length - visibleWatchouts.length));
   // Compact last-10 form glyphs kept under the watch-outs (no win-record
@@ -226,6 +228,22 @@
       {/each}
     </div>
   </section>
+
+  {#if stretch !== null}
+    <section class="hs-stakes-section hs-stakes-watchouts hs-deck-band" aria-label="Late-season stakes">
+      <div class="hs-stakes-section-head flex items-center justify-between gap-2">
+        <span class="hs-label">Stretch run</span>
+        <span class="hs-stakes-section-tag text-[var(--hs-muted)] hs-type-label font-semibold leading-none">
+          {stretch.headline} · {stretch.gamesRemaining} left
+        </span>
+      </div>
+      <ul class="m-0 grid list-none gap-1.5 p-0">
+        {#each stretch.lines as line (line)}
+          <li class="hs-type-ui leading-snug text-[var(--hs-muted)]">{line}</li>
+        {/each}
+      </ul>
+    </section>
+  {/if}
 
   <section class="hs-stakes-section hs-stakes-watchouts hs-deck-band" aria-label="Watch-outs">
     <div class="hs-stakes-section-head flex items-center justify-between gap-2">

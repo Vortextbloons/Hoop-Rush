@@ -7,7 +7,7 @@
     type HoopRushManifest,
     type PeakPlayerSeason,
     type PlayerAppearanceConfig,
-    } from '@hoop-rush/data-contracts';
+  } from '@hoop-rush/data-contracts';
   import {
     HEADSHOT_STALL_TIMEOUT_MS,
     faceEntryFor,

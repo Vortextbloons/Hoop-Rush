@@ -10,6 +10,7 @@
     universeTeamSchemeFitFor,
     opponentTendencyProfile,
     prepDescription,
+    universeAvailableRosterForProfile,
     prepEdgeFor,
     prepLabel,
     recommendedUniverseScheme,
@@ -96,7 +97,36 @@
   });
 
   const opponentRoster = $derived(nextOpponent === null ? [] : run.players.filter((player) => player.teamId === nextOpponent.team.teamId));
-  const opponentProfile = $derived(nextOpponent === null ? null : opponentTendencyProfile(opponentRoster));
+  // Prep is built for the rotation that will actually play: injured or
+  // resting stars are out of the tendency read (engine §2.4 fix).
+  const opponentProfile = $derived.by(() => {
+    if (nextOpponent === null) return null;
+    const dayOffset =
+      run.phase === 'regular-season'
+        ? (buildUniverseCalendar(run).nextGame?.dayOffset ?? 0)
+        : run.season.games.reduce((max, game) => Math.max(max, game.dayOffset), 0);
+    return opponentTendencyProfile(universeAvailableRosterForProfile(run, nextOpponent.team.teamId, opponentRoster, dayOffset));
+  });
+  // Playoff series adjustment: what the last meeting against this
+  // opponent actually did to you, from its recorded box score.
+  const seriesAdjustment = $derived.by((): string | null => {
+    if (nextOpponent === null || run.phase !== 'playoffs') return null;
+    const meetings = run.season.games.filter(
+      (game) =>
+        game.phase === 'playoff' &&
+        ((game.homeTeamId === run.userTeamId && game.awayTeamId === nextOpponent.team.teamId) ||
+          (game.awayTeamId === run.userTeamId && game.homeTeamId === nextOpponent.team.teamId)),
+    );
+    const last = meetings.at(-1);
+    if (last === undefined || last.boxScore === undefined) return null;
+    const oppLines = last.boxScore.filter((line) => line.teamId === nextOpponent.team.teamId);
+    const top = [...oppLines].sort((a, b) => b.points - a.points)[0];
+    if (top === undefined) return null;
+    const userPts = last.homeTeamId === run.userTeamId ? last.homePoints : last.awayPoints;
+    const oppPts = last.homeTeamId === run.userTeamId ? last.awayPoints : last.homePoints;
+    const cameFrom = last.homeTeamId === run.userTeamId ? 'at home' : 'on the road';
+    return `Last meeting ${cameFrom}: ${top.displayName} went for ${String(top.points)} PTS · ${String(top.rebounds)} REB · ${String(top.assists)} AST in the ${userPts > oppPts ? 'win' : 'loss'} (${String(userPts)}–${String(oppPts)}). Adjust the prep below before Game ${String(meetings.length + 1)}.`;
+  });
   const opponentBestPrep = $derived(opponentProfile === null ? null : bestPrepFor(opponentProfile).prepId);
   const opponentScheme = $derived.by(() => {
     if (nextOpponent === null) return null;
@@ -355,6 +385,13 @@
           {/if}
         </Button>
       </div>
+
+      {#if seriesAdjustment !== null}
+        <p class="wr-empty m-0 text-[var(--hs-muted)] hs-type-label" role="note">
+          <strong class="text-[var(--hs-ink)]">Series adjustment.</strong>
+          {seriesAdjustment}
+        </p>
+      {/if}
 
       {#if prepRows.length === 0}
         <p class="wr-empty m-0 text-[var(--hs-muted)] hs-type-label">

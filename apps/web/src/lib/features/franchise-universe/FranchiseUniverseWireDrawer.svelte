@@ -11,7 +11,7 @@
   import FranchiseUniverseWireSection from './FranchiseUniverseWireSection.svelte';
   import { useUniverseController } from './universe-context.js';
   import { moodDotColor, patienceBandLabel, patienceBandTone, teamColorsOf } from './universe-presentation.js';
-  import { findWireTeam } from './universe-wire-social.js';
+  import { findWireTeam, wirePostAgeLabelFor } from './universe-wire-social.js';
 
   const controller = useUniverseController();
 
@@ -106,6 +106,7 @@
                   {post}
                   team={run === null ? null : findWireTeam(run.teams, post.teamName)}
                   seasonKey={run?.seasonKey}
+                  timestamp={run === null ? undefined : wirePostAgeLabelFor(post, run)}
                   threaded={idx < feed.posts.length - 1}
                 />
               {/each}
@@ -142,6 +143,10 @@
                     · {rumor.marketWindow.replaceAll('-', ' ')}
                     {#if rumor.resolveSlot !== null}
                       · closes ~G{String(rumor.resolveSlot)}
+                    {/if}
+                    {#if rumor.status === 'open' && rumor.slot !== null}
+                      {@const rumorAge = run.season.completedRegularSlots - rumor.slot}
+                      · {rumorAge <= 1 ? 'Monitoring availability' : rumorAge <= 3 ? 'Calls being made' : 'Serious talks'}
                     {/if}
                   </p>
                 </article>

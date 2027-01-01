@@ -30,9 +30,10 @@ import {
 import { assignTradeGmPersonalities } from '../trade/gm.ts';
 import { createRng } from '../sim/rng.ts';
 import { scenarioMandateFor } from './variants/hot-seat/scenario-rules.ts';
-import { universeGmSeed, universeScheduleSeed } from './seeds.ts';
+import { universeGmSeed, universeLedgerEntryId, universeScheduleSeed } from './seeds.ts';
 import { compareIds, seasonKeyForYear } from './util.ts';
 import { defaultUniverseStartingFive, resolveUniverseRotation } from './rotation.ts';
+import { recordUniverseCareerEvent } from './career-history.ts';
 import { emptyPersistedMoraleStore } from './persisted-morale.ts';
 import { recommendedUniverseScheme } from './game-plan.ts';
 import { twoWayGamesPlayedForTeam } from './roster.ts';
@@ -335,12 +336,65 @@ export function syncUniverseCoaching(state: UniverseState): void {
     ...(coaching.prepId === undefined ? {} : { prepId: coaching.prepId }),
     ...(coaching.schemeFitByTeam === undefined ? {} : { schemeFitByTeam: coaching.schemeFitByTeam }),
   };
-  // Promises follow the player only while they remain on the promising team.
+  // Promises follow the player only while they remain on the promising team,
+  // and only for their defined window: a commitment made for the 2026-27
+  // season does not silently govern a 34-year-old in 2031. Legacy promises
+  // (made before the lifecycle existed) are stamped on first sync so they
+  // conclude on the same clock as new ones. Expiry records the outcome as
+  // career history and a wire beat; it is not itself a broken promise.
   if (state.rolePromises !== undefined) {
     const teamByPlayer = new Map(state.players.map((player) => [player.playerId as string, player.teamId]));
-    state.rolePromises = Object.fromEntries(
-      Object.entries(state.rolePromises).filter(([playerId, promise]) => teamByPlayer.get(playerId) === promise.teamId),
-    );
+    const nextPromises: Record<string, NonNullable<UniverseState['rolePromises']>[string]> = {};
+    for (const [playerId, promise] of Object.entries(state.rolePromises)) {
+      if (teamByPlayer.get(playerId) !== promise.teamId) continue;
+      const stamped = {
+        ...promise,
+        madeSeasonYear: promise.madeSeasonYear ?? state.seasonYear,
+        expiresSeasonYear: promise.expiresSeasonYear ?? state.seasonYear + 2,
+      };
+      if (state.seasonYear > stamped.expiresSeasonYear) {
+        const player = state.players.find((entry) => entry.playerId === playerId);
+        if (player !== undefined) {
+          const statsRow = state.season.playerStats.find((row) => row.playerId === playerId);
+          const promisedMinutes = promise.minutes;
+          let outcomeKind: 'promise-kept' | 'promise-broken' | 'promise-concluded' = 'promise-concluded';
+          let outcomeText = `Role commitment with ${state.teams.find((team) => team.teamId === promise.teamId)?.displayName ?? promise.teamId} concluded`;
+          if (statsRow !== undefined && statsRow.gamesPlayed >= 8 && promisedMinutes !== undefined) {
+            const mpg = statsRow.seconds / 60 / statsRow.gamesPlayed;
+            outcomeKind = mpg >= promisedMinutes - 2 ? 'promise-kept' : 'promise-broken';
+            outcomeText = `${outcomeKind === 'promise-kept' ? 'Role promise kept' : 'Role promise went unfulfilled'} by ${state.teams.find((team) => team.teamId === promise.teamId)?.displayName ?? promise.teamId} (${mpg.toFixed(1)} MPG vs ${String(promisedMinutes)} promised)`;
+          }
+          recordUniverseCareerEvent(state, player, outcomeKind, promise.teamId, outcomeText);
+          const storyId = universeLedgerEntryId(
+            state.runSeed,
+            'role-promise',
+            state.seasonYear,
+            `${playerId}:${String(stamped.madeSeasonYear)}`,
+          );
+          if (!state.leagueStories.some((story) => story.storyId === storyId)) {
+            const teamName = state.teams.find((team) => team.teamId === promise.teamId)?.displayName ?? promise.teamId;
+            state.leagueStories = [
+              ...state.leagueStories,
+              {
+                storyId,
+                seasonKey: state.seasonKey,
+                slot: Math.min(82, state.season.completedRegularSlots),
+                kind: 'role-promise' as const,
+                teamId: promise.teamId,
+                teamName,
+                playerId: player.playerId,
+                playerName: player.displayName,
+                headline: `${player.displayName}'s role promise concludes`,
+                detail: `${outcomeText}. The commitment covered ${String(stamped.madeSeasonYear)}–${String(stamped.expiresSeasonYear)} and is now closed.`,
+              },
+            ].slice(-240);
+          }
+        }
+        continue;
+      }
+      nextPromises[playerId] = stamped;
+    }
+    state.rolePromises = nextPromises;
   }
 }
 

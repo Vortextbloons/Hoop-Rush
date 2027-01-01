@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { ProspectPortraitDescriptor, UniverseGamePlayback, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
+  import type { PlayerAppearanceConfig, UniverseGamePlayback, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import GamecastLiveLayout from '#lib/gamecast/GamecastLiveLayout.svelte';
@@ -61,7 +61,7 @@
     homeTeam?: FranchiseUniverseTeam | null;
     awayTeam?: FranchiseUniverseTeam | null;
     /** Generated-player deck portraits by playerId (see appearanceByPlayerIdOf). */
-    appearanceByPlayerId?: ReadonlyMap<string, ProspectPortraitDescriptor> | undefined;
+    appearanceByPlayerId?: ReadonlyMap<string, PlayerAppearanceConfig> | undefined;
     onclose: () => void;
   } = $props();
 

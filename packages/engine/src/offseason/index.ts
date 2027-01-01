@@ -100,22 +100,16 @@ export {
 export {
   STAR_PATIENCE_BAND_LABELS,
   bandSeverity,
-  buildStarPatienceStressTest,
   evaluateStarPatienceCheck,
   evaluateStarPatienceSeason,
   isExtensionRefused,
   patienceBandFor,
-  runStarPatienceTimeline,
   type StarPatienceCheckInput,
   type StarPatienceDeltaBreakdown,
   type StarPatiencePlayer,
   type StarPatienceSeasonEvaluation,
   type StarPatienceSeasonInput,
-  type StarPatienceStressSubject,
-  type StarPatienceStressTestResult,
   type StarPatienceTeam,
-  type StarPatienceTimelineInput,
-  type StarPatienceTimelineSeasonInput,
 } from './patience.ts';
 export {
   CONTENT_BIRD_INCUMBENT_POLICY,

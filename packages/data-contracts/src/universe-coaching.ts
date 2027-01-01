@@ -20,6 +20,16 @@ export const universeRolePromiseSchema = z.object({
   teamId: franchiseIdSchema,
   role: universeRoleExpectationSchema,
   minutes: z.number().int().min(0).max(UNIVERSE_MAX_PLAYER_MINUTES).optional(),
+  /**
+   * Season year the promise was made and the last season it covers.
+   * Promises are season commitments, not lifetime contracts: once
+   * `seasonYear` passes `expiresSeasonYear` the commitment concludes
+   * (see syncUniverseCoaching). Absent on promises made before the
+   * lifecycle existed; those are treated as already-concluded only
+   * after evaluation stamps them (see morale).
+   */
+  madeSeasonYear: z.number().int().min(1900).max(2100).optional(),
+  expiresSeasonYear: z.number().int().min(1900).max(2100).optional(),
 });
 export type UniverseRolePromise = z.infer<typeof universeRolePromiseSchema>;
 

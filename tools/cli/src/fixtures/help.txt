@@ -90,23 +90,6 @@ Commands:
                                                packaged era profile)
                          --profile <path>      Override the packaged era profile
                          --bracket <path>      Override the packaged bracket artifact
-  lab wire               Simulate a short Rewrite block, extract Story Sparks,
-                         and print a Hoop Wire drama feed (AI or offline templates).
-                         --season <year|season-key>  e.g. 2015 or 2015-16
-                         --scenario <id>      Exact scenario id (wins over --season)
-                         --era <modern|classic>  Media skin (default modern)
-                         --seed <n|hex>       Run seed; integers derive a hex seed
-                         --slots <n>          Regular-season slots per block (default 10, max 82)
-                         --count <n>          Seeded blocks to sim and generate in parallel (default 1, max 5)
-                         --input <path>       Load a Rewrite run-state JSON instead of simming
-                         --offline            Deterministic template feed, no model call
-                         --no-chaos           Skip the seeded chaos-deck spark
-                         --model <id> --base-url <url> --api-key-env <VAR>
-                                              OpenAI Chat Completions v1 overrides.
-                                              Key env: HOOP_RUSH_WIRE_API_KEY, OPENAI_API_KEY,
-                                              NVIDIA_API_KEY, or OPENCODE_API_KEY;
-                                              base URL default https://api.openai.com/v1;
-                                              model default gpt-4o-mini
   bracket audit          Validate the frozen 30-team bracket and 82-game schedule:
                          schema/hash/versions, legal balanced lineups, duplicates,
                          strength percentiles and median, schedule counts and repeats,
@@ -119,12 +102,6 @@ Commands:
   sandbox audit          Convert every packaged pool player via the sandbox
                           adapter and schema-validate the simulation player.
                           --samples N         Pools to check (default all)
-                          --manifest <path>     Manifest path
-  rewrite audit          Create a seeded run per scenario, advance slots,
-                          and check schedule accounting + determinism.
-                          --seed <hex>          Base seed (default derived per scenario)
-                          --slots N           Regular slots per scenario (default 1, max 10)
-                          --samples N         Scenarios to check (default all)
                           --manifest <path>     Manifest path
   lab draft              Simulate a seeded two-round draft night from the
                          packaged draft catalog for a rookie class year.
@@ -139,7 +116,7 @@ Commands:
   lab free-agency        Inspect the headless offseason engine on a real 30-team
                          league snapshot: expiring contracts, option decisions, early
                          extensions, aprons/exceptions, a 3-wave free-agent market with
-                         motivation tags, and the star patience stress test.
+                         motivation tags.
                          --season <year>      Starting season year, 2002-2026 (default 2026)
                          --seed <n|hex>       Run seed; integers derive a hex seed
   lab hot-seat           Run a headless multi-year Hot Seat clock through all six
@@ -214,26 +191,6 @@ Commands:
                           --era <eraId>        Override every test's era profile
                           --seed <label>       Paired-seed base label (default lab-dynamics-1)
                           --manifest <path>    Manifest path (default apps/web/static/data/manifest.json)
-  lab prospect-gen       Generate consecutive headless draft classes with culturally
-                         grounded names, origin-path bios/profiles, hidden arcs, and
-                         anti-clone portrait deck assignments; print class spotlights and
-                         a variety/anti-clone scorecard.
-                         --classes N          Consecutive classes to simulate (default 20, max 40)
-                         --class-size N       Prospects per class (default 15 for 20-class deck audits; 60 for full classes)
-                         --start-year YYYY    First draft class year (default 2027; classes must end by 2049)
-                         --cooldown N         Portrait retirement cooldown in years, 20-25 (default 22)
-                         --seed <n|hex>       Seed: nonnegative integer or 16-64 char hex (default 1)
-                         --deck-manifest <path>  Optional portrait deck manifest JSON (default built-in mock deck)
-  lab portrait-deck    Audit the headless portrait deck across consecutive draft classes
-                         generated by the rookie maker: anti-clone checks, variety mix,
-                         future customization shelf, and an offline headshot generation
-                         blueprint (bucket counts + prompt templates) for JSON export.
-                         --classes N          Consecutive classes to simulate (default 25, max 40)
-                         --class-size N       Prospects per class (default 12; 25x12=300 deals)
-                         --start-year YYYY    First draft class year (default 2025; classes end by 2049)
-                         --cooldown N         Retirement cooldown in years, 20-25 (default 22)
-                         --seed <n|hex>       Seed: nonnegative integer or 16-64 char hex (default 1)
-                         --deck-manifest <path>  Optional portrait deck manifest JSON (default built-in mock deck)
   benchmark              Measure pool cold/cached, warm single-game, and 82-game throughput.
                          --fixture <id> (default equal) --samples N (default 50)
                          --seed-from N --workers N

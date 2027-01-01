@@ -5,17 +5,23 @@ import type {
   SimulationRatings,
   SimulationTendencies,
 } from '@hoop-rush/data-contracts';
-import {
-  DEMAND_STAGE_ORDER,
-  moodIdentityProxies,
-  moodNudgeFor,
-  nextDemandStage,
-  nextPersistedMood,
-  nextTeamChemistryResolved,
-  type MoodIdentityProxies,
-} from './systems/mood.ts';
+import { DEMAND_STAGE_ORDER, demandStageFor, moodNudgeFor, nextPersistedMoodInt } from './systems/mood.ts';
 import { buildUniverseMoraleContext, evaluateUniverseMoraleWithContext } from './morale.ts';
+import { OFFSEASON_CORE_MIN_OVERALL } from '../offseason/index.ts';
 import { clamp, round1 } from './util.ts';
+
+/**
+ * Block counters saturate at the save schema's maximum (999) instead of
+ * growing without bound: gameplay only reads small thresholds (>= 2, or
+ * the capped losing-slide drag), so saturation changes no behavior —
+ * but an unbounded counter makes long-running saves fail validation.
+ */
+export const MAX_PERSISTED_BLOCK_COUNTER = 999;
+
+export function saturatingBlockCounter(current: number): number {
+  return Math.min(MAX_PERSISTED_BLOCK_COUNTER, Math.max(0, Math.floor(current)) + 1);
+}
+
 export function emptyPersistedMoraleStore(teamIds: readonly string[]): UniversePersistedMorale {
   return {
     teamChemistry: Object.fromEntries(teamIds.map((teamId) => [teamId, 62])),
@@ -25,23 +31,12 @@ export function emptyPersistedMoraleStore(teamIds: readonly string[]): UniverseP
   };
 }
 
-function proxiesFor(player: UniversePlayer): MoodIdentityProxies {
-  const identity = player.identity;
-  return moodIdentityProxies({
-    age: player.age,
-    usageRate: player.tendencies.usageRate,
-    offensiveIq: player.detailedRatings.offensiveIq,
-    freeThrow: player.detailedRatings.freeThrow,
-    defensiveIq: player.detailedRatings.defensiveIq,
-    ...(identity === undefined
-      ? {}
-      : {
-          workEthicScore: identity.workEthicScore,
-          competitivenessScore: identity.competitivenessScore,
-          characterScore: identity.characterScore,
-          traits: identity.traits,
-        }),
-  });
+/** A veteran mentor is a 29+ teammate whose identity carries glue/character. */
+function hasVeteranMentor(roster: readonly UniversePlayer[]): boolean {
+  return roster.some(
+    (player) =>
+      player.age >= 29 && (player.identity?.traits.includes('locker-room-glue') === true || (player.identity?.characterScore ?? 0) >= 70),
+  );
 }
 
 /**
@@ -50,13 +45,11 @@ function proxiesFor(player: UniversePlayer): MoodIdentityProxies {
  * has no persisted mood yet, so legacy behavior is untouched.
  */
 interface MoodAdjustedCacheEntry {
-  readonly key: string;
   readonly chemistry: number;
   readonly mood: number | undefined;
   readonly age: number;
   readonly detailedRatings: UniversePlayer['detailedRatings'];
   readonly tendencies: UniversePlayer['tendencies'];
-  readonly identity: UniversePlayer['identity'];
   readonly result: { readonly ratings: SimulationRatings; readonly tendencies: SimulationTendencies } | undefined;
 }
 
@@ -76,31 +69,24 @@ export function moodAdjustedRatings(
     cached.mood === player.persistedMood &&
     cached.age === player.age &&
     cached.detailedRatings === player.detailedRatings &&
-    cached.tendencies === player.tendencies &&
-    cached.identity === player.identity
+    cached.tendencies === player.tendencies
   ) {
     return cached.result;
   }
-  const nudge = moodNudgeFor({ mood: player.persistedMood, chemistry, profile: proxiesFor(player) });
+  const nudge = moodNudgeFor({ mood: player.persistedMood, chemistry });
   const ratingEntries = Object.entries(nudge.ratings);
   const tendencyEntries = Object.entries(nudge.tendencies);
   if (ratingEntries.length === 0 && tendencyEntries.length === 0) {
     moodAdjustedCache.set(player, {
-      key: '',
       chemistry,
       mood: player.persistedMood,
       age: player.age,
       detailedRatings: player.detailedRatings,
       tendencies: player.tendencies,
-      identity: player.identity,
       result: undefined,
     });
     return undefined;
   }
-  let key = String(player.age);
-  for (const [name, shift] of ratingEntries) key += `|r:${name}=${String(shift)}`;
-  for (const [name, shift] of tendencyEntries) key += `|t:${name}=${String(shift)}`;
-  if (cached !== undefined && cached.key === key && cached.result !== undefined) return cached.result;
   const ratings: Record<string, number> = { ...player.detailedRatings };
   for (const [ratingKey, shift] of ratingEntries) {
     ratings[ratingKey] = clamp(Math.round((ratings[ratingKey] ?? 0) + (shift ?? 0)), 5, 99);
@@ -111,13 +97,11 @@ export function moodAdjustedRatings(
   }
   const result = { ratings: ratings as SimulationRatings, tendencies: tendencies as SimulationTendencies };
   moodAdjustedCache.set(player, {
-    key,
     chemistry,
     mood: player.persistedMood,
     age: player.age,
     detailedRatings: player.detailedRatings,
     tendencies: player.tendencies,
-    identity: player.identity,
     result,
   });
   return result;
@@ -156,8 +140,13 @@ function recentWindowWinPctByTeam(state: UniverseState): Map<string, number> {
 
 /**
  * Advance persisted mood/chemistry one simulated slot. Called by the
- * regular-season loop after each slot's games (before the AI market, so
- * synced patience is visible to it). No-op on legacy saves.
+ * regular-season loop after each slot's games. No-op on legacy saves.
+ * Star patience is NOT synced here: the seasonal patience evaluation
+ * (offseason) is its single writer besides team-move recovery. That
+ * evaluator also drifts sub-core players' stale patience back toward
+ * the initial value each season, and demand derivation ignores
+ * patience below the core line entirely — so losing star eligibility
+ * can never strand a player in permanent dissatisfaction.
  */
 export function advancePersistedMorale(state: UniverseState): void {
   const store = state.persistedMorale;
@@ -173,40 +162,15 @@ export function advancePersistedMorale(state: UniverseState): void {
     const derivedById = new Map(board.players.map((p) => [p.playerId, p]));
     const windowWinPct = windowWinPctByTeam.get(teamId) ?? 0.5;
 
-    const losingSlots = windowWinPct < 0.4 ? (store.losingSlots[teamId] ?? 0) + 1 : 0;
+    const losingSlots = windowWinPct < 0.4 ? saturatingBlockCounter(store.losingSlots[teamId] ?? 0) : 0;
     store.losingSlots[teamId] = losingSlots;
 
-    const proxiesById = new Map(roster.map((p) => [p.playerId, proxiesFor(p)]));
-    let mentorAura = 0;
-    let hasMentor = false;
-    let hasGrenade = false;
-    for (const player of roster) {
-      const proxies = proxiesById.get(player.playerId);
-      if (proxies === undefined) continue;
-      if (player.age >= 29) {
-        mentorAura = Math.max(mentorAura, proxies.mentorAuraScore);
-        if (proxies.mentorAuraScore >= 55) hasMentor = true;
-      }
-      if (proxies.volatilityScore >= 70 && proxies.egoScore >= 60) hasGrenade = true;
-    }
-    const spotlightPeers = roster.filter((peer) => {
-      const proxies = proxiesById.get(peer.playerId);
-      const spotlight = (proxies?.egoScore ?? 0) >= 65 || peer.tendencies.usageRate >= 27;
-      return spotlight && (derivedById.get(peer.playerId)?.actualMinutes ?? 0) >= 22;
-    }).length;
-
-    store.teamChemistry[teamId] = nextTeamChemistryResolved({
-      current: store.teamChemistry[teamId] ?? 62,
-      derivedTeammateChemistry: board.teammateChemistry,
-      mentorAura,
-      spotlightFriction: spotlightPeers >= 2 && windowWinPct < 0.5,
-      blockWinPct: windowWinPct,
-    });
+    const hasMentor = hasVeteranMentor(roster);
+    store.teamChemistry[teamId] = clamp(round1(board.teammateChemistry + (hasMentor ? 2 : 0)), 5, 97);
 
     for (const player of roster) {
       const derived = derivedById.get(player.playerId);
       if (derived === undefined) continue;
-      const proxies = proxiesById.get(player.playerId);
 
       let mood = player.persistedMood ?? derived.morale;
       if (player.persistedMood !== undefined && player.moodSeasonYear !== state.seasonYear) {
@@ -214,39 +178,27 @@ export function advancePersistedMorale(state: UniverseState): void {
         mood = round1(mood + (62 - mood) * 0.4);
       }
 
-      const shortBlocks = derived.minutesRatio < 0.65 ? (store.shortMinutesBlocks[player.playerId] ?? 0) + 1 : 0;
+      const shortBlocks = derived.minutesRatio < 0.65 ? saturatingBlockCounter(store.shortMinutesBlocks[player.playerId] ?? 0) : 0;
       store.shortMinutesBlocks[player.playerId] = shortBlocks;
 
-      const isSpotlight = (proxies?.egoScore ?? 0) >= 65 || player.tendencies.usageRate >= 27;
-      mood = nextPersistedMood(
-        mood,
-        {
-          derivedMorale: derived.morale,
-          blockWinPct: windowWinPct,
-          ...(proxies === undefined ? {} : { profile: proxies }),
-          hasMentor,
-          mentorAura,
-          hasGrenade,
-          spotlightFriction: isSpotlight && spotlightPeers >= 2,
-          losingBlocks: losingSlots / 10,
-        },
-        0.18,
-      );
+      mood = nextPersistedMoodInt(mood, { derivedMorale: derived.morale, blockWinPct: windowWinPct, losingBlocks: losingSlots / 10 });
 
       // Structure-dependent players sour without a veteran mentor on the roster.
       if (player.identity?.traits.includes('needs-structure') === true && !hasMentor) {
         mood = round1(clamp(mood - 2, 0, 100));
       }
       const pressBlocks = store.pressLeakBlocks[player.playerId] ?? 0;
-      const stage = nextDemandStage({
-        previous: player.demandStage ?? 'content',
+      const stage = demandStageFor({
         mood,
         patience: player.starPatience,
         shortMinutesBlocks: shortBlocks,
         pressLeakBlocks: pressBlocks,
+        // Star patience is seasonal and core-only; below the core line a
+        // player's demand comes from mood (minutes/role/winning) alone.
+        starEligible: player.summaryRatings.overallRating >= OFFSEASON_CORE_MIN_OVERALL,
       });
       if (stage === 'press-leak') {
-        store.pressLeakBlocks[player.playerId] = pressBlocks + 1;
+        store.pressLeakBlocks[player.playerId] = saturatingBlockCounter(pressBlocks);
       } else if (DEMAND_STAGE_ORDER.indexOf(stage) < 3) {
         store.pressLeakBlocks[player.playerId] = 0;
       }
@@ -254,12 +206,6 @@ export function advancePersistedMorale(state: UniverseState): void {
       player.persistedMood = Math.round(mood);
       player.demandStage = stage;
       player.moodSeasonYear = state.seasonYear;
-
-      if (player.summaryRatings.overallRating >= 74) {
-        const syncedTarget = clamp(Math.round(8 + mood * 0.78 + (derived.winPct - 0.5) * 10), 0, 100);
-        const patienceTarget = stage === 'formal-demand' ? Math.min(syncedTarget, 22) : syncedTarget;
-        player.starPatience = Math.round(player.starPatience + (patienceTarget - player.starPatience) * 0.08);
-      }
     }
   }
 }

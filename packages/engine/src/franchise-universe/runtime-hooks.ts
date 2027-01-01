@@ -11,6 +11,7 @@ import type {
   Seed,
 } from '@hoop-rush/data-contracts';
 import type { EffectsHook } from '../game/effects.ts';
+import type { FranchiseEventDraft } from './systems/events.ts';
 import type { FullCourtCoachContext, FullCourtCoachDecision } from '../league-game/game.ts';
 import type { LeagueGameDescriptor } from '../league/season.ts';
 
@@ -66,6 +67,13 @@ export interface UniverseRuntimeGameExperiment {
   /** Set by teamPlan() when a live effects hook is assembled for this game. */
   effects?: EffectsHook;
   coach?: (context: FullCourtCoachContext) => FullCourtCoachDecision | void;
+  /**
+   * Sideline events the systems emitted while this game ran (prep picks,
+   * timeouts, closing-lineup switches, challenges). Set by drivers that
+   * collect events instead of discarding them; game-sim records them on
+   * user-game summaries as coaching notes.
+   */
+  collectedEvents?: () => readonly FranchiseEventDraft[];
 }
 
 export interface UniverseRuntimeProgressionRequest {

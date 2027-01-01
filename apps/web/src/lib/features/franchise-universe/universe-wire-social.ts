@@ -1,4 +1,4 @@
-import type { WireFeedPost, WirePersona } from '@hoop-rush/data-contracts';
+import type { UniverseState, WireFeedPost, WirePersona } from '@hoop-rush/data-contracts';
 import { formatCompact } from '#lib/format.js';
 
 /**
@@ -99,6 +99,83 @@ const POST_AGE_LABELS = ['12m', '38m', '1h', '2h', '4h', '6h', 'Yesterday'] as c
 export function wirePostAgeLabel(post: Pick<WireFeedPost, 'persona' | 'sparkId' | 'headline'>): string {
   const random = mulberry32(wirePostHash(post) ^ 0x51ed270b);
   return POST_AGE_LABELS[Math.floor(random() * POST_AGE_LABELS.length)] ?? '1h';
+}
+
+/**
+ * Simulated-calendar age for a Wire item that happened at `slot` of
+ * `seasonKey`: the universe clock, not a hash. Ages advance as games are
+ * simulated; offseason beats read as the phase they belong to.
+ */
+export function wireSimAgeLabel(run: UniverseState, slot: number | null, seasonKey?: string | null): string {
+  if (seasonKey !== undefined && seasonKey !== null && seasonKey !== run.seasonKey) {
+    const fromYear = Number.parseInt(seasonKey.slice(0, 4), 10);
+    if (Number.isFinite(fromYear)) {
+      const diff = run.seasonYear - fromYear;
+      if (diff === 1) return 'Last season';
+      if (diff > 1) return seasonKey;
+      return 'This season';
+    }
+    return seasonKey;
+  }
+  if (run.phase === 'lottery-and-draft') return 'Draft night';
+  if (run.phase === 'options-extensions-fa') return 'Free agency';
+  if (run.phase === 'progression-and-retirements' || run.phase === 'next-season-setup') return 'Offseason';
+  if (run.phase === 'playoffs') return 'Playoffs';
+  if (slot === null) return 'Earlier this season';
+  const diff = run.season.completedRegularSlots - slot;
+  if (diff <= 0) return 'Today';
+  if (diff === 1) return 'Yesterday';
+  if (diff <= 6) return `${String(diff)} games ago`;
+  if (slot >= run.header.tradeDeadlineSlot - 6 && run.season.completedRegularSlots >= run.header.tradeDeadlineSlot) {
+    return 'Deadline week';
+  }
+  return 'Earlier this season';
+}
+
+function seasonKeyForYearValue(year: number): string {
+  return `${String(year)}-${String((year + 1) % 100).padStart(2, '0')}`;
+}
+
+/**
+ * Post age resolved against the run: rumor/trade/patience sparks carry
+ * their source ids, so the timestamp is the slot/season the underlying
+ * fact happened. Falls back to the hash label only without a run.
+ */
+export function wirePostAgeLabelFor(post: WireFeedPost, run: UniverseState | null): string {
+  if (run === null) return wirePostAgeLabel(post);
+  const sparkId = post.sparkId ?? '';
+  const rumorId = /^hot-seat:rumor:(.+)$/.exec(sparkId)?.[1];
+  if (rumorId !== undefined) {
+    const rumor = run.tradeRumors.find((entry) => entry.rumorId === rumorId);
+    if (rumor !== undefined) return wireSimAgeLabel(run, rumor.slot, rumor.seasonKey);
+  }
+  const txId = /^hot-seat:league-trade:(.+)$/.exec(sparkId)?.[1];
+  if (txId !== undefined) {
+    const tx = run.leagueTransactions.find((entry) => entry.transactionId === txId);
+    if (tx !== undefined) return wireSimAgeLabel(run, tx.slot, tx.seasonKey);
+  }
+  const patienceId = /^hot-seat:patience:(.+)$/.exec(sparkId)?.[1];
+  if (patienceId !== undefined) {
+    const event = run.patienceEvents.find((entry) => entry.eventId === patienceId);
+    if (event !== undefined) return wireSimAgeLabel(run, null, seasonKeyForYearValue(event.seasonYear));
+  }
+  const ledgerId = /^hot-seat:(?:trade|draft):(.+)$/.exec(sparkId)?.[1];
+  if (ledgerId !== undefined) {
+    const entry = run.gmLedger.find((candidate) => candidate.entryId === ledgerId);
+    if (entry !== undefined) {
+      return entry.kind === 'draft-pick' && entry.seasonKey !== run.seasonKey
+        ? wireSimAgeLabel(run, null, entry.seasonKey)
+        : wireSimAgeLabel(run, null, entry.seasonKey);
+    }
+  }
+  const seasonMatch = /^hot-seat:season:([^:]+):/.exec(sparkId)?.[1];
+  if (seasonMatch !== undefined) return wireSimAgeLabel(run, run.season.completedRegularSlots, seasonMatch);
+  const gameMatch = /^hot-seat:game:(.+)$/.exec(sparkId)?.[1];
+  if (gameMatch !== undefined) {
+    const game = run.season.games.find((entry) => entry.gameId === gameMatch);
+    if (game !== undefined) return wireSimAgeLabel(run, game.slot, run.seasonKey);
+  }
+  return wireSimAgeLabel(run, null, run.seasonKey);
 }
 
 const HASHTAG_PATTERN = /#[\p{L}\p{N}_]{2,}/gu;

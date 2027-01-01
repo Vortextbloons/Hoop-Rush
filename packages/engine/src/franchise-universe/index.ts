@@ -21,6 +21,7 @@ export {
   toTradeLeagueSnapshot,
 } from './projections.ts';
 export { archiveUniverseSeason, buildUniverseReportCard, buildUniverseSeasonArchive, championHistoryOf } from './history.ts';
+export { previousTeamIdOf, recordUniverseCareerEvent } from './career-history.ts';
 export {
   buildUniverseAwardsView,
   ensureUniverseAwardsLocks,
@@ -110,15 +111,19 @@ export {
   UNIVERSE_TEAM_TIMELINES,
   UNIVERSE_TEAM_TIMELINE_LABELS,
   classifyUniversePlayerRole,
+  consecutiveFirstRoundExits,
   createUniverseFranchiseAiDriver,
   roleFitScoreFor,
   roleNeedForUniversePlayer,
+  shoppingListForTeam,
+  UNIVERSE_ROLE_NEED_LABELS,
   type UniverseAiExperimentRuntime,
   type UniverseExperimentPlayerSnapshot,
   type UniverseExperimentalRotationPlan,
   type UniverseLivingAiFlags,
   type UniversePlayerRole,
   type UniverseTeamSeasonPlan,
+  type UniverseTeamShoppingList,
   type UniverseTeamTimeline,
 } from './ai/franchise-ai.ts';
 export {

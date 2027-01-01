@@ -221,11 +221,6 @@ function teamStrength(context: UniverseMoraleContext, teamId: string): number {
   return top.length === 0 ? 0 : top.reduce((sum, value) => sum + value, 0) / top.length;
 }
 
-/** Best plausible destination for a public demand: winningest strong team that is not home. */
-function demandDestinationFor(state: UniverseState, fromTeamId: string): { teamId: string; teamName: string } | null {
-  return demandDestinationWithContext(buildUniverseMoraleContext(state), fromTeamId);
-}
-
 function demandDestinationWithContext(context: UniverseMoraleContext, fromTeamId: string): { teamId: string; teamName: string } | null {
   const { state } = context;
   const candidates = state.teams
@@ -342,7 +337,7 @@ export function evaluateUniverseMoraleWithContext(context: UniverseMoraleContext
   const intensity = isUser ? (state.coaching.trainingIntensity ?? 'standard') : 'standard';
   const devPlayerId = isUser ? (state.coaching.developmentPlayerId ?? null) : null;
 
-  let cachedDemandDestination: ReturnType<typeof demandDestinationFor> | undefined;
+  let cachedDemandDestination: { teamId: string; teamName: string } | null | undefined;
   const demandDestination = () => {
     if (cachedDemandDestination === undefined) {
       cachedDemandDestination = demandDestinationWithContext(context, teamId);
@@ -364,7 +359,12 @@ export function evaluateUniverseMoraleWithContext(context: UniverseMoraleContext
     const developmentFocus = devPlayerId === player.playerId;
 
     const rawPromise = state.rolePromises?.[player.playerId] ?? null;
-    const promise: UniverseRolePromise | null = rawPromise !== null && rawPromise.teamId === teamId ? rawPromise : null;
+    // A concluded commitment no longer judges the player: expiry is a
+    // normal lifecycle end, not a broken promise (the outcome is kept as
+    // career history where it was recorded).
+    const promiseLapsed =
+      rawPromise !== null && rawPromise.expiresSeasonYear !== undefined && state.seasonYear > rawPromise.expiresSeasonYear;
+    const promise: UniverseRolePromise | null = rawPromise !== null && rawPromise.teamId === teamId && !promiseLapsed ? rawPromise : null;
     const promiseStatusBase: PromiseStatus = rawPromise === null ? 'none' : rawPromise.teamId !== teamId ? 'void' : 'none'; // resolved below when a live promise exists
     const promisedMinutes = promise === null ? null : (promise.minutes ?? ROLE_PROMISE_TEMPLATES[promise.role].projectedMinutes);
     const rank = minutesRank.get(player.playerId) ?? 99;

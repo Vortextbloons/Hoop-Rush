@@ -31,6 +31,38 @@ export const ENGINE_CONSTANTS = {
   // 0.5 is the conservative middle. Excess-only, with a deadband, so
   // players at their established role are untouched.
   volumeEfficiency: { tsPointsPerUsagePoint: 0.5, deadbandUsagePoints: 3, maxTsPoints: 9 },
+  // Extreme-workload tier (league interaction pass): beyond a 40% share of
+  // team field-goal attempts, costs rise again. The direct make-probability
+  // tier is deliberately small — most of the intended difficulty lands in
+  // the interaction tables instead (rim deterrence and creation bonuses
+  // degrade with projected share in interactions.ts), so defenses visibly
+  // respond with worse shots rather than the same shots simply missing
+  // more. 40% of FGA is forgiving: it sits above the highest recorded
+  // season usage rates (~41.7% of plays including free throws and
+  // turnovers, Basketball-Reference), so only true hero-ball lineups pay.
+  // Creator modulation (offense.ts) keeps genuinely elite creators
+  // distinct from merely good ones across the whole creation range.
+  extremeVolume: { thresholdSharePct: 40, tsPointsPerExcessPoint: 0.22, maxTsPoints: 4 },
+  // Static offensive role awareness (league interaction pass): established
+  // poor shooters — measured against their own shot diet (expected points
+  // per attempt over their zone mix, plus historical eFG%), never a raw
+  // rating average, so a 92-rated three-point specialist or a rim-running
+  // lob threat is not misread as inefficient — defer finishing weight when
+  // the lineup has credible creators to absorb the shots. Cuts land mostly
+  // on self-created attempts (assistedCutShare preserves assisted looks).
+  // Ratings/anchors only (never current-season results), bounded, and
+  // fully inactive below lineupPivot on the top-two creation average.
+  roleDiscipline: {
+    maxDemandCut: 0.28,
+    assistedCutShare: 0.35,
+    dietPpsRange: 0.3,
+    creatorPivot: 0.72,
+    creatorRange: 0.24,
+    lineupPivot: 0.62,
+    lineupRange: 0.2,
+    anchorEfgRange: 0.06,
+    ratingsOnlyEvidence: 0.7,
+  },
 
   zoneBaseMake: { rim: 0.62, shortMid: 0.46, longMid: 0.44, cornerThree: 0.43, aboveBreakThree: 0.4 } as const satisfies Record<
     ShotZone,
@@ -182,6 +214,13 @@ export const ENGINE_CONSTANTS = {
     paceFactorMin: 0.93,
     paceFactorMax: 1.09,
     adaptationStrength: 1,
+    // Workload response: projected share above 40% of team FGA degrades the
+    // shooter's diet through the interaction tables themselves — creation
+    // advantage falls (more contested self-creation) and rim deterrence
+    // scales up (help loads on the repeated driver, redirecting attempts).
+    // Ramps 40%->65% share, modulated by creator quality (offense.ts).
+    workloadCreationPenalty: 0.16,
+    workloadDeterrenceScale: 0.8,
   },
 
   positionResponsibilityBound: 0.12,

@@ -11,6 +11,7 @@ import {
   FULL_COURT_REGULATION_TEAM_SECONDS,
 } from '@hoop-rush/data-contracts';
 import { clamp } from '../domain/math.ts';
+import { registerShootingFatigue } from '../sim/shooting-fatigue.ts';
 export const FULL_COURT_MIN_ROSTER = FULL_COURT_MIN_ROTATION_PLAYERS;
 export const FULL_COURT_MAX_ROSTER = FULL_COURT_MAX_ROTATION_PLAYERS;
 export const FULL_COURT_FOUL_LIMIT = 6;
@@ -205,12 +206,20 @@ export function fatiguePenaltyOf(level: number): number {
 
 type RatingKey = keyof SimulationPlayer['ratings'];
 
+// Shooting-rating drops are intentionally small: most of the physical
+// shooting cost now lands as the post-anchor zone penalty registered in
+// shooting-fatigue.ts, which applies equally to anchored and generated
+// shooters. Keeping the old 16-18pt shooting drops on top would punish
+// generated players twice (their ratings are their shooting evidence).
+// Free throws barely fatigue in real splits (no longer-term effect), so
+// that drop is minimal too. Handling, passing, defense, rebounding, and
+// speed drops are unchanged.
 const FATIGUE_RATING_DROP: Readonly<Record<string, number>> = {
-  insideScoring: 18,
-  closeShot: 18,
-  midrange: 17,
-  threePoint: 16,
-  freeThrow: 10,
+  insideScoring: 4,
+  closeShot: 3,
+  midrange: 3,
+  threePoint: 3,
+  freeThrow: 2,
   ballHandling: 20,
   passing: 16,
   offensiveIq: 8,
@@ -262,6 +271,7 @@ export function fatiguedPlayer(player: SimulationPlayer, level: number, cache?: 
     ratings[key] = clamp(Math.round(player.ratings[key] - drop * penalty), 0, 100);
   }
   const result: SimulationPlayer = { ...player, ratings };
+  registerShootingFatigue(result, penalty);
   cache?.set(clamped, result);
   let byLevel = sharedFatiguedPlayers.get(player);
   if (byLevel === undefined) {

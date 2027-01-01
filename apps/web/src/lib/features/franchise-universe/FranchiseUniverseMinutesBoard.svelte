@@ -23,6 +23,7 @@
     health = null,
     developmentPlayerId = null,
     disabled = false,
+    promiseBadges = null,
     onMinutes,
     onToggleLock,
     onAutoBalance = null,
@@ -36,6 +37,8 @@
     health?: UniverseTeamHealth | null;
     developmentPlayerId?: string | null;
     disabled?: boolean;
+    /** Role-promise status per player (label + badge kind), from the promise tracker. */
+    promiseBadges?: ReadonlyMap<string, { readonly label: string; readonly kind: 'warn' | 'accent' | 'muted' }> | null;
     onMinutes: (playerId: string, minutes: number) => void;
     onToggleLock: (playerId: string) => void;
     onAutoBalance?: (() => void) | null;
@@ -64,6 +67,10 @@
     }
     if (hasLimit && minutes <= (limitMinutes ?? 48)) {
       badges.push({ label: `Cap ${String(limitMinutes)}m`, kind: 'muted' });
+    }
+    const promiseBadge = promiseBadges?.get(player.playerId);
+    if (promiseBadge !== undefined) {
+      badges.push({ label: promiseBadge.label, kind: promiseBadge.kind });
     }
     return {
       id: player.playerId,

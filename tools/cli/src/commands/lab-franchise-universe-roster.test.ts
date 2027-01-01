@@ -27,7 +27,10 @@ describe('custom roster file', () => {
     const star = built.state.players.find((player) => player.displayName === 'Disgruntled Star');
     expect(star?.detailedRatings.threePoint).toBe(90);
     expect(star?.starPatience).toBe(28);
-    expect(star?.summaryRatings.overallRating).toBeGreaterThanOrEqual(80);
+    // The fixture asks for an 88-overall star (with 3PT/inside overrides on
+    // top); the summary must land on the calibrated displayed scale, not
+    // the ~20-points-lower raw progression scale.
+    expect(star?.summaryRatings.overallRating).toBeGreaterThanOrEqual(85);
 
     const prospect = built.state.players.find((player) => player.displayName === 'Young Prospect');
     expect(prospect?.isRookie).toBe(true);
@@ -56,6 +59,8 @@ describe('custom roster file', () => {
       nowIso: NOW_ISO,
     });
     const star = built.state.players.find((player) => player.displayName === 'Solo Star');
+    // No rating overrides: the requested overall is hit exactly.
+    expect(star?.summaryRatings.overallRating).toBe(90);
     expect(String(star?.teamId)).toBe('lakers');
     expect(star?.positions.primary).toBe('PG');
     expect(built.state.teams).toHaveLength(6);

@@ -1,4 +1,5 @@
 import type { FranchiseId, UniverseOrgDirection, UniverseState } from '@hoop-rush/data-contracts';
+import { consecutiveFirstRoundExits, shoppingListForTeam, UNIVERSE_ROLE_NEED_LABELS } from '@hoop-rush/engine';
 import { formatMoneyForScenario } from './universe-presentation.js';
 
 /**
@@ -205,13 +206,64 @@ export function rivalIntelForTeam(run: UniverseState, teamId: string): RivalInte
             : null;
   if (personalityLine !== null && lines.length > 0) lines.push(personalityLine);
 
+  // Specific shopping list from the roster itself (engine derivation):
+  // two-to-three named needs, plus the surplus role they would discuss.
+  const shoppingList = shoppingListForTeam(run, teamId);
+  if (shoppingList.labels.length > 0 && urgency !== 'seller') {
+    lines.push(`Shopping for ${shoppingList.labels.join(' and ')} — that is the hole a real offer fills.`);
+  }
+  if (shoppingList.surplus.length > 0 && urgency === 'seller') {
+    const surplusLabels = shoppingList.surplus.map((role) => UNIVERSE_ROLE_NEED_LABELS[role]);
+    lines.push(`Depth to discuss: ${surplusLabels.join(', ')}.`);
+  }
+
+  // Organizational memory: a front office that keeps exiting early is
+  // under orders to change the roster, whatever the plan says.
+  const exits = consecutiveFirstRoundExits(run, teamId);
+  if (exits >= 3) {
+    lines.push(`${String(exits)} straight first-round exits — the pressure to shake up the core is real.`);
+  } else if (exits === 2) {
+    lines.push('Two straight first-round exits — patience is wearing thin in the front office.');
+  }
+
+  // Recognizable GM habits from the recorded deal history.
+  let dealsInvolved = 0;
+  let firstsMoved = 0;
+  for (const deal of run.leagueTransactions) {
+    const sides = [
+      { id: deal.teamAId, labels: deal.teamAOutgoingAssetLabels },
+      { id: deal.teamBId, labels: deal.teamBOutgoingAssetLabels },
+      ...(deal.teamCId !== null ? [{ id: deal.teamCId, labels: deal.teamCOutgoingAssetLabels }] : []),
+    ];
+    for (const side of sides) {
+      if (side.id !== teamId) continue;
+      dealsInvolved += 1;
+      if (side.labels.some((label) => label.includes('1st'))) firstsMoved += 1;
+    }
+  }
+  if (dealsInvolved >= 3) {
+    lines.push(`Active trader — ${String(dealsInvolved)} league deals already this run. The phone gets answered.`);
+  }
+  if (firstsMoved >= 1 && personality === 'win-now-desperate') {
+    lines.push('Has already moved a future first; the next one gets easier, not harder.');
+  }
+
+  // Rebuild shape, named plainly.
+  if (plan?.direction === 'build-around-youth') {
+    lines.push('Full teardown posture: picks and youth over wins, every time.');
+  } else if (plan?.direction === 'retool') {
+    lines.push('Competitive retool: veterans stay, prospects develop, no fire sale.');
+  } else if (plan?.direction === 'cap-reset') {
+    lines.push('Cap reset: money comes off the books before anything else matters.');
+  }
+
   if (plan === null && lines.length === 0) return null;
 
   const headline =
     (plan !== null ? (WINDOW_HEADLINES[plan.championshipWindow] ?? DIRECTION_HEADLINES[plan.direction]) : null) ??
     (urgency === 'seller' ? 'Likely listening' : urgency === 'buyer' ? 'Likely shopping for help' : 'Settled, for now');
 
-  return { teamId, headline, urgency, lines: lines.slice(0, 4) };
+  return { teamId, headline, urgency, lines: lines.slice(0, 6) };
 }
 
 /** Briefing for every rival a picker could show, in one pass per team. */

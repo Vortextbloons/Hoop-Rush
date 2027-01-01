@@ -40,7 +40,14 @@
   } from './universe-player-profile-presenter.ts';
   import FranchiseUniverseProfileLineChart from './FranchiseUniverseProfileLineChart.svelte';
   import FranchiseUniverseBoxScore from './FranchiseUniverseBoxScore.svelte';
-  import { moodDotColor, moraleTone, roleExpectationLabel, teamColorsOf, teamIdentityOf  appearanceWithTeamJersey, from './universe-presentation.js';
+  import {
+    moodDotColor,
+    moraleTone,
+    roleExpectationLabel,
+    teamColorsOf,
+    teamIdentityOf,
+    appearanceWithTeamJersey,
+  } from './universe-presentation.js';
   import { playerNameParts } from './universe-roster-presenter.js';
   import { teamMapOf, teamOf } from './universe-presentation-teams.js';
   import { playerFlavorForState } from './universe-flavor.js';

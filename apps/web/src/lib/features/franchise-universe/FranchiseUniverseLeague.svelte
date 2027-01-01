@@ -148,6 +148,7 @@
       overtimePeriods: summary?.overtimePeriods ?? 0,
       gameLabel: `${run.seasonKey} · R${String(series.round)} G${String(game.gameOrdinal)}`,
       boxScore: summary?.boxScore ?? null,
+      coachingNotes: summary?.coachingNotes ?? [],
     };
   }
 </script>

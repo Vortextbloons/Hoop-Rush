@@ -11,7 +11,7 @@
   import TradePieceOptionRow from '#lib/components/basketball/trade/TradePieceOptionRow.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import RatingRing from '#lib/components/basketball/RatingRing.svelte';
-  import { assetShortLabel, formatMoneyForScenario, teamColorsOf  appearanceWithTeamJersey, from './universe-presentation.js';
+  import { assetShortLabel, formatMoneyForScenario, teamColorsOf, appearanceWithTeamJersey } from './universe-presentation.js';
   import { draftAssetTradePieceOf } from './universe-trade-draft.ts';
   import { playerTradePieceOf } from './universe-trade-pieces.ts';
   import type { UniversePlayerFlavor } from './universe-flavor.js';

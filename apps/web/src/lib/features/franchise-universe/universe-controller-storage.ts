@@ -56,6 +56,32 @@ export function _saveWireSeenCount(runId: string, count: number): void {
   }
 }
 
+const WATCHLIST_KEY_PREFIX = 'hoop-rush.franchise-universe.watchlist:';
+
+/** League-wide player watchlist for a run, stored as view preference only. */
+export function _loadWatchlist(runId: string): readonly string[] {
+  try {
+    if (typeof localStorage === 'undefined') return [];
+    const raw = localStorage.getItem(`${WATCHLIST_KEY_PREFIX}${runId}`);
+    if (raw === null) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((entry): entry is string => typeof entry === 'string' && entry.trim() !== '').slice(0, 24);
+  } catch {
+    return [];
+  }
+}
+
+export function _saveWatchlist(runId: string, playerIds: readonly string[]): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(`${WATCHLIST_KEY_PREFIX}${runId}`, JSON.stringify(playerIds.slice(0, 24)));
+    }
+  } catch {
+    // Watchlist persistence is best-effort.
+  }
+}
+
 /**
  * Landing view for a freshly loaded/selected/started run: completed/fired
  * runs land on their frozen report (which carries Continue ungraded and the

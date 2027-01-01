@@ -116,9 +116,7 @@
   // their in-progress offer) the user is negotiating with.
   const allUnsignedFreeAgents = $derived(offseason.freeAgents.filter((fa) => !fa.signed));
   const activeFa = $derived(
-    activeFaId === null
-      ? (visibleFreeAgents[0] ?? null)
-      : (allUnsignedFreeAgents.find((fa) => fa.playerId === activeFaId) ?? null),
+    activeFaId === null ? (visibleFreeAgents[0] ?? null) : (allUnsignedFreeAgents.find((fa) => fa.playerId === activeFaId) ?? null),
   );
 
   const waveOpen = $derived(activeFa !== null && activeFa.wave === offseason?.currentWave);

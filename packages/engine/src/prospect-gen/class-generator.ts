@@ -250,12 +250,7 @@ export function generateProspectDraftClass(input: GenerateProspectDraftClassInpu
     prospects: profiles,
   });
 
-  return {
-    draftClass,
-    retireAges,
-    appearanceRerolls,
-    maxAppearanceSimilarity,
-  };
+  return { draftClass, retireAges, appearanceRerolls, maxAppearanceSimilarity };
 }
 
 export function classThemeLabel(theme: ProspectClassTheme): string {

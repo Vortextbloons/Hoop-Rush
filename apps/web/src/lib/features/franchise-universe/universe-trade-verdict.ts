@@ -8,6 +8,8 @@ import type {
   TradeSide,
 } from '@hoop-rush/data-contracts';
 import type { TradeVerdictView } from '#lib/components/basketball/trade/trade-view.ts';
+import { shoppingListForTeam } from '@hoop-rush/engine';
+import type { UniverseState } from '@hoop-rush/data-contracts';
 import { assetShortLabel, teamColorsOf } from './universe-presentation.js';
 import { playerTradePieceOf, type TradeAssetLine, type TradeProposalLines, type TradeSideLineExtras } from './universe-trade-pieces.ts';
 
@@ -107,6 +109,62 @@ export function sortOffersByValue<T extends { readonly returnValueToShopTeam: nu
 ): T[] {
   return [...offers].sort((left, right) => offerValueDelta(right) - offerValueDelta(left));
 }
+/**
+ * The partner GM's specific ask when a package is short: derived from
+ * their actual shopping list (engine derivation over their roster) and
+ * what this package sends them — a lead guard, real shooting, size, a
+ * first nearer the draft, or relief from extra salary years. Turns a
+ * bare rejection into a negotiation the user can act on.
+ */
+export function partnerAskOf(
+  run: UniverseState,
+  proposal: TradeProposal | null,
+  evaluation: UniverseTradeEvaluationView | null,
+): string | null {
+  if (proposal === null || evaluation === null || evaluation.partner === null || evaluation.partner.accepted) return null;
+  const partnerTeamId = evaluation.partner.teamId;
+  const partnerIndex = proposal.sides.findIndex((side) => side.teamId === partnerTeamId);
+  if (partnerIndex < 0) return null;
+  const predecessor = proposal.sides[(partnerIndex - 1 + proposal.sides.length) % proposal.sides.length];
+  if (predecessor === undefined) return null;
+  const playerById = new Map(run.players.map((player) => [player.playerId, player]));
+  const incoming = predecessor.playerIds
+    .map((playerId) => playerById.get(playerId))
+    .filter((player): player is UniversePlayer => player !== undefined);
+  const incomingAssets = predecessor.assetIds
+    .map((assetId) => run.draftAssets.find((asset) => asset.pickId === assetId))
+    .filter((asset): asset is UniverseDraftAsset => asset !== undefined);
+  const needs = shoppingListForTeam(run, partnerTeamId).needs;
+  const partnerTeam = run.teams.find((team) => team.teamId === partnerTeamId);
+
+  if (needs.includes('ballhandler') && !incoming.some((player) => player.positions.playable.includes('PG'))) {
+    return `They'd need a lead guard coming back — their creation column is bare.`;
+  }
+  if (needs.includes('wing-shooter') && !incoming.some((player) => player.detailedRatings.threePoint >= 66)) {
+    return `They'd need real shooting coming back — spacing is the ask.`;
+  }
+  if (
+    (needs.includes('rim-protector') || needs.includes('glass-cleaner')) &&
+    !incoming.some((player) => player.positions.playable.includes('C') || player.positions.playable.includes('PF'))
+  ) {
+    return `They'd need size up front coming back — the frontcourt is thin.`;
+  }
+  if (incomingAssets.length === 0 && partnerTeam?.gmPersonality === 'tank-commander') {
+    return `We're looking for a first closer to the ${String(run.seasonYear + 2)} draft.`;
+  }
+  if (
+    incoming.length > 0 &&
+    incoming.every((player) => player.contract.yearsRemaining >= 3) &&
+    partnerTeam?.gmPersonality === 'tank-commander'
+  ) {
+    return `We won't take on another year of salary without a sweetener.`;
+  }
+  if (needs.length > 0 && incomingAssets.length === 0 && incoming.length === 0) {
+    return `They'd need a player or a pick coming back — right now the return is empty.`;
+  }
+  return null;
+}
+
 export function tradeVerdictOf(input: TradeVerdictInput): TradeVerdictView {
   if (input.evalError !== null) {
     return {

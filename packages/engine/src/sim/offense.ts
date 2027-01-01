@@ -53,6 +53,17 @@ export function teamFieldGoalAttemptsPer36(profile: EraSimulationProfile): numbe
   return fgaPerGame > 0 ? (fgaPerGame * 36) / 48 : 66;
 }
 
+/**
+ * How much of the extreme-workload cost a creator still pays, by creation
+ * quality (0..1 creationScore). Elite engines (0.9+) pay ~45% of the tier;
+ * merely good creators (0.7) pay ~68%; weak creators (0.45) pay ~95%.
+ * Shared by the direct volume tier and the interaction-table workload
+ * responses so protection differentiates across the whole range.
+ */
+export function extremeWorkloadModulation(creatorScore: number): number {
+  return Math.min(1.25, Math.max(0.4, 1.45 - 1.1 * creatorScore));
+}
+
 /** The volume at which this player's efficiency evidence was established. */
 export function baselineAttemptsPer36(demand: FinishingDemand): number {
   return demand.observedAttemptsPer36 ?? demand.attemptsPer36;
@@ -68,12 +79,32 @@ export function shotVolumePenalty(input: {
   readonly baselineAtt36: number;
   readonly projectedAtt36: number;
   readonly teamFgaPer36: number;
+  /** Creator quality 0..1 (creationScore); only used by the extreme tier. */
+  readonly creatorScore?: number;
+  /** League interaction pass only: price absolute hero-ball workloads. */
+  readonly extremeUsage?: boolean;
 }): number {
   const tuner = ENGINE_CONSTANTS.volumeEfficiency;
-  if (input.teamFgaPer36 <= 0 || input.projectedAtt36 <= input.baselineAtt36) return 0;
-  const excessUsagePoints = ((input.projectedAtt36 - input.baselineAtt36) / input.teamFgaPer36) * 100;
-  const effective = Math.max(0, excessUsagePoints - tuner.deadbandUsagePoints);
-  const tsPoints = Math.min(tuner.maxTsPoints, effective * tuner.tsPointsPerUsagePoint);
+  if (input.teamFgaPer36 <= 0 || input.projectedAtt36 <= 0) return 0;
+  let tsPoints = 0;
+  if (input.projectedAtt36 > input.baselineAtt36) {
+    const excessUsagePoints = ((input.projectedAtt36 - input.baselineAtt36) / input.teamFgaPer36) * 100;
+    const effective = Math.max(0, excessUsagePoints - tuner.deadbandUsagePoints);
+    tsPoints = Math.min(tuner.maxTsPoints, effective * tuner.tsPointsPerUsagePoint);
+  }
+  if (input.extremeUsage === true) {
+    // Absolute-workload tier: even a player whose established role was
+    // huge gets less clean looks when he personally takes >40% of team
+    // FGA. Elite creators keep more of their efficiency (they manufacture
+    // answers to attention); weak creators pay nearly the full tier.
+    const extreme = ENGINE_CONSTANTS.extremeVolume;
+    const sharePct = (input.projectedAtt36 / input.teamFgaPer36) * 100;
+    const excess = sharePct - extreme.thresholdSharePct;
+    if (excess > 0) {
+      const modulation = extremeWorkloadModulation(input.creatorScore ?? 0.65);
+      tsPoints += Math.min(extreme.maxTsPoints, excess * extreme.tsPointsPerExcessPoint * modulation);
+    }
+  }
   // A make-probability point is worth roughly a TS point (see shooting.ts
   // calibration), so convert TS points to probability points 1:100.
   return tsPoints / 100;

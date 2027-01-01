@@ -4,6 +4,7 @@ import {
   actionWeights,
   buildActionStartTables,
   defenderBase,
+  isThreePointZone,
   passProbability,
   teamInitiatorWeights,
   zonePrep,
@@ -15,9 +16,12 @@ import {
 } from './usage.ts';
 import { buildWeightedPickTable, type WeightedPickTable } from './rng.ts';
 import type { HavocEvidence } from './havoc-runtime.ts';
-import { teamSpacing, twoPointAnchorFactor } from './shooting.ts';
+import { shotComponents, teamSpacing, twoPointAnchorFactor } from './shooting.ts';
+import { SHOT_ZONES } from '../domain/zones.ts';
+import { propagateShootingFatigue } from './shooting-fatigue.ts';
 import { gravityBonuses, receiverActionFit } from './interactions.ts';
-import { interiorScoringScore, spacingScore } from '../domain/archetypes.ts';
+import { creationScore, interiorScoringScore, spacingScore } from '../domain/archetypes.ts';
+import { clamp } from '../domain/math.ts';
 import { defenderPressure, stealerWeights } from './security.ts';
 import { rebounderWeights, teamMean } from './rebounding.ts';
 import { foulerWeights, freeThrowProbability, freeThrowShooterWeights } from './fouls.ts';
@@ -100,6 +104,9 @@ function compressedPlayerFor(player: SimulationPlayer, keep: number, profile: Er
     ...(anchors !== undefined ? { anchors } : {}),
     ...(reconstructed !== undefined ? { reconstructedThreePoint: reconstructed } : {}),
   };
+  // Fatigue registration lives on the source object; the compressed copy
+  // must carry it so post-anchor penalties survive league prep.
+  propagateShootingFatigue(player, compressed);
   compressedPlayerCache.set(player, { keep, profile, value: compressed });
   return compressed;
 }
@@ -266,6 +273,8 @@ function volumePenaltiesFor(input: {
   readonly demands: readonly FinishingDemand[];
   readonly shotShares: readonly number[];
   readonly teamFgaPer36: number;
+  /** League interaction pass: enables the absolute extreme-usage tier. */
+  readonly extremeUsage?: boolean;
 }): Map<string, number> {
   // Tendency-fallback demands are relative weights, not absolute attempts:
   // rescale them so the unit's baselines sum to the era team total. Anchored
@@ -285,6 +294,8 @@ function volumePenaltiesFor(input: {
         baselineAtt36,
         projectedAtt36: (input.shotShares[index] ?? 0) * input.teamFgaPer36,
         teamFgaPer36: input.teamFgaPer36,
+        creatorScore: creationScore(player),
+        extremeUsage: input.extremeUsage === true,
       }),
     );
   }
@@ -309,7 +320,14 @@ export function withShotVolumePenalties(prep: TeamPrep, players: readonly Simula
     slotByPlayerId: prep.slotByPlayerId,
   });
   const teamFgaPer36 = teamFieldGoalAttemptsPer36(profile);
-  const volumePenalty = volumePenaltiesFor({ players, keyOf: prep.keyOf, demands: prep.offense.demands, shotShares, teamFgaPer36 });
+  const volumePenalty = volumePenaltiesFor({
+    players,
+    keyOf: prep.keyOf,
+    demands: prep.offense.demands,
+    shotShares,
+    teamFgaPer36,
+    extremeUsage: prep.interactionPass,
+  });
   const assistedShare = prep.interactionPass ? ENGINE_CONSTANTS.interaction.assistedVolumePenaltyShare : 1;
   const assistedVolumePenalty = new Map<string, number>();
   for (const [key, penalty] of volumePenalty) assistedVolumePenalty.set(key, penalty * assistedShare);
@@ -330,6 +348,73 @@ interface PlayerPrepBase {
 }
 
 const playerPrepBaseCache = new WeakMap<SimulationPlayer, PlayerPrepBase>();
+
+/**
+ * Lineup creation capacity for role discipline: 0 until the average of the
+ * two best creators clears the pivot (genuinely creator-less rosters are
+ * fully exempt), ramping to 1 for lineups with two credible engines.
+ */
+export function roleDisciplineLineupRamp(creationScores: readonly number[]): number {
+  const tuner = ENGINE_CONSTANTS.roleDiscipline;
+  let top = 0;
+  let second = 0;
+  for (const score of creationScores) {
+    if (score > top) {
+      second = top;
+      top = score;
+    } else if (score > second) {
+      second = score;
+    }
+  }
+  return clamp(((top + second) / 2 - tuner.lineupPivot) / tuner.lineupRange, 0, 1);
+}
+
+/**
+ * Role-relative inefficiency (0 = efficient for his shot diet, 1 = badly
+ * inefficient) for role discipline. The diet term prices expected points
+ * per attempt over the player's own zone distribution at league-average
+ * context, so a three-point specialist (high three-point accuracy, low
+ * inside game) or a rim-running lob threat (elite finishing, no jumper)
+ * reads efficient, while a player who is poor at the shots he actually
+ * takes reads inefficient. Historical evidence uses eFG% — a 40% shooter
+ * on exclusively threes is a 60% eFG scorer, not an inefficient one.
+ * Established ratings/anchors only; never current-season results.
+ */
+function dietInefficiencyOf(
+  player: SimulationPlayer,
+  profile: EraSimulationProfile,
+  zoneBase: readonly number[],
+  twoPointAnchor: number | null,
+  evidence: HavocEvidence | undefined,
+): number {
+  const tuner = ENGINE_CONSTANTS.roleDiscipline;
+  let pointsPerAttempt = 0;
+  for (let zoneIndex = 0; zoneIndex < SHOT_ZONES.length; zoneIndex += 1) {
+    const zone = SHOT_ZONES[zoneIndex];
+    if (zone === undefined) continue;
+    const c = shotComponents(player, profile, zone, 'spotUp', 0.5, twoPointAnchor, evidence, 0);
+    const makeP = Math.min(
+      0.97,
+      Math.max(0.03, c[6] ?? 0.03, (c[0] ?? 0) + (c[1] ?? 0) + (c[2] ?? 0) + (c[3] ?? 0) + (c[4] ?? 0) + (c[5] ?? 0)),
+    );
+    pointsPerAttempt += (zoneBase[zoneIndex] ?? 0) * makeP * (isThreePointZone(zone) ? 3 : 2);
+  }
+  const targets = profile.targets;
+  const leaguePps = 2 * targets.fieldGoalPct.value + targets.threePointRate.value * targets.threePointPct.value;
+  let inefficiency = clamp((leaguePps - pointsPerAttempt) / tuner.dietPpsRange, 0, 1);
+  const anchors = player.anchors;
+  if (anchors !== undefined && anchors.gamesPlayed >= 30) {
+    const threeRate = anchors.threePointAttemptRate ?? player.reconstructedThreePoint?.attemptRateConservative ?? 0;
+    const threePct = anchors.threePointPct ?? player.reconstructedThreePoint?.accuracyConservative ?? anchors.fieldGoalPct;
+    const playerEfg = anchors.fieldGoalPct + 0.5 * threeRate * threePct;
+    const leagueEfg = targets.fieldGoalPct.value + 0.5 * targets.threePointRate.value * targets.threePointPct.value;
+    const anchorIneff = clamp(-(playerEfg - leagueEfg) / tuner.anchorEfgRange, 0, 1) * clamp(anchors.gamesPlayed / 60, 0.35, 1);
+    inefficiency = Math.max(inefficiency, anchorIneff);
+  } else if (anchors === undefined) {
+    inefficiency *= tuner.ratingsOnlyEvidence;
+  }
+  return inefficiency;
+}
 
 export function prepareTeam(team: SimulationTeam, profile: EraSimulationProfile, options: TeamPrepOptions = {}): TeamPrep {
   const compression = options.talentCompression;
@@ -398,6 +483,49 @@ export function prepareTeam(team: SimulationTeam, profile: EraSimulationProfile,
     finishingWeights.push(baseEntry.finishingWeight);
     pressureTotal += p.pressure;
     stealTotal += player.ratings.steal;
+  }
+  // Role-discipline self-shot weights: identical to finishingWeights
+  // unless the discipline block below cuts independent attempts harder.
+  let selfFinishingWeights = finishingWeights;
+  if (interactionPass) {
+    // Offensive role awareness (static, pre-game; league pass only): an
+    // established poor shooter *for his own shot diet* who cannot create
+    // his own shot defers difficult independent attempts to teammates when
+    // this lineup has credible creators to absorb them. Evidence is
+    // established ratings/anchors only — never current-season makes — so a
+    // legitimate shooter in a slump keeps his role and young players are
+    // never starved by a cold-hand feedback loop, and the lineup ramp is
+    // fully inactive below its pivot so talent-poor rosters keep taking
+    // the difficult shots they must take. Cuts land mostly on self-created
+    // attempts (through pass probabilities); assisted receiver weight is
+    // only lightly trimmed (assistedCutShare), preserving the efficient
+    // off-ball looks specialists and cutters exist to receive.
+    const tuner = ENGINE_CONSTANTS.roleDiscipline;
+    const creationScores = players.map((player) => creationScore(player));
+    const lineupRamp = roleDisciplineLineupRamp(creationScores);
+    if (lineupRamp > 0) {
+      const cuts = new Array<number>(players.length).fill(0);
+      for (let index = 0; index < players.length; index += 1) {
+        const player = players[index];
+        if (player === undefined) continue;
+        const key = keyOf(player);
+        const inefficiency = dietInefficiencyOf(
+          player,
+          profile,
+          zonePrepByPlayer.get(key)?.base ?? [],
+          twoPointAnchorByPlayer.get(key) ?? null,
+          evidenceOf?.(player),
+        );
+        if (inefficiency <= 0) continue;
+        const creatorRamp = clamp((tuner.creatorPivot - (creationScores[index] ?? 0.65)) / tuner.creatorRange, 0, 1);
+        if (creatorRamp <= 0) continue;
+        cuts[index] = tuner.maxDemandCut * inefficiency * creatorRamp * lineupRamp;
+      }
+      selfFinishingWeights = finishingWeights.map((weight, index) => weight * (1 - (cuts[index] ?? 0)));
+      for (let index = 0; index < players.length; index += 1) {
+        finishingWeights[index] = (finishingWeights[index] ?? 0) * (1 - tuner.assistedCutShare * (cuts[index] ?? 0));
+      }
+    }
   }
   const softenedDemandWeight = (weight: number): number => (weight >= 1 ? Math.pow(weight, 0.55) : weight);
   // Softening compresses weights toward 1: above 1 it protects proven
@@ -506,7 +634,7 @@ export function prepareTeam(team: SimulationTeam, profile: EraSimulationProfile,
     }
     teammateShotsByPlayer.set(key, { byAction });
     const passP = new Array<number>(actionCount);
-    const passerWeights = finishingWeights[passerIndex] ?? 0;
+    const passerWeights = selfFinishingWeights[passerIndex] ?? finishingWeights[passerIndex] ?? 0;
     const teammateFactor = Math.max(1, teammateCount);
     for (let actionIndex = 0; actionIndex < actionCount; actionIndex += 1) {
       const stylePass = passProbability(player, ACTION_TYPES[actionIndex]!);
@@ -535,7 +663,7 @@ export function prepareTeam(team: SimulationTeam, profile: EraSimulationProfile,
     slotByPlayerId,
   });
   const teamFgaPer36 = teamFieldGoalAttemptsPer36(profile);
-  const volumePenalty = volumePenaltiesFor({ players, keyOf, demands, shotShares, teamFgaPer36 });
+  const volumePenalty = volumePenaltiesFor({ players, keyOf, demands, shotShares, teamFgaPer36, extremeUsage: interactionPass });
   const offensiveRebounderWeights = rebounderWeights(
     effectiveTeam,
     true,

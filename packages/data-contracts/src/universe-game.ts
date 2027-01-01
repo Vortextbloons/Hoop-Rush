@@ -32,6 +32,19 @@ export const universeGameBoxScoreLineSchema = z.object({
 export type UniverseGameBoxScoreLine = z.infer<typeof universeGameBoxScoreLineSchema>;
 
 export const universeGameLargestDeficitSchema = z.object({ home: _nonnegativeInt, away: _nonnegativeInt });
+
+/**
+ * One sideline decision the coaching systems actually made during a user
+ * game (prep pick, momentum timeout, closing-lineup switch, challenge).
+ * Recorded at tip-off production time so the postgame screen can credit
+ * the coaches; absent on CPU-vs-CPU games and older saves.
+ */
+export const universeGameCoachingNoteSchema = z.object({
+  teamId: franchiseIdSchema,
+  headline: z.string().min(1).max(160),
+  detail: z.string().min(1).max(320),
+});
+export type UniverseGameCoachingNote = z.infer<typeof universeGameCoachingNoteSchema>;
 export const universeInjuryEventSchema = z.object({
   eventId: z.string().min(1).max(96),
   seasonKey: seasonKeySchema,
@@ -97,6 +110,7 @@ export const universeGameSummarySchema = z
     awayPoints: _nonnegativeInt,
     overtimePeriods: _nonnegativeInt,
     boxScore: z.array(universeGameBoxScoreLineSchema).min(1).max(30).optional(),
+    coachingNotes: z.array(universeGameCoachingNoteSchema).max(6).optional(),
     lineups: universeGameLineupsSchema.optional(),
     largestDeficit: universeGameLargestDeficitSchema.optional(),
   })

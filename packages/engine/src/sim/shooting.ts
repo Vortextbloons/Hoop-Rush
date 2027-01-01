@@ -11,6 +11,7 @@ import {
   type ActionType,
 } from './usage.ts';
 import { ratingSplit } from '../domain/rating-splits.ts';
+import { fatigueGravityScale, shootingFatiguePenalty } from './shooting-fatigue.ts';
 export interface ShotPrep {
   spacing: number;
   twoPointAnchor: number | null;
@@ -21,7 +22,7 @@ export interface ShotPrep {
 export function teamSpacing(team: SimulationTeam): number {
   return (
     team.players.reduce((sum, p) => {
-      const skill = effectiveThreePointSkill(p.ratings) / 100;
+      const skill = (effectiveThreePointSkill(p.ratings) / 100) * fatigueGravityScale(p);
       const volume = p.tendencies.threePointRate / 100;
       return sum + skill * (0.4 + 0.6 * volume);
     }, 0) / team.players.length
@@ -72,7 +73,10 @@ export function shotComponents(
   const era = anchor !== null || hasObserved || hasReconstructed ? 0 : (profile.parameters.leagueTsPct - 0.55) * C.eraEfficiencyWeight;
   const spacingBonus = three ? 0 : (spacing - 0.5) * C.spacingBonusScale;
   const quality = three ? 0 : shotQualityBonus(action, zone);
-  const calibration = (three && !hasObserved ? C.threePointCalibrationOffset : 0) - volumePenalty;
+  // Post-anchor fatigue (see shooting-fatigue.ts): subtracted after the
+  // anchor-based base/skill terms so tired legs cost anchored and
+  // generated shooters comparably in every zone.
+  const calibration = (three && !hasObserved ? C.threePointCalibrationOffset : 0) - volumePenalty - shootingFatiguePenalty(shooter, zone);
   const floor =
     three && reconstructed !== undefined
       ? zone === 'cornerThree'

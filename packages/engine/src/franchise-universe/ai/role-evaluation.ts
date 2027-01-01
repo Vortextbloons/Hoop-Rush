@@ -229,6 +229,140 @@ export function playerSnapshot(player: UniversePlayer): UniverseExperimentPlayer
   };
 }
 
+export const UNIVERSE_ROLE_NEED_LABELS: Readonly<Record<UniversePlayerRole, string>> = {
+  ballhandler: 'a lead ballhandler',
+  'wing-shooter': 'perimeter shooting',
+  'wing-defender': 'a defensive wing',
+  'rim-protector': 'rim protection',
+  'glass-cleaner': 'rebounding',
+  'stretch-big': 'a stretch big',
+};
+
+export interface UniverseTeamShoppingList {
+  /** Up to three roster needs, most pressing first. */
+  readonly needs: UniversePlayerRole[];
+  /** Roles with rotation depth to spare (the tradeable surplus). */
+  readonly surplus: UniversePlayerRole[];
+  /** Human phrases for `needs`, parallel to the role list. */
+  readonly labels: string[];
+}
+
+const ALL_ROLES: UniversePlayerRole[] = ['ballhandler', 'wing-shooter', 'wing-defender', 'rim-protector', 'glass-cleaner', 'stretch-big'];
+
+/**
+ * A team's specific shopping list: what its actual rotation lacks,
+ * derived from position playable-depth, role classification of the top
+ * nine, and where its team profile sits against the league (elite
+ * offense leaky defense wants a stopper, not the best available scorer).
+ * Pure derivation from the current roster — the living market uses it to
+ * rank fits, Rival Intel shows it to the user. No RNG.
+ */
+export function shoppingListForTeam(state: UniverseState, teamId: string): UniverseTeamShoppingList {
+  const roster = teamRoster(state, teamId);
+  const rotation = sortedByOverall(roster).slice(0, 9);
+  const counts = new Map<UniversePlayerRole, number>();
+  for (const player of rotation) {
+    const role = classifyUniversePlayerRole(player);
+    counts.set(role, (counts.get(role) ?? 0) + 1);
+  }
+  const scores = new Map<UniversePlayerRole, number>(ALL_ROLES.map((role) => [role, Math.max(0, 2 - (counts.get(role) ?? 0)) * 2]));
+  const playableCount = (positions: readonly string[]): number =>
+    rotation.filter((player) => positions.some((pos) => player.positions.playable.includes(pos as never))).length;
+  const add = (role: UniversePlayerRole, points: number): void => {
+    scores.set(role, (scores.get(role) ?? 0) + points);
+  };
+  if (playableCount(['PG']) < 2) add('ballhandler', 3);
+  if (playableCount(['SF', 'SG']) < 4) add('wing-shooter', 1.5);
+  if (playableCount(['C', 'PF']) < 3) {
+    add('glass-cleaner', 2);
+    add('rim-protector', 1);
+  }
+  // League-relative team profile from rotation averages.
+  const teamAverages = (teamRosterPlayers: readonly UniversePlayer[]) => {
+    const top = sortedByOverall(teamRosterPlayers).slice(0, 9);
+    const avg = (fn: (p: UniversePlayer) => number): number =>
+      top.length === 0 ? 0 : top.reduce((sum, player) => sum + fn(player), 0) / top.length;
+    return {
+      offense: avg((p) => p.summaryRatings.offenseRating),
+      defense: avg((p) => p.summaryRatings.defenseRating),
+      defensiveRebound: avg((p) => p.detailedRatings.defensiveRebound),
+      benchOverall:
+        top.slice(5).length === 0 ? 0 : top.slice(5).reduce((sum, p) => sum + p.summaryRatings.overallRating, 0) / top.slice(5).length,
+    };
+  };
+  const leagueProfiles = state.teams.map((team) => teamAverages(teamRoster(state, team.teamId)));
+  const threshold = (values: number[], fraction: number): number => {
+    const sorted = [...values].sort((a, b) => a - b);
+    return sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * fraction))] ?? 0;
+  };
+  const mine = teamAverages(roster);
+  const defenseLow = threshold(
+    leagueProfiles.map((p) => p.defense),
+    1 / 3,
+  );
+  const offenseHigh = threshold(
+    leagueProfiles.map((p) => p.offense),
+    2 / 3,
+  );
+  const offenseLow = threshold(
+    leagueProfiles.map((p) => p.offense),
+    1 / 3,
+  );
+  const reboundLow = threshold(
+    leagueProfiles.map((p) => p.defensiveRebound),
+    1 / 3,
+  );
+  const benchLow = threshold(
+    leagueProfiles.map((p) => p.benchOverall),
+    1 / 3,
+  );
+  if (mine.defense <= defenseLow) {
+    add('wing-defender', 3);
+    if (mine.offense >= offenseHigh) add('rim-protector', 2);
+  }
+  if (mine.offense <= offenseLow) {
+    add('ballhandler', 2);
+    add('wing-shooter', 2);
+  }
+  if (mine.defensiveRebound <= reboundLow) add('glass-cleaner', 2.5);
+  if (mine.benchOverall > 0 && mine.benchOverall <= benchLow) {
+    // Thin bench: the least-covered rotation role is the sixth-man need.
+    const weakest = ALL_ROLES.reduce((best, role) => ((counts.get(role) ?? 0) < (counts.get(best) ?? 0) ? role : best), ALL_ROLES[0]!);
+    add(weakest, 1.5);
+  }
+  const needs = ALL_ROLES.filter((role) => (scores.get(role) ?? 0) >= 2)
+    .sort((a, b) => (scores.get(b) ?? 0) - (scores.get(a) ?? 0) || ALL_ROLES.indexOf(a) - ALL_ROLES.indexOf(b))
+    .slice(0, 3);
+  const surplus = ALL_ROLES.filter((role) => (counts.get(role) ?? 0) >= 3);
+  return { needs, surplus, labels: needs.map((role) => UNIVERSE_ROLE_NEED_LABELS[role]) };
+}
+
+/**
+ * Consecutive first-round playoff exits ending with the most recent
+ * archived season (organizational memory: three straight early exits
+ * raise a front office's urgency). A deeper run or a missed postseason
+ * breaks the streak.
+ */
+export function consecutiveFirstRoundExits(state: UniverseState, teamId: string): number {
+  let streak = 0;
+  for (let index = state.history.length - 1; index >= 0; index -= 1) {
+    const series = (state.history[index]?.playoffs?.series ?? []).filter((entry) => entry.round === 1);
+    if (series.length === 0) break;
+    const mine = series.find((entry) => entry.highTeamId === teamId || entry.lowTeamId === teamId);
+    if (mine === undefined) break;
+    let wins = 0;
+    let losses = 0;
+    for (const game of mine.games) {
+      if (game.winnerTeamId === teamId) wins += 1;
+      else losses += 1;
+    }
+    if (wins >= 4) break;
+    if (losses < 4) break;
+    streak += 1;
+  }
+  return streak;
+}
+
 export function teamNeedRole(roster: readonly UniversePlayer[]): UniversePlayerRole {
   const countAt = (position: string): number => roster.filter((player) => player.positions.primary === position).length;
   if (countAt('PG') === 0) return 'ballhandler';

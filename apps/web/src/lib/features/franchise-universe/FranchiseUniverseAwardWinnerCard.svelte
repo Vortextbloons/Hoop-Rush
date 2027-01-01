@@ -39,7 +39,7 @@
 >
   <div class="mt-2 flex items-center gap-2">
     <div class="{portraitClass} shrink-0">
-      <PlayerPortrait playerId={award.playerId ?? ''} displayName={award.displayName ?? 'Player'} {descriptor} variant="circle" />
+      <PlayerPortrait playerId={award.playerId ?? ''} displayName={award.displayName ?? 'Player'} {appearance} variant="circle" />
     </div>
     <div class="min-w-0">
       <p class="m-0 truncate font-display text-base leading-tight font-extrabold uppercase">

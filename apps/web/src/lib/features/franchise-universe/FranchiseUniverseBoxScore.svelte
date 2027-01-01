@@ -1,5 +1,9 @@
 <script lang="ts">
-  import type { UniverseGameBoxScoreLine, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
+  import type {
+    UniverseGameBoxScoreLine,
+    UniverseGameCoachingNote,
+    FranchiseUniverseTeam,
+  } from '@hoop-rush/data-contracts';
   import PlayerStatsSection from '#lib/components/basketball/PlayerStatsSection.svelte';
   import {
     nextPlayerStatsSort,
@@ -23,6 +27,7 @@
     seasonKey,
     gameLabel,
     boxScore = null,
+    coachingNotes = [],
     surface = 'none',
   }: {
     awayTeam: FranchiseUniverseTeam;
@@ -34,6 +39,7 @@
     seasonKey: string;
     gameLabel: string;
     boxScore?: readonly UniverseGameBoxScoreLine[] | null;
+    coachingNotes?: readonly UniverseGameCoachingNote[];
     surface?: 'panel' | 'none';
   } = $props();
 
@@ -270,6 +276,19 @@
       {/snippet}
     </PlayerStatsSection>
   {/if}
+
+  {#if coachingNotes.length > 0}
+    <section class="hs-box-coaching" aria-label="Coach's corner">
+      <span class="hs-label text-[var(--hs-muted)]">Coach's corner</span>
+      {#each coachingNotes as note (`${note.teamId}-${note.headline}`)}
+        {@const noteTeam = note.teamId === awayTeam.teamId ? awayTeam : homeTeam}
+        <p class="m-0 text-sm text-[var(--hs-muted)]">
+          <strong class="text-[var(--hs-ink)]">{noteTeam.abbreviation}:</strong>
+          {note.headline}. {note.detail}
+        </p>
+      {/each}
+    </section>
+  {/if}
 </div>
 
 <style>
@@ -278,6 +297,17 @@
     gap: 0.9rem;
     min-width: 0;
     max-width: 100%;
+  }
+
+  .hs-box-coaching {
+    display: grid;
+    gap: 0.35rem;
+    padding: 0.7rem 0.85rem;
+    border: 1px solid var(--hs-line-soft);
+    border-left: 3px solid var(--hs-rim);
+    border-radius: 0.35rem;
+    background: color-mix(in oklab, var(--hs-surface-2) 55%, transparent);
+    line-height: 1.45;
   }
 
   .hs-box-board {

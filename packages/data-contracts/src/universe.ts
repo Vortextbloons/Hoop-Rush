@@ -418,6 +418,9 @@ export {
   universeDevelopmentStatsSchema,
   universeDevelopmentEntrySchema,
   universeOverallReviewSchema,
+  UNIVERSE_CAREER_EVENT_KINDS,
+  universeCareerEventKindSchema,
+  universeCareerEventSchema,
   UNIVERSE_DEMAND_STAGES,
   universeDemandStageSchema,
   universePlayerSchema,
@@ -440,6 +443,8 @@ export type {
   UniverseScoutReport,
   UniverseDevelopmentStats,
   UniverseOverallReview,
+  UniverseCareerEventKind,
+  UniverseCareerEvent,
   UniverseDemandStage,
   UniversePlayer,
   UniverseRosterSlot,
@@ -520,6 +525,7 @@ export type {
 } from './universe-market.ts';
 export {
   universeGameBoxScoreLineSchema,
+  universeGameCoachingNoteSchema,
   universeGameLargestDeficitSchema,
   universeInjuryEventSchema,
   universeGameLineupsSchema,
@@ -532,6 +538,7 @@ export {
 } from './universe-game.ts';
 export type {
   UniverseGameBoxScoreLine,
+  UniverseGameCoachingNote,
   UniverseInjuryEvent,
   UniverseGameLineups,
   UniverseGameSummary,

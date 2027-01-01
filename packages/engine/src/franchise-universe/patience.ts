@@ -209,7 +209,28 @@ function evaluateUniverseStarPatience(state: UniverseState): { updates: Universe
     for (const player of state.players
       .filter((entry) => entry.teamId === team.teamId)
       .sort((left, right) => compareIds(left.playerId, right.playerId))) {
-      if (player.summaryRatings.overallRating < OFFSEASON_CORE_MIN_OVERALL) continue;
+      if (player.summaryRatings.overallRating < OFFSEASON_CORE_MIN_OVERALL) {
+        // Sub-core players get no seasonal patience evaluation, so drift
+        // any stale star patience back toward the initial value instead
+        // of freezing it: a former star who falls below the line (or a
+        // bench player stamped with low patience) recovers naturally,
+        // and re-entering core eligibility later starts from a sane
+        // value. Demand derivation ignores sub-core patience outright;
+        // this keeps the stored number honest for trade/free-agency
+        // reads and any future eligibility.
+        const previousPatience = player.starPatience;
+        const recovered = Math.max(0, Math.min(100, Math.round(previousPatience + (STAR_PATIENCE_INITIAL - previousPatience) * 0.25)));
+        updates.push({
+          playerId: player.playerId,
+          previousPatience,
+          patience: recovered,
+          band: patienceBandFor(recovered),
+          previousBand: patienceBandFor(previousPatience),
+          delta: recovered - previousPatience,
+          events: [],
+        });
+        continue;
+      }
       const coachedRole = team.teamId === state.userTeamId ? userRoles.get(player.playerId) : undefined;
       const role =
         coachedRole ?? projectRoleForPlayer({ overall: player.summaryRatings.overallRating, positions: player.positions.playable }, roster);

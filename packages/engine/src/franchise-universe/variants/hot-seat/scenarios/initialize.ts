@@ -7,7 +7,7 @@ import { applyPickObligations } from '../../../scenarios/pick-obligations.ts';
 import { hotSeatScenarioDefinition } from './definitions.ts';
 import { buildScenarioCustomUserRoster, buildScenarioPlayers } from '../../../scenarios/roster-builder.ts';
 import { buildCareerArcIndex } from '../../../career-destiny.ts';
-import type { CreateHotSeatScenarioStateInput, HotSeatScenarioDefinition } from '../../../scenarios/types.ts';
+import type { CreateHotSeatScenarioStateInput } from '../../../scenarios/types.ts';
 
 /** Attach `header.scenarioId`; the state schema carries the optional field. */
 export function withHeaderScenarioId(state: UniverseState, scenarioId: string): UniverseState {

@@ -1,12 +1,9 @@
 import {
-  buildStarPatienceStressTest,
-  expectedMarketSalaryDollars,
   formatOffseasonMoneyCompact,
   OFFSEASON_CONTRACT_TYPE_LABELS,
   OFFSEASON_MOTIVATION_LABELS,
   OFFSEASON_WAVE_LABELS,
   runOffseasonFreeAgency,
-  STAR_PATIENCE_BAND_LABELS,
 } from '@hoop-rush/engine';
 import {
   franchiseAbbreviation,
@@ -27,16 +24,13 @@ import {
   playerIdSchema,
   starPatienceCheckSchema,
   starPatienceEventSchema,
-  starPatienceTimelineSchema,
   type OffseasonCapSheet,
   type OffseasonSigning,
   type SeasonDraftCatalog,
   type Seed,
-  type StarPatienceTimeline,
   type TradeLeagueSnapshot,
 } from '@hoop-rush/data-contracts';
 import { z } from 'zod';
-import { UsageError } from '../args.ts';
 import { buildLabLeagueBase, type LabLeagueBase } from '../lab-support.ts';
 import { makeReport, type CliReport } from '../report.ts';
 
@@ -48,7 +42,6 @@ export interface FreeAgencyLabState extends LabLeagueBase {
   readonly seed: Seed;
   readonly snapshot: TradeLeagueSnapshot;
   readonly result: ReturnType<typeof runOffseasonFreeAgency>;
-  readonly stressTest: ReturnType<typeof buildStarPatienceStressTest>;
 }
 
 function compareStrings(left: string, right: string): number {
@@ -61,25 +54,7 @@ export function buildFreeAgencyLabState(args: { season?: string; seed?: string }
   const base = buildLabLeagueBase(args, 'hoop-free-agency-lab-seed');
   const { seasonYear, seed, snapshot } = base;
   const result = runOffseasonFreeAgency(snapshot, { seed, seasonYear });
-  const subjectPlayer = [...snapshot.players].sort((left, right) => {
-    if (right.overall !== left.overall) return right.overall - left.overall;
-    return compareStrings(left.playerId, right.playerId);
-  })[0];
-  if (subjectPlayer === undefined) {
-    throw new UsageError('free agency lab: the snapshot has no players');
-  }
-  const subjectTeam = snapshot.teams.find((team) => team.teamId === subjectPlayer.teamId);
-  const stressSubject = {
-    playerId: subjectPlayer.playerId,
-    displayName: subjectPlayer.displayName,
-    overall: subjectPlayer.overall,
-    age: subjectPlayer.age,
-    salaryDollars: expectedMarketSalaryDollars(subjectPlayer, seasonYear),
-    teamId: subjectPlayer.teamId,
-    teamName: subjectTeam?.displayName ?? subjectPlayer.teamId,
-  };
-  const stressTest = buildStarPatienceStressTest({ subject: stressSubject, seasonYear });
-  return { ...base, result, stressTest };
+  return { ...base, result };
 }
 
 const capTeamSnapshotSchema = z.object({
@@ -148,18 +123,6 @@ const labFreeAgencyPayloadSchema = z.object({
   optionDecisions: z.array(offseasonOptionDecisionSchema),
   extensions: z.array(offseasonExtensionSchema),
   topSignings: z.array(offseasonSigningSchema),
-  starPatienceStressTest: z.object({
-    subject: z.object({
-      playerId: playerIdSchema,
-      displayName: z.string().min(1).max(96),
-      overall: z.number().int().min(40).max(100),
-      age: z.number().int().min(18).max(45),
-      teamId: franchiseIdSchema,
-      teamName: z.string().min(1).max(96),
-    }),
-    stuck: starPatienceTimelineSchema,
-    contender: starPatienceTimelineSchema,
-  }),
 });
 
 export type LabFreeAgencyPayload = z.infer<typeof labFreeAgencyPayloadSchema>;
@@ -252,29 +215,6 @@ function formatContract(contract: OffseasonSigning['contract']): string {
   const average = contract.firstYearSalaryDollars;
   const optionSuffix = contract.option === 'none' ? '' : `, ${contract.option} option`;
   return `${String(contract.years)}y ${formatOffseasonMoneyCompact(contract.totalDollars)} (${formatOffseasonMoneyCompact(average)}/yr, ${OFFSEASON_CONTRACT_TYPE_LABELS[contract.contractType]}${optionSuffix}; guaranteed ${formatOffseasonMoneyCompact(contract.guaranteedDollars)})`;
-}
-
-function formatTimelineLines(timeline: StarPatienceTimeline): string[] {
-  const lines: string[] = [];
-  const headline = `${timeline.scenarioLabel}: ${String(timeline.initialPatience)} -> ${String(timeline.finalPatience)} · ${STAR_PATIENCE_BAND_LABELS[timeline.finalBand]} · extension refused: ${timeline.extensionRefused ? 'yes' : 'no'} · extension accepted: ${timeline.extensionAccepted ? 'yes' : 'no'} · trade demand: ${timeline.tradeDemanded ? 'yes' : 'no'}`;
-  lines.push(`    ${headline}`);
-  for (const row of timeline.rows) {
-    const extensionNote =
-      row.extensionOutcome === 'none'
-        ? ''
-        : ` · extension ${row.extensionOutcome}${row.extensionReason === null ? '' : ` (${row.extensionReason})`}`;
-    lines.push(
-      `      ${String(row.seasonYear)}: ${String(row.teamWins)}-${String(row.teamLosses)}, ${row.playoffResult} -> patience ${String(row.previousPatience)}->${String(row.patience)} (${STAR_PATIENCE_BAND_LABELS[row.band]}) [win ${row.winDelta.toFixed(1)}, playoffs ${row.playoffDelta.toFixed(1)}, role ${row.roleDelta.toFixed(1)}, contract ${row.contractDelta.toFixed(1)}]${extensionNote}`,
-    );
-  }
-  if (timeline.events.length === 0) {
-    lines.push('      events: none');
-  } else {
-    for (const event of timeline.events) {
-      lines.push(`      event [${event.kind}] ${String(event.seasonYear)} (patience ${String(event.patience)}): ${event.summary}`);
-    }
-  }
-  return lines;
 }
 
 export function formatLabFreeAgencyLines(state: FreeAgencyLabState, payload: LabFreeAgencyPayload): string[] {
@@ -373,14 +313,6 @@ export function formatLabFreeAgencyLines(state: FreeAgencyLabState, payload: Lab
     );
   }
 
-  lines.push('');
-  lines.push('STAR PATIENCE STRESS TEST');
-  lines.push(
-    `  subject: ${payload.starPatienceStressTest.subject.displayName} (${payload.starPatienceStressTest.subject.teamName}, ${String(payload.starPatienceStressTest.subject.overall)} OVR, age ${String(payload.starPatienceStressTest.subject.age)})`,
-  );
-  lines.push('  thresholds: Content >= 65 · Restless 45-64 (leaks/rumors) · Extension Refusal 25-44 · Formal Trade Demand < 25');
-  lines.push(...formatTimelineLines(payload.starPatienceStressTest.stuck));
-  lines.push(...formatTimelineLines(payload.starPatienceStressTest.contender));
   lines.push(
     `  league star patience check: ${String(payload.offseasonSummary.leagueStarPatience.tracked)} tracked · Content ${String(payload.offseasonSummary.leagueStarPatience.content)} · Restless ${String(payload.offseasonSummary.leagueStarPatience.restless)} · Extension Refusal ${String(payload.offseasonSummary.leagueStarPatience.extensionRefusal)} · Trade Demand ${String(payload.offseasonSummary.leagueStarPatience.tradeDemand)}`,
   );
@@ -389,7 +321,7 @@ export function formatLabFreeAgencyLines(state: FreeAgencyLabState, payload: Lab
 
 export function labFreeAgency(args: { season?: string; seed?: string }): CliReport {
   const state = buildFreeAgencyLabState(args);
-  const { result, stressTest } = state;
+  const { result } = state;
   const capTeams = [...result.capSheets]
     .sort((left, right) => compareStrings(left.teamId, right.teamId))
     .map((capSheet) => teamSnapshotFor(state, capSheet));
@@ -472,7 +404,6 @@ export function labFreeAgency(args: { season?: string; seed?: string }): CliRepo
     optionDecisions: [...result.optionDecisions],
     extensions: [...result.extensions],
     topSignings,
-    starPatienceStressTest: { subject: stressTest.subject, stuck: stressTest.stuck, contender: stressTest.contender },
   });
 
   const failures: string[] = [];
@@ -481,12 +412,6 @@ export function labFreeAgency(args: { season?: string; seed?: string }): CliRepo
   }
   if (result.unsignedPlayerIds.length > 0) {
     failures.push(`${String(result.unsignedPlayerIds.length)} free agents remained unsigned after roster fill`);
-  }
-  if (!stressTest.stuck.tradeDemanded || !stressTest.stuck.extensionRefused) {
-    failures.push('28-win star patience scenario did not reach extension refusal and trade demand');
-  }
-  if (stressTest.contender.tradeDemanded || stressTest.contender.extensionRefused) {
-    failures.push('58-win contender star patience scenario unexpectedly broke');
   }
 
   const details = formatLabFreeAgencyLines(state, payload);

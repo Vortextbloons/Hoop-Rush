@@ -56,6 +56,7 @@ import { mean } from '../../domain/math.ts';
 import {
   areBloodRivals,
   classifyUniversePlayerRole,
+  consecutiveFirstRoundExits,
   describeReturn,
   gmLabel,
   gmOf,
@@ -65,11 +66,13 @@ import {
   proposalKey,
   roleFitScoreFor,
   roleNeedForUniversePlayer,
+  shoppingListForTeam,
   sortedByOverall,
   specialistCandidatesFor,
   teamNeedRole,
   teamRoster,
   type SpecialistKind,
+  type UniverseTeamShoppingList,
 } from './role-evaluation.ts';
 import {
   buildFocusLeagueProfile,
@@ -85,7 +88,15 @@ import {
 } from './team-planning.ts';
 
 export * from './types.ts';
-export { classifyUniversePlayerRole, roleFitScoreFor, roleNeedForUniversePlayer } from './role-evaluation.ts';
+export {
+  classifyUniversePlayerRole,
+  consecutiveFirstRoundExits,
+  roleFitScoreFor,
+  roleNeedForUniversePlayer,
+  shoppingListForTeam,
+  UNIVERSE_ROLE_NEED_LABELS,
+  type UniverseTeamShoppingList,
+} from './role-evaluation.ts';
 
 function replaceSet<T>(target: Set<T>, values: Iterable<T>): void {
   target.clear();
@@ -1277,6 +1288,32 @@ export function createUniverseFranchiseAiDriver(initialState: UniverseState): Un
     const rng = createRng(`${state.runSeed}:living-ai-trade:${String(state.seasonYear)}:${String(slot)}`);
     const attemptsBudget = window === 'deadline-day' ? 9 : window === 'deadline-week' ? 6 : 4;
     const maxAttemptsPerTrade = window === 'deadline-day' ? 4 : window === 'deadline-week' ? 3 : 2;
+    // Open negotiations the rumor mill has already reported: frameworks
+    // with real proposals between AI teams that are still live (not yet
+    // past their resolve slot by more than a grace window). Checkpoints
+    // bias toward them so reported talks can become reported deals;
+    // valuation/legality gates stay authoritative below.
+    const openNegotiations = state.tradeRumors.filter(
+      (rumor) =>
+        rumor.status === 'open' &&
+        rumor.seasonKey === state.seasonKey &&
+        rumor.proposal !== null &&
+        (rumor.resolveSlot === null || rumor.resolveSlot >= slot - 3) &&
+        !rumor.proposal.sides.some((side) => side.teamId === state.userTeamId),
+    );
+    const negotiationKeys = new Set(openNegotiations.map((rumor) => (rumor.proposal === null ? '' : proposalKey(rumor.proposal))));
+    const negotiationFor = (playerId: string, sellerTeamId: string) =>
+      openNegotiations.find((rumor) => rumor.playerId === playerId && rumor.teamId === sellerTeamId) ??
+      openNegotiations.find((rumor) => rumor.playerId === playerId && rumor.proposal?.sides.some((side) => side.teamId === sellerTeamId));
+    const negotiationPairMatches = (playerId: string, sellerTeamId: string, buyerId: string): boolean =>
+      openNegotiations.some(
+        (rumor) =>
+          rumor.playerId === playerId && rumor.teamId === sellerTeamId && (rumor.partnerTeamId === buyerId || rumor.partnerTeamId === null),
+      );
+    // Organizational memory: repeated first-round exits raise urgency.
+    const firstRoundExitStreaks = new Map(
+      state.teams.map((team) => [team.teamId, consecutiveFirstRoundExits(state, team.teamId)] as const),
+    );
     let attempts = 0;
     for (let tradeNumber = 0; tradeNumber < maxPerSlot; tradeNumber += 1) {
       if (seasonTradeCount >= totalCap) break;
@@ -1308,7 +1345,12 @@ export function createUniverseFranchiseAiDriver(initialState: UniverseState): Un
         const plan = plansNow.get(team.teamId);
         if (plan === undefined) continue;
         const tradeCount = teamTradeCounts.get(team.teamId) ?? 0;
-        const buyerCap = team.gmPersonality === 'win-now-desperate' || team.gmPersonality === 'chaos-gm' ? 3 : 2;
+        const memoryUrgency =
+          (firstRoundExitStreaks.get(team.teamId) ?? 0) >= 2 &&
+          (plan.timeline === 'all-in-contender' || plan.timeline === 'playoff-hopeful')
+            ? 1
+            : 0;
+        const buyerCap = (team.gmPersonality === 'win-now-desperate' || team.gmPersonality === 'chaos-gm' ? 3 : 2) + memoryUrgency;
         const isNormalBuyer = plan.buyer && tradeCount < buyerCap;
         const injury = injuryTradeNeedByTeam.get(team.teamId) ?? null;
         const isDesperateInjuryBuyer =
@@ -1328,6 +1370,12 @@ export function createUniverseFranchiseAiDriver(initialState: UniverseState): Un
       for (const buyerId of buyers.keys()) {
         const injury = injuryTradeNeedByTeam.get(buyerId);
         if (injury !== undefined) injuredBuyerNeeds.add(injury.role);
+      }
+      // General roster-construction needs (not just injury cover): each
+      // buyer's shopping list ranks how a target fills its actual gaps.
+      const shoppingByTeam = new Map<string, UniverseTeamShoppingList>();
+      for (const buyerId of buyers.keys()) {
+        shoppingByTeam.set(buyerId, shoppingListForTeam(state, buyerId));
       }
       const demandStars: Array<{ player: UniversePlayer; teamId: string; moraleDriven: boolean }> = [];
       const moraleContext = buildUniverseMoraleContext(state);
@@ -1397,9 +1445,17 @@ export function createUniverseFranchiseAiDriver(initialState: UniverseState): Un
           .slice(0, 5);
         for (const player of sellable) {
           const injuryNeedBoost = injuredBuyerNeeds.has(classifyUniversePlayerRole(player)) ? 2.5 : 0;
+          const negotiation = negotiationFor(player.playerId, seller.plan.teamId);
+          const rumorBoost = negotiation === undefined ? 0 : (negotiation.confidence / 100) * 4;
+          // Recognizable seller habits: chaos offices dangle rotation
+          // pieces constantly; win-now offices shop the bench they
+          // cannot develop. (Values shape attempt order only.)
+          const sellerHabitBoost = seller.gm === 'chaos-gm' ? 1.25 : seller.gm === 'win-now-desperate' ? 0.5 : 0;
           const priority =
             (seller.plan.timeline === 'full-tank' ? 3 : seller.plan.timeline === 'soft-retool' ? 2 : 1) +
             injuryNeedBoost +
+            rumorBoost +
+            sellerHabitBoost +
             (player.contract.yearsRemaining === 1 ? 2 : 0) +
             (player.age >= 30 ? 1 : 0) +
             rng.next() * 3;
@@ -1557,7 +1613,11 @@ export function createUniverseFranchiseAiDriver(initialState: UniverseState): Un
             if (tradePairs.has(pairKey)) return null;
             if (proposalKeys.has(proposalKey(proposal))) return null;
             const injuredNeed = injuryTradeNeedByTeam.get(buyerId);
-            const needRole = injuredNeed?.role ?? null;
+            const shopping = shoppingByTeam.get(buyerId);
+            // Injury cover outranks general construction, but a buyer with
+            // no injury still ranks targets by its shopping list: a
+            // 77-overall defensive wing can beat an 81 scoring guard here.
+            const needRole = injuredNeed?.role ?? shopping?.needs[0] ?? null;
             const fit =
               needRole === null
                 ? 0
@@ -1567,6 +1627,7 @@ export function createUniverseFranchiseAiDriver(initialState: UniverseState): Un
                     timeline: buyerPlan.timeline,
                     gmPersonality: buyerPlan.gmPersonality,
                   });
+            const fitWeight = injuredNeed !== undefined ? 0.35 : shopping !== undefined && shopping.needs.length > 0 ? 0.18 : 0;
             const pickValue =
               buyerSide?.assetIds.reduce((sum, assetId) => {
                 const asset = index.assetById.get(assetId);
@@ -1575,13 +1636,31 @@ export function createUniverseFranchiseAiDriver(initialState: UniverseState): Un
               }, 0) ?? 0;
             const sellerReturnRatio =
               offer.outgoingValueFromShopTeam > 0 ? offer.returnValueToShopTeam / offer.outgoingValueFromShopTeam : 1;
+            // GM habits as ranking tilts (not legality): analytics offices
+            // hunt undervalued returns, chaos offices chase recognizable
+            // talent, tank offices guard their picks hardest, win-now
+            // offices pay up for prime-age pieces.
+            const gmTilt =
+              (buyerPlan.gmPersonality === 'analytics-lab' ? clamp((1 - sellerReturnRatio) * 12, -4, 6) : 0) +
+              (buyerPlan.gmPersonality === 'chaos-gm' && target.player.summaryRatings.overallRating >= 78 ? 2 : 0) +
+              (buyerPlan.gmPersonality === 'tank-commander' ? -pickValue * 0.15 : 0) +
+              (buyerPlan.gmPersonality === 'win-now-desperate' && target.player.age >= 26 && target.player.age <= 32 ? 2 : 0);
+            // Closing the framework the Wire already reported beats
+            // inventing a fresh one; a matching pair of teams is next best.
+            const rumorFrameworkBonus = negotiationKeys.has(proposalKey(proposal))
+              ? 7
+              : negotiationPairMatches(target.player.playerId, sellerTeamId, buyerId)
+                ? 3.5
+                : 0;
             const score =
               target.player.summaryRatings.overallRating +
-              fit * 0.35 +
+              fit * fitWeight +
               (buyerPlan.timeline === 'all-in-contender' ? 8 : 0) +
               (buyerPlan.gmPersonality === 'win-now-desperate' ? 6 : 0) +
               (injuredNeed !== undefined ? 6 : 0) +
-              (isDemandDeal ? 6 : 0) -
+              (isDemandDeal ? 6 : 0) +
+              gmTilt +
+              rumorFrameworkBonus -
               pickValue * 0.15 -
               Math.abs(sellerReturnRatio - 1) * 12 +
               rng.next() * 5;
@@ -1619,6 +1698,19 @@ export function createUniverseFranchiseAiDriver(initialState: UniverseState): Un
           .join(' + ')} to ${teamNameOf(state, buyerId)} for ${describeReturn(buyerOutgoingPlayers, sellerIncomingAssets)}`.slice(0, 320);
         const applied = _executeAiTrade(state, proposal, slot, summary, { demandDriven: isDemandDeal });
         if (!applied) continue;
+        // The rumor mill gets its ending: a checkpoint deal that closes
+        // an open framework (exact package, or same player between the
+        // rumored teams) marks that rumor executed instead of fizzling.
+        for (const rumor of state.tradeRumors) {
+          if (rumor.status !== 'open' || rumor.seasonKey !== state.seasonKey) continue;
+          const exact = rumor.proposal !== null && proposalKey(rumor.proposal) === proposalKey(proposal);
+          const involves =
+            rumor.playerId !== null &&
+            sellerSide.playerIds.includes(rumor.playerId) &&
+            rumor.teamId === sellerTeamId &&
+            (rumor.partnerTeamId === buyerId || rumor.partnerTeamId === null);
+          if (exact || involves) rumor.status = 'executed';
+        }
         const pairKey = [sellerTeamId, buyerId].sort().join('|');
         tradePairs.add(pairKey);
         proposalKeys.add(proposalKey(proposal));

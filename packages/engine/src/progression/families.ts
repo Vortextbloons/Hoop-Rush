@@ -278,50 +278,6 @@ export const PROGRESSION_RATING_DECLINE_FACTOR: Readonly<Record<ProgressionRatin
 };
 
 /** Growth-side per-skill multiplier (young players still develop their whole game; IQ details come along slightly faster). */
-export const PROGRESSION_RATING_GROWTH_FACTOR: Readonly<Record<ProgressionRatingKey, number>> = {
-  insideScoring: 1,
-  closeShot: 1,
-  midrange: 1,
-  threePoint: 1,
-  freeThrow: 1,
-  ballHandling: 1,
-  passing: 1,
-  offensiveIq: 1,
-  offensiveRebound: 1,
-  defensiveRebound: 1,
-  perimeterDefense: 1,
-  interiorDefense: 1,
-  steal: 1,
-  block: 1,
-  defensiveIq: 1,
-  speed: 1,
-  strength: 1,
-  vertical: 1,
-  catchAndShootThree: 1,
-  pullUpThree: 1,
-  cornerThree: 1,
-  shotSelection: 1,
-  drivingLayup: 1,
-  drivingDunk: 1,
-  contactFinishing: 1,
-  postScoring: 1,
-  passAccuracy: 1,
-  courtVision: 1,
-  ballSecurity: 1,
-  dribbleCreation: 1,
-  onBallContainment: 1,
-  screenNavigation: 1,
-  perimeterContest: 1,
-  postDefense: 1,
-  rimProtection: 1,
-  helpDefense: 1,
-  onBallStripping: 1,
-  passingLaneAnticipation: 1,
-  boxOut: 1,
-  lateralQuickness: 1,
-  acceleration: 1,
-};
-
 export function growthFamilyScores(ratings: Readonly<Record<ProgressionRatingKey, number>>): Record<GrowthFamily, number> {
   const scoreOf = (family: GrowthFamily): number => {
     const keys = GROWTH_FAMILY_RATINGS[family];

@@ -25,6 +25,7 @@
     userTeamOf,
   } from './universe-presentation.js';
   import { lockerPressureForRun, type LockerPressureSeverity } from './universe-locker-pressure.ts';
+  import { promiseTrackerForRun } from './universe-promise-tracker.ts';
 
   let { run }: { run: UniverseState } = $props();
 
@@ -37,6 +38,7 @@
   const roster = $derived(userRosterOf(run));
   const appearanceByPlayerId = $derived(appearanceByPlayerIdOf(run));
   const pressureItems = $derived(lockerPressureForRun(run));
+  const promiseRows = $derived(promiseTrackerForRun(run));
 
   function pressureTone(severity: LockerPressureSeverity): AlertTone {
     if (severity === 'danger') return 'danger';
@@ -110,7 +112,18 @@
         <Alert tone={pressureTone(item.severity)} title={item.title}>
           <div class="grid gap-1.5">
             <span>{item.detail}</span>
-            {#if item.teamSection !== null}
+            {#if item.raiseMinutesTo !== null && item.raiseMinutesTo !== undefined && item.playerId}
+              <span>
+                <Button
+                  size="sm"
+                  tone="primary"
+                  disabled={controller.busy}
+                  onclick={() => void controller.adjustPlayerMinuteTarget(item.playerId!, item.raiseMinutesTo!)}
+                >
+                  {item.actionLabel ?? 'Raise minutes'}
+                </Button>
+              </span>
+            {:else if item.teamSection !== null}
               <span>
                 <Button size="sm" tone="secondary" onclick={() => controller.setTeamSection(item.teamSection!)}>
                   {item.actionLabel ?? 'Open'}
@@ -126,6 +139,59 @@
           </div>
         </Alert>
       {/each}
+    </Panel>
+  {/if}
+
+  {#if promiseRows.length > 0}
+    <Panel as="section" padding="md" class="hs-glass grid gap-2.5" aria-labelledby="hs-promise-tracker-heading">
+      <SectionHeading
+        level={3}
+        eyebrow="Commitments"
+        eyebrowTone="muted"
+        title="Role promises"
+        headingId="hs-promise-tracker-heading"
+        class="min-w-0"
+      />
+      <div class="grid gap-1.5">
+        {#each promiseRows as row (row.playerId)}
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="min-w-0 text-sm text-[var(--hs-muted)]">
+              <strong class="text-[var(--hs-ink)]">{row.playerName}</strong>
+              · {row.role} · promised {String(row.promisedMinutes)} MPG · actual {row.actualMinutes?.toFixed(1) ?? '—'} MPG
+              <span class="hs-type-label">({row.overrideText})</span>
+            </span>
+            <span class="flex items-center gap-2">
+              <Badge
+                tone={row.status === 'on-track'
+                  ? 'positive'
+                  : row.status === 'falling-behind' || row.status === 'at-risk'
+                    ? 'negative'
+                    : 'neutral'}
+              >
+                {row.status === 'on-track'
+                  ? 'On track'
+                  : row.status === 'falling-behind'
+                    ? 'Falling behind'
+                    : row.status === 'at-risk'
+                      ? 'At risk'
+                      : row.status === 'concluding'
+                        ? 'Concluding'
+                        : 'Pending'}
+              </Badge>
+              {#if row.status === 'at-risk' || row.status === 'falling-behind'}
+                <Button
+                  size="sm"
+                  tone="secondary"
+                  disabled={controller.busy}
+                  onclick={() => void controller.adjustPlayerMinuteTarget(row.playerId, row.promisedMinutes)}
+                >
+                  Restore minutes
+                </Button>
+              {/if}
+            </span>
+          </div>
+        {/each}
+      </div>
     </Panel>
   {/if}
 

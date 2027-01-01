@@ -49,9 +49,10 @@ export interface RunProactiveAiTradesOptions {
   /** In-game living AI: only run expiry + incoming user offers (AI deals owned elsewhere). */
   readonly onlyOffers?: boolean;
   /**
-   * With `onlyOffers`: also run the rumor mill without ever executing —
-   * whispers are created and fizzle on their clock while the living driver
-   * owns actual AI-vs-AI execution at its checkpoints.
+   * With `onlyOffers`: also run the rumor mill. Direct (non-rumor) deals
+   * stay with the living driver's checkpoints, but a rumored framework
+   * that reaches its resolve slot gets a seeded close attempt here, so
+   * negotiations the Wire reported can actually become trades.
    */
   readonly rumorsOnly?: boolean;
 }
@@ -116,10 +117,45 @@ export function runProactiveAiTrades(
       offersCreated += 1;
     }
     if (options.rumorsOnly === true) {
-      // Whispers age out on their resolve clock; execution stays with the
-      // living driver, so rumored frameworks simply go cold.
-      for (const rumor of state.tradeRumors) {
-        if (rumor.status === 'open' && rumor.seasonKey === state.seasonKey && rumor.resolveSlot !== null && rumor.resolveSlot <= slot) {
+      // Negotiations have outcomes. The living driver biases its own
+      // checkpoints toward open frameworks (see franchise-ai), and when a
+      // framework reaches its resolve slot without closing there, this
+      // tick gives it one seeded close attempt through the same legality
+      // gates as every AI deal: close, collapse, or (when the daily cap
+      // is spent) carry to the next slot. Frameworks touching the user
+      // franchise never execute here — the user is not a rumor.
+      const dueRumors = state.tradeRumors
+        .filter(
+          (rumor) =>
+            rumor.status === 'open' && rumor.seasonKey === state.seasonKey && rumor.resolveSlot !== null && rumor.resolveSlot <= slot,
+        )
+        .sort((left, right) => (left.resolveSlot ?? 0) - (right.resolveSlot ?? 0) || compareIds(left.rumorId, right.rumorId));
+      const closeCap = window === 'deadline-week' ? 2 : 1;
+      let closes = 0;
+      for (const rumor of dueRumors) {
+        const proposal = rumor.proposal;
+        const eligible = proposal !== null && !proposal.sides.some((side) => side.teamId === state.userTeamId);
+        if (eligible && proposal !== null && closes < closeCap) {
+          if (execRng.chance(rumor.confidence / 100)) {
+            const applied = _executeAiTrade(state, proposal, slot, _dealSummary(state, proposal, rumor.detail), {
+              demandDriven: rumor.kind === 'star-demand',
+            });
+            rumor.status = applied ? 'executed' : 'fizzled';
+            if (applied) {
+              tradesExecuted += 1;
+              closes += 1;
+              indexSource.invalidate();
+            }
+            continue;
+          }
+          rumor.status = 'fizzled';
+          rumor.detail = `${rumor.detail} Late talks collapsed without an agreement.`.slice(0, 320);
+          continue;
+        }
+        // Cap spent (or user-touching / framework-less): framework-less
+        // whispers go cold on schedule; eligible frameworks under a spent
+        // cap stay open for tomorrow's tick.
+        if (!eligible) {
           rumor.status = 'fizzled';
         }
       }

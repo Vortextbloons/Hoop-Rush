@@ -1,5 +1,4 @@
 import {
-  UNIVERSE_MIN_ROSTER_SIZE,
   rebuildRushChallengeStateSchema,
   universeStateSchema,
   type HotSeatMandate,

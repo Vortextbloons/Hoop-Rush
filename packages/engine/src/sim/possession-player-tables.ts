@@ -8,6 +8,7 @@ import type { TeamPrep } from './prepare.ts';
 import type { GameRecorder, SideIndex } from './recorder.ts';
 import type { WeightedPickTable } from './rng.ts';
 import { blockComponents, contestPenalty, shotComponents } from './shooting.ts';
+import { shootingFatigueFractionOf } from './shooting-fatigue.ts';
 import { ACTION_TYPES, zoneSkillRating } from './usage.ts';
 import { ratingSplit } from '../domain/rating-splits.ts';
 import type { ActionType } from './usage.ts';
@@ -46,8 +47,8 @@ export const _teamTablesCache = new WeakMap<TeamPrep, _CachedTeamTables>();
 export const _TEAM_TABLES_CONTENT_LIMIT = 512;
 export const _teamTablesContentCache = new Map<string, _CachedTeamTables>();
 export const _contentStablePreps = new WeakMap<TeamPrep, string>();
-const profileContentIds = new WeakMap<EraSimulationProfile, number>();
-const playerContentIds = new WeakMap<SimulationPlayer, number>();
+const profileContentIds = new WeakMap<EraSimulationProfile, string>();
+const playerContentIds = new WeakMap<SimulationPlayer, string>();
 const internedProfileIds = new Map<string, number>();
 const internedPlayerIds = new Map<string, number>();
 const INTERNED_ID_LIMIT = 4096;
@@ -64,10 +65,15 @@ const assistZoneFactors = new Float64Array(SHOT_ZONES.map(assistZoneFactor));
 const assistActionFactors = new Float64Array(ACTION_TYPES.map(assistActionFactor));
 let nextContentId = 1;
 
-function semanticContentId(ids: WeakMap<object, number>, interned: Map<string, number>, value: object): number {
-  const existing = ids.get(value);
-  if (existing !== undefined) return existing;
-  const serialized = JSON.stringify(value);
+function semanticContentId(ids: WeakMap<object, string>, interned: Map<string, number>, value: object, suffix = ''): number {
+  // The WeakMap stores the serialized key last minted for this object, so a
+  // suffix change (fatigue registration after an earlier id) remints
+  // instead of serving the stale identity.
+  const serialized = JSON.stringify(value) + suffix;
+  if (ids.get(value) === serialized) {
+    const hit = interned.get(serialized);
+    if (hit !== undefined) return hit;
+  }
   let id = interned.get(serialized);
   if (id === undefined) {
     id = nextContentId;
@@ -75,12 +81,19 @@ function semanticContentId(ids: WeakMap<object, number>, interned: Map<string, n
     if (interned.size >= INTERNED_ID_LIMIT) interned.clear();
     interned.set(serialized, id);
   }
-  ids.set(value, id);
+  ids.set(value, serialized);
   return id;
 }
 
 export function simulationPlayerContentId(player: SimulationPlayer): number {
-  return semanticContentId(playerContentIds, internedPlayerIds, player);
+  // Fatigue registration (shooting-fatigue.ts) is invisible to serialized
+  // content: a structured clone of a fatigued player has identical JSON
+  // but no registration and therefore different shooting behavior. Fold
+  // the fraction into the identity so shared prep caches can never serve
+  // tables built for a differently-fatigued twin. Fresh players (fraction
+  // 0) keep their historical ids.
+  const fraction = shootingFatigueFractionOf(player);
+  return semanticContentId(playerContentIds, internedPlayerIds, player, fraction > 0 ? `|fatigue=${fraction}` : '');
 }
 
 export function eraProfileContentId(profile: EraSimulationProfile): number {

@@ -40,6 +40,7 @@ import { archetypeLabelFor, shadesOfCompsFor } from '../draft-lab/scouting.ts';
 import { clamp, round1, round2 } from '../domain/math.ts';
 import { createRng } from '../sim/rng.ts';
 import { progressionTrajectoryForArc } from '../prospect-gen/adapters.ts';
+import { generatePlayerAppearance } from '../prospect-gen/appearance.ts';
 import {
   BASE_REGION_WEIGHTS,
   CLASS_THEME_DEFINITIONS,
@@ -554,6 +555,15 @@ export function createSyntheticUniversePlayer(input: SyntheticPlayerInput): Univ
     ...(input.nickname === undefined ? {} : { nickname: input.nickname }),
     summaryRatings: { overallRating: summary.overall, offenseRating: summary.offense, defenseRating: summary.defense },
     detailedRatings,
+    // Permanent generated face, drawn deterministically from the same
+    // seeded identity this factory already owns (replacement/depth and
+    // scenario-fill synthetics; drafted prospects keep their board face).
+    appearance: generatePlayerAppearance({
+      seed: `${String(input.seed)}:${String(input.playerId)}:appearance`,
+      age: input.age,
+      heightInches: body.heightInches,
+      primaryPosition: input.primaryPosition,
+    }),
     ratingModelVersion: UNIVERSE_PLAYER_RATING_MODEL_VERSION,
     ratingProvenance: 'generated',
     tendencies,

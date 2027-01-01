@@ -34,6 +34,15 @@ import {
   type FullCourtSetupErrorCode,
 } from './rotation.ts';
 import { fullCourtTestPlayer, fullCourtTestRoster } from './game-test-support.ts';
+import { buildSimulationPlayer, DEFAULT_ERA_SIM_PROFILE } from '@hoop-rush/test-fixtures';
+import { makeProbability, twoPointAnchorFactor } from '../sim/shooting.ts';
+import { freeThrowProbability } from '../sim/fouls.ts';
+import { shootingFatigueFractionOf } from '../sim/shooting-fatigue.ts';
+import { buildShotVariants, simulationPlayerContentId } from '../sim/possession-player-tables.ts';
+import { prepareTeam, LEAGUE_TALENT_COMPRESSION } from '../sim/prepare.ts';
+import { shootingThreat } from '../sim/interactions.ts';
+import { ACTION_TYPES } from '../sim/usage.ts';
+import { SHOT_ZONES } from '../domain/zones.ts';
 
 function expectSetupError(run: () => unknown, code: FullCourtSetupErrorCode): void {
   try {
@@ -265,6 +274,89 @@ describe('rotation plan construction', () => {
     for (const key of Object.keys(base.ratings) as Array<keyof SimulationPlayer['ratings']>) {
       expect(tired.ratings[key]).toBeGreaterThanOrEqual(40);
     }
+  });
+
+  it('costs anchored and generated shooters comparably at exhaustion (post-anchor fatigue)', () => {
+    const anchored = fullCourtTestPlayer({ prefix: 'fatanch', index: 2, rating: 80 });
+    const generated = buildSimulationPlayer({
+      playerId: anchored.playerId,
+      displayName: anchored.displayName,
+      positions: anchored.positions,
+      playerVersionId: anchored.playerVersionId,
+      ratings: anchored.ratings,
+    });
+    const defender = fullCourtTestPlayer({ prefix: 'fatdef', index: 4, rating: 72 });
+    const deltaOf = (player: SimulationPlayer, zone: Parameters<typeof makeProbability>[3]): number => {
+      const anchor = twoPointAnchorFactor(player, DEFAULT_ERA_SIM_PROFILE);
+      const fresh = makeProbability(player, defender, DEFAULT_ERA_SIM_PROFILE, zone, 'spotUp', 12, {
+        spacing: 0.5,
+        twoPointAnchor: anchor,
+      });
+      const tired = fatiguedPlayer(player, FULL_COURT_FATIGUE_STEPS);
+      const spent = makeProbability(tired, defender, DEFAULT_ERA_SIM_PROFILE, zone, 'spotUp', 12, { spacing: 0.5, twoPointAnchor: anchor });
+      return spent - fresh;
+    };
+    for (const zone of ['rim', 'shortMid', 'longMid', 'aboveBreakThree'] as const) {
+      const anchoredDelta = deltaOf(anchored, zone);
+      const generatedDelta = deltaOf(generated, zone);
+      expect(Math.abs(anchoredDelta - generatedDelta)).toBeLessThan(0.02);
+      expect(anchoredDelta).toBeLessThan(-0.015);
+    }
+    // Corner threes were nearly fatigue-proof before the post-anchor penalty.
+    expect(deltaOf(anchored, 'cornerThree')).toBeLessThan(-0.015);
+    expect(Math.abs(deltaOf(anchored, 'cornerThree') - deltaOf(generated, 'cornerThree'))).toBeLessThan(0.02);
+    // Free throws barely move with fatigue for either population.
+    const tiredGenerated = fatiguedPlayer(generated, FULL_COURT_FATIGUE_STEPS);
+    const ftDelta =
+      freeThrowProbability(tiredGenerated, DEFAULT_ERA_SIM_PROFILE) - freeThrowProbability(generated, DEFAULT_ERA_SIM_PROFILE);
+    expect(ftDelta).toBeGreaterThan(-0.04);
+  });
+
+  it('registers bucket fatigue fractions and restores them at zero', () => {
+    const base = fullCourtTestPlayer({ prefix: 'fatrest', index: 1, rating: 78 });
+    expect(fatiguedPlayer(base, 0)).toBe(base);
+    expect(shootingFatigueFractionOf(base)).toBe(0);
+    expect(shootingFatigueFractionOf(fatiguedPlayer(base, FULL_COURT_FATIGUE_STEPS / 2))).toBeCloseTo(0.43, 6);
+    expect(shootingFatigueFractionOf(fatiguedPlayer(base, FULL_COURT_FATIGUE_STEPS))).toBe(1);
+  });
+
+  it('keeps fatigued players distinct from serialized clones in content identity', () => {
+    const base = fullCourtTestPlayer({ prefix: 'fatclone', index: 1, rating: 78 });
+    const tired = fatiguedPlayer(base, FULL_COURT_FATIGUE_STEPS);
+    const clone = structuredClone(tired);
+    // Identical serialized content, different registered fatigue: the
+    // content identity must still differ so shared prep caches cannot
+    // serve one twin's tables for the other.
+    expect(JSON.stringify(clone)).toBe(JSON.stringify(tired));
+    expect(shootingFatigueFractionOf(clone)).toBe(0);
+    expect(simulationPlayerContentId(clone)).not.toBe(simulationPlayerContentId(tired));
+    expect(simulationPlayerContentId(structuredClone(base))).toBe(simulationPlayerContentId(base));
+  });
+
+  it('retains most of an exhausted elite shooter gravity threat', () => {
+    const elite = fullCourtTestPlayer({ prefix: 'fatgrav', index: 2, rating: 92 });
+    const tired = fatiguedPlayer(elite, FULL_COURT_FATIGUE_STEPS);
+    const retention = shootingThreat(tired) / shootingThreat(elite);
+    expect(retention).toBeGreaterThan(0.5);
+    expect(retention).toBeLessThan(0.75);
+  });
+
+  it('carries post-anchor fatigue through league prep with talent compression', () => {
+    const roster = fullCourtTestRoster('fatprep', 5, () => ({ rating: 80 }));
+    const profile = DEFAULT_ERA_SIM_PROFILE;
+    const freshTeam = { teamId: 'fp', displayName: 'FP', players: roster };
+    const tiredPlayers = roster.map((player) => fatiguedPlayer(player, FULL_COURT_FATIGUE_STEPS));
+    const tiredTeam = { teamId: 'fp', displayName: 'FP', players: tiredPlayers };
+    const calibrationOf = (team: typeof freshTeam, players: readonly SimulationPlayer[]): number => {
+      const prep = prepareTeam(team, profile, { interactionPass: true, talentCompression: LEAGUE_TALENT_COMPRESSION });
+      const variants = buildShotVariants(players, profile, prep, prep.keyOf, [() => undefined], 1);
+      const calibration = variants[0]?.[5] ?? [];
+      const cell = (2 * ACTION_TYPES.length + ACTION_TYPES.indexOf('spotUp')) * SHOT_ZONES.length + SHOT_ZONES.indexOf('aboveBreakThree');
+      return calibration[cell] ?? 0;
+    };
+    const fresh = calibrationOf(freshTeam, roster);
+    const tired = calibrationOf(tiredTeam, tiredPlayers);
+    expect(tired).toBeLessThan(fresh - 0.03);
   });
 });
 

@@ -135,10 +135,7 @@ function calibratedRatings(
   };
 }
 
-export function buildRebuildRushPlayer(
-  definition: RebuildRushScenarioDefinition,
-  player: RebuildRushPlayerDefinition,
-): UniversePlayer {
+export function buildRebuildRushPlayer(definition: RebuildRushScenarioDefinition, player: RebuildRushPlayerDefinition): UniversePlayer {
   const template = REBUILD_RUSH_PLAYER_TEMPLATE_LIBRARY[player.template];
   const playerId = rebuildRushPlayerId(definition.id, player.id);
   const playable = [...new Set([player.position, ...player.playablePositions])].sort() as Position[];
@@ -203,7 +200,11 @@ export function buildRebuildRushPlayer(
     durability: { rating: template.durability, derivationVersion: SEASON_DURABILITY_VERSION },
     ...(player.nickname !== undefined ? { nickname: player.nickname } : {}),
     identity,
-    appearance: rebuildRushAppearanceFor(definition.id, player, [definition.theme.primary, definition.theme.secondary, definition.theme.accent]),
+    appearance: rebuildRushAppearanceFor(definition.id, player, [
+      definition.theme.primary,
+      definition.theme.secondary,
+      definition.theme.accent,
+    ]),
     isRookie: false,
     draftYear: null,
     trajectory,

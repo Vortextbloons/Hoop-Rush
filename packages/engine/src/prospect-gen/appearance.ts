@@ -3,8 +3,6 @@ import {
   APPEARANCE_EAR_IDS,
   APPEARANCE_EYE_IDS,
   APPEARANCE_EYEBROW_IDS,
-  APPEARANCE_FACIAL_HAIR_IDS,
-  APPEARANCE_GLASSES_IDS,
   APPEARANCE_HAIR_COLORS,
   APPEARANCE_HAIR_IDS,
   APPEARANCE_HEAD_IDS,
@@ -21,15 +19,11 @@ import {
   playerAppearanceConfigSchema,
   type AppearanceAccessoryId,
   type AppearanceBodyId,
-  type AppearanceEarId,
-  type AppearanceEyeId,
-  type AppearanceEyebrowId,
   type AppearanceFacialHairId,
   type AppearanceGlassesId,
   type AppearanceHairColorKey,
   type AppearanceHairId,
   type AppearanceHeadId,
-  type AppearanceJerseyId,
   type AppearanceMiscLineId,
   type AppearanceMouthId,
   type AppearanceNoseId,
@@ -82,12 +76,44 @@ export interface GeneratePlayerAppearanceInput {
 }
 
 const HAIR_WEIGHTS: Readonly<Partial<Record<AppearanceHairId, number>>> = {
-  'short-fade': 16, 'crop-fade': 10, 'crop-fade2': 6, crop: 8, short: 10, short2: 6, short3: 8,
-  curlyFade1: 8, curlyFade2: 6, curly: 6, curly2: 4, curly3: 3, afro: 3, afro2: 2, bald: 5,
-  'short-bald': 4, cornrows: 3, dreads: 3, blowoutFade: 4, 'tall-fade': 3, 'fauxhawk-fade': 3,
-  'faux-hawk': 2, 'messy-short': 4, messy: 3, parted: 4, 'middle-part': 2, hair: 3, high: 2,
-  juice: 2, spike: 2, spike2: 1, spike3: 1, spike4: 1, longHair: 1, shaggy1: 1, shaggy2: 1,
-  shortBangs: 1, 'short-fade-2': 5,
+  'short-fade': 16,
+  'crop-fade': 10,
+  'crop-fade2': 6,
+  crop: 8,
+  short: 10,
+  short2: 6,
+  short3: 8,
+  curlyFade1: 8,
+  curlyFade2: 6,
+  curly: 6,
+  curly2: 4,
+  curly3: 3,
+  afro: 3,
+  afro2: 2,
+  bald: 5,
+  'short-bald': 4,
+  cornrows: 3,
+  dreads: 3,
+  blowoutFade: 4,
+  'tall-fade': 3,
+  'fauxhawk-fade': 3,
+  'faux-hawk': 2,
+  'messy-short': 4,
+  messy: 3,
+  parted: 4,
+  'middle-part': 2,
+  hair: 3,
+  high: 2,
+  juice: 2,
+  spike: 2,
+  spike2: 1,
+  spike3: 1,
+  spike4: 1,
+  longHair: 1,
+  shaggy1: 1,
+  shaggy2: 1,
+  shortBangs: 1,
+  'short-fade-2': 5,
 };
 
 const HAIR_HERITAGE_MULTIPLIERS: Readonly<Record<PortraitRegionBucket, Readonly<Partial<Record<AppearanceHairId, number>>>>> = {
@@ -146,12 +172,51 @@ function hairColorKeyFor(rng: Rng, skinBucket: AppearanceSkinToneBucket, age: nu
 function facialHairForAge(rng: Rng, age: number): AppearanceFacialHairId {
   const table: readonly [AppearanceFacialHairId, number][] =
     age <= 19
-      ? [['none', 62], ['mustache-thin', 12], ['mustache1', 8], ['goatee-thin', 10], ['logan', 8]]
+      ? [
+          ['none', 62],
+          ['mustache-thin', 12],
+          ['mustache1', 8],
+          ['goatee-thin', 10],
+          ['logan', 8],
+        ]
       : age <= 23
-        ? [['none', 40], ['chin-strap', 8], ['goatee-thin', 10], ['goatee1', 10], ['logan', 10], ['soul', 6], ['mustache1', 8], ['beard1', 8]]
+        ? [
+            ['none', 40],
+            ['chin-strap', 8],
+            ['goatee-thin', 10],
+            ['goatee1', 10],
+            ['logan', 10],
+            ['soul', 6],
+            ['mustache1', 8],
+            ['beard1', 8],
+          ]
         : age <= 28
-          ? [['none', 26], ['chin-strap', 10], ['goatee1', 12], ['beard1', 12], ['beard2', 8], ['logan', 10], ['fullgoatee', 8], ['soul-stache', 5], ['muttonGoatee1', 5], ['sideburns1', 4]]
-          : [['none', 18], ['beard1', 12], ['beard2', 10], ['beard-point', 8], ['fullgoatee', 10], ['chin-strap', 10], ['goatee1', 8], ['mutton', 6], ['neckbeard', 3], ['beard3', 5], ['wilt', 2], ['logan', 8]];
+          ? [
+              ['none', 26],
+              ['chin-strap', 10],
+              ['goatee1', 12],
+              ['beard1', 12],
+              ['beard2', 8],
+              ['logan', 10],
+              ['fullgoatee', 8],
+              ['soul-stache', 5],
+              ['muttonGoatee1', 5],
+              ['sideburns1', 4],
+            ]
+          : [
+              ['none', 18],
+              ['beard1', 12],
+              ['beard2', 10],
+              ['beard-point', 8],
+              ['fullgoatee', 10],
+              ['chin-strap', 10],
+              ['goatee1', 8],
+              ['mutton', 6],
+              ['neckbeard', 3],
+              ['beard3', 5],
+              ['wilt', 2],
+              ['logan', 8],
+            ];
   return rng.weightedPick(
     table.map(([id]) => id),
     table.map(([, weight]) => weight),
@@ -177,11 +242,7 @@ function repairCompatibility(config: PlayerAppearanceConfig): PlayerAppearanceCo
   for (let pass = 0; pass < 3; pass += 1) {
     const issues = appearanceCompatibilityIssues(repaired);
     if (issues.length === 0) return repaired;
-    repaired = {
-      ...repaired,
-      accessories: { id: 'none' },
-      hairBg: { id: 'none' },
-    };
+    repaired = { ...repaired, accessories: { id: 'none' }, hairBg: { id: 'none' } };
   }
   return repaired;
 }
@@ -192,7 +253,14 @@ export function generatePlayerAppearance(input: GeneratePlayerAppearanceInput): 
   const heritage = input.heritageBucket ?? 'north-american';
   const heightInches = input.heightInches ?? 78;
   const buildVibe: PortraitBuildVibe =
-    input.buildVibe ?? (input.primaryPosition !== undefined ? buildTagFor(input.primaryPosition, heightInches) : heightInches >= 82 ? 'big' : heightInches >= 76 ? 'wing' : 'guard');
+    input.buildVibe ??
+    (input.primaryPosition !== undefined
+      ? buildTagFor(input.primaryPosition, heightInches)
+      : heightInches >= 82
+        ? 'big'
+        : heightInches >= 76
+          ? 'wing'
+          : 'guard');
   const hints = input.hints ?? {};
 
   const skinWeights = APPEARANCE_SKIN_WEIGHTS_BY_HERITAGE[heritage];
@@ -222,8 +290,23 @@ export function generatePlayerAppearance(input: GeneratePlayerAppearanceInput): 
   const bodySize = Math.round(Math.min(1.14, Math.max(0.78, 0.86 + (heightInches - 72) * 0.008 + rng.nextInt(-6, 6) / 100)) * 100) / 100;
 
   const mouthWeights: Partial<Record<AppearanceMouthId, number>> = {
-    mouth: 14, mouth2: 10, mouth3: 10, mouth4: 8, mouth5: 8, mouth6: 8, mouth7: 6, mouth8: 6,
-    closed: 10, straight: 8, 'smile-closed': 6, side: 5, smile: 3, smile2: 2, smile3: 1, smile4: 1, angry: 0.5,
+    mouth: 14,
+    mouth2: 10,
+    mouth3: 10,
+    mouth4: 8,
+    mouth5: 8,
+    mouth6: 8,
+    mouth7: 6,
+    mouth8: 6,
+    closed: 10,
+    straight: 8,
+    'smile-closed': 6,
+    side: 5,
+    smile: 3,
+    smile2: 2,
+    smile3: 1,
+    smile4: 1,
+    angry: 0.5,
   };
   const noseWeights: Partial<Record<AppearanceNoseId, number>> = Object.fromEntries(
     APPEARANCE_NOSE_IDS.map((id) => [id, id === 'pinocchio' ? 0.3 : id === 'honker' ? 0.6 : 1]),
@@ -231,7 +314,10 @@ export function generatePlayerAppearance(input: GeneratePlayerAppearanceInput): 
 
   const glassesId: AppearanceGlassesId =
     hints.glassesId ??
-    rng.weightedPick<AppearanceGlassesId>(['none', 'glasses1-primary', 'glasses2-black', 'glasses1-secondary', 'glasses2-primary', 'glasses2-secondary'], [93, 2, 2, 1, 1, 1]);
+    rng.weightedPick<AppearanceGlassesId>(
+      ['none', 'glasses1-primary', 'glasses2-black', 'glasses1-secondary', 'glasses2-primary', 'glasses2-secondary'],
+      [93, 2, 2, 1, 1, 1],
+    );
 
   const accessoryWeights: Partial<Record<AppearanceAccessoryId, number>> = {
     none: 80,
@@ -261,8 +347,15 @@ export function generatePlayerAppearance(input: GeneratePlayerAppearanceInput): 
 
   const youngLight = age <= 24 && (skinBucket === 'light' || skinBucket === 'medium');
   const miscWeights: Partial<Record<AppearanceMiscLineId, number>> = {
-    none: 55, forehead1: 10, chin1: 8, chin2: 6, forehead2: 4, forehead3: 3,
-    freckles1: youngLight ? 16 : 8, freckles2: youngLight ? 5 : 2, blush: youngLight ? 4 : 1,
+    none: 55,
+    forehead1: 10,
+    chin1: 8,
+    chin2: 6,
+    forehead2: 4,
+    forehead3: 3,
+    freckles1: youngLight ? 16 : 8,
+    freckles2: youngLight ? 5 : 2,
+    blush: youngLight ? 4 : 1,
   };
 
   const config: PlayerAppearanceConfig = {
@@ -274,7 +367,10 @@ export function generatePlayerAppearance(input: GeneratePlayerAppearanceInput): 
     ear: { id: weightedFromWeights(rng, { ear1: 4, ear2: 4, ear3: 2 }, APPEARANCE_EAR_IDS), size: rng.nextInt(70, 118) / 100 },
     head: { id: hints.headId ?? rng.pick(APPEARANCE_HEAD_IDS), shave },
     eyeLine: {
-      id: rng.weightedPick(['none', 'line1', 'line2', 'line3', 'line4', 'line5', 'line6'] as const, age >= 30 ? [45, 10, 10, 10, 10, 8, 7] : [62, 7, 7, 7, 7, 5, 5]),
+      id: rng.weightedPick(
+        ['none', 'line1', 'line2', 'line3', 'line4', 'line5', 'line6'] as const,
+        age >= 30 ? [45, 10, 10, 10, 10, 8, 7] : [62, 7, 7, 7, 7, 5, 5],
+      ),
     },
     smileLine: {
       id: rng.weightedPick(['none', 'line1', 'line2', 'line3', 'line4'] as const, age >= 28 ? [45, 18, 15, 12, 10] : [70, 10, 8, 6, 6]),
@@ -324,10 +420,7 @@ export function generateUniquePlayerAppearance(input: GenerateUniquePlayerAppear
   let best: { appearance: PlayerAppearanceConfig; worstSimilarity: number } | null = null;
   let observedMax = 0;
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
-    const appearance = generatePlayerAppearance({
-      ...input,
-      seed: attempt === 0 ? input.seed : `${input.seed}:reroll:${attempt}`,
-    });
+    const appearance = generatePlayerAppearance({ ...input, seed: attempt === 0 ? input.seed : `${input.seed}:reroll:${attempt}` });
     let worstSimilarity = 0;
     let rejected = false;
     for (const group of groups) {

@@ -3,6 +3,8 @@ import { creationScore } from '../domain/archetypes.ts';
 import { SHOT_ZONES } from '../domain/zones.ts';
 import { ENGINE_CONSTANTS } from './constants.ts';
 import { defenderPressure } from './security.ts';
+import { extremeWorkloadModulation } from './offense.ts';
+import { fatigueGravityScale } from './shooting-fatigue.ts';
 import { blockComponents } from './shooting.ts';
 import type { TeamPrep } from './prepare.ts';
 import { ACTION_TYPES, type ActionType } from './usage.ts';
@@ -284,6 +286,19 @@ export function creationBurdenExtrPressure(players: readonly SimulationPlayer[],
   return result;
 }
 
+/**
+ * Workload excess (0..~1.25) for a shooter projected above 40% of team
+ * FGA, creator-modulated. Feeds the interaction-table diet responses:
+ * creation advantage decays and rim deterrence scales up, so defenses
+ * visibly load on concentrated creation instead of the same shots merely
+ * missing more often (the direct tier in offense.ts stays small).
+ */
+function workloadExcessOf(prep: TeamPrep, index: number, player: SimulationPlayer): number {
+  const share = prep.offense.shotShares[index] ?? 0;
+  const ramp = clamp((share - 0.4) / 0.25, 0, 1);
+  return ramp * extremeWorkloadModulation(cachedCreationScore(player));
+}
+
 function creatorAdvantage(player: SimulationPlayer, pressure: number): number {
   const tuner = ENGINE_CONSTANTS.interaction;
   const creation = cachedCreationScore(player);
@@ -401,7 +416,9 @@ export function buildInteractionBlock(input: {
   for (let i = 0; i < count; i += 1) {
     const player = offense[i];
     if (player === undefined) continue;
-    const advantage = creatorAdvantage(player, pressure[i] ?? tuner.pressureNeutral);
+    const advantage =
+      creatorAdvantage(player, pressure[i] ?? tuner.pressureNeutral) -
+      tuner.workloadCreationPenalty * workloadExcessOf(offensePrep, i, player);
     const playerBase = i * cells;
     for (let actionIndex = 0; actionIndex < INTERACTION_ACTION_COUNT; actionIndex += 1) {
       const actionScale = ACTION_CREATION_VALUES[actionIndex] ?? 1;
@@ -560,7 +577,11 @@ export function buildInteractionBlock(input: {
     const driveFactor = drive < 0.65 ? 0.65 : drive > 1.3 ? 1.3 : drive;
     const base = i * INTERACTION_ACTION_COUNT;
     for (let actionIndex = 0; actionIndex < INTERACTION_ACTION_COUNT; actionIndex += 1) {
-      const value = deterrenceBase * (ACTION_DRIVE_VALUES[actionIndex] ?? 1) * driveFactor;
+      const value =
+        deterrenceBase *
+        (ACTION_DRIVE_VALUES[actionIndex] ?? 1) *
+        driveFactor *
+        (1 + tuner.workloadDeterrenceScale * (player === undefined ? 0 : workloadExcessOf(offensePrep, i, player)));
       rimDeterrence[base + actionIndex] = value < 0 ? 0 : value > 0.6 ? 0.6 : value;
     }
   }
@@ -831,7 +852,9 @@ export function writeInteractionBlockInto(
   for (let i = 0; i < count; i += 1) {
     const player = offense[i];
     if (player === undefined) continue;
-    const advantage = creatorAdvantage(player, pressure[i] ?? tuner.pressureNeutral);
+    const advantage =
+      creatorAdvantage(player, pressure[i] ?? tuner.pressureNeutral) -
+      tuner.workloadCreationPenalty * workloadExcessOf(offensePrep, i, player);
     let passedDst = passedStart + i * cells;
     let selfDst = selfStart + i * cells;
     for (let actionIndex = 0; actionIndex < INTERACTION_ACTION_COUNT; actionIndex += 1) {
@@ -1010,7 +1033,11 @@ export function writeInteractionBlockInto(
     const driveFactor = drive < 0.65 ? 0.65 : drive > 1.3 ? 1.3 : drive;
     const base = rimDeterrenceStart + i * INTERACTION_ACTION_COUNT;
     for (let actionIndex = 0; actionIndex < INTERACTION_ACTION_COUNT; actionIndex += 1) {
-      const value = deterrenceBase * (ACTION_DRIVE_VALUES[actionIndex] ?? 1) * driveFactor;
+      const value =
+        deterrenceBase *
+        (ACTION_DRIVE_VALUES[actionIndex] ?? 1) *
+        driveFactor *
+        (1 + tuner.workloadDeterrenceScale * (player === undefined ? 0 : workloadExcessOf(offensePrep, i, player)));
       target[base + actionIndex] = value < 0 ? 0 : value > 0.6 ? 0.6 : value;
     }
   }
@@ -1117,7 +1144,7 @@ const shootingThreatCache = new WeakMap<SimulationPlayer, number>();
 export function shootingThreat(player: SimulationPlayer): number {
   const cached = shootingThreatCache.get(player);
   if (cached !== undefined) return cached;
-  const skill = clamp((player.ratings.threePoint - 52) / 38, 0, 1.25);
+  const skill = clamp((player.ratings.threePoint - 52) / 38, 0, 1.25) * fatigueGravityScale(player);
   const volume = clamp(player.tendencies.threePointRate / 26, 0.12, 1.15);
   const offBall = clamp((player.tendencies.spotUpRate + player.tendencies.cutRate) / 36, 0.55, 1.25);
   const threat = skill * volume * offBall;

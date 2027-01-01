@@ -1,7 +1,6 @@
 import {
   UNIVERSE_SETTING_DEFINITIONS,
   labelForUniverseSettingValue,
-  rebuildRushGradeForScore,
   type PlayerAppearanceConfig,
   type RebuildRushBonusDefinition,
   type RebuildRushGradingCategoryDefinition,
@@ -11,7 +10,6 @@ import {
   type RebuildRushScenarioDefinition,
   type RebuildRushScenarioId,
   type UniverseSettingKey,
-  type UniverseSettings,
   type UniverseState,
 } from '@hoop-rush/data-contracts';
 import type { HotSeatScenarioRecord, UniverseSaveSummary } from '@hoop-rush/application/franchise-universe';
@@ -22,7 +20,6 @@ import {
   rebuildRushDefinitionForAttempt,
   rebuildRushDefinitionForState,
   rebuildRushAppearanceFor,
-  rebuildRushScenarioDefinitionOrNull,
   type RebuildRushTrackerSnapshot,
 } from '@hoop-rush/engine';
 
@@ -58,11 +55,7 @@ function formatMoneyCompact(dollars: number): string {
   return `$${(dollars / 1_000_000).toFixed(1)}M`;
 }
 
-function playerPresentation(
-  definition: RebuildRushScenarioDefinition,
-  player: RebuildRushPlayerDefinition,
-  index: number,
-): RebuildRushPlayerPresentation {
+function playerPresentation(definition: RebuildRushScenarioDefinition, player: RebuildRushPlayerDefinition): RebuildRushPlayerPresentation {
   return {
     id: player.id,
     definition: player,
@@ -85,7 +78,7 @@ function modifierValueLabel(key: UniverseSettingKey, value: number): string {
 }
 
 function buildPresentation(definition: RebuildRushScenarioDefinition): RebuildRushScenarioPresentation {
-  const players = definition.roster.players.map((player, index) => playerPresentation(definition, player, index));
+  const players = definition.roster.players.map((player) => playerPresentation(definition, player));
   const byId = new Map(players.map((player) => [player.id, player] as const));
   const hero = byId.get(definition.presentation.heroPlayerId) ?? players[0]!;
   const featuredPlayers = definition.presentation.featuredPlayerIds

@@ -64,6 +64,7 @@
     buildUniverseDevelopmentRows,
     universeTwoWayGamesPlayedOf,
   } from './universe-coaching-model.js';
+  import { promiseBadgeForRow, promiseTrackerForRun } from './universe-promise-tracker.js';
   import {
     applyRotationPreset,
     createUniverseRotationDraft,
@@ -141,6 +142,11 @@
     buildUniverseCoachingModel({ run, roster, health, draft, savedSignature, intensity, devPlayerId, trainingFocus, offseasonProgram }),
   );
   const devRows = $derived(buildUniverseDevelopmentRows({ roster, preview, draft, injuredIds, devSearch }));
+  const promiseBadges = $derived.by(() => {
+    const map = new Map<string, { label: string; kind: 'warn' | 'accent' | 'muted' }>();
+    for (const row of promiseTrackerForRun(run)) map.set(row.playerId, promiseBadgeForRow(row));
+    return map;
+  });
 
   function selectCoachingTab(next: 'rotation' | 'warroom' | 'methodology'): void {
     coachingTab = next;
@@ -454,6 +460,7 @@
               {injuredIds}
               {health}
               developmentPlayerId={devPlayerId === '' ? null : devPlayerId}
+              {promiseBadges}
               disabled={controller.busy}
               onMinutes={editMinutes}
               onToggleLock={toggleLock}

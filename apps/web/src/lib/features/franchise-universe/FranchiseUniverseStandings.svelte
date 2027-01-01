@@ -19,7 +19,7 @@
     run,
     east,
     west,
-    selectedTeamId = null,
+    selectedTeamId: _selectedTeamId = null,
     onTeamSelect,
   }: {
     run: UniverseState;

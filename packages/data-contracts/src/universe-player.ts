@@ -258,6 +258,35 @@ export const universeOverallReviewSchema = z
   .strict();
 export type UniverseOverallReview = z.infer<typeof universeOverallReviewSchema>;
 /**
+ * One remembered beat from a player's career in this run: drafted, traded,
+ * a title, a major injury, a concluded role promise. Recorded by the
+ * engine at the moment the fact happens so profile/GameDay presentation
+ * can tell players' stories back to them; capped on the player.
+ */
+export const UNIVERSE_CAREER_EVENT_KINDS = [
+  'drafted',
+  'traded',
+  'signed',
+  'waived',
+  'champion',
+  'major-injury',
+  'promise-kept',
+  'promise-broken',
+  'promise-concluded',
+] as const;
+export const universeCareerEventKindSchema = z.enum(UNIVERSE_CAREER_EVENT_KINDS);
+export type UniverseCareerEventKind = z.infer<typeof universeCareerEventKindSchema>;
+
+export const universeCareerEventSchema = z.object({
+  seasonKey: z.string().min(1).max(16),
+  seasonYear: z.number().int().min(1900).max(2100),
+  kind: universeCareerEventKindSchema,
+  teamId: franchiseIdSchema.nullable(),
+  summary: z.string().min(1).max(160),
+});
+export type UniverseCareerEvent = z.infer<typeof universeCareerEventSchema>;
+
+/**
  * Escalation stages for the persisted morale pipeline: a disgruntled
  * player's demand arc from first grumbles to a formal trade demand.
  * Optional on the player — absent on legacy saves and on players whose
@@ -307,6 +336,8 @@ const universePlayerBaseSchema = z.object({
   developmentHistory: z.array(universeDevelopmentEntrySchema).max(20).optional(),
   /** Latest ability/performance/impact overall reconciliation. */
   overallReview: universeOverallReviewSchema.optional(),
+  /** Remembered career beats recorded during this run, oldest first. */
+  careerEvents: z.array(universeCareerEventSchema).max(16).optional(),
   starPatience: z.number().int().min(0).max(100),
   /**
    * Persisted mood (0-100) carried across games/seasons when the run has
@@ -362,23 +393,15 @@ type UniversePlayerInput = z.infer<typeof universePlayerBaseSchema>;
  * existing appearance is never regenerated. Historical players (catalog
  * ids, real headshots) never gain a generated face.
  */
-export function migrateUniversePlayerAppearance(
-  player: UniversePlayerInput,
-): Omit<UniversePlayerInput, 'portrait'> {
+export function migrateUniversePlayerAppearance(player: UniversePlayerInput): Omit<UniversePlayerInput, 'portrait'> {
   if (player.portrait === undefined && player.appearance !== undefined) return player;
   if (player.portrait !== undefined) {
     const { portrait: legacy, ...rest } = player;
-    return {
-      ...rest,
-      appearance: player.appearance ?? appearanceFromLegacyPortrait(legacy, String(player.playerId)),
-    };
+    return { ...rest, appearance: player.appearance ?? appearanceFromLegacyPortrait(legacy, String(player.playerId)) };
   }
   const id = String(player.playerId);
   if (id.startsWith('hs-') || id.startsWith('rr-') || id.startsWith('pg-')) {
-    return {
-      ...player,
-      appearance: appearanceFromSeed(id, { age: player.age, heightInches: player.heightInches }),
-    };
+    return { ...player, appearance: appearanceFromSeed(id, { age: player.age, heightInches: player.heightInches }) };
   }
   return player;
 }

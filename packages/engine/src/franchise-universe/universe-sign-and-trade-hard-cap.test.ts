@@ -176,7 +176,9 @@ describe('hot seat sign-and-trade hard cap accounting', () => {
     const signedPlayer = state.players.find((player) => player.playerId === target.playerId);
     expect(signedPlayer?.contract.salaryScheduleDollars?.length).toBe(3);
     expect(signedPlayer?.contract.annualRaisePercent).toBe(8);
-    expect(state.rolePromises?.[target.playerId]).toEqual({ teamId: state.userTeamId, role: 'star', minutes: 34 });
+    // Promises also carry made/expires season years (their lifecycle); the
+    // persisted commitment itself is the user team, star role, 34 minutes.
+    expect(state.rolePromises?.[target.playerId]).toEqual(expect.objectContaining({ teamId: state.userTeamId, role: 'star', minutes: 34 }));
     expect(state.hardCapLocks).toHaveLength(1);
     expect(state.hardCapLocks[0]).toMatchObject({
       teamId: state.userTeamId,

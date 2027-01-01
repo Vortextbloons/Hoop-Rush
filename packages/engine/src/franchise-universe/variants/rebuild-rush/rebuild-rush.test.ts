@@ -237,7 +237,15 @@ describe('Rebuild Rush content + initialization', () => {
       const primaries = new Set(roster.map((player) => player.positions.primary));
       expect(primaries.size).toBeGreaterThanOrEqual(4);
       for (const player of roster) {
-        expect(player.portrait?.photoUrl).toContain('https://api.dicebear.com/');
+        // Permanent local Faces.js appearance in the scenario club's
+        // colors — never an external avatar service.
+        expect(player.appearance).toBeDefined();
+        expect([...(player.appearance?.teamColors ?? [])]).toEqual([
+          definition.theme.primary,
+          definition.theme.secondary,
+          definition.theme.accent,
+        ]);
+        expect(JSON.stringify(player.appearance)).not.toContain('dicebear');
       }
     }
   });

@@ -195,14 +195,20 @@ export function createUniverseRuntimeDriver(initialState: UniverseState): Univer
       let coachingGame: UniverseRuntimeGameExperiment | null = null;
       if (universeCoachingExperimentApplies(input.state, input.descriptor.homeTeamId, input.descriptor.awayTeamId)) {
         const seed = universeGameSeed(input.state.runSeed, input.state.seasonYear, input.descriptor.gameId);
-        coachingGame = createUniverseCoachingExperiment({
+        // Collect sideline decisions instead of discarding them: game-sim
+        // records user-game notes on the summary for the postgame screen.
+        const collected: FranchiseEventDraft[] = [];
+        const base = createUniverseCoachingExperiment({
           state: input.state,
           descriptor: input.descriptor,
           seed,
           gameNumber: input.gameNumber,
-          emit: NO_FRANCHISE_EVENTS,
+          emit: (draft) => {
+            if (collected.length < 24) collected.push(draft);
+          },
           stats: createCoachingRuntimeStats(),
         });
+        coachingGame = { ...base, collectedEvents: () => collected };
       }
       if (livingGame === null) return coachingGame;
       if (coachingGame === null) return livingGame;

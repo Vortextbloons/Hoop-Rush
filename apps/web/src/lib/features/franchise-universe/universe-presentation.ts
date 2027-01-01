@@ -64,10 +64,10 @@ export function canOpenFrozenReport(
  * Returns the stored appearance untouched when none is present.
  */
 export function appearanceWithTeamJersey(
-  player: Pick<UniverseState['players'][number], 'appearance' | 'teamId'> | null | undefined,
+  player: { readonly appearance?: PlayerAppearanceConfig; readonly teamId?: string } | null | undefined,
 ): PlayerAppearanceConfig | undefined {
   if (player === null || player === undefined || player.appearance === undefined) return undefined;
-  const { primary, secondary } = teamColorsOf(player.teamId);
+  const { primary, secondary } = teamColorsOf(player.teamId ?? '');
   return { ...player.appearance, teamColors: [primary, secondary, '#f3f1eb'] };
 }
 

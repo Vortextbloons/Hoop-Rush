@@ -50,19 +50,15 @@ sim game
 sim batch
 sim season
 sim challenge
-lab wire
 bracket audit
 classic audit
 sandbox audit
-rewrite audit
 lab draft
 lab trade
 lab free-agency
 lab hot-seat
 lab universe-stress
 lab dynamics
-lab prospect-gen
-lab portrait-deck
 benchmark
 perf report
 perf engine

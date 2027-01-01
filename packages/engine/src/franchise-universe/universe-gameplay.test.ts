@@ -1061,7 +1061,9 @@ describe('hot seat free-agency negotiation', () => {
     }
     const signing = state.offseason?.signings.find((entry) => entry.playerId === target.playerId);
     expect(signing?.teamId).toBe(state.userTeamId);
-    expect(state.rolePromises?.[target.playerId]).toEqual({ teamId: state.userTeamId, role: 'star', minutes: 34 });
+    // Promises also carry made/expires season years (their lifecycle); the
+    // persisted commitment itself is the user team, star role, 34 minutes.
+    expect(state.rolePromises?.[target.playerId]).toEqual(expect.objectContaining({ teamId: state.userTeamId, role: 'star', minutes: 34 }));
     expect(state.players.find((player) => player.playerId === target.playerId)?.teamId).toBe(state.userTeamId);
     expect(universeStateSchema.parse(state)).toEqual(state);
   });

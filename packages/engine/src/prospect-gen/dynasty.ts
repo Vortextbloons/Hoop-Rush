@@ -322,10 +322,7 @@ export function simulateProspectDynasty(input: SimulateProspectDynastyInput): Si
     for (const prospect of generated.draftClass.prospects) {
       leagueAppearances.push(prospect.appearance);
       const retireAge = generated.retireAges.get(prospect.prospectId) ?? prospect.age + 10;
-      pendingRetirements.push({
-        profile: prospect,
-        retireYear: prospect.classYear + Math.max(1, retireAge - prospect.age),
-      });
+      pendingRetirements.push({ profile: prospect, retireYear: prospect.classYear + Math.max(1, retireAge - prospect.age) });
     }
     classes.push(generated.draftClass);
     recentClasses.push(generated.draftClass);

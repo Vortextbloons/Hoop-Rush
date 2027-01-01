@@ -55,36 +55,9 @@
     "format": "string",
     "verbose": "flag"
   },
-  "lab wire": {
-    "season": "string",
-    "scenario": "string",
-    "era": "string",
-    "seed": "string",
-    "slots": "string",
-    "input": "string",
-    "profile": "string",
-    "manifest": "string",
-    "model": "string",
-    "base-url": "string",
-    "api-key-env": "string",
-    "max-sparks": "string",
-    "count": "string",
-    "offline": "flag",
-    "no-chaos": "flag",
-    "format": "string",
-    "verbose": "flag"
-  },
   "bracket audit": { "input": "string", "format": "string", "verbose": "flag" },
   "classic audit": { "seed": "string", "samples": "string", "manifest": "string", "format": "string", "verbose": "flag" },
   "sandbox audit": { "seed": "string", "samples": "string", "manifest": "string", "format": "string", "verbose": "flag" },
-  "rewrite audit": {
-    "seed": "string",
-    "samples": "string",
-    "manifest": "string",
-    "slots": "string",
-    "format": "string",
-    "verbose": "flag"
-  },
   "lab draft": { "class": "string", "seed": "string", "scouting-level": "string", "format": "string", "verbose": "flag" },
   "lab trade": { "season": "string", "seed": "string", "format": "string", "verbose": "flag" },
   "lab free-agency": { "season": "string", "seed": "string", "format": "string", "verbose": "flag" },
@@ -117,26 +90,6 @@
     "era": "string",
     "seed": "string",
     "manifest": "string",
-    "format": "string",
-    "verbose": "flag"
-  },
-  "lab prospect-gen": {
-    "classes": "string",
-    "class-size": "string",
-    "start-year": "string",
-    "cooldown": "string",
-    "seed": "string",
-    "deck-manifest": "string",
-    "format": "string",
-    "verbose": "flag"
-  },
-  "lab portrait-deck": {
-    "classes": "string",
-    "class-size": "string",
-    "start-year": "string",
-    "cooldown": "string",
-    "seed": "string",
-    "deck-manifest": "string",
     "format": "string",
     "verbose": "flag"
   },

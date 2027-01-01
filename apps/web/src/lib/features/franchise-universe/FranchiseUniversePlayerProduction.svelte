@@ -9,7 +9,7 @@
   import { nextPlayerStatsSort, sortPlayerStatRows, type PlayerStatsSort } from '#lib/components/player-stats-table.js';
   import { oneDecimal, percentOneDecimal } from '#lib/format.js';
   import type { UniversePlayerFlavor } from './universe-flavor.js';
-  import { formatMoneyForScenario  appearanceWithTeamJersey, from './universe-presentation.js';
+  import { formatMoneyForScenario, appearanceWithTeamJersey } from './universe-presentation.js';
   import {
     buildUniversePlayerProduction,
     universeProductionDefaultSort,
@@ -198,7 +198,12 @@
         {@const flavor = flavorByPlayerId?.get(player.playerId) ?? null}
         <span class="ui-stats-player">
           <span class="hs-prod-face">
-            <PlayerPortrait playerId={player.playerId} displayName={player.displayName} appearance={appearanceWithTeamJersey(player)} variant="circle" />
+            <PlayerPortrait
+              playerId={player.playerId}
+              displayName={player.displayName}
+              appearance={appearanceWithTeamJersey(player)}
+              variant="circle"
+            />
           </span>
           <span class="ui-stats-player-text">
             <span class="ui-stats-player-name">

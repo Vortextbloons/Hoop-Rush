@@ -31,6 +31,7 @@ const nonnegativeInt = z.number().int().nonnegative();
 
 export const universeRotationPlayerSchema = z.object({
   playerId: playerIdSchema,
+  teamId: franchiseIdSchema.optional(),
   displayName: z.string().min(1).max(96),
   overall: z.number().int().min(0).max(100),
   projectedMinutes: z.number().int().min(0).max(48),

@@ -80,6 +80,7 @@ function rolePromiseFloorsOf(state: UniverseState, roster: readonly UniversePlay
   const floors: Record<string, number> = {};
   for (const [playerId, promise] of Object.entries(promises)) {
     if (String(promise.teamId) !== String(state.userTeamId) || !rosterIds.has(playerId)) continue;
+    if (promise.expiresSeasonYear !== undefined && state.seasonYear > promise.expiresSeasonYear) continue;
     floors[playerId] = promise.minutes ?? ROLE_PROMISE_TEMPLATES[promise.role].projectedMinutes;
   }
   return Object.keys(floors).length > 0 ? floors : undefined;

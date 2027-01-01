@@ -81,6 +81,8 @@
     nextHomeTeam,
     selectedOpponent,
     selectedUserResult,
+    nextStorylines,
+    selectedStorylines,
     simLatest,
     simEyebrow,
     simTitle,
@@ -199,6 +201,7 @@
       overtimePeriods: game.overtimePeriods,
       gameLabel,
       boxScore: game.boxScore ?? null,
+      coachingNotes: game.coachingNotes ?? [],
     };
   }
 
@@ -343,6 +346,14 @@
             </p>
           </div>
         {/if}
+        {#if nextStorylines.length > 0}
+          <div class="hs-gd-storylines" role="note" aria-label="Next game storylines">
+            <span class="hs-label text-[var(--hs-rim-text)]">Tonight</span>
+            {#each nextStorylines as line (line)}
+              <p class="m-0 text-xs text-[var(--hs-muted)]">{line}</p>
+            {/each}
+          </div>
+        {/if}
         <!-- Form / L10 / streak / last result live in the marquee above the
              schedule; repeating them here only pushed the calendar down. -->
       {/snippet}
@@ -388,6 +399,24 @@
                         (#{seedByTeamId.get(selectedOpponent.teamId)})
                       {/if}
                     </p>
+                  {/if}
+                  {#if selectedStorylines.length > 0}
+                    <div class="mt-1.5 grid gap-0.5" aria-label="Matchup storylines">
+                      {#each selectedStorylines as line (line)}
+                        <p class="m-0 text-xs text-[var(--hs-rim-text)]">{line}</p>
+                      {/each}
+                    </div>
+                  {/if}
+                  {#if selectedSummary?.coachingNotes !== undefined && selectedSummary.coachingNotes.length > 0}
+                    <div class="mt-2 grid gap-1" aria-label="Coach's corner">
+                      <span class="hs-label text-[var(--hs-muted)]">Coach's corner</span>
+                      {#each selectedSummary.coachingNotes as note (`${note.teamId}-${note.headline}`)}
+                        <p class="m-0 text-xs text-[var(--hs-muted)]">
+                          <strong class="text-[var(--hs-ink)]">{note.headline}.</strong>
+                          {note.detail}
+                        </p>
+                      {/each}
+                    </div>
                   {/if}
                 </div>
                 <span class={['shrink-0', isDarkLogoTeam(selectedOpponent.teamId) && 'hs-logo-plate']}>
@@ -783,6 +812,16 @@
     border-radius: var(--hs-radius-sm);
     background: rgb(240 168 58 / 0.1);
     color: var(--hs-warn-ink);
+  }
+  .hs-gd-storylines {
+    display: grid;
+    gap: 0.2rem;
+    padding: 0.55rem 0.7rem;
+    border: 1px solid var(--hs-line-soft);
+    border-left: 3px solid var(--hs-rim);
+    border-radius: var(--hs-radius-sm);
+    background: color-mix(in oklab, var(--hs-surface-2) 60%, transparent);
+    line-height: 1.4;
   }
   .hs-gd :global(.sim-actions .ui-btn) {
     min-height: 2.9rem;

@@ -1,7 +1,7 @@
 import type { TradeDraftAsset, TradeOffer, TradeProposal } from '@hoop-rush/data-contracts';
 import { canonicalJson, fnv1a32, franchiseIdSchema, hex32, tradeOfferSchema } from '@hoop-rush/data-contracts';
 import { compareIds } from '../domain/math.ts';
-import { evaluateTeamTradeSide, isTeamTradeSideAccepted } from './gm.ts';
+import { evaluateTeamTradeSide } from './gm.ts';
 import { isTradeProposalLegal } from './legality.ts';
 import {
   TRADE_PACKAGE_DIMINISHING_WEIGHTS,
@@ -344,14 +344,6 @@ function considerVariant(
         ],
       } as TradeProposal;
       if (!isTradeProposalLegal(index.snapshot, proposal, undefined, true)) continue;
-      if (
-        !isTeamTradeSideAccepted(index, partnerTeamId, incomingToPartner, outgoingFromPartner, {
-          incomingValue: incomingValueToPartner,
-          outgoingValue: combo.valueToPartner,
-        })
-      ) {
-        continue;
-      }
       const partnerEvaluation = evaluateTeamTradeSide(index, partnerTeamId, incomingToPartner, outgoingFromPartner, {
         incomingValue: incomingValueToPartner,
         outgoingValue: combo.valueToPartner,

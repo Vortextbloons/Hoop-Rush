@@ -1,6 +1,7 @@
 import type { UniverseDraftPickAsset, UniversePlayer, UniverseState, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
 import { universeRegularStatsRows } from '@hoop-rush/engine';
 import { teamMapOf } from './universe-presentation-teams.ts';
+import { wireSimAgeLabel } from './universe-wire-social.ts';
 
 /**
  * Deterministic rumor mill for the Around the League tab.
@@ -11,7 +12,16 @@ import { teamMapOf } from './universe-presentation-teams.ts';
  */
 
 export type WireRumorTag =
-  'Rumor' | 'Trade talk' | 'Draft buzz' | 'Medical' | 'Front office' | 'League deal' | 'Award race' | 'Coaching' | 'Lottery watch';
+  | 'Rumor'
+  | 'Trade talk'
+  | 'Draft buzz'
+  | 'Medical'
+  | 'Front office'
+  | 'League deal'
+  | 'Award race'
+  | 'Coaching'
+  | 'Lottery watch'
+  | 'Result';
 
 export interface WireRumor {
   readonly id: string;
@@ -28,9 +38,10 @@ interface RumorDraft {
   readonly text: string;
   readonly teamId: string | null;
   readonly teamName: string | null;
+  /** Simulated slot/season the underlying fact happened (ages advance with the universe clock). */
+  readonly slot?: number | null;
+  readonly seasonKey?: string | null;
 }
-
-const RUMOR_AGE_LABELS = ['12m ago', '34m ago', '1h ago', '2h ago', '4h ago', 'Today', 'Yesterday'] as const;
 
 function fnv1a(input: string): number {
   let hash = 0x811c9dc5;
@@ -86,16 +97,20 @@ function fallbackTeam(
   return pickOne(candidates.length > 0 ? candidates : teams, `${state.seasonKey}|${seed}`);
 }
 
-function finalizeRumors(drafts: readonly RumorDraft[]): WireRumor[] {
+function finalizeRumors(drafts: readonly RumorDraft[], state: UniverseState): WireRumor[] {
   return drafts.map((draft, index) => {
-    const ageIndex = fnv1a(`${draft.key}|${draft.text}`) % RUMOR_AGE_LABELS.length;
+    // Facts with a real slot keep it; timeless whispers are spread over
+    // the last ten slots by stable hash so their age still advances with
+    // the simulated calendar instead of freezing at "2h ago" forever.
+    const spreadSlot =
+      draft.slot === undefined ? Math.max(0, state.season.completedRegularSlots - (fnv1a(`${draft.key}|${draft.text}`) % 10)) : draft.slot;
     return {
       id: `${draft.key}-${String(index)}`,
       tag: draft.tag,
       text: draft.text,
       teamId: draft.teamId,
       teamName: draft.teamName,
-      ageLabel: RUMOR_AGE_LABELS[ageIndex] ?? 'Today',
+      ageLabel: wireSimAgeLabel(state, spreadSlot, draft.seasonKey ?? state.seasonKey),
     };
   });
 }
@@ -252,6 +267,8 @@ export function wireRumorsForState(state: UniverseState, limit = 6): WireRumor[]
       teamId: latestInjury.teamId,
       teamName: injuryTeam,
       text: `${injuryTeam} are expected to be cautious with ${latestInjury.displayName} (${latestInjury.injuryLabel}), and rival executives are watching for a short-term roster move.`,
+      slot: latestInjury.slot,
+      seasonKey: latestInjury.seasonKey,
     });
   }
 
@@ -445,10 +462,91 @@ export function wireRumorsForState(state: UniverseState, limit = 6): WireRumor[]
     push(filler);
   }
 
-  return finalizeRumors(drafts.slice(0, safeLimit));
+  return finalizeRumors(drafts.slice(0, safeLimit), state);
 }
 
-/** Confirmed league deals up top, then generated whispers to fill the card. */
+/**
+ * Game-reactive items: what the last results actually did — an eruption
+ * line, a streak, a return from a long absence. Facts only, slotted at
+ * the game/event they came from.
+ */
+export function wireGameReactionsForState(state: UniverseState, limit = 3): WireRumor[] {
+  const safeLimit = Math.max(1, Math.min(5, Math.floor(limit)));
+  const drafts: RumorDraft[] = [];
+  const teamById = teamMapOf(state.teams);
+  const userGames = state.season.games
+    .filter((game) => game.homeTeamId === state.userTeamId || game.awayTeamId === state.userTeamId)
+    .sort((a, b) => a.slot - b.slot || a.dayOffset - b.dayOffset);
+  const last = userGames.at(-1);
+  if (last !== undefined && last.boxScore !== undefined && last.boxScore.length > 0) {
+    const star = [...last.boxScore].sort(
+      (a, b) => b.points + b.rebounds + b.assists - (a.points + a.rebounds + a.assists) || b.points - a.points,
+    )[0];
+    if (star !== undefined && star.points >= 28) {
+      const starTeam = teamById.get(star.teamId) ?? null;
+      const isHome = last.homeTeamId === state.userTeamId;
+      const userPts = isHome ? last.homePoints : last.awayPoints;
+      const oppPts = isHome ? last.awayPoints : last.homePoints;
+      drafts.push({
+        key: `reaction-eruption:${last.gameId}`,
+        tag: 'Result',
+        text: `${star.displayName} erupted for ${String(star.points)} PTS · ${String(star.rebounds)} REB · ${String(star.assists)} AST in ${starTeam?.displayName ?? 'the'} ${userPts > oppPts ? 'win' : 'loss'} (${String(userPts)}–${String(oppPts)}).`,
+        teamId: star.teamId,
+        teamName: starTeam?.displayName ?? null,
+        slot: last.slot,
+        seasonKey: state.seasonKey,
+      });
+    }
+  }
+
+  let streak = 0;
+  for (let index = userGames.length - 1; index >= 0; index -= 1) {
+    const game = userGames[index];
+    if (game === undefined) break;
+    const won = game.homeTeamId === state.userTeamId ? game.homePoints > game.awayPoints : game.awayPoints > game.homePoints;
+    if (streak === 0) streak = won ? 1 : -1;
+    else if (won && streak > 0) streak += 1;
+    else if (!won && streak < 0) streak -= 1;
+    else break;
+  }
+  if (Math.abs(streak) >= 4 && last !== undefined) {
+    const userTeam = teamById.get(state.userTeamId) ?? null;
+    drafts.push({
+      key: `reaction-streak:${state.seasonKey}:${String(streak)}:${String(userGames.length)}`,
+      tag: 'Result',
+      text:
+        streak > 0
+          ? `${userTeam?.displayName ?? 'Your team'} have won ${String(streak)} straight — the timeline noticed.`
+          : `${userTeam?.displayName ?? 'Your team'} have dropped ${String(-streak)} straight. Something has to give.`,
+      teamId: state.userTeamId,
+      teamName: userTeam?.displayName ?? null,
+      slot: last.slot,
+      seasonKey: state.seasonKey,
+    });
+  }
+
+  const longAbsence = [...state.injuryEvents].reverse().find((event) => event.seasonKey === state.seasonKey && event.gamesOut >= 12);
+  if (longAbsence !== undefined) {
+    const health = state.season.health[longAbsence.teamId]?.players[longAbsence.playerId];
+    const backNow = health === undefined || (health.injuryGamesRemaining ?? 0) === 0;
+    if (backNow) {
+      const team = teamById.get(longAbsence.teamId) ?? null;
+      drafts.push({
+        key: `reaction-return:${longAbsence.eventId}`,
+        tag: 'Medical',
+        text: `${longAbsence.displayName} is back after the ${longAbsence.injuryLabel} cost him ~${String(longAbsence.gamesOut)} games${team === null ? '' : ` for ${team.displayName}`}.`,
+        teamId: longAbsence.teamId,
+        teamName: team?.displayName ?? null,
+        slot: longAbsence.slot,
+        seasonKey: longAbsence.seasonKey,
+      });
+    }
+  }
+
+  return finalizeRumors(drafts.slice(0, safeLimit), state);
+}
+
+/** Confirmed league deals + latest game reactions up top, then generated whispers to fill the card. */
 export function wireLeagueRumors(state: UniverseState, limit = 7): WireRumor[] {
   const safeLimit = Math.max(1, Math.min(10, Math.floor(limit)));
   const deals: WireRumor[] = [...state.leagueTransactions]
@@ -460,8 +558,9 @@ export function wireLeagueRumors(state: UniverseState, limit = 7): WireRumor[] {
       text: deal.summary,
       teamId: deal.teamAId,
       teamName: deal.teamAName,
-      ageLabel: 'Confirmed',
+      ageLabel: wireSimAgeLabel(state, deal.slot, deal.seasonKey),
     }));
-  const rumorLimit = Math.max(1, safeLimit - deals.length);
-  return [...deals, ...wireRumorsForState(state, rumorLimit)].slice(0, safeLimit);
+  const reactions = wireGameReactionsForState(state, 2);
+  const rumorLimit = Math.max(1, safeLimit - deals.length - reactions.length);
+  return [...deals, ...reactions, ...wireRumorsForState(state, rumorLimit)].slice(0, safeLimit);
 }

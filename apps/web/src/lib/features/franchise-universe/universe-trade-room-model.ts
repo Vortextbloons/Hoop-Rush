@@ -31,6 +31,7 @@ import {
   tradeSalaryImpact,
 } from './universe-trade-pieces.ts';
 import {
+  partnerAskOf,
   sortOffersByValue,
   tradeCapLinesOf,
   tradeEvaluationBlockersOf,
@@ -352,7 +353,7 @@ export function buildUniverseTradeRoomModel(input: UniverseTradeRoomModelInput) 
   })();
   const incomingOfferTotal = incomingOfferViews.length;
   const shopDisabledReason = lockReason ?? (busy ? 'Save in progress' : effectiveShopTargetId === '' ? 'Pick a piece to shop' : null);
-  const verdict = tradeVerdictOf({
+  const baseVerdict = tradeVerdictOf({
     hasUserSide,
     hasPartnerSide,
     deadlineOpen: deadline.open,
@@ -361,6 +362,8 @@ export function buildUniverseTradeRoomModel(input: UniverseTradeRoomModelInput) 
     evaluation: currentEval,
     busy,
   });
+  const partnerAsk = baseVerdict.tone === 'declined' ? partnerAskOf(run, activeProposal, currentEval) : null;
+  const verdict = partnerAsk === null ? baseVerdict : { ...baseVerdict, detail: `${baseVerdict.detail} ${partnerAsk}` };
   const deadlinePct =
     run.phase === 'regular-season' ? Math.min(100, (run.season.completedRegularSlots / run.header.tradeDeadlineSlot) * 100) : 100;
   const evalBlockers = tradeEvaluationBlockersOf(currentEval);

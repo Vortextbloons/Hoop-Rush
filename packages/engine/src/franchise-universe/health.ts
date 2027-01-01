@@ -25,6 +25,7 @@ import {
 import { minutesBaselineOf } from '../league/rotation.ts';
 import { progressionSummaryOf } from '../progression/index.ts';
 import type { Rng } from '../sim/rng.ts';
+import { recordUniverseCareerEvent } from './career-history.ts';
 import { injuryRiskMultiplier } from './prospect-identity.ts';
 import { interpolateUniverseSlider, resolveUniverseSettings } from './universe-settings.ts';
 import { clamp, round2 } from './util.ts';
@@ -605,6 +606,21 @@ export function recordUniverseInjuryEvent(state: UniverseState, event: UniverseI
   state.injuryEvents.push(event);
   if (state.injuryEvents.length > 300) {
     state.injuryEvents = state.injuryEvents.slice(-300);
+  }
+  // Career memory keeps only majors: season-ending or long absences.
+  if (event.gamesOut >= 20 || event.seasonEnding === true || event.careerEnding === true) {
+    const player =
+      state.players.find((entry) => entry.playerId === event.playerId) ??
+      state.freeAgentPlayers.find((entry) => entry.playerId === event.playerId);
+    if (player !== undefined) {
+      recordUniverseCareerEvent(
+        state,
+        player,
+        'major-injury',
+        event.teamId,
+        `${event.injuryLabel} — ${String(event.gamesOut)} games${event.seasonEnding === true ? ', season ended' : ''}`,
+      );
+    }
   }
   return true;
 }

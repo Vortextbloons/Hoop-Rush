@@ -12,7 +12,7 @@ import { seedSchema, simulationPlayerSchema, slotIndexSchema, type ClassicDraftC
 import { parseCount, parseSeed } from '../args.ts';
 import { makeReport, EXIT_USAGE_OR_DATA_ERROR, type CliReport } from '../report.ts';
 import { classicAuditReportSchema, sandboxAuditReportSchema } from '../report-schemas.ts';
-import { createPackagedData, resolveEraProfile, type PackagedData } from './data-loader.ts';
+import { createPackagedData, type PackagedData } from './data-loader.ts';
 
 export interface ModeAuditArgs {
   seed?: string;
@@ -21,7 +21,6 @@ export interface ModeAuditArgs {
   manifest?: string;
 }
 
-const AUDIT_NOW_ISO = '2026-01-01T00:00:00.000Z';
 const MAX_FAILURE_LINES = 20;
 
 function auditSeed(raw: string | undefined, phrase: string): Seed {

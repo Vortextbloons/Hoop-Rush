@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { ProspectPortraitDescriptor, UniverseHonorTeam, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
+  import type { PlayerAppearanceConfig, UniverseHonorTeam, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
   import { Shield, Sparkles, Star } from '@lucide/svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
@@ -33,7 +33,7 @@
     showAllStars?: boolean;
     showAllLeague?: boolean;
     /** Generated-player deck portraits by playerId (see appearanceByPlayerIdOf). */
-    appearanceByPlayerId?: ReadonlyMap<string, ProspectPortraitDescriptor> | undefined;
+    appearanceByPlayerId?: ReadonlyMap<string, PlayerAppearanceConfig> | undefined;
   } = $props();
 
   const lineupTeams = $derived([...allLeagueTeams, ...otherTeams]);

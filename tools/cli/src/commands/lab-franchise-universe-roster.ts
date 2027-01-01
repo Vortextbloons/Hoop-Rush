@@ -24,10 +24,10 @@ import {
   type UniverseRunVariant,
 } from '@hoop-rush/data-contracts';
 import {
+  abilitySummaryFor,
   createSyntheticUniversePlayer,
   createUniverseBaseState,
   fairSalaryDollarsFor,
-  progressionSummaryOf,
   resolvePlayerDestiny,
   seasonKeyForYear,
   syntheticNameForSeed,
@@ -275,7 +275,11 @@ function buildSpecPlayer(input: {
   });
   const detailedRatings = { ...base.detailedRatings, ...(spec.ratings ?? {}) };
   const tendencies = { ...base.tendencies, ...(spec.tendencies ?? {}) };
-  const summary = progressionSummaryOf(detailedRatings, tendencies, base.positions.playable);
+  // Recompute on the calibrated displayed-overall scale (the same mapping
+  // the synthetic factory used to hit the requested overall). The raw
+  // progression summary sits ~20 points lower, which silently turned an
+  // 88-overall spec into a 68-overall player.
+  const summary = abilitySummaryFor({ ratings: detailedRatings, tendencies, positions: playable });
   const summaryDelta = summary.overall - base.summaryRatings.overallRating;
   const destiny =
     input.destiny === undefined || spec.trajectory !== undefined

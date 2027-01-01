@@ -7,10 +7,8 @@ import type {
   UniverseRoleExpectation,
   UniverseRolePromise,
   UniverseState,
-  OffseasonContractOffer,
   OffseasonContractOption,
   OffseasonContractType,
-  OffseasonWave,
   TradePlayer,
 } from '@hoop-rush/data-contracts';
 import {
@@ -80,8 +78,16 @@ export function _upsertNegotiation(session: UniverseOffseasonState, next: Univer
   return next;
 }
 
+/** Seasons a role/minutes commitment stays live, counting the season it was made. */
+export const UNIVERSE_ROLE_PROMISE_SEASONS = 3;
+
 export function _persistRolePromise(state: UniverseState, playerId: string, promise: UniverseRolePromise): void {
-  state.rolePromises = { ...(state.rolePromises ?? {}), [playerId]: promise };
+  const stamped: UniverseRolePromise = {
+    ...promise,
+    madeSeasonYear: promise.madeSeasonYear ?? state.seasonYear,
+    expiresSeasonYear: promise.expiresSeasonYear ?? state.seasonYear + UNIVERSE_ROLE_PROMISE_SEASONS - 1,
+  };
+  state.rolePromises = { ...(state.rolePromises ?? {}), [playerId]: stamped };
   if (promise.teamId === state.userTeamId) {
     const minutes = promise.minutes ?? ROLE_PROMISE_TEMPLATES[promise.role].projectedMinutes;
     state.coaching = { ...state.coaching, minuteTargets: { ...(state.coaching.minuteTargets ?? {}), [playerId]: minutes } };

@@ -20,7 +20,7 @@ import { toTradeLeagueIndex } from './projections.ts';
 import { playerTradeValue } from '../trade/valuation.ts';
 import { expectedMarketSalaryDollars } from '../offseason/contracts.ts';
 import { createStaffMarketState, staffDevelopmentMultiplier } from './systems/staff-market.ts';
-import { moodIdentityProxies } from './systems/mood.ts';
+import { demandStageFor, nextPersistedMood } from './systems/mood.ts';
 import { physicalAdjustmentFor } from './phases/game-sim.ts';
 import { seasonKeyForYear } from './util.ts';
 
@@ -194,21 +194,24 @@ describe('playoff rotation tightening', () => {
 });
 
 describe('identity traits and physical tools have teeth', () => {
-  test('streaky raises volatility and alpha-mentality raises ego in mood proxies', () => {
-    const base = {
-      age: 25,
-      usageRate: 20,
-      offensiveIq: 70,
-      freeThrow: 70,
-      defensiveIq: 70,
-      characterScore: 60,
-      competitivenessScore: 60,
-      workEthicScore: 60,
-    };
-    const plain = moodIdentityProxies({ ...base, traits: [] });
-    const spicy = moodIdentityProxies({ ...base, traits: ['streaky', 'alpha-mentality'] });
-    expect(spicy.volatilityScore).toBeGreaterThan(plain.volatilityScore + 5);
-    expect(spicy.egoScore).toBeGreaterThan(plain.egoScore + 5);
+  test('demand stage derives purely from mood and patience thresholds', () => {
+    expect(demandStageFor({ mood: 80, patience: 80, shortMinutesBlocks: 0, pressLeakBlocks: 0 })).toBe('content');
+    expect(demandStageFor({ mood: 50, patience: 50, shortMinutesBlocks: 0, pressLeakBlocks: 0 })).toBe('grumbling');
+    // Formal demand needs the deep-unhappy + low-patience gate.
+    expect(demandStageFor({ mood: 28, patience: 30, shortMinutesBlocks: 0, pressLeakBlocks: 0 })).toBe('formal-demand');
+    expect(demandStageFor({ mood: 28, patience: 80, shortMinutesBlocks: 0, pressLeakBlocks: 0 })).toBe('press-leak');
+    // Sustained short minutes on an unhappy player force role pushback.
+    expect(demandStageFor({ mood: 49, patience: 80, shortMinutesBlocks: 2, pressLeakBlocks: 0 })).toBe('role-pushback');
+    // No hysteresis: a content player stops demanding immediately.
+    expect(demandStageFor({ mood: 70, patience: 70, shortMinutesBlocks: 3, pressLeakBlocks: 0 })).toBe('content');
+  });
+
+  test('persisted mood moves toward the derived anchor; losing slides drag it down', () => {
+    const recovering = nextPersistedMood(50, { derivedMorale: 80, blockWinPct: 0.5, losingBlocks: 0 });
+    expect(recovering).toBeGreaterThan(50);
+    expect(recovering).toBeLessThan(80);
+    const sliding = nextPersistedMood(50, { derivedMorale: 80, blockWinPct: 0.3, losingBlocks: 4 });
+    expect(sliding).toBeLessThan(recovering);
   });
 
   test('long wingspan adds rim protection; playoff-risers only rise in the playoffs', () => {
