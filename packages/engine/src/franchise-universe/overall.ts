@@ -463,16 +463,37 @@ const TALENT_THERMOSTAT_PIVOT = 74;
 export function applyLeagueTalentThermostat(players: readonly UniversePlayer[], options?: { readonly minK?: number }): void {
   if (players.length === 0) return;
   const minK = options?.minK ?? 0.3;
-  const protectedIds = new Set(
-    [...players]
-      .sort((a, b) => b.summaryRatings.overallRating - a.summaryRatings.overallRating || compareIds(a.playerId, b.playerId))
-      .slice(0, TALENT_THERMOSTAT_PROTECT_TOP)
-      .map((p) => p.playerId as string),
+  const ranked = [...players].sort(
+    (a, b) => b.summaryRatings.overallRating - a.summaryRatings.overallRating || compareIds(a.playerId, b.playerId),
   );
+  // Tier A: the very top (4 players) is fully protected — generational
+  // peaks stay peaks. Tier B (ranks 5–15) is protected from the middle
+  // compression but capped at the 95 line when the 95+ population exceeds
+  // its rail (~0.8%), so protected peaks cannot accumulate into 10+
+  // simultaneous 95+ icons. Everyone else at 78+ is the compressible bulge.
+  const tierAIds = new Set(ranked.slice(0, 4).map((p) => p.playerId as string));
+  const allowed95 = Math.max(4, Math.round(players.length * 0.008));
+  const peakCapK = new Map<string, number>();
+  {
+    let seen95 = 0;
+    for (const player of ranked) {
+      const ovr = player.summaryRatings.overallRating;
+      if (ovr < 95) break;
+      seen95 += 1;
+      if (seen95 <= allowed95 || tierAIds.has(player.playerId as string)) continue;
+      const k = (94 - TALENT_THERMOSTAT_PIVOT) / Math.max(1, ovr - TALENT_THERMOSTAT_PIVOT);
+      peakCapK.set(player.playerId as string, Math.max(0.3, Math.min(1, k)));
+    }
+  }
+  const isProtected = (player: UniversePlayer): boolean =>
+    tierAIds.has(player.playerId as string) ||
+    (ranked.indexOf(player) < TALENT_THERMOSTAT_PROTECT_TOP && !peakCapK.has(player.playerId as string));
   const target80 = players.length * TALENT_THERMOSTAT_80_SHARE;
   const scaledOverall = (player: UniversePlayer, k: number): number => {
     const ovr = player.summaryRatings.overallRating;
-    if (protectedIds.has(player.playerId as string) || ovr < 78) return ovr;
+    const capK = peakCapK.get(player.playerId as string);
+    if (capK !== undefined) return TALENT_THERMOSTAT_PIVOT + (ovr - TALENT_THERMOSTAT_PIVOT) * capK;
+    if (isProtected(player) || ovr < 78) return ovr;
     return TALENT_THERMOSTAT_PIVOT + (ovr - TALENT_THERMOSTAT_PIVOT) * k;
   };
   const meetsRails = (k: number): boolean => {
@@ -480,8 +501,9 @@ export function applyLeagueTalentThermostat(players: readonly UniversePlayer[], 
     for (const player of players) if (scaledOverall(player, k) >= 80) n80 += 1;
     return n80 <= target80;
   };
-  if (meetsRails(1)) return;
-  // Largest feasible k: lo stays feasible (meets rails), hi stays infeasible.
+  const needsMiddleCompression = !meetsRails(1);
+  if (!needsMiddleCompression && peakCapK.size === 0) return;
+  // Largest feasible k for the middle bulge: lo stays feasible, hi infeasible.
   let lo = minK;
   let hi = 1;
   for (let iter = 0; iter < 28; iter += 1) {
@@ -489,8 +511,7 @@ export function applyLeagueTalentThermostat(players: readonly UniversePlayer[], 
     if (meetsRails(mid)) lo = mid;
     else hi = mid;
   }
-  const k = lo;
-  if (k >= 0.999) return;
+  const k = needsMiddleCompression ? lo : 1;
   const keys = Object.keys(players[0]!.detailedRatings) as (keyof UniversePlayer['detailedRatings'])[];
   const keyMeans = new Map<string, number>();
   for (const key of keys) {
@@ -498,18 +519,21 @@ export function applyLeagueTalentThermostat(players: readonly UniversePlayer[], 
   }
   const offMean = players.reduce((s, p) => s + p.summaryRatings.offenseRating, 0) / players.length;
   const defMean = players.reduce((s, p) => s + p.summaryRatings.defenseRating, 0) / players.length;
-  const scaleToward = (value: number, center: number): number => Math.max(0, Math.min(100, Math.round(center + (value - center) * k)));
+  const scaleTowardK = (value: number, center: number, factor: number): number =>
+    Math.max(0, Math.min(100, Math.round(center + (value - center) * factor)));
   for (const player of players) {
-    if (protectedIds.has(player.playerId as string) || player.summaryRatings.overallRating < 78) continue;
+    const capK = peakCapK.get(player.playerId as string);
+    const factor = capK ?? (isProtected(player) || player.summaryRatings.overallRating < 78 ? undefined : k);
+    if (factor === undefined || factor >= 0.999) continue;
     const scaled: Record<string, number> = {};
     for (const key of keys) {
-      scaled[key] = scaleToward(player.detailedRatings[key] as number, keyMeans.get(key) ?? 0);
+      scaled[key] = scaleTowardK(player.detailedRatings[key] as number, keyMeans.get(key) ?? 0, factor);
     }
     player.detailedRatings = scaled as UniversePlayer['detailedRatings'];
     player.summaryRatings = {
-      overallRating: scaleToward(player.summaryRatings.overallRating, TALENT_THERMOSTAT_PIVOT),
-      offenseRating: scaleToward(player.summaryRatings.offenseRating, offMean),
-      defenseRating: scaleToward(player.summaryRatings.defenseRating, defMean),
+      overallRating: scaleTowardK(player.summaryRatings.overallRating, TALENT_THERMOSTAT_PIVOT, factor),
+      offenseRating: scaleTowardK(player.summaryRatings.offenseRating, offMean, factor),
+      defenseRating: scaleTowardK(player.summaryRatings.defenseRating, defMean, factor),
     };
   }
 }
@@ -588,6 +612,6 @@ export function reviewUniverseSeasonOveralls(
   // 78+ bulge between progression passes; trim it back toward the rail
   // (floored at k=0.85 so reviews stay gentle) without touching the peak.
   // Rebuild Rush challenge states opt out (authored scenario balance).
-  if (updated > 0 && state.challenge === undefined) applyLeagueTalentThermostat(state.players, { minK: 0.85 });
+  if (updated > 0 && state.challenge === undefined) applyLeagueTalentThermostat(state.players, { minK: 0.7 });
   return updated;
 }

@@ -687,7 +687,10 @@ export function planSubstitution(
     if (!mayLeave(snapshot, outIndex)) continue;
     const candidates = slotCandidatesFor(snapshot, slot, bench);
     const byNeed = pickHighestNeed(snapshot, candidates);
-    const replacement = byNeed ?? pickByPriority(snapshot, candidates);
+    // Ironman fallback: a position mismatch beats a 48-MPG season — if no
+    // slot-eligible replacement exists, take the best available bench body.
+    const replacement =
+      byNeed ?? pickByPriority(snapshot, candidates) ?? pickHighestNeed(snapshot, bench) ?? pickByPriority(snapshot, bench);
     if (replacement === null) continue;
     return { kind: 'swap', slot, outIndex, inIndex: replacement, reason: 'minute-limit' };
   }

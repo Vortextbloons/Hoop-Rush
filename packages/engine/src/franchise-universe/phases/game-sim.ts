@@ -504,7 +504,7 @@ const universeSimulationPlayerCache = new WeakMap<UniversePlayer, SimulationPlay
  * factor that still allowed 13 seasons over 40 PPG), and pass rate tapers
  * alongside so extreme assist-share seasons cool toward Stockton's line.
  */
-const ULTRA_USAGE_THRESHOLD = 33;
+const ULTRA_USAGE_THRESHOLD = 32;
 function dragUltraUsage(candidate: SimulationPlayer): SimulationPlayer {
   const usage = candidate.tendencies?.usageRate;
   if (usage === undefined || !(usage > ULTRA_USAGE_THRESHOLD)) return candidate;
@@ -512,8 +512,8 @@ function dragUltraUsage(candidate: SimulationPlayer): SimulationPlayer {
     ...candidate,
     tendencies: {
       ...candidate.tendencies,
-      usageRate: ULTRA_USAGE_THRESHOLD + (usage - ULTRA_USAGE_THRESHOLD) * 0.4,
-      passRate: candidate.tendencies.passRate * 0.92,
+      usageRate: ULTRA_USAGE_THRESHOLD + (usage - ULTRA_USAGE_THRESHOLD) * 0.32,
+      passRate: candidate.tendencies.passRate * 0.88,
     },
   };
 }

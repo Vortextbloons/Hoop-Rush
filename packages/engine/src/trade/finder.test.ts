@@ -62,8 +62,8 @@ describe('trade finder package target', () => {
     expect(offers.length).toBeGreaterThan(0);
     for (const offer of offers) {
       const sent = sentOf(offer);
-      expect(sent?.teamId).toBe('alpha');
-      expect([...(sent?.playerIds ?? [])].sort()).toEqual(['a2', 'a3']);
+      expect(sent?.teamId as string | undefined).toBe('alpha');
+      expect([...(sent?.playerIds ?? [])].map(String).sort()).toEqual(['a2', 'a3']);
       expect([...(sent?.assetIds ?? [])].sort()).toEqual(['alpha-2027-first']);
       // The partner must send something back.
       const received = offer.proposal.sides[1];
@@ -81,7 +81,7 @@ describe('trade finder package target', () => {
     expect(offers.length).toBeGreaterThan(0);
     for (const offer of offers) {
       const sent = sentOf(offer);
-      expect([...(sent?.playerIds ?? [])]).toEqual(['a1']);
+      expect([...(sent?.playerIds ?? [])].map(String)).toEqual(['a1']);
       expect([...(sent?.assetIds ?? [])].sort()).toEqual(['alpha-2027-first', 'alpha-2028-second']);
     }
   });
@@ -121,7 +121,7 @@ describe('trade finder package target', () => {
     const index = buildIndex();
     const offers = shopTradePackage(index, 'alpha', { playerIds: ['a2', 'a2'], assetIds: [] }, { maxOffers: 5 });
     for (const offer of offers) {
-      expect([...(sentOf(offer)?.playerIds ?? [])]).toEqual(['a2']);
+      expect([...(sentOf(offer)?.playerIds ?? [])].map(String)).toEqual(['a2']);
     }
   });
 
@@ -130,7 +130,7 @@ describe('trade finder package target', () => {
     const offers = shopTradePlayer(index, 'alpha', 'a1', { maxOffers: 5 });
     expect(offers.length).toBeGreaterThan(0);
     for (const offer of offers) {
-      expect(sentOf(offer)?.playerIds).toContain('a1');
+      expect((sentOf(offer)?.playerIds ?? []).map(String)).toContain('a1');
     }
   });
 });
