@@ -52,12 +52,12 @@ export const POSITION_RATING_OFFSETS: Readonly<Record<Position, Readonly<Record<
   PG: {
     insideScoring: -4,
     closeShot: -2,
-    midrange: 2,
-    threePoint: 4,
+    midrange: 3,
+    threePoint: 6,
     freeThrow: 5,
-    ballHandling: 12,
-    passing: 12,
-    offensiveIq: 7,
+    ballHandling: 8,
+    passing: 8,
+    offensiveIq: 5,
     offensiveRebound: -12,
     defensiveRebound: -8,
     perimeterDefense: 2,
@@ -382,6 +382,20 @@ export function pickEmphasis(rng: ReturnType<typeof createRng>, position: Positi
   return rng.weightedPick(EMPHASIS_PACKAGES, weights);
 }
 
+/**
+ * PG mold tendency shifts by emphasis package: score-first downhill guards
+ * (creation), pure table-setters (playmaking), pull-up shooters (shooting),
+ * and 3-and-D point-of-attack guards (defense) should actually play
+ * differently, not just label differently.
+ */
+export const PG_MOLD_TENDENCY_DELTA: Readonly<Record<string, Readonly<Partial<Record<TendencyKey, number>>>>> = {
+  creation: { usageRate: 7, driveRate: 6, isolationRate: 4, passRate: 2 },
+  playmaking: { passRate: 10, usageRate: -4, turnoverRate: -2 },
+  shooting: { threePointRate: 9, usageRate: 3, spotUpRate: 4 },
+  defense: { usageRate: -5, threePointRate: 4, stealAttemptRate: 5 },
+  athleticism: { transitionRate: 6, driveRate: 5, usageRate: 2 },
+};
+
 interface BodyResult {
   readonly heightInches: number;
   readonly weightLbs: number;
@@ -511,6 +525,7 @@ function buildRatings(input: {
       (themeDef.tendencyDelta[key] ?? 0) +
       (input.emphasis.tendencyDelta[key] ?? 0) +
       (input.rng.next() * 6 - 3) * jitterScale;
+    if (input.primaryPosition === 'PG') value += PG_MOLD_TENDENCY_DELTA[input.emphasis.id]?.[key] ?? 0;
     if (input.isUnicorn) {
       if (key === 'usageRate') value += 3;
       if (key === 'passRate') value += 3;

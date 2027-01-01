@@ -64,6 +64,7 @@ import {
 } from '../prospect-gen/backgrounds.ts';
 import {
   ADJACENT_POSITIONS,
+  PG_MOLD_TENDENCY_DELTA,
   POSITION_RATING_OFFSETS,
   POSITION_TENDENCY_BASE,
   WEIGHT_FACTORS,
@@ -342,6 +343,7 @@ function buildTendencies(input: {
       if (key === 'threePointRate') adjusted += 2;
     }
     if (extras.modernStretchBig === true && key === 'threePointRate') adjusted += 18;
+    if (input.primary === 'PG' && extras.emphasis !== undefined) adjusted += PG_MOLD_TENDENCY_DELTA[extras.emphasis.id]?.[key] ?? 0;
     if (extras.ruleBreaker !== undefined) adjusted += RULE_BREAKER_TENDENCY_DELTA[extras.ruleBreaker][key] ?? 0;
     if (extras.flaw !== undefined) adjusted += FLAW_TENDENCY_DELTA[extras.flaw][key] ?? 0;
     if (key === 'passRate') adjusted += (ratings.passing - 62) * 0.2;
@@ -992,12 +994,12 @@ export function createUniverseProspect(input: {
       if (gemRng.next() < 0.12) hiddenGemCeiling = 95 + gemRng.nextInt(0, 2);
     }
     // Late-draft starter tier: a slice of picks 15+ carry a high-floor
-    // specialist ceiling (79–84) — enough to legitimately start, capped
+    // specialist ceiling (81–85) — enough to legitimately start, capped
     // below superstar territory. Same stream, drawn after the gem roll.
     if (input.index >= 14) {
-      const specialistChance = input.index < 29 ? 0.17 : 0.07;
+      const specialistChance = input.index < 29 ? 0.17 : input.index < 44 ? 0.12 : 0.08;
       if (gemRng.next() < specialistChance) {
-        specialistCeiling = 79 + gemRng.nextInt(0, 5);
+        specialistCeiling = 81 + gemRng.nextInt(0, 4);
       }
     }
   }

@@ -438,10 +438,11 @@ describe('extended rating model', () => {
     expect(legacy.filter((prospect, index) => index >= 29 && prospect.trueCeilingOverall >= 86 && prospect.trueOverall <= 72)).toHaveLength(
       0,
     );
-    // Late-draft starter tier: a slice of picks 15+ carry a masked 79-84
+    // Late-draft starter tier: a slice of picks 15+ carry a masked 81-85
     // specialist ceiling (high floor, capped below superstar territory).
     let specialists = 0;
     let latePool = 0;
+    const pgProspects: ReturnType<typeof createUniverseProspectClass>[number][] = [];
     for (let c = 0; c < 60; c++) {
       const cls = createUniverseProspectClass({
         draftYear: 2030 + c,
@@ -450,13 +451,21 @@ describe('extended rating model', () => {
         buildState: newProspectClassBuildState(),
       });
       cls.forEach((prospect, index) => {
+        if (prospect.primaryPosition === 'PG') pgProspects.push(prospect);
         if (index < 14) return;
         latePool += 1;
-        if (prospect.trueCeilingOverall >= 79 && prospect.trueCeilingOverall <= 84 && prospect.trueOverall <= 68) specialists += 1;
+        if (prospect.trueCeilingOverall >= 81 && prospect.trueCeilingOverall <= 85 && prospect.trueOverall <= 68) specialists += 1;
       });
     }
     expect(specialists).toBeGreaterThan(30);
     expect(specialists / latePool).toBeLessThan(0.3);
+    // PG molds separate: score-first volume, table-setter passing, and
+    // pull-up shooting tails all exist in meaningful shares.
+    const pgShare = (pred: (p: (typeof pgProspects)[number]) => boolean): number =>
+      pgProspects.length === 0 ? 0 : pgProspects.filter(pred).length / pgProspects.length;
+    expect(pgShare((p) => p.tendencies.usageRate >= 28)).toBeGreaterThan(0.15);
+    expect(pgShare((p) => p.tendencies.passRate >= 48)).toBeGreaterThan(0.1);
+    expect(pgShare((p) => p.tendencies.threePointRate >= 38)).toBeGreaterThan(0.08);
     // Modern stretch centers: bypassed 3PT penalty + wing-volume 3PT diet,
     // era-gated so 1990s classes keep traditional paint centers.
     const modernCenters: ReturnType<typeof createUniverseProspectClass>[number][] = [];

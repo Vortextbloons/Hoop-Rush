@@ -552,6 +552,8 @@ function dynamicPotentialAfterSeason(input: {
   readonly actualMpg?: number | null;
   /** Lineup-impact index for the season just played (ceiling-shatter gate). */
   readonly impactIndex?: number | null;
+  /** Strong true-shooting efficiency fallback when no impact read exists. */
+  readonly strongEfficiency?: boolean;
 }): number {
   const { player, profile } = input;
   let potential = Math.max(input.resultPotentialOverall, input.finalOverall);
@@ -583,18 +585,19 @@ function dynamicPotentialAfterSeason(input: {
       const roll = createRng(`${input.runSeed}:hs-potential-tail:${String(input.seasonYear)}:${player.playerId}`).next();
       potential = clamp(potential + (roll < 0.18 ? 2 : roll < 0.5 ? 1 : 0), input.finalOverall, 99);
     }
-    // Ceiling shatter: a young player (≤24) on a mid-tier ceiling (76–84)
-    // who just earned real minutes, produced strong lineup impact, and had
-    // a breakout summer can jump +4 to +6 ceiling — the Butler/Brunson
-    // late bloomer who was never projected as a 90+ star at 19. Seeded
-    // roll on top of the already-rare conjunction of gates.
+    // Ceiling shatter: a young player (≤24) on a mid-tier ceiling (76–86)
+    // who just earned real minutes, produced strong lineup impact (or
+    // strong shooting efficiency), and had a breakout summer can jump
+    // +4 to +6 ceiling — the Butler/Brunson late bloomer who was never
+    // projected as a 90+ star at 19. Seeded roll on top of the
+    // already-rare conjunction of gates.
     if (
       input.breakoutSeason === true &&
       input.nextAge <= 24 &&
       player.potentialOverall >= 76 &&
-      player.potentialOverall <= 84 &&
-      (input.actualMpg ?? 0) >= 18 &&
-      (input.impactIndex ?? -99) >= 3.5
+      player.potentialOverall <= 86 &&
+      (input.actualMpg ?? 0) >= 12 &&
+      ((input.impactIndex ?? -99) >= 3.5 || input.strongEfficiency === true)
     ) {
       const shatterRng = createRng(`${input.runSeed}:hs-ceiling-shatter:${String(input.seasonYear)}:${player.playerId}`);
       if (shatterRng.next() < 0.25) {
@@ -1042,6 +1045,13 @@ function finishProgressionYear(input: {
         ...(statsSnapshot === null ? {} : { stats: statsSnapshot }),
       }
     : null;
+  const regularStats = input.regularStats;
+  const tsaForEfficiency = regularStats === undefined ? 0 : regularStats.fga + 0.44 * regularStats.fta;
+  const strongEfficiency =
+    regularStats !== undefined &&
+    regularStats.gamesPlayed >= 20 &&
+    tsaForEfficiency > 0 &&
+    regularStats.points / (2 * tsaForEfficiency) >= 0.58;
   const nextPotentialOverall = dynamicPotentialAfterSeason({
     runSeed: state.runSeed,
     seasonYear: state.seasonYear,
@@ -1055,6 +1065,7 @@ function finishProgressionYear(input: {
     ...(input.breakoutSeason === undefined ? {} : { breakoutSeason: input.breakoutSeason }),
     actualMpg: input.actualMpg ?? null,
     impactIndex: input.impactSnapshot?.index ?? null,
+    strongEfficiency,
   });
   const newBaselineMpg = thawedMinutesBaseline({ priorBaseline: minutesBaselineOf(player), actualMpg: input.actualMpg, finalOverall });
   const thawed = thawedAnchorsFor({
