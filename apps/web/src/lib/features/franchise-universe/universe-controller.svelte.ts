@@ -42,6 +42,7 @@ import {
   type UniversePausePresetId,
   type UniversePauseSettings,
 } from './universe-pause-conditions.js';
+import { resumeStateAfterDispatch, resumeStateWhenPaused } from './universe-sim-resume.ts';
 import { rebuildRushPresentationFor } from './variants/rebuild-rush/rebuild-rush-presentation.js';
 import { measurePerf, startPerfTimer } from '#lib/perf/franchise-perf.js';
 import { ReactiveQueryCache } from '#lib/workers/reactive-query-cache.svelte.js';
@@ -74,6 +75,9 @@ export class UniverseController {
     isDisposed: () => this.disposed,
   });
   private noticeTimer: ReturnType<typeof setTimeout> | null = null;
+  private noticeStartedAt = 0;
+  private noticeHoldMs: number | null = null;
+  private noticeRemainingMs: number | null = null;
   private batchActive = false;
   private pendingShopTarget: UniverseTradeShopTarget | null = null;
   private pendingTradePartnerId: string | null = null;
@@ -94,6 +98,14 @@ export class UniverseController {
   saveStatus = $state<SaveIndicator>('idle');
   error = $state<string | null>(null);
   notice = $state<UniverseNotice | null>(null);
+  /** Optional primary action attached to the current decision notice. */
+  noticePrimaryAction = $state<{ readonly label: string; readonly run: () => void } | null>(null);
+  /**
+   * Regular-season slot a paused batch was headed to, so the decision
+   * notice can offer one-tap resume toward the original target. Null
+   * whenever no batch is paused mid-flight.
+   */
+  pendingResumeTargetSlot = $state<number | null>(null);
   viewMode = $state<'shelf' | 'hub' | 'report'>('shelf');
   activeTab = $state<UniverseHubTab>('home');
   teamSection = $state<UniverseTeamSection>('roster');
@@ -340,7 +352,10 @@ export class UniverseController {
     const runId = this.run?.runId;
     if (runId === null || runId === undefined) return;
     if (!this.watchlistIds.includes(playerId) && this.watchlistIds.length >= 24) {
-      this.showNotice({ tone: 'negative', text: 'Watchlist is full (24 players) — unwatch someone before adding another.' }, 7000);
+      this.showNotice(
+        { tone: 'negative', text: 'Watchlist is full (24 players) — unwatch someone before adding another.' },
+        { holdMs: 7000 },
+      );
       return;
     }
     const next = this.watchlistIds.includes(playerId)
@@ -570,6 +585,8 @@ export class UniverseController {
 
   private activateRun(state: UniverseState, scenarioId?: UniverseScenarioId): void {
     this.queries.clear();
+    this.pendingResumeTargetSlot = null;
+    this.noticePrimaryAction = null;
     this.run = state;
     this.settingsOpen = false;
     this.universeSettingsOpen = false;
@@ -1058,7 +1075,11 @@ export class UniverseController {
           const freshOffers = _newPendingOffers(offersBefore, after);
           if (freshOffers.length > 0) {
             pausedByCondition = true;
-            this.showNotice({ tone: 'positive', text: _newOfferPauseText(freshOffers) }, 7000);
+            this.pendingResumeTargetSlot = resumeStateWhenPaused(effectiveTarget, after.season.completedRegularSlots).targetSlot;
+            this.showNotice(
+              { tone: 'positive', text: _newOfferPauseText(freshOffers), level: 'decision' },
+              { primaryAction: { label: 'Review offers', run: () => this.openIncomingOffers() } },
+            );
             break;
           }
         }
@@ -1066,7 +1087,8 @@ export class UniverseController {
           const hit = universePauseHitFor(current, after, this.pauseSettings, new Set(this.watchlistIds));
           if (hit !== null) {
             pausedByCondition = true;
-            this.showNotice({ tone: 'positive', text: `${hit.detail} (${hit.label} pause)` }, 7000);
+            this.pendingResumeTargetSlot = resumeStateWhenPaused(effectiveTarget, after.season.completedRegularSlots).targetSlot;
+            this.showNotice({ tone: 'positive', text: `${hit.detail} (${hit.label} pause)`, level: 'decision' });
             break;
           }
         }
@@ -1136,6 +1158,18 @@ export class UniverseController {
       { type: 'advance-hot-seat-regular', slots: step, ...(step === 1 ? { record: true } : {}) },
       { busyLabel: 'Closing deadline & simming game…', primary: true },
     );
+  }
+
+  /**
+   * Finishes the whole offseason in one dispatch. The engine auto-
+   * completes delegated duties and holds for a newly arrived live
+   * offer; manual-only decisions stay with the desk when the matching
+   * automation toggle is off (callers gate on autoCompleteOffseason).
+   */
+  async finishOffseason(): Promise<boolean> {
+    if (this.isDisposed() || this.busy || this.batchActive || this.run === null) return false;
+    if (this.run.phase !== 'options-extensions-fa') return false;
+    return this.dispatch({ type: 'advance-hot-seat-offseason' }, { busyLabel: 'Finishing offseason…', primary: true });
   }
 
   async finishRegularSeason(): Promise<void> {
@@ -1240,23 +1274,78 @@ export class UniverseController {
   }
 
   clearNotice(): void {
+    // Notice state only — the sim-resume target is owned by
+    // universe-sim-resume.ts and survives notice churn (e.g. the
+    // confirmation toast after a trade response).
     this.cancelNoticeTimer();
     this.notice = null;
+    this.noticePrimaryAction = null;
+    this.noticeRemainingMs = null;
+    this.noticeHoldMs = null;
+  }
+
+  /** Resumes a batch paused mid-flight toward its original target. */
+  async resumePendingSim(): Promise<boolean> {
+    const target = this.pendingResumeTargetSlot;
+    if (target === null || this.isDisposed() || this.busy || this.batchActive) return false;
+    this.pendingResumeTargetSlot = null;
+    this.clearNotice();
+    return this.simRegularToSlot(target);
+  }
+
+  /** Forgets a paused batch's target without resuming (resume chip discard). */
+  discardResumeTarget(): void {
+    this.pendingResumeTargetSlot = null;
+  }
+
+  /** Freezes the notice countdown while the player interacts with it. */
+  pauseNoticeTimer(): void {
+    if (this.noticeTimer === null || this.noticeHoldMs === null) return;
+    this.noticeRemainingMs = Math.max(250, this.noticeHoldMs - (Date.now() - this.noticeStartedAt));
+    this.cancelNoticeTimer();
+  }
+
+  resumeNoticeTimer(): void {
+    if (this.noticeTimer !== null || this.notice === null || this.noticeRemainingMs === null) return;
+    const ms = this.noticeRemainingMs;
+    this.noticeRemainingMs = null;
+    this.noticeHoldMs = ms;
+    this.noticeStartedAt = Date.now();
+    this.armNoticeTimer(ms);
   }
 
   /**
-   * Shows dispatch feedback as a transient toast: it clears itself (3.5s,
-   * 6s for rejections, or the caller's hold) so the player never has to
-   * hunt for a Dismiss button after every move. A new notice restarts the
-   * clock; clearNotice (the toast's close affordance) cancels it.
+   * Shows dispatch feedback in three levels: routine successes are quiet
+   * (~1.8s), rejections are actionable (~6s), and decision notices stay
+   * until the player acts or dismisses them. Any explicit hold wins. A
+   * new notice restarts the clock; hovering/focusing pauses it.
    */
-  private showNotice(notice: UniverseNotice, holdMs?: number): void {
+  private showNotice(
+    notice: UniverseNotice,
+    options: { readonly holdMs?: number; readonly primaryAction?: { readonly label: string; readonly run: () => void } | null } = {},
+  ): void {
     this.cancelNoticeTimer();
-    this.notice = notice;
-    const ms = holdMs ?? (notice.tone === 'negative' ? 6000 : 3500);
+    const level = notice.level ?? (notice.tone === 'negative' ? 'action' : 'quiet');
+    this.notice = level === notice.level ? notice : { ...notice, level };
+    this.noticePrimaryAction = options.primaryAction ?? null;
+    // Deliberately no resume-target handling here: notices and sim
+    // resume are separate state owners (see universe-sim-resume.ts).
+    const ms = options.holdMs ?? (level === 'quiet' ? 1800 : level === 'action' ? 6000 : null);
+    this.noticeHoldMs = ms;
+    this.noticeRemainingMs = ms;
+    this.noticeStartedAt = Date.now();
+    if (ms !== null) this.armNoticeTimer(ms);
+  }
+
+  private armNoticeTimer(ms: number): void {
     const timer = setTimeout(() => {
       if (this.noticeTimer === timer) this.noticeTimer = null;
-      if (!this.isDisposed()) this.notice = null;
+      if (!this.isDisposed()) {
+        this.notice = null;
+        this.noticePrimaryAction = null;
+        this.noticeRemainingMs = null;
+        this.noticeHoldMs = null;
+      }
     }, ms);
     this.noticeTimer = timer;
     if (typeof timer === 'object' && timer !== null && 'unref' in timer) {
@@ -1295,6 +1384,9 @@ export class UniverseController {
       if (this.isDisposed()) return false;
       this.queries.abortAll();
       this.run = outcome.state;
+      // Resume survives trade responses and other non-simming commands;
+      // it clears only when the season actually reaches the target.
+      this.pendingResumeTargetSlot = resumeStateAfterDispatch({ targetSlot: this.pendingResumeTargetSlot }, outcome.state).targetSlot;
       if (outcome.result.status === 'rejected') {
         this.saveStatus = 'idle';
         this.showNotice({ tone: 'negative', text: outcome.result.summary });

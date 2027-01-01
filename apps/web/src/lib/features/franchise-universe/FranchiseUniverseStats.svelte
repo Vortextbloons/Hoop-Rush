@@ -4,6 +4,7 @@
   import FranchiseUniverseAwards from './FranchiseUniverseAwards.svelte';
   import FranchiseUniverseLeaders from './FranchiseUniverseLeaders.svelte';
   import FranchiseUniverseRecordBook from './FranchiseUniverseRecordBook.svelte';
+  import FranchiseUniverseRecordWatch from './FranchiseUniverseRecordWatch.svelte';
   import { useUniverseController } from './universe-context.js';
 
   /**
@@ -35,6 +36,8 @@
     <p class="hs-kicker">League performance · {run.seasonKey}</p>
     <h2 class="hs-title m-0 mt-0.5">Stats</h2>
   </header>
+
+  <FranchiseUniverseRecordWatch {run} />
 
   <div class="hs-stats-tabs">
     <Tabs

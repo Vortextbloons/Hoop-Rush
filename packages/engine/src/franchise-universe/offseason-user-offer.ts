@@ -9,6 +9,7 @@ import type {
 } from '@hoop-rush/data-contracts';
 import {
   buildContractOffer,
+  contractYearlySalariesFor,
   counterOfferForFreeAgent,
   evaluateFreeAgentOffers,
   evaluateOfferLegality,
@@ -21,6 +22,7 @@ import { universeHardCapViolationMessage } from './hard-cap.ts';
 import { compareIds, round1 } from './util.ts';
 import { offerIdFor } from '../offseason/market.ts';
 import { _payscaleForTeam, _promiseFromInput, _rosterRolePlayers, _standardSlotCountFor } from './offseason-session-support.ts';
+import { rebuildRushSigningRestrictionRejection } from './variants/rebuild-rush/restrictions.ts';
 import type { UniverseFreeAgentOfferInput } from './offseason-session-support.ts';
 import { _generateOfferForTeam, _offerEvaluationCandidate, _tradePlayerFromEntry } from './offseason-offers.ts';
 
@@ -154,12 +156,18 @@ export function _legalityForUserOffer(
     rosterMaxSize: UNIVERSE_MAX_ROSTER_SIZE,
   });
   const hardCapMessage = universeHardCapViolationMessage(state, state.userTeamId, payrollDollars + offer.firstYearSalaryDollars);
+  const maxAnnualSalaryDollars = Math.max(...contractYearlySalariesFor(offer.firstYearSalaryDollars, offer.years, offer.raisePercent ?? 0));
+  const restrictionRejection = rebuildRushSigningRestrictionRejection(state, fa.player, {
+    isExternal: fa.incumbentTeamId !== state.userTeamId,
+    salaryDollars: maxAnnualSalaryDollars,
+  });
+  const extraViolations = [
+    ...(hardCapMessage === null ? [] : [{ code: 'hard-cap-exceeded', message: hardCapMessage }]),
+    ...(restrictionRejection === null ? [] : [{ code: restrictionRejection.code, message: restrictionRejection.message }]),
+  ];
   return {
     offer,
-    legality:
-      hardCapMessage === null
-        ? legality
-        : { legal: false, violations: [...legality.violations, { code: 'hard-cap-exceeded', message: hardCapMessage }] },
+    legality: extraViolations.length === 0 ? legality : { legal: false, violations: [...legality.violations, ...extraViolations] },
   };
 }
 

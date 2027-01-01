@@ -40,7 +40,16 @@ export const hotSeatScenarioIdSchema = z.enum(HOT_SEAT_SCENARIO_IDS);
 export type HotSeatScenarioId = z.infer<typeof hotSeatScenarioIdSchema>;
 
 /** Rebuild Rush launch scenario ids. */
-export const REBUILD_RUSH_SCENARIO_IDS = ['start-with-nothing', 'generational-debt', 'five-foot-franchise'] as const;
+export const REBUILD_RUSH_SCENARIO_IDS = [
+  'start-with-nothing',
+  'generational-debt',
+  'five-foot-franchise',
+  'daddys-money',
+  'the-lebron-paradox',
+  'public-enemy-number-one',
+  'the-pawn-shop',
+  'the-basketball-academy',
+] as const;
 export const rebuildRushScenarioIdSchema = z.enum(REBUILD_RUSH_SCENARIO_IDS);
 export type RebuildRushScenarioId = z.infer<typeof rebuildRushScenarioIdSchema>;
 

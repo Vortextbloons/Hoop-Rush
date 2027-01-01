@@ -17,6 +17,7 @@ import {
   universeStateSchema,
   type RebuildRushChallengeState,
   type RebuildRushTimelineEntry,
+  type TradeProposal,
   type UniverseCommand,
   type UniversePlayerSeasonStats,
   type UniverseState,
@@ -56,6 +57,15 @@ import {
   reconcileRebuildRushState,
   recordRebuildRushTradeAudit,
   resolveRebuildRushAttemptDefinition,
+  applyRebuildRushRotationSafeguards,
+  buildRebuildRushRestrictionStatuses,
+  liveRebuildRushSpeedScore,
+  rebuildRushRestRestrictionRejection,
+  rebuildRushRotationRestrictionRejection,
+  rebuildRushSigningRestrictionRejection,
+  rebuildRushTradeRestrictionRejection,
+  rebuildRushTradeRestrictionViolations,
+  rebuildRushWaiverRestrictionRejection,
   REBUILD_RUSH_SCENARIOS,
   universeOffseasonBoard,
   universeTradeBlock,
@@ -76,9 +86,11 @@ function makePlayer(input: {
   readonly seasonKey: string;
   readonly index: number;
   readonly overall?: number;
+  readonly playerId?: string;
+  readonly age?: number;
 }): UniverseHistoricalPlayer {
   const base = buildSeasonDraftCandidate({ franchiseId: input.teamId, eraId: '2020s', index: input.index });
-  const playerId = playerIdSchema.parse(`p-rr-${input.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`);
+  const playerId = playerIdSchema.parse(input.playerId ?? `p-rr-${input.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`);
   const overall = input.overall ?? 68;
   return {
     ...base,
@@ -88,7 +100,7 @@ function makePlayer(input: {
     seasonKey: seasonKeySchema.parse(input.seasonKey),
     displayName: input.name,
     summaryRatings: { overallRating: overall, offenseRating: overall, defenseRating: overall },
-    age: 25,
+    age: input.age ?? 25,
     draftYear: 2020,
     draftPick: null,
     isRookie: false,
@@ -96,6 +108,47 @@ function makePlayer(input: {
     contractOption: 'none',
   };
 }
+
+const FIXTURE_SOURCE_PLAYERS: readonly {
+  readonly teamId: string;
+  readonly playerId: string;
+  readonly name: string;
+  readonly overall: number;
+}[] = [
+  { teamId: 'mavericks', playerId: 'p-202681', name: 'Kyrie Irving', overall: 85 },
+  { teamId: 'mavericks', playerId: 'p-1641726', name: 'Dereck Lively II', overall: 81 },
+  { teamId: 'mavericks', playerId: 'p-1629023', name: 'P.J. Washington', overall: 74 },
+  { teamId: 'mavericks', playerId: 'p-1630230', name: 'Naji Marshall', overall: 73 },
+  { teamId: 'cavaliers', playerId: 'p-1642878', name: 'Tyrese Proctor', overall: 70 },
+  { teamId: 'cavaliers', playerId: 'p-1643509', name: 'Meleek Thomas', overall: 73 },
+  { teamId: 'celtics', playerId: 'p-1628369', name: 'Jayson Tatum', overall: 90 },
+  { teamId: 'celtics', playerId: 'p-1628401', name: 'Derrick White', overall: 81 },
+  { teamId: 'celtics', playerId: 'p-1629674', name: 'Neemias Queta', overall: 79 },
+  { teamId: 'celtics', playerId: 'p-1630202', name: 'Payton Pritchard', overall: 77 },
+  { teamId: 'celtics', playerId: 'p-1630573', name: 'Sam Hauser', overall: 76 },
+  { teamId: 'clippers', playerId: 'p-1643413', name: 'Keaton Wagler', overall: 71 },
+  { teamId: 'clippers', playerId: 'p-1642353', name: 'Cam Christie', overall: 66 },
+  { teamId: 'jazz', playerId: 'p-1642268', name: 'Isaiah Collier', overall: 74 },
+  { teamId: 'jazz', playerId: 'p-1641729', name: 'Brice Sensabaugh', overall: 74 },
+  { teamId: 'jazz', playerId: 'p-1642271', name: 'Kyle Filipowski', overall: 72 },
+  { teamId: 'jazz', playerId: 'p-1643408', name: 'Darryn Peterson', overall: 75 },
+];
+
+const FIXTURE_HISTORICAL_SOURCES: readonly {
+  readonly seasonKey: string;
+  readonly seasonYear: number;
+  readonly teamId: string;
+  readonly playerId: string;
+  readonly name: string;
+  readonly overall: number;
+}[] = [
+  { seasonKey: '2003-04', seasonYear: 2003, teamId: 'cavaliers', playerId: 'p-2544', name: 'LeBron James', overall: 83 },
+  { seasonKey: '2008-09', seasonYear: 2008, teamId: 'cavaliers', playerId: 'p-2544', name: 'LeBron James', overall: 100 },
+  { seasonKey: '2012-13', seasonYear: 2012, teamId: 'heat', playerId: 'p-2544', name: 'LeBron James', overall: 100 },
+  { seasonKey: '2017-18', seasonYear: 2017, teamId: 'cavaliers', playerId: 'p-2544', name: 'LeBron James', overall: 97 },
+  { seasonKey: '2023-24', seasonYear: 2023, teamId: 'lakers', playerId: 'p-2544', name: 'LeBron James', overall: 91 },
+  { seasonKey: '1985-86', seasonYear: 1985, teamId: 'celtics', playerId: 'p-1449', name: 'Larry Bird', overall: 94 },
+];
 
 function buildFixtureCatalog(): UniverseHistoricalCatalog {
   const seasonKey = '2026-27';
@@ -130,7 +183,89 @@ function buildFixtureCatalog(): UniverseHistoricalCatalog {
   };
 }
 
+function buildExpandedFixtureCatalog(): UniverseHistoricalCatalog {
+  const seasonKey = '2026-27';
+  const teamDefs: readonly [string, string, 'east' | 'west'][] = [
+    ['pistons', 'DET', 'east'],
+    ['hornets', 'CHA', 'east'],
+    ['celtics', 'BOS', 'east'],
+    ['suns', 'PHX', 'west'],
+    ['lakers', 'LAL', 'west'],
+    ['kings', 'SAC', 'west'],
+    ['rockets', 'HOU', 'west'],
+    ['heat', 'MIA', 'east'],
+    ['mavericks', 'DAL', 'west'],
+    ['cavaliers', 'CLE', 'east'],
+    ['knicks', 'NYK', 'east'],
+    ['clippers', 'LAC', 'west'],
+    ['jazz', 'UTA', 'west'],
+    ['nuggets', 'DEN', 'west'],
+  ];
+  return {
+    schemaVersion: 1,
+    catalogVersion: 'rr-fixture-v2',
+    seasons: [
+      {
+        seasonKey: seasonKeySchema.parse(seasonKey),
+        seasonYear: 2026,
+        teams: teamDefs.map(([teamId, abbreviation, conference]) => {
+          const roster = Array.from({ length: 12 }, (_, index) =>
+            makePlayer({ name: `${abbreviation} Player ${String(index + 1)}`, teamId, seasonKey, index, overall: 66 + (index % 10) }),
+          );
+          for (const source of FIXTURE_SOURCE_PLAYERS.filter((entry) => entry.teamId === teamId)) {
+            roster.push(
+              makePlayer({
+                name: source.name,
+                teamId,
+                seasonKey,
+                index: roster.length,
+                overall: source.overall,
+                playerId: source.playerId,
+              }),
+            );
+          }
+          return { teamId: franchiseIdSchema.parse(teamId), displayName: `${abbreviation} Club`, abbreviation, conference, roster };
+        }),
+      },
+      ...FIXTURE_HISTORICAL_SOURCES.map((source, index) => ({
+        seasonKey: seasonKeySchema.parse(source.seasonKey),
+        seasonYear: source.seasonYear,
+        teams: [
+          {
+            teamId: franchiseIdSchema.parse(source.teamId),
+            displayName: `${source.teamId.toUpperCase()} Club`,
+            abbreviation: source.teamId.slice(0, 3).toUpperCase(),
+            conference: 'east' as const,
+            roster: [
+              makePlayer({
+                name: source.name,
+                teamId: source.teamId,
+                seasonKey: source.seasonKey,
+                index: index + 1,
+                overall: source.overall,
+                playerId: source.playerId,
+              }),
+            ],
+          },
+        ],
+      })),
+    ],
+  };
+}
+
 const catalog = buildFixtureCatalog();
+const expandedCatalog = buildExpandedFixtureCatalog();
+const EXPANDED_SCENARIO_IDS = new Set([
+  'daddys-money',
+  'the-lebron-paradox',
+  'public-enemy-number-one',
+  'the-pawn-shop',
+  'the-basketball-academy',
+]);
+
+function catalogForScenario(scenarioId: string): UniverseHistoricalCatalog {
+  return EXPANDED_SCENARIO_IDS.has(scenarioId) ? expandedCatalog : catalog;
+}
 
 function setup(scenarioId: string) {
   return universeSetupSchema.parse({ kind: 'hot-seat', scenarioId });
@@ -204,23 +339,29 @@ function synthesizeSeason(state: UniverseState, wins: number, champion = false):
 }
 
 describe('Rebuild Rush content + initialization', () => {
-  test('ships three validated scenarios with legal rosters, locked settings and deterministic custom players', () => {
+  test('ships eight validated scenarios with legal rosters, locked settings and deterministic players', () => {
     expect(REBUILD_RUSH_SCENARIOS.map((definition) => definition.id)).toEqual([
       'start-with-nothing',
       'generational-debt',
       'five-foot-franchise',
+      'daddys-money',
+      'the-lebron-paradox',
+      'public-enemy-number-one',
+      'the-pawn-shop',
+      'the-basketball-academy',
     ]);
     for (const definition of REBUILD_RUSH_SCENARIOS) {
+      const scenarioCatalog = catalogForScenario(definition.id);
       const state = createUniverseState({
         setup: setup(definition.id),
-        catalog,
+        catalog: scenarioCatalog,
         runId: `run-${definition.id}`,
         runSeed: RUN_SEED,
         nowIso: NOW,
       });
       const again = createUniverseState({
         setup: setup(definition.id),
-        catalog,
+        catalog: scenarioCatalog,
         runId: `run-${definition.id}`,
         runSeed: RUN_SEED,
         nowIso: NOW,
@@ -237,6 +378,12 @@ describe('Rebuild Rush content + initialization', () => {
       const primaries = new Set(roster.map((player) => player.positions.primary));
       expect(primaries.size).toBeGreaterThanOrEqual(4);
       for (const player of roster) {
+        if (player.sourcePlayerId !== undefined && player.appearance === undefined) {
+          // Real historical/current imports keep shared artwork instead of
+          // gaining a generated face.
+          expect(player.sourceSeasonKey).toBeDefined();
+          continue;
+        }
         // Permanent local Faces.js appearance in the scenario club's
         // colors — never an external avatar service.
         expect(player.appearance).toBeDefined();
@@ -296,7 +443,7 @@ describe('Rebuild Rush content + initialization', () => {
     for (const definition of REBUILD_RUSH_SCENARIOS) {
       const state = createUniverseState({
         setup: setup(definition.id),
-        catalog,
+        catalog: catalogForScenario(definition.id),
         runId: `run-reprice-${definition.id}`,
         runSeed: RUN_SEED,
         nowIso: NOW,
@@ -1550,5 +1697,844 @@ describe('Rebuild Rush rebounding rank trade accounting', () => {
     const merged = mergeUniverseStatsRows(state.season.playerStats).find((row) => row.playerId === star.playerId);
     expect(merged?.gamesPlayed).toBe(stints.reduce((sum, row) => sum + row.gamesPlayed, 0));
     expect(merged?.rebounds).toBe(stints.reduce((sum, row) => sum + row.rebounds, 0));
+  });
+});
+
+describe('Rebuild Rush expansion foundations', () => {
+  function proposalOf(input: {
+    readonly userTeamId: string;
+    readonly partnerTeamId: string;
+    readonly userPlayerIds?: readonly string[];
+    readonly userAssetIds?: readonly string[];
+    readonly partnerPlayerIds?: readonly string[];
+    readonly partnerAssetIds?: readonly string[];
+  }): TradeProposal {
+    return {
+      sides: [
+        {
+          teamId: input.userTeamId,
+          playerIds: [...(input.userPlayerIds ?? [])],
+          assetIds: [...(input.userAssetIds ?? [])],
+        },
+        {
+          teamId: input.partnerTeamId,
+          playerIds: [...(input.partnerPlayerIds ?? [])],
+          assetIds: [...(input.partnerAssetIds ?? [])],
+        },
+      ],
+    } as unknown as TradeProposal;
+  }
+
+  function seasonStatsRow(
+    state: UniverseState,
+    playerId: string,
+    games: number,
+    pointsPerGame: number,
+    assistsPerGame: number,
+    minutesPerGame: number,
+  ): UniversePlayerSeasonStats {
+    return {
+      playerId: playerIdSchema.parse(playerId),
+      teamId: state.userTeamId,
+      gamesPlayed: games,
+      starts: games,
+      seconds: Math.round(minutesPerGame * 60 * games),
+      points: Math.round(pointsPerGame * games),
+      rebounds: 0,
+      offRebounds: 0,
+      assists: Math.round(assistsPerGame * games),
+      steals: 0,
+      blocks: 0,
+      turnovers: 0,
+      fouls: 0,
+      fgm: 0,
+      fga: 0,
+      tpm: 0,
+      tpa: 0,
+      ftm: 0,
+      fta: 0,
+    };
+  }
+
+  test('ships the five new challenges with their authored metadata, world settings and identities', () => {
+    const expectations = [
+      { id: 'daddys-money', stars: 5, target: 3, length: 'sprint', category: 'comedy', team: 'mavericks' },
+      { id: 'the-lebron-paradox', stars: 4, target: 4, length: 'rebuild', category: 'historical', team: 'cavaliers' },
+      { id: 'public-enemy-number-one', stars: 3, target: 2, length: 'sprint', category: 'rivalry', team: 'knicks' },
+      { id: 'the-pawn-shop', stars: 4, target: 3, length: 'sprint', category: 'financial', team: 'clippers' },
+      { id: 'the-basketball-academy', stars: 4, target: 8, length: 'project', category: 'development', team: 'jazz' },
+    ] as const;
+    for (const expected of expectations) {
+      const definition = rebuildRushScenarioDefinition(expected.id);
+      expect(definition.difficultyStars).toBe(expected.stars);
+      expect(definition.targetSeasons).toBe(expected.target);
+      expect(definition.lengthClass).toBe(expected.length);
+      expect(definition.category).toBe(expected.category);
+      expect(definition.team.teamId).toBe(expected.team);
+      const scoreCategory = definition.grading.categories.find((category) => category.metric === 'speed');
+      const primaryCategory = definition.grading.categories.find((category) => category.metric === 'mandatory-objectives');
+      const bonusCategory = definition.grading.categories.find((category) => category.metric === 'bonuses');
+      expect(scoreCategory?.maxPoints).toBe(25);
+      expect(primaryCategory?.maxPoints).toBe(30);
+      expect(bonusCategory?.maxPoints).toBe(20);
+      expect(definition.grading.categories.reduce((sum, category) => sum + category.maxPoints, 0)).toBe(100);
+      expect(definition.bonuses.reduce((sum, bonus) => sum + bonus.points, 0)).toBe(20);
+      const state = createUniverseState({
+        setup: setup(expected.id),
+        catalog: catalogForScenario(expected.id),
+        runId: `run-${expected.id}`,
+        runSeed: RUN_SEED,
+        nowIso: NOW,
+      });
+      expect(state.universeSettings).toEqual(definition.lockedSettings);
+      expect(state.players.filter((player) => player.teamId === state.userTeamId)).toHaveLength(12);
+    }
+    expect(rebuildRushScenarioDefinition('daddys-money').lockedSettings).toMatchObject({
+      playerGrowth: 50,
+      fatigueAccumulation: 55,
+      injuryFrequency: 75,
+      incomingTradeOffers: 75,
+      rivalTradeStandards: 70,
+    });
+    expect(rebuildRushScenarioDefinition('the-lebron-paradox').lockedSettings).toMatchObject({
+      historyDrift: 65,
+      playerGrowth: 55,
+      fatigueAccumulation: 65,
+      injuryFrequency: 75,
+      rivalTradeStandards: 80,
+    });
+    expect(rebuildRushScenarioDefinition('public-enemy-number-one').lockedSettings).toMatchObject({
+      historyDrift: 50,
+      playerGrowth: 50,
+      injuryFrequency: 75,
+      incomingTradeOffers: 65,
+      rivalTradeStandards: 65,
+    });
+    expect(rebuildRushScenarioDefinition('the-pawn-shop').lockedSettings).toMatchObject({
+      incomingTradeOffers: 100,
+      rivalTradeStandards: 75,
+      draftClassQuality: 75,
+      playerGrowth: 50,
+    });
+    expect(rebuildRushScenarioDefinition('the-basketball-academy').lockedSettings).toMatchObject({
+      draftClassQuality: 75,
+      playerGrowth: 75,
+      historyDrift: 85,
+      injurySeverity: 40,
+      rivalTradeStandards: 65,
+    });
+  });
+
+  test("Daddy's Money imports its cast, protects Brayden, enforces health-aware rotation rules and counts trade limits", () => {
+    const definition = rebuildRushScenarioDefinition('daddys-money');
+    let state = createUniverseState({
+      setup: setup('daddys-money'),
+      catalog: expandedCatalog,
+      runId: 'run-daddy-rules',
+      runSeed: RUN_SEED,
+      nowIso: NOW,
+    });
+    const roster = state.players.filter((player) => player.teamId === state.userTeamId);
+    const brayden = roster.find((player) => player.displayName === 'Brayden McAllister III')!;
+    expect(brayden.summaryRatings.overallRating).toBeGreaterThanOrEqual(36);
+    expect(brayden.summaryRatings.overallRating).toBeLessThanOrEqual(40);
+    expect(brayden.detailedRatings.threePoint).toBe(31);
+    expect(brayden.detailedRatings.perimeterDefense).toBe(24);
+    expect(brayden.tendencies.shotRate).toBe(95);
+    expect(brayden.contract.salaryDollars).toBe(48_000_000);
+    expect(brayden.contract.yearsRemaining).toBe(5);
+    expect(state.coaching.startingFive).toContain(brayden.playerId);
+    expect(state.coaching.minuteTargets?.[brayden.playerId] ?? 0).toBeGreaterThanOrEqual(28);
+    expect(
+      Object.values(state.coaching.minuteTargets ?? {}).reduce((sum, minutes) => sum + minutes, 0),
+    ).toBe(240);
+    expect(state.challenge?.originalPlayers.find((player) => player.contentId === 'brayden')?.playerId).toBe(brayden.playerId);
+    expect(buildRebuildRushRestrictionStatuses(state, definition).every((status) => status.satisfied)).toBe(true);
+
+    const waive = applyUniverseCommand(state, command(state, { type: 'waive-hot-seat-player', playerId: brayden.playerId }), env());
+    expect(waive.result.status).toBe('rejected');
+    expect(waive.result.rejection?.code).toBe('challenge-player-protected');
+
+    const otherTeamId = state.teams.find((team) => team.teamId !== state.userTeamId)!.teamId;
+    const otherPlayer = state.players.find((player) => player.teamId === otherTeamId)!;
+    const tradeBrayden = applyUniverseCommand(
+      state,
+      command(state, {
+        type: 'execute-hot-seat-trade',
+        proposal: proposalOf({
+          userTeamId: state.userTeamId,
+          partnerTeamId: otherTeamId,
+          userPlayerIds: [brayden.playerId],
+          partnerPlayerIds: [otherPlayer.playerId],
+        }),
+      }),
+      env(),
+    );
+    expect(tradeBrayden.result.status).toBe('rejected');
+    expect(tradeBrayden.result.rejection?.message).toContain('Brayden McAllister III');
+
+    const startersWithoutBrayden = roster.filter((player) => player.playerId !== brayden.playerId).slice(0, 5).map((player) => player.playerId);
+    const badStarters = applyUniverseCommand(
+      state,
+      command(state, { type: 'set-hot-seat-rotation', startingFive: startersWithoutBrayden }),
+      env(),
+    );
+    expect(badStarters.result.status).toBe('rejected');
+    expect(badStarters.result.rejection?.code).toBe('challenge-restriction');
+    expect(badStarters.result.rejection?.message).toContain('must start when healthy');
+
+    const badMinutes = applyUniverseCommand(
+      state,
+      command(state, {
+        type: 'set-hot-seat-rotation',
+        minuteTargets: { ...state.coaching.minuteTargets, [brayden.playerId]: 20 },
+      }),
+      env(),
+    );
+    expect(badMinutes.result.status).toBe('rejected');
+    expect(badMinutes.result.rejection?.message).toContain('at least 28 scheduled minutes');
+
+    const rest = applyUniverseCommand(
+      state,
+      command(state, { type: 'set-hot-seat-rest', playerId: brayden.playerId, restDays: 1 }),
+      env(),
+    );
+    expect(rest.result.status).toBe('rejected');
+    expect(rest.result.rejection?.message).toContain('cannot be rested');
+
+    const injured = structuredClone(state);
+    injured.season.health[injured.userTeamId] = {
+      teamId: injured.userTeamId,
+      trainingLoad: 20,
+      players: {
+        [brayden.playerId]: {
+          ...emptyUniversePlayerHealth(brayden.playerId),
+          injuryGamesRemaining: 5,
+          injuryLabel: 'Ankle sprain',
+        },
+      },
+    };
+    expect(
+      rebuildRushRotationRestrictionRejection(injured, {
+        startingFive: startersWithoutBrayden,
+        minuteTargets: { ...injured.coaching.minuteTargets, [brayden.playerId]: 0 },
+      }),
+    ).toBeNull();
+    const injuredLineup = applyUniverseCommand(
+      injured,
+      command(injured, {
+        type: 'set-hot-seat-rotation',
+        startingFive: startersWithoutBrayden,
+        minuteTargets: { ...injured.coaching.minuteTargets, [brayden.playerId]: 0 },
+      }),
+      env(),
+    );
+    expect(injuredLineup.result.status).toBe('accepted');
+    const healed = universeStateSchema.parse(injuredLineup.state);
+    healed.season.health[healed.userTeamId]!.players[brayden.playerId]!.injuryGamesRemaining = 0;
+    const healedCommand = applyUniverseCommand(
+      healed,
+      command(healed, { type: 'set-hot-seat-coaching', trainingIntensity: 'light' }),
+      env(),
+    );
+    expect(healedCommand.result.status).toBe('accepted');
+    const repaired = universeStateSchema.parse(healedCommand.state);
+    expect(repaired.coaching.startingFive).toContain(brayden.playerId);
+    expect(repaired.coaching.minuteTargets?.[brayden.playerId] ?? 0).toBeGreaterThanOrEqual(28);
+    expect(Object.values(repaired.coaching.minuteTargets ?? {}).reduce((sum, minutes) => sum + minutes, 0)).toBe(240);
+
+    const limited = structuredClone(state);
+    limited.challenge!.completedTradesBySeason[limited.seasonKey] = 2;
+    const rolePlayer = roster.find((player) => player.playerId !== brayden.playerId)!;
+    const limitViolations = rebuildRushTradeRestrictionViolations(
+      limited,
+      proposalOf({
+        userTeamId: limited.userTeamId,
+        partnerTeamId: otherTeamId,
+        userPlayerIds: [rolePlayer.playerId],
+        partnerPlayerIds: [otherPlayer.playerId],
+      }),
+    );
+    expect(limitViolations.some((violation) => violation.message.includes('all 2 permitted trades this season'))).toBe(true);
+  });
+
+  test('The LeBron Paradox creates independent duplicate identities and enforces group, pick and acquisition rules', () => {
+    const definition = rebuildRushScenarioDefinition('the-lebron-paradox');
+    const state = createUniverseState({
+      setup: setup('the-lebron-paradox'),
+      catalog: expandedCatalog,
+      runId: 'run-lebron-rules',
+      runSeed: RUN_SEED,
+      nowIso: NOW,
+    });
+    const roster = state.players.filter((player) => player.teamId === state.userTeamId);
+    const lebrons = roster.filter((player) => player.sourcePlayerId === 'p-2544');
+    expect(lebrons).toHaveLength(5);
+    expect(new Set(lebrons.map((player) => player.playerId)).size).toBe(5);
+    expect(lebrons.map((player) => player.sourceSeasonKey).sort()).toEqual(['2003-04', '2008-09', '2012-13', '2017-18', '2023-24']);
+    expect(lebrons.map((player) => player.displayName).sort()).toEqual([
+      "LeBron James '04",
+      "LeBron James '09",
+      "LeBron James '13",
+      "LeBron James '18",
+      "LeBron James '24",
+    ]);
+    expect(lebrons.map((player) => player.age).sort((a, b) => a - b)).toEqual([19, 24, 28, 33, 39]);
+    expect(new Set(lebrons.map((player) => player.contract.salaryDollars)).size).toBe(5);
+    expect(
+      lebrons.every((player) => state.challenge?.originalPlayers.find((entry) => entry.playerId === player.playerId)?.group === 'lebrons'),
+    ).toBe(true);
+
+    const otherTeamId = state.teams.find((team) => team.teamId !== state.userTeamId)!.teamId;
+    const otherPlayers = state.players.filter((player) => player.teamId === otherTeamId);
+    const threeLebrons = lebrons.slice(0, 3).map((player) => player.playerId);
+    const retainViolations = rebuildRushTradeRestrictionViolations(
+      state,
+      proposalOf({
+        userTeamId: state.userTeamId,
+        partnerTeamId: otherTeamId,
+        userPlayerIds: threeLebrons,
+        partnerPlayerIds: [otherPlayers[0]!.playerId],
+      }),
+    );
+    expect(retainViolations.some((violation) => violation.message.includes('keep at least 3 original lebrons'))).toBe(true);
+    const oneLebron = rebuildRushTradeRestrictionViolations(
+      state,
+      proposalOf({
+        userTeamId: state.userTeamId,
+        partnerTeamId: otherTeamId,
+        userPlayerIds: [lebrons[0]!.playerId],
+        partnerPlayerIds: [otherPlayers[0]!.playerId],
+      }),
+    );
+    expect(oneLebron.some((violation) => violation.message.includes('original lebrons'))).toBe(false);
+
+    const ownFirst = state.draftAssets.find(
+      (asset) =>
+        asset.kind === 'pick' &&
+        asset.round === 1 &&
+        asset.ownerTeamId === state.userTeamId &&
+        asset.originalTeamId === state.userTeamId &&
+        asset.draftYear > state.seasonYear,
+    )!;
+    const pickViolations = rebuildRushTradeRestrictionViolations(
+      state,
+      proposalOf({
+        userTeamId: state.userTeamId,
+        partnerTeamId: otherTeamId,
+        userPlayerIds: [],
+        userAssetIds: [ownFirst.pickId],
+        partnerAssetIds: [],
+      }),
+    );
+    expect(pickViolations.some((violation) => violation.message.includes('future first-round picks'))).toBe(true);
+
+    const starOpponent = state.players.find((player) => player.teamId === otherTeamId && player.summaryRatings.overallRating > 80)!;
+    const overallViolations = rebuildRushTradeRestrictionViolations(
+      state,
+      proposalOf({
+        userTeamId: state.userTeamId,
+        partnerTeamId: otherTeamId,
+        userPlayerIds: [],
+        partnerPlayerIds: [starOpponent.playerId],
+      }),
+    );
+    expect(overallViolations.some((violation) => violation.message.includes('above 80 overall'))).toBe(true);
+    expect(
+      rebuildRushSigningRestrictionRejection(state, starOpponent, { isExternal: true }),
+    )?.toMatchObject({ code: 'challenge-restriction' });
+    expect(rebuildRushSigningRestrictionRejection(state, starOpponent, { isExternal: false })).toBeNull();
+
+    const waiveClone = structuredClone(state);
+    waiveClone.players = waiveClone.players.map((player) =>
+      lebrons.slice(0, 2).some((entry) => entry.playerId === player.playerId)
+        ? { ...player, teamId: otherTeamId }
+        : player,
+    );
+    const thirdLebron = lebrons[2]!;
+    expect(rebuildRushWaiverRestrictionRejection(waiveClone, thirdLebron.playerId)?.message).toContain('keep at least 3 original lebrons');
+
+    // Group same-season scoring + championship-with-group evaluation and the 1-season speed band.
+    const championState = createUniverseState({
+      setup: setup('the-lebron-paradox'),
+      catalog: expandedCatalog,
+      runId: 'run-lebron-champion',
+      runSeed: RUN_SEED,
+      nowIso: NOW,
+    });
+    const championLebrons = championState.players.filter(
+      (player) => player.teamId === championState.userTeamId && player.sourcePlayerId === 'p-2544',
+    );
+    const bySeason = new Map(championLebrons.map((player) => [player.sourceSeasonKey, player] as const));
+    synthesizeSeason(championState, 60, true);
+    championState.playoffs!.championRosterPlayerIds = championLebrons.map((player) => player.playerId);
+    championState.season.regularPlayerStats = [
+      seasonStatsRow(championState, bySeason.get('2008-09')!.playerId, 60, 25, 0, 35),
+      seasonStatsRow(championState, bySeason.get('2012-13')!.playerId, 60, 25, 0, 35),
+    ];
+    const reconciled = reconcileRebuildRushState(championState, definition);
+    expect(reconciled.completed).toBe(true);
+    expect(reconciled.result).not.toBeNull();
+    const frozen = universeStateSchema.parse(championState);
+    expect(frozen.challenge?.frozenResult?.scenarioId).toBe('the-lebron-paradox');
+    expect(frozen.challenge?.objectives.every((objective) => objective.met)).toBe(true);
+    const familyReunion = frozen.challenge?.bonuses.find((bonus) => bonus.id === 'family-reunion');
+    expect(familyReunion?.earned).toBe(true);
+    const speedCategory = frozen.challenge?.frozenResult?.categories.find((category) => category.metric === 'speed');
+    expect(speedCategory?.points).toBe(25);
+
+    const threeState = createUniverseState({
+      setup: setup('the-lebron-paradox'),
+      catalog: expandedCatalog,
+      runId: 'run-lebron-three',
+      runSeed: RUN_SEED,
+      nowIso: NOW,
+    });
+    const threeLebronPlayers = threeState.players.filter(
+      (player) => player.teamId === threeState.userTeamId && player.sourcePlayerId === 'p-2544',
+    );
+    synthesizeSeason(threeState, 56, true);
+    threeState.playoffs!.championRosterPlayerIds = threeLebronPlayers.slice(0, 3).map((player) => player.playerId);
+    reconcileRebuildRushState(threeState, definition);
+    expect(threeState.challenge?.frozenResult).toBeNull();
+    const titleObjective = threeState.challenge?.objectives.find((objective) => objective.id === 'title-with-three-lebrons');
+    expect(titleObjective?.met).toBe(true);
+    const notEarnedReunion = threeState.challenge?.bonuses.find((bonus) => bonus.id === 'family-reunion');
+    expect(notEarnedReunion?.earned).toBe(false);
+    expect(notEarnedReunion?.status).toBe('unmet');
+
+    const reloadedLeBron = universeStateSchema.parse(JSON.parse(JSON.stringify(frozen)) as unknown);
+    expect(reloadedLeBron.players.find((player) => player.displayName === "LeBron James '13")?.sourceSeasonKey).toBe('2012-13');
+    expect(reloadedLeBron.challenge?.developmentPlayers.length).toBe(12);
+  });
+
+  test('Public Enemy tracks the rivalry, rewards head-to-head milestones and blocks Boston trades', () => {
+    const definition = rebuildRushScenarioDefinition('public-enemy-number-one');
+    const state = createUniverseState({
+      setup: setup('public-enemy-number-one'),
+      catalog: expandedCatalog,
+      runId: 'run-rival',
+      runSeed: RUN_SEED,
+      nowIso: NOW,
+    });
+    const celtics = state.players.filter((player) => player.teamId === 'celtics');
+    expect(celtics).toHaveLength(12);
+    const bird = celtics.find((player) => player.displayName === 'Larry Bird')!;
+    expect(bird.sourcePlayerId).toBe('p-1449');
+    expect(bird.sourceSeasonKey).toBe('1985-86');
+    expect(celtics.some((player) => player.displayName === 'Jayson Tatum')).toBe(true);
+
+    const otherTeamId = state.teams.find((team) => team.teamId !== state.userTeamId && team.teamId !== 'celtics')!.teamId;
+    const otherPlayer = state.players.find((player) => player.teamId === otherTeamId)!;
+    const bostonViolation = rebuildRushTradeRestrictionRejection(
+      state,
+      proposalOf({
+        userTeamId: state.userTeamId,
+        partnerTeamId: 'celtics',
+        userPlayerIds: [state.players.find((player) => player.teamId === state.userTeamId)!.playerId],
+        partnerPlayerIds: [celtics[0]!.playerId],
+      }),
+    );
+    expect(bostonViolation?.message).toContain('Boston Celtics');
+    const limited = structuredClone(state);
+    limited.challenge!.completedTradesBySeason[limited.seasonKey] = 3;
+    expect(
+      rebuildRushTradeRestrictionRejection(
+        limited,
+        proposalOf({
+          userTeamId: limited.userTeamId,
+          partnerTeamId: otherTeamId,
+          userPlayerIds: [state.players.find((player) => player.teamId === state.userTeamId)!.playerId],
+          partnerPlayerIds: [otherPlayer.playerId],
+        }),
+      )?.message,
+    ).toContain('all 3 permitted trades this season');
+
+    const userTeamId = state.userTeamId;
+    state.season.completedRegularSlots = 82;
+    state.season.games = [
+      {
+        gameId: 'rival-reg-1',
+        phase: 'regular',
+        slot: 1,
+        round: null,
+        seriesId: null,
+        gameOrdinal: null,
+        dayOffset: 1,
+        homeTeamId: userTeamId,
+        awayTeamId: 'celtics',
+        homePoints: 120,
+        awayPoints: 99,
+        overtimePeriods: 0,
+      },
+      {
+        gameId: 'rival-reg-2',
+        phase: 'regular',
+        slot: 2,
+        round: null,
+        seriesId: null,
+        gameOrdinal: null,
+        dayOffset: 2,
+        homeTeamId: 'celtics',
+        awayTeamId: userTeamId,
+        homePoints: 100,
+        awayPoints: 105,
+        overtimePeriods: 0,
+      },
+      {
+        gameId: 'rival-reg-3',
+        phase: 'regular',
+        slot: 3,
+        round: null,
+        seriesId: null,
+        gameOrdinal: null,
+        dayOffset: 3,
+        homeTeamId: userTeamId,
+        awayTeamId: 'celtics',
+        homePoints: 100,
+        awayPoints: 103,
+        overtimePeriods: 0,
+      },
+    ];
+    state.phase = 'playoffs';
+    state.playoffs = {
+      totalRounds: 2,
+      championTeamId: userTeamId,
+      userFinish: 'champion',
+      series: [
+        {
+          seriesId: 'rival-series-1',
+          round: 1,
+          seriesSlot: 0,
+          highSeed: 1,
+          lowSeed: 4,
+          highTeamId: userTeamId,
+          lowTeamId: 'celtics',
+          games: Array.from({ length: 4 }, (_, index) => ({
+            gameId: `rival-playoff-${String(index)}`,
+            gameOrdinal: index + 1,
+            homeTeamId: userTeamId,
+            awayTeamId: 'celtics',
+            dayOffset: 200 + index,
+            homePoints: 112,
+            awayPoints: 98,
+            winnerTeamId: userTeamId,
+          })),
+        },
+      ],
+    };
+    reconcileRebuildRushState(state, definition);
+    const objectives = new Map(state.challenge!.objectives.map((objective) => [objective.id, objective]));
+    expect(objectives.get('finish-above-boston')?.met).toBe(true);
+    expect(objectives.get('beat-boston-by-20')?.met).toBe(true);
+    expect(objectives.get('beat-boston-five')?.met).toBe(false);
+    expect(objectives.get('beat-boston-five')?.value).toBe(2);
+    const bonuses = new Map(state.challenge!.bonuses.map((bonus) => [bonus.id, bonus]));
+    expect(bonuses.get('send-them-home')?.earned).toBe(true);
+    expect(bonuses.get('rent-free')?.earned).toBe(false);
+    expect(bonuses.get('generational-hater')?.earned).toBe(false);
+    const rivalry = state.challenge!.rivalrySeasons.find((entry) => entry.rivalTeamId === 'celtics');
+    expect(rivalry).toMatchObject({
+      seasonKey: state.seasonKey,
+      regularWins: 2,
+      regularLosses: 1,
+      largestVictoryMargin: 21,
+      eliminatedRival: true,
+    });
+    const tracker = buildRebuildRushTracker(state, definition);
+    expect(tracker?.spotlight?.kind).toBe('rivalry');
+    expect(tracker?.spotlight?.subtitle).toBe('Boston Celtics');
+    expect(tracker?.spotlight?.stats.find((stat) => stat.label === 'Largest victory')?.value).toBe('21 pts');
+    expect(tracker?.spotlight?.stats.find((stat) => stat.label === 'Playoff eliminations')?.value).toBe('1');
+    expect(tracker?.houseRules.find((rule) => rule.id === 'no-boston-trades')?.label).toBe('No trades with Boston');
+  });
+
+  test('The Pawn Shop enforces financial/asset rules and completes immediately only when all simultaneous conditions hold', () => {
+    const definition = rebuildRushScenarioDefinition('the-pawn-shop');
+    expect(definition.completion).toBe('immediate');
+    const state = createUniverseState({
+      setup: setup('the-pawn-shop'),
+      catalog: expandedCatalog,
+      runId: 'run-pawn',
+      runSeed: RUN_SEED,
+      nowIso: NOW,
+    });
+    const roster = state.players.filter((player) => player.teamId === state.userTeamId);
+    const payroll = roster.reduce((sum, player) => sum + player.contract.salaryDollars, 0);
+    expect(payroll).toBeGreaterThan(160_000_000);
+    expect(state.challenge?.baseline.firstRoundPickCount).toBe(5);
+    expect(state.challenge?.objectives.find((objective) => objective.id === 'legal-roster')?.met).toBe(true);
+    expect(state.challenge?.objectives.find((objective) => objective.id === 'own-eight-firsts')?.met).toBe(false);
+    expect(rebuildRushDefersCompletion(state, definition)).toBe(false);
+
+    const richest = [...roster].sort((left, right) => right.contract.salaryDollars - left.contract.salaryDollars)[0]!;
+    expect(rebuildRushWaiverRestrictionRejection(state, richest.playerId)?.message).toContain('above $15.0M');
+    expect(
+      rebuildRushSigningRestrictionRejection(state, richest, { isExternal: true, salaryDollars: 11_000_000 })?.message,
+    ).toContain('above $10.0M');
+    expect(rebuildRushSigningRestrictionRejection(state, richest, { isExternal: true, salaryDollars: 9_000_000 })).toBeNull();
+    expect(rebuildRushSigningRestrictionRejection(state, richest, { isExternal: false, salaryDollars: 30_000_000 })).toBeNull();
+
+    const ownFirst = state.draftAssets.find(
+      (asset) => asset.kind === 'pick' && asset.round === 1 && asset.ownerTeamId === state.userTeamId && asset.originalTeamId === state.userTeamId,
+    )!;
+    const otherTeamId = state.teams.find((team) => team.teamId !== state.userTeamId)!.teamId;
+    const otherPlayer = state.players.find((player) => player.teamId === otherTeamId)!;
+    expect(
+      rebuildRushTradeRestrictionRejection(
+        state,
+        proposalOf({
+          userTeamId: state.userTeamId,
+          partnerTeamId: otherTeamId,
+          userPlayerIds: [roster[0]!.playerId],
+          userAssetIds: [ownFirst.pickId],
+          partnerPlayerIds: [otherPlayer.playerId],
+        }),
+      )?.message,
+    ).toContain('own first-round picks');
+    const fourTrades = structuredClone(state);
+    fourTrades.challenge!.completedTradesBySeason[fourTrades.seasonKey] = 4;
+    expect(
+      rebuildRushTradeRestrictionRejection(
+        fourTrades,
+        proposalOf({
+          userTeamId: fourTrades.userTeamId,
+          partnerTeamId: otherTeamId,
+          userPlayerIds: [roster[0]!.playerId],
+          partnerPlayerIds: [otherPlayer.playerId],
+        }),
+      )?.message,
+    ).toContain('all 4 permitted trades this season');
+
+    // Add five extra 2028 firsts: 10 total future firsts, 6 in the 2028 draft.
+    const donorTeams = ['celtics', 'lakers', 'heat', 'kings', 'rockets'] as const;
+    for (const [index, donor] of donorTeams.entries()) {
+      state.draftAssets.push({
+        kind: 'pick',
+        pickId: `pick-test-2028-r1-${donor}` as never,
+        round: 1,
+        draftYear: 2028,
+        protection: 'unprotected',
+        ownerTeamId: state.userTeamId,
+        originalTeamId: franchiseIdSchema.parse(donor),
+      });
+      void index;
+    }
+    reconcileRebuildRushState(state, definition);
+    expect(state.challenge?.frozenResult).toBeNull();
+    const bestDraftObjective = state.challenge?.objectives.find((objective) => objective.id === 'three-firsts-one-draft');
+    expect(bestDraftObjective?.met).toBe(true);
+    expect(bestDraftObjective?.value).toBe(6);
+    expect(state.challenge?.objectives.find((objective) => objective.id === 'own-eight-firsts')?.value).toBe(10);
+    expect(state.challenge?.objectives.find((objective) => objective.id === 'create-30m-space')?.met).toBe(false);
+
+    // Clear the books while keeping all 12 roster spots: simultaneous current-state conditions now complete immediately.
+    const topFive = [...roster].sort((left, right) => right.contract.salaryDollars - left.contract.salaryDollars).slice(0, 5);
+    for (const player of topFive) {
+      const entry = state.players.find((candidate) => candidate.playerId === player.playerId)!;
+      entry.contract = { ...entry.contract, salaryDollars: 2_500_000 };
+    }
+    const outcome = reconcileRebuildRushState(state, definition);
+    expect(outcome.completed).toBe(true);
+    expect(outcome.result).not.toBeNull();
+    expect(state.phase).toBe('regular-season');
+    expect(state.status).toBe('completed');
+    const frozen = universeStateSchema.parse(state);
+    expect(frozen.challenge?.objectives.every((objective) => objective.met)).toBe(true);
+    const bonuses = new Map(frozen.challenge!.bonuses.map((bonus) => [bonus.id, bonus]));
+    expect(bonuses.get('pick-hoarder')?.earned).toBe(true);
+    expect(bonuses.get('accounting-degree')?.earned).toBe(true);
+    expect(bonuses.get('accidental-contender')?.earned).toBe(false);
+    expect(frozen.challenge?.frozenResult?.seasonsTaken).toBe(1);
+    expect(frozen.challenge?.frozenResult?.timeline[0]?.seasonKey).toBe(frozen.seasonKey);
+    const assetCategory = frozen.challenge?.frozenResult?.categories.find((category) => category.metric === 'asset-empire');
+    expect(assetCategory?.points).toBe(25);
+  });
+
+  test('The Basketball Academy applies acquisition filters, draft tenure and development provenance', () => {
+    const definition = rebuildRushScenarioDefinition('the-basketball-academy');
+    const state = createUniverseState({
+      setup: setup('the-basketball-academy'),
+      catalog: expandedCatalog,
+      runId: 'run-academy',
+      runSeed: RUN_SEED,
+      nowIso: NOW,
+    });
+    const roster = state.players.filter((player) => player.teamId === state.userTeamId);
+    expect(roster.every((player) => player.age <= 23)).toBe(true);
+    expect(roster.every((player) => player.summaryRatings.overallRating <= 75)).toBe(true);
+    expect(state.challenge?.developmentPlayers).toHaveLength(12);
+    expect(state.challenge?.developmentPlayers.every((record) => record.acquiredOverall <= 75)).toBe(true);
+    expect(state.challenge?.developmentPlayers.filter((record) => record.acquiredOverall < 75).length).toBeGreaterThanOrEqual(10);
+
+    expect(
+      rebuildRushSigningRestrictionRejection(
+        state,
+        { displayName: 'Old Star', age: 30, summaryRatings: { overallRating: 70, offenseRating: 70, defenseRating: 70 } },
+        { isExternal: true },
+      )?.message,
+    ).toContain('aged 23 or younger');
+    expect(
+      rebuildRushSigningRestrictionRejection(
+        state,
+        { displayName: 'Young Star', age: 20, summaryRatings: { overallRating: 81, offenseRating: 81, defenseRating: 81 } },
+        { isExternal: true },
+      )?.message,
+    ).toContain('above 75 overall');
+    expect(
+      rebuildRushSigningRestrictionRejection(
+        state,
+        { displayName: 'Developed Veteran', age: 30, summaryRatings: { overallRating: 92, offenseRating: 92, defenseRating: 92 } },
+        { isExternal: false },
+      ),
+    ).toBeNull();
+
+    const otherTeamId = state.teams.find((team) => team.teamId !== state.userTeamId)!.teamId;
+    const otherPlayer = state.players.find((player) => player.teamId === otherTeamId)!;
+    const prospect = roster.find((player) => player.displayName === 'Amir Solano')!;
+    const ownFirst = state.draftAssets.find(
+      (asset) => asset.kind === 'pick' && asset.round === 1 && asset.ownerTeamId === state.userTeamId && asset.originalTeamId === state.userTeamId,
+    )!;
+    const pickViolation = rebuildRushTradeRestrictionRejection(
+      state,
+      proposalOf({
+        userTeamId: state.userTeamId,
+        partnerTeamId: otherTeamId,
+        userPlayerIds: [],
+        userAssetIds: [ownFirst.pickId],
+        partnerPlayerIds: [otherPlayer.playerId],
+      }),
+    );
+    expect(pickViolation?.message).toContain('own first-round picks');
+
+    state.gmLedger.push({
+      kind: 'draft-pick',
+      entryId: 'entry-test-draft-amir',
+      seasonKey: state.seasonKey,
+      pickId: 'pick-test-draft-amir',
+      pickNumber: 1,
+      round: 1,
+      prospectId: prospect.playerId,
+      prospectName: prospect.displayName,
+      teamId: state.userTeamId,
+      teamName: 'Jazz',
+      trueOverall: 62,
+      scoutedOverall: 62,
+      note: 'Test drafted prospect.',
+    });
+    const draftLocked = rebuildRushTradeRestrictionViolations(
+      state,
+      proposalOf({
+        userTeamId: state.userTeamId,
+        partnerTeamId: otherTeamId,
+        userPlayerIds: [prospect.playerId],
+        partnerPlayerIds: [otherPlayer.playerId],
+      }),
+    );
+    expect(draftLocked.some((violation) => violation.message.includes('Newly drafted players cannot be traded during their first season'))).toBe(true);
+    const nextSeason = structuredClone(state);
+    nextSeason.seasonYear += 1;
+    const unlocked = rebuildRushTradeRestrictionViolations(
+      nextSeason,
+      proposalOf({
+        userTeamId: nextSeason.userTeamId,
+        partnerTeamId: otherTeamId,
+        userPlayerIds: [prospect.playerId],
+        partnerPlayerIds: [otherPlayer.playerId],
+      }),
+    );
+    expect(unlocked.some((violation) => violation.message.includes('Newly drafted players'))).toBe(false);
+
+    // Development peaks and draft provenance feed the long-term objective families.
+    const developing = ['Amir Solano', 'Kofi Mensah', 'Jalen Okafor', 'Luca Petrov', 'Theo Marsh'];
+    for (const name of developing) {
+      const player = state.players.find((entry) => entry.teamId === state.userTeamId && entry.displayName === name)!;
+      player.summaryRatings = { ...player.summaryRatings, overallRating: 86 };
+    }
+    const draftedNames = ['Amir Solano', 'Kofi Mensah'];
+    for (const [index, name] of draftedNames.entries()) {
+      const record = state.challenge!.developmentPlayers.find((entry) => entry.displayName === name)!;
+      record.acquisition = 'draft';
+      record.draftRound = index === 0 ? 1 : 2;
+      record.draftSeasonKey = state.seasonKey;
+      record.peakOverall = 90;
+      record.peakSeasonKey = state.seasonKey;
+    }
+    reconcileRebuildRushState(state, definition);
+    const objectives = new Map(state.challenge!.objectives.map((objective) => [objective.id, objective]));
+    expect(objectives.get('develop-five')?.met).toBe(true);
+    expect(objectives.get('draft-two-nineties')?.met).toBe(true);
+    const bonuses = new Map(state.challenge!.bonuses.map((bonus) => [bonus.id, bonus]));
+    expect(bonuses.get('master-scout')?.earned).toBe(true);
+    expect(bonuses.get('talent-factory')?.earned).toBe(false);
+
+    // Homegrown: championship with five drafted starters.
+    const homegrownState = createUniverseState({
+      setup: setup('the-basketball-academy'),
+      catalog: expandedCatalog,
+      runId: 'run-academy-homegrown',
+      runSeed: RUN_SEED,
+      nowIso: NOW,
+    });
+    const starters = homegrownState.players.filter((player) => player.teamId === homegrownState.userTeamId).slice(0, 5);
+    for (const player of starters) {
+      const record = homegrownState.challenge!.developmentPlayers.find((entry) => entry.playerId === player.playerId)!;
+      record.acquisition = 'draft';
+      record.draftRound = 1;
+      record.draftSeasonKey = homegrownState.seasonKey;
+    }
+    homegrownState.coaching.startingFive = starters.map((player) => player.playerId);
+    synthesizeSeason(homegrownState, 45, true);
+    homegrownState.playoffs!.championRosterPlayerIds = homegrownState.players
+      .filter((player) => player.teamId === homegrownState.userTeamId)
+      .map((player) => player.playerId);
+    reconcileRebuildRushState(homegrownState, definition);
+    expect(homegrownState.challenge?.frozenResult).toBeNull();
+    expect(homegrownState.challenge?.bonuses.find((bonus) => bonus.id === 'homegrown')?.earned).toBe(true);
+  });
+
+  test('speed scoring follows the target-relative band table for new challenges', () => {
+    const definition = rebuildRushScenarioDefinition('daddys-money');
+    const at = (seasonsTaken: number) => liveRebuildRushSpeedScore({ definition, seasonsTaken });
+    expect(at(1)).toEqual({ points: 25, maxPoints: 25 });
+    expect(at(3)).toEqual({ points: 23, maxPoints: 25 });
+    expect(at(4)).toEqual({ points: 15, maxPoints: 25 });
+    expect(at(5)).toEqual({ points: 10, maxPoints: 25 });
+    expect(at(8)).toEqual({ points: 5, maxPoints: 25 });
+    expect(at(9)).toEqual({ points: 5, maxPoints: 25 });
+    expect(at(10).points).toBeGreaterThan(0);
+    expect(at(10).points).toBeLessThan(5);
+    expect(at(12)).toEqual({ points: 0, maxPoints: 25 });
+  });
+
+  test('restriction helpers report house-rule progress and auto-rotation safeguards fill all 240 minutes', () => {
+    const definition = rebuildRushScenarioDefinition('daddys-money');
+    const state = createUniverseState({
+      setup: setup('daddys-money'),
+      catalog: expandedCatalog,
+      runId: 'run-safeguard',
+      runSeed: RUN_SEED,
+      nowIso: NOW,
+    });
+    const brayden = state.players.find(
+      (player) => player.teamId === state.userTeamId && player.displayName === 'Brayden McAllister III',
+    )!;
+    state.coaching.startingFive = state.players
+      .filter((player) => player.teamId === state.userTeamId && player.playerId !== brayden.playerId)
+      .slice(0, 5)
+      .map((player) => player.playerId);
+    state.coaching.minuteTargets = Object.fromEntries(
+      state.players
+        .filter((player) => player.teamId === state.userTeamId)
+        .map((player) => [player.playerId, 20]),
+    );
+    expect(applyRebuildRushRotationSafeguards(state, definition)).toBe(true);
+    expect(state.coaching.startingFive).toContain(brayden.playerId);
+    expect(state.coaching.minuteTargets?.[brayden.playerId]).toBe(28);
+    expect(Object.values(state.coaching.minuteTargets ?? {}).reduce((sum, minutes) => sum + minutes, 0)).toBe(240);
+    expect(rebuildRushRestRestrictionRejection(state, brayden.playerId)?.code).toBe('challenge-restriction');
+    const statuses = buildRebuildRushRestrictionStatuses(state, definition);
+    expect(statuses.find((status) => status.id === 'brayden-minutes')?.detail).toContain('28 / 28');
+    expect(rebuildRushRotationRestrictionRejection(state, { startingFive: state.coaching.startingFive })).toBeNull();
   });
 });

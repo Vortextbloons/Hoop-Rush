@@ -64,6 +64,7 @@ export * from './ids.ts';
 export * from './league-playoffs.ts';
 export * from './league-worker.ts';
 export * from './league.ts';
+export * from './lineup-compaction.ts';
 export * from './lineup-facts.ts';
 export * from './lineup.ts';
 export * from './manifest.ts';

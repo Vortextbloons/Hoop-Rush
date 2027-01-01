@@ -23,6 +23,7 @@
     universeTeamOf,
   } from './universe-game-day-model.js';
   import { isDarkLogoTeam, phaseLabel, playoffFinishLabel, teamIdentityOf } from './universe-presentation.js';
+  import { rebuildRushRivalryForState } from './variants/rebuild-rush/rebuild-rush-presentation.js';
 
   const CHAMPION_CONFETTI = [
     { x: 3, delay: 0, duration: 1900, rotate: 250, drift: -26, tone: 'gold' },
@@ -89,6 +90,14 @@
     selectedCrossesDeadline,
   } = $derived(
     buildUniverseGameDayModel({ run, standings: controller.standings, busy: controller.busy, selectedEntryKey, inspectorDismissed }),
+  );
+
+  const rivalry = $derived(rebuildRushRivalryForState(run));
+  const nextIsRivalry = $derived(
+    rivalry !== null &&
+      nextAwayTeam !== null &&
+      nextHomeTeam !== null &&
+      (nextAwayTeam.teamId === rivalry.teamId || nextHomeTeam.teamId === rivalry.teamId),
   );
 
   function teamOf(teamId: string): FranchiseUniverseTeam {
@@ -292,6 +301,26 @@
               tone="secondary"
               size="sm"
               disabled={controller.busy || controller.batchSimulating}
+              onclick={() => void controller.simRegularToSlot(pacing.gamesPlayed + Math.min(5, pacing.gamesLeftToLastChance))}
+            >
+              <FastForward size={13} aria-hidden="true" /> Sim {Math.min(5, pacing.gamesLeftToLastChance)}
+            </Button>
+          {/if}
+          {#if pacing.gamesLeftToLastChance > 5}
+            <Button
+              tone="secondary"
+              size="sm"
+              disabled={controller.busy || controller.batchSimulating}
+              onclick={() => void controller.simRegularToSlot(pacing.gamesPlayed + Math.min(10, pacing.gamesLeftToLastChance))}
+            >
+              <FastForward size={13} aria-hidden="true" /> Sim {Math.min(10, pacing.gamesLeftToLastChance)}
+            </Button>
+          {/if}
+          {#if pacing.gamesLeftToLastChance > 1}
+            <Button
+              tone="ghost"
+              size="sm"
+              disabled={controller.busy || controller.batchSimulating}
               onclick={() => void controller.simToDeadline()}
             >
               <FastForward size={13} aria-hidden="true" /> Deadline ({pacing.gamesLeftToLastChance}G)
@@ -315,6 +344,26 @@
               tone="secondary"
               size="sm"
               disabled={controller.busy || controller.batchSimulating}
+              onclick={() => void controller.simRegularToSlot(pacing.gamesPlayed + Math.min(5, pacing.gamesLeftToSeasonEnd))}
+            >
+              <FastForward size={13} aria-hidden="true" /> Sim {Math.min(5, pacing.gamesLeftToSeasonEnd)}
+            </Button>
+          {/if}
+          {#if pacing.gamesLeftToSeasonEnd > 5}
+            <Button
+              tone="secondary"
+              size="sm"
+              disabled={controller.busy || controller.batchSimulating}
+              onclick={() => void controller.simRegularToSlot(pacing.gamesPlayed + Math.min(10, pacing.gamesLeftToSeasonEnd))}
+            >
+              <FastForward size={13} aria-hidden="true" /> Sim {Math.min(10, pacing.gamesLeftToSeasonEnd)}
+            </Button>
+          {/if}
+          {#if pacing.gamesLeftToSeasonEnd > 1}
+            <Button
+              tone="ghost"
+              size="sm"
+              disabled={controller.busy || controller.batchSimulating || pacing.gamesLeftToSeasonEnd === 0}
               onclick={() => void controller.finishRegularSeason()}
             >
               <FastForward size={13} aria-hidden="true" /> Season ({pacing.gamesLeftToSeasonEnd}G)
@@ -346,6 +395,15 @@
             </p>
           </div>
         {/if}
+        {#if nextIsRivalry && rivalry !== null}
+          <div class="hs-gd-storylines" role="note" aria-label="Rivalry game">
+            <span class="hs-label text-[var(--hs-rim-text)]">Rivalry game</span>
+            <p class="m-0 text-xs text-[var(--hs-muted)]">
+              {rivalry.teamName}{#if rivalry.franchisePlayerName !== null}
+                · Franchise player: <strong class="text-[var(--hs-ink)]">{rivalry.franchisePlayerName}</strong>{/if}
+            </p>
+          </div>
+        {/if}
         {#if nextStorylines.length > 0}
           <div class="hs-gd-storylines" role="note" aria-label="Next game storylines">
             <span class="hs-label text-[var(--hs-rim-text)]">Tonight</span>
@@ -367,13 +425,25 @@
                   <TeamLogo team={teamIdentityOf(userTeam)} seasonKey={run.seasonKey} size="md" />
                 </span>
                 <div class="grid min-w-0 gap-0.5">
-                  <span class="text-xs font-semibold text-[var(--hs-muted)]">
-                    {selectedEntry.dateLabel} · Game {selectedEntry.slot} of {pacing.totalGames} · {selectedEntry.isHome ? 'Home' : 'Away'}
+                  <span class="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-[var(--hs-muted)]">
+                    <span>
+                      {selectedEntry.dateLabel} · Game {selectedEntry.slot} of {pacing.totalGames} · {selectedEntry.isHome
+                        ? 'Home'
+                        : 'Away'}
+                    </span>
+                    {#if rivalry !== null && selectedOpponent.teamId === rivalry.teamId}
+                      <Badge tone="accent">Rivalry game</Badge>
+                    {/if}
                   </span>
                   <h3 class="m-0 truncate font-display text-2xl leading-none font-extrabold uppercase">
                     {selectedEntry.isHome ? 'vs' : '@'}
                     {selectedOpponent.displayName}
                   </h3>
+                  {#if rivalry !== null && selectedOpponent.teamId === rivalry.teamId && rivalry.franchisePlayerName !== null}
+                    <span class="text-[0.68rem] font-semibold text-[var(--hs-rim-text)]">
+                      Franchise player: {rivalry.franchisePlayerName}
+                    </span>
+                  {/if}
                   {#if selectedUserResult !== null}
                     <div class="mt-0.5 flex flex-wrap items-baseline gap-2">
                       <span

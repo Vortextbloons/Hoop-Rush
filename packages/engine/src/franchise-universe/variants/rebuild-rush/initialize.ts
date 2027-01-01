@@ -16,8 +16,10 @@ import { buildHistoricalSeasonPlayers } from '../../scenarios/roster-builder.ts'
 import { resolveHistoricalSeasonSetup } from '../../scenarios/initialize.ts';
 import type { UniverseHistoricalCatalog } from '../../scenarios/types.ts';
 import { buildRebuildRushSnapshot, rebuildRushConditionTarget } from './evaluation.ts';
-import { buildRebuildRushUserRoster, rebuildRushPlayerId } from './players.ts';
+import { buildRebuildRushRoster, rebuildRushPlayerId } from './players.ts';
 import { reconcileRebuildRushState } from './lifecycle.ts';
+import { applyRebuildRushRotationSafeguards, defaultRestrictionLabel } from './restrictions.ts';
+import { clamp } from '../../util.ts';
 import type { Seed } from '@hoop-rush/data-contracts';
 
 export interface CreateRebuildRushStateInput {
@@ -81,9 +83,42 @@ export function createRebuildRushScenarioState(input: CreateRebuildRushStateInpu
     seasonKey: definition.season.seasonKey,
     historyDrift: definition.lockedSettings.historyDrift,
   });
-  const customRoster = buildRebuildRushUserRoster(definition);
-  const players: UniversePlayer[] = [...historical.filter((player) => player.teamId !== definition.team.teamId), ...customRoster].sort(
-    (left, right) => compareIds(left.teamId, right.playerId),
+  const customRoster = buildRebuildRushRoster({
+    definition,
+    entries: definition.roster.players,
+    teamId: definition.team.teamId,
+    catalog: input.catalog,
+    runSeed: input.runSeed,
+  });
+  const opponents = definition.opponents ?? [];
+  const opponentRosters = opponents.flatMap((opponent) =>
+    buildRebuildRushRoster({
+      definition,
+      entries: opponent.roster.players,
+      teamId: opponent.teamId,
+      catalog: input.catalog,
+      runSeed: input.runSeed,
+    }),
+  );
+  const replacedOpponentTeams = new Set(
+    opponents.filter((opponent) => opponent.rosterMode === 'replace').map((opponent) => opponent.teamId as string),
+  );
+  const sourceRemovals = [...definition.roster.players, ...opponents.flatMap((opponent) => opponent.roster.players)]
+    .filter(
+      (entry): entry is Extract<typeof entry, { source: 'historical' | 'current' | 'modified' }> =>
+        'source' in entry && (entry.placement === 'move' || entry.placement === 'replace'),
+    )
+    .map((entry) => ({ sourcePlayerId: entry.sourcePlayerId, sourceTeamId: entry.sourceTeamId }));
+  const leaguePlayers = historical.filter((player) => {
+    if (player.teamId === definition.team.teamId) return false;
+    if (replacedOpponentTeams.has(player.teamId)) return false;
+    return !sourceRemovals.some(
+      (removal) =>
+        removal.sourcePlayerId === player.playerId && (removal.sourceTeamId === undefined || removal.sourceTeamId === player.teamId),
+    );
+  });
+  const players: UniversePlayer[] = [...leaguePlayers, ...customRoster, ...opponentRosters].sort(
+    (left, right) => compareIds(left.teamId, right.teamId) || compareIds(left.playerId, right.playerId),
   );
   const base = createUniverseBaseState({
     runId: input.runId,
@@ -103,14 +138,21 @@ export function createRebuildRushScenarioState(input: CreateRebuildRushStateInpu
   });
   const withPicks = applyPickObligations(base, definition.pickObligations);
   const withHeader: UniverseState = { ...withPicks, header: { ...withPicks.header, scenarioId: definition.id } };
-  const originalPlayers = definition.roster.players.map((player) => ({
-    playerId: rebuildRushPlayerId(definition.id, player.id),
-    contentId: player.id,
-    displayName: player.displayName,
-    position: player.position,
-    playablePositions: [...player.playablePositions].sort(),
-    isBadContract: player.isBadContract === true,
-  }));
+  const originalPlayers = definition.roster.players.map((player, index) => {
+    const built = customRoster[index];
+    const sourceFields = 'source' in player ? { sourcePlayerId: player.sourcePlayerId, sourceSeasonKey: player.sourceSeasonKey } : {};
+    return {
+      playerId: rebuildRushPlayerId(definition.id, player.id),
+      contentId: player.id,
+      displayName: player.displayName,
+      position: built?.positions.primary ?? player.position,
+      playablePositions: [...(built?.positions.playable ?? player.playablePositions)].sort(),
+      isBadContract: player.isBadContract === true,
+      ...(player.group === undefined ? {} : { group: player.group }),
+      ...(player.scenarioIdentity === undefined ? {} : { scenarioIdentity: player.scenarioIdentity }),
+      ...sourceFields,
+    };
+  });
   const objectives: RebuildRushObjectiveProgress[] = definition.objectives.map((objective) => ({
     id: objective.id,
     met: false,
@@ -129,9 +171,32 @@ export function createRebuildRushScenarioState(input: CreateRebuildRushStateInpu
     detail: 'Not yet evaluated.',
     earnedSeasonKey: null,
   }));
-  const restrictions: RebuildRushRestriction[] = definition.bonuses
-    .filter((bonus) => bonus.condition.type === 'never-trade-first-round-pick')
-    .map((bonus) => ({ id: bonus.id, violated: false, detail: 'Not yet evaluated.', seasonKey: null }));
+  const restrictions: RebuildRushRestriction[] = [
+    ...definition.restrictions.map((restriction) => ({
+      id: restriction.id,
+      label: restriction.label ?? defaultRestrictionLabel(restriction),
+      violated: false,
+      detail: 'Not yet evaluated.',
+      seasonKey: null,
+    })),
+    ...definition.bonuses
+      .filter((bonus) => bonus.condition.type === 'never-trade-first-round-pick')
+      .map((bonus) => ({ id: bonus.id, label: bonus.label, violated: false, detail: 'Not yet evaluated.', seasonKey: null })),
+  ];
+  const developmentPlayers = customRoster.map((player) => {
+    const overall = clamp(Math.round(player.summaryRatings.overallRating), 0, 100);
+    return {
+      playerId: player.playerId,
+      displayName: player.displayName,
+      acquisition: 'original' as const,
+      acquiredSeasonKey: definition.season.seasonKey,
+      acquiredOverall: overall,
+      draftRound: null,
+      draftSeasonKey: null,
+      peakOverall: overall,
+      peakSeasonKey: definition.season.seasonKey,
+    };
+  });
   const draftChallenge = {
     mode: 'rebuild-rush' as const,
     scenarioId: definition.id,
@@ -142,6 +207,9 @@ export function createRebuildRushScenarioState(input: CreateRebuildRushStateInpu
     bonuses,
     restrictions,
     seasonLog: [],
+    completedTradesBySeason: {},
+    developmentPlayers,
+    rivalrySeasons: [],
     tradeAudit: { firstRoundPickTraded: false, cleanBadContractPlayers: [] },
     frozenResult: null,
   };
@@ -152,6 +220,7 @@ export function createRebuildRushScenarioState(input: CreateRebuildRushStateInpu
   // runtime driver's era-fidelity pass never blends them toward fair value
   // and silently rewrites the challenge's finances on the first command.
   const state: UniverseState = { ...withHeader, challenge, franchiseSystems: { ...withHeader.franchiseSystems, era: { repriced: true } } };
+  applyRebuildRushRotationSafeguards(state, definition);
   reconcileRebuildRushState(state, definition);
   return universeStateSchema.parse(state);
 }

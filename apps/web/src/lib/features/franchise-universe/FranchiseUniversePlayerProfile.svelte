@@ -85,6 +85,8 @@
   const teamName = $derived(team?.displayName ?? player.teamId);
   const teamIdentity = $derived(team !== null ? teamIdentityOf(team) : null);
   const colors = $derived(teamColorsOf(player.teamId));
+  const portraitPlayerId = $derived(player.sourcePlayerId ?? player.playerId);
+  const portraitSeasonKey = $derived(player.sourceSeasonKey ?? undefined);
   const name = $derived(playerNameParts(player.displayName));
   const isUserPlayer = $derived(player.teamId === run.userTeamId);
   const projectionEntry = $derived.by(() => {
@@ -199,9 +201,10 @@
       <span class="hs-profile-grid" aria-hidden="true"></span>
       <span class="hs-profile-cutout">
         <PlayerPortrait
-          playerId={player.playerId}
+          playerId={portraitPlayerId}
           displayName={player.displayName}
           appearance={appearanceWithTeamJersey(player)}
+          seasonKey={portraitSeasonKey}
           variant="cutout"
           frame="hero"
           eager
@@ -228,6 +231,12 @@
         <span class="hs-profile-team-sep" aria-hidden="true">·</span>
         <span>{formatPositions(player.positions.playable)}</span>
       </div>
+      {#if player.sourceSeasonKey !== undefined}
+        <p class="hs-profile-source text-[var(--hs-rim-text)] font-mono hs-type-label font-bold uppercase">
+          Scenario import · {player.sourceSeasonKey}{#if player.scenarioIdentity !== undefined}
+            · {player.scenarioIdentity.replaceAll('-', ' ')}{/if}
+        </p>
+      {/if}
 
       <p class="hs-profile-archetype">
         {flavor.archetype}{#if flavor.optionTell !== null}

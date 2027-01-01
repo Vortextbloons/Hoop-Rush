@@ -276,13 +276,15 @@
           </StatGrid>
           <ul class="rr-ba-roster">
             {#each result.after.roster.slice(0, 6) as player (player.playerId)}
+              {@const rosterEntry = run.players.find((entry) => entry.playerId === player.playerId)}
               <li>
                 <span class="flex min-w-0 items-center gap-1.5">
                   <span class="rr-ba-face">
                     <PlayerPortrait
-                      playerId={player.playerId}
+                      playerId={rosterEntry?.sourcePlayerId ?? player.playerId}
                       displayName={player.displayName}
-                      appearance={run.players.find((entry) => entry.playerId === player.playerId)?.appearance}
+                      appearance={rosterEntry?.appearance}
+                      seasonKey={rosterEntry?.sourceSeasonKey}
                       variant="circle"
                     />
                   </span>

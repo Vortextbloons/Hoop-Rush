@@ -21,6 +21,7 @@
   import { Brain, Check, Crosshair, Dumbbell, Hand, Save, Shield, Undo2, Waypoints, Zap } from '@lucide/svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
+  import { trackStickyControlHeight } from '#lib/actions/bottom-chrome.js';
   import Button from '#lib/components/ui/Button.svelte';
   import Meter from '#lib/components/ui/Meter.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
@@ -443,7 +444,7 @@
     </section>
 
     {#if dirty}
-      <div class="wr-savebar hs-fade-enter" role="region" aria-label="Unsaved game plan">
+      <div class="wr-savebar hs-fade-enter" role="region" aria-label="Unsaved game plan" use:trackStickyControlHeight>
         <span class="wr-savebar-text">
           <strong>Unsaved game plan</strong>
           <span>

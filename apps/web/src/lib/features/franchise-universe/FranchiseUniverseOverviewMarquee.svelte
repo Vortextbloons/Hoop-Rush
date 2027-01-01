@@ -6,6 +6,7 @@
   import { buildUniverseCalendar } from './universe-calendar.js';
   import { useUniverseController } from './universe-context.js';
   import { isDarkLogoTeam, regularSeasonPacingOf, teamColorsOf, teamIdentityOf, userTeamOf } from './universe-presentation.js';
+  import { rebuildRushRivalryForState } from './variants/rebuild-rush/rebuild-rush-presentation.js';
 
   let { run }: { run: UniverseState } = $props();
 
@@ -47,6 +48,8 @@
   });
 
   const nextOpponent = $derived(nextGame === null ? null : (teamById.get(nextGame.opponentTeamId) ?? null));
+  const rivalry = $derived(rebuildRushRivalryForState(run));
+  const nextIsRivalry = $derived(rivalry !== null && nextGame !== null && nextGame.opponentTeamId === rivalry.teamId);
   const awayTeam = $derived.by((): FranchiseUniverseTeam | null => {
     if (nextGame === null) return null;
     if (nextGame.isHome) {
@@ -133,6 +136,10 @@
         <span>{nextGame.isHome ? 'Home' : 'Away'}</span>
         <span class="hs-meta-sep" aria-hidden="true">·</span>
         <span>Game {nextGame.slot} of {pacing.totalGames}</span>
+        {#if nextIsRivalry && rivalry !== null}
+          <span class="hs-meta-sep" aria-hidden="true">·</span>
+          <span class="hs-marquee-rivalry rounded-full font-extrabold uppercase">Rivalry game · {rivalry.teamName}</span>
+        {/if}
       </p>
     </div>
 
@@ -201,6 +208,14 @@
     border-radius: 999px;
     background: var(--hs-good);
     box-shadow: 0 0 0 3px color-mix(in oklab, var(--hs-good) 20%, transparent);
+  }
+  .hs-marquee-rivalry {
+    padding: 0.1rem 0.45rem;
+    border: 1px solid color-mix(in oklab, var(--hs-rim) 58%, transparent);
+    background: color-mix(in oklab, var(--hs-rim) 18%, transparent);
+    color: var(--hs-rim-text);
+    font-size: 0.58rem;
+    letter-spacing: 0.05em;
   }
   /* Stretch both teams to the row height and center their contents:
      with align-items:center on the grid, each side centers independently,

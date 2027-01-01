@@ -7,11 +7,7 @@
   import FranchiseUniverseOverviewMarquee from './FranchiseUniverseOverviewMarquee.svelte';
   import FranchiseUniverseOverviewSchedule from './FranchiseUniverseOverviewSchedule.svelte';
   import FranchiseUniverseOverviewStakes from './FranchiseUniverseOverviewStakes.svelte';
-  import FranchiseUniverseRecordWatch from './FranchiseUniverseRecordWatch.svelte';
   import FranchiseUniverseSimRecap from './FranchiseUniverseSimRecap.svelte';
-  import FranchiseUniverseWireHighlights from './FranchiseUniverseWireHighlights.svelte';
-  import Panel from '#lib/components/ui/Panel.svelte';
-  import { developmentSpotlightForRun } from './universe-development-spotlight.ts';
   import FranchiseUniversePhaseDesk from './FranchiseUniversePhaseDesk.svelte';
   import { useUniverseController } from './universe-context.js';
   import {
@@ -30,19 +26,9 @@
 
   const controller = useUniverseController();
   const ownerPressure = $derived(showsOwnerPressure(variantOfRun(run)) && run.challenge === undefined);
-  const orgPlan = $derived(run.livingAi?.organizationalPlans?.find((entry) => entry.teamId === run.userTeamId) ?? null);
-  const devSpotlight = $derived(developmentSpotlightForRun(run));
-  const preseasonExp = $derived(run.livingAi?.preseasonExpectations?.find((entry) => entry.teamId === run.userTeamId) ?? null);
-  const windowLabel = (value: string): string =>
-    value === 'open'
-      ? 'Window open'
-      : value === 'closing'
-        ? 'Window closing'
-        : value === 'emerging'
-          ? 'Emerging core'
-          : value === 'rebuilding'
-            ? 'Rebuilding'
-            : 'Evaluating';
+  // Home carries only the sim decision and essential context: wire and
+  // record watches live on their own destinations, development watch in
+  // Coaching, and the front-office outlook in Front Office.
 </script>
 
 <div class="hs-overview" data-phase={run.phase}>
@@ -51,32 +37,17 @@
       {#key run.phase}
         <div class="hs-enter grid min-w-0 gap-[0.9rem]">
           {#if run.phase === 'regular-season'}
-            {#if controller.simRecap !== null}
-              <div class="hs-ov-slot">
-                <FranchiseUniverseSimRecap recap={controller.simRecap} />
-              </div>
-            {/if}
             <div class="hs-ov-slot hs-ov-slot-marquee">
               <FranchiseUniverseOverviewMarquee {run} />
             </div>
+            {#if controller.simRecap !== null}
+              <div class="hs-ov-slot hs-ov-slot-recap">
+                <FranchiseUniverseSimRecap recap={controller.simRecap} />
+              </div>
+            {/if}
             <div class="hs-ov-slot hs-ov-slot-schedule">
               <FranchiseUniverseOverviewSchedule {run} />
             </div>
-            {#if devSpotlight.length > 0}
-              <div class="hs-ov-slot">
-                <Panel as="section" padding="md" class="hs-glass grid gap-2" aria-label="Development watch">
-                  <p class="hs-label m-0 text-[var(--hs-good)]">Development watch</p>
-                  {#each devSpotlight as line (line.playerId)}
-                    <p class="m-0 text-sm text-[var(--hs-muted)]">
-                      <strong class="text-[var(--hs-ink)]">{line.playerName}</strong>
-                      {#if line.teamName !== null}
-                        · {line.teamName}{/if}
-                      · {line.headline} — {line.detail}
-                    </p>
-                  {/each}
-                </Panel>
-              </div>
-            {/if}
           {:else if run.phase === 'playoffs'}
             <div class="hs-ov-slot hs-overview-playoffs">
               <FranchiseUniverseGameDay {run} />
@@ -92,41 +63,8 @@
 
     <div class="hs-ov-slot hs-ov-slot-stakes grid content-start gap-3">
       <FranchiseUniverseOverviewStakes {run} />
-      <FranchiseUniverseRecordWatch {run} />
-      <FranchiseUniverseWireHighlights {run} />
     </div>
   </div>
-
-  {#if orgPlan !== null}
-    <section class="hs-seat-log hs-deck" aria-label="Front office outlook">
-      <header class="hs-seat-log-head">
-        <div class="grid gap-0.5">
-          <p class="hs-label text-[var(--hs-rim-text)]">Front office outlook</p>
-          <h2 class="hs-heading text-[var(--hs-ink)]">{orgPlan.directionSummary}</h2>
-        </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <Badge
-            tone={orgPlan.championshipWindow === 'closing'
-              ? 'negative'
-              : orgPlan.championshipWindow === 'open' || orgPlan.championshipWindow === 'emerging'
-                ? 'accent'
-                : 'neutral'}
-          >
-            {windowLabel(orgPlan.championshipWindow)}
-          </Badge>
-          {#if preseasonExp !== null}
-            <Badge tone="neutral">{preseasonExp.expectedWins} proj. W · {preseasonExp.label}</Badge>
-          {/if}
-        </div>
-      </header>
-      <div class="flex flex-wrap gap-x-6 gap-y-1 hs-type-ui text-[var(--hs-muted)]">
-        <span>Need: <strong class="text-[var(--hs-ink)] capitalize">{orgPlan.primaryNeed}</strong></span>
-        <span>Patience: <strong class="text-[var(--hs-ink)]">{orgPlan.patienceRemaining} yr</strong></span>
-        <span>Started: <strong class="text-[var(--hs-ink)]">{orgPlan.startedSeasonYear}</strong></span>
-        <span>Eval year: <strong class="text-[var(--hs-ink)]">{orgPlan.evaluationYear}</strong></span>
-      </div>
-    </section>
-  {/if}
 
   {#if ownerPressure && run.seatAssessments.length > 0}
     <section class="hs-seat-log hs-deck" aria-label="Annual ownership reviews">
@@ -228,9 +166,12 @@
     }
   }
 
-  /* Phones: the mandate/core briefing sits between the next-game marquee
-     and the 82-game schedule instead of after all of it. The wrappers
-     become flex items in reading order; desktop keeps the 2-col grid. */
+  /* Phones/tablets: one deliberate reading order — next matchup and the
+     sim decision first, then the last-results recap, the upcoming
+     schedule, development watch, and finally the stakes/context rail.
+     Every slot carries an explicit order so nothing unordered can jump
+     ahead of the matchup; secondary rail extras (record watch, wire
+     highlights) stay on wide screens only, where the rail has room. */
   @media (max-width: 1099px) {
     .hs-overview-grid {
       display: flex;
@@ -246,11 +187,14 @@
     .hs-overview-playoffs {
       order: 1;
     }
-    .hs-ov-slot-stakes {
+    .hs-ov-slot-recap {
       order: 2;
     }
     .hs-ov-slot-schedule {
       order: 3;
+    }
+    .hs-ov-slot-stakes {
+      order: 4;
     }
     .hs-ov-slot {
       min-width: 0;

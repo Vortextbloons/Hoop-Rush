@@ -11,6 +11,7 @@ import {
   type UniverseState,
 } from '@hoop-rush/data-contracts';
 import { clamp, round1 } from '../../util.ts';
+import { universeRegularStatsRows } from '../../stats-rows.ts';
 import { rebuildRushDraftedPlayerSummary } from './evaluation.ts';
 
 function money(millions: number): string {
@@ -59,7 +60,31 @@ function metricSpeed(
   maxPoints: number,
   seasonsTaken: number,
   speedCurve: { readonly eliteSeason: number; readonly zeroSeason: number },
+  targetSeasons?: number,
 ): MetricResult {
+  if (targetSeasons !== undefined) {
+    const ratio = seasonsTaken / targetSeasons;
+    const base =
+      ratio <= 0.75
+        ? 25
+        : ratio <= 1
+          ? 23
+          : ratio <= 1.25
+            ? 19
+            : ratio <= 1.5
+              ? 15
+              : ratio <= 2
+                ? 10
+                : ratio <= 3
+                  ? 5
+                  : ratio < 4
+                    ? 5 * ((4 - ratio) / 1)
+                    : 0;
+    return {
+      points: round1(maxPoints * (base / 25)),
+      detail: `Completed in ${String(seasonsTaken)} season(s) against a ${String(targetSeasons)}-season target (${String(Math.round(ratio * 100))}% of target; ${String(base)}/25 speed band).`,
+    };
+  }
   if (seasonsTaken <= speedCurve.eliteSeason) {
     return {
       points: maxPoints,
@@ -168,20 +193,99 @@ function metricBonuses(maxPoints: number, bonuses: readonly RebuildRushResultBon
   };
 }
 
+function metricMandatoryObjectives(maxPoints: number, challenge: RebuildRushChallengeState): MetricResult {
+  const met = challenge.objectives.filter((objective) => objective.met).length;
+  const total = Math.max(1, challenge.objectives.length);
+  const points = round1(maxPoints * clamp(met / total, 0, 1));
+  return {
+    points,
+    detail: `${String(met)} of ${String(total)} mandatory objective(s) cleared (${String(points)} / ${String(maxPoints)} pts).`,
+  };
+}
+
+function metricFinancialFlexibility(maxPoints: number, after: RebuildRushSnapshot): MetricResult {
+  const capScore = clamp(after.capSpaceDollars / 50_000_000, 0, 1);
+  const points = round1(maxPoints * capScore);
+  return {
+    points,
+    detail: `$${(after.capSpaceDollars / 1_000_000).toFixed(1)}M cap space at completion (50M earns full credit; $30M meets the objective) on $${(after.payrollDollars / 1_000_000).toFixed(1)}M payroll.`,
+  };
+}
+
+function metricRivalryAccounting(maxPoints: number, challenge: RebuildRushChallengeState): MetricResult {
+  const seasons = challenge.rivalrySeasons;
+  const regularWins = seasons.reduce((sum, entry) => sum + entry.regularWins, 0);
+  const regularLosses = seasons.reduce((sum, entry) => sum + entry.regularLosses, 0);
+  const largestMargin = Math.max(0, ...seasons.map((entry) => entry.largestVictoryMargin));
+  const eliminations = seasons.filter((entry) => entry.eliminatedRival).length;
+  const winScore = clamp(regularWins / 7, 0, 1);
+  const marginScore = clamp(largestMargin / 25, 0, 1);
+  const eliminationScore = clamp(eliminations / 1, 0, 1);
+  const points = round1(maxPoints * (0.45 * winScore + 0.25 * marginScore + 0.3 * eliminationScore));
+  return {
+    points,
+    detail: `Rivalry record ${String(regularWins)}-${String(regularLosses)} in the regular season (7 wins earns full credit) · largest win ${String(largestMargin)} (25 earns full credit) · ${String(eliminations)} playoff elimination(s).`,
+  };
+}
+
+function metricSuperteamProduction(maxPoints: number, state: UniverseState, challenge: RebuildRushChallengeState): MetricResult {
+  const originals = challenge.originalPlayers;
+  const group = originals.find((player) => player.group !== undefined)?.group;
+  const groupPlayers = group === undefined ? originals : originals.filter((player) => player.group === group);
+  const rosterIds = new Set(state.players.filter((player) => player.teamId === state.userTeamId).map((player) => String(player.playerId)));
+  const onRoster = groupPlayers.filter((player) => rosterIds.has(String(player.playerId)));
+  const rows = universeRegularStatsRows(state);
+  const scorers = onRoster.filter((player) => {
+    const row = rows.find((entry) => String(entry.playerId) === String(player.playerId));
+    return row !== undefined && row.gamesPlayed >= 20 && row.points / row.gamesPlayed >= 20;
+  });
+  const retainedScore = clamp(onRoster.length / Math.max(1, groupPlayers.length), 0, 1);
+  const scoringScore = clamp(scorers.length / 4, 0, 1);
+  const points = round1(maxPoints * (0.6 * scoringScore + 0.4 * retainedScore));
+  return {
+    points,
+    detail: `${String(scorers.length)} original group player(s) averaging 20+ PPG this season (4 earns full scoring credit) · ${String(onRoster.length)} of ${String(groupPlayers.length)} original group players retained at completion.`,
+  };
+}
+
+function metricAssetEmpire(maxPoints: number, after: RebuildRushSnapshot): MetricResult {
+  const pickScore = clamp(after.firstRoundPickCount / 10, 0, 1);
+  const capScore = clamp(after.capSpaceDollars / 50_000_000, 0, 1);
+  const points = round1(maxPoints * (0.5 * pickScore + 0.5 * capScore));
+  return {
+    points,
+    detail: `${String(after.firstRoundPickCount)} first-round pick(s) owned in the next five drafts (10 earns full credit) · $${(after.capSpaceDollars / 1_000_000).toFixed(1)}M cap space (50M earns full credit).`,
+  };
+}
+
+function metricTalentPipeline(maxPoints: number, challenge: RebuildRushChallengeState): MetricResult {
+  const developed = challenge.developmentPlayers.filter((record) => record.acquiredOverall < 75 && record.peakOverall >= 85);
+  const draftedNinety = challenge.developmentPlayers.filter((record) => record.acquisition === 'draft' && record.peakOverall >= 90);
+  const developedScore = clamp(developed.length / 10, 0, 1);
+  const draftedScore = clamp(draftedNinety.length / 2, 0, 1);
+  const points = round1(maxPoints * (0.7 * developedScore + 0.3 * draftedScore));
+  return {
+    points,
+    detail: `${String(developed.length)} player(s) developed from below 75 OVR to 85+ (10 earns full credit) · ${String(draftedNinety.length)} drafted player(s) developed to 90+ (2 earns full credit).`,
+  };
+}
+
 function evaluateCategory(input: {
   readonly category: RebuildRushGradingCategoryDefinition;
   readonly state: UniverseState;
+  readonly challenge: RebuildRushChallengeState;
   readonly seasonsTaken: number;
   readonly timeline: readonly RebuildRushTimelineEntry[];
   readonly after: RebuildRushSnapshot;
   readonly bonuses: readonly RebuildRushResultBonus[];
   readonly speedCurve: { readonly eliteSeason: number; readonly zeroSeason: number };
+  readonly targetSeasons?: number;
 }): RebuildRushScoringCategory {
   const { category } = input;
   let metric: MetricResult;
   switch (category.metric) {
     case 'speed':
-      metric = metricSpeed(category.maxPoints, input.seasonsTaken, input.speedCurve);
+      metric = metricSpeed(category.maxPoints, input.seasonsTaken, input.speedCurve, input.targetSeasons);
       break;
     case 'team-performance':
       metric = metricTeamPerformance(category.maxPoints, input.timeline);
@@ -204,6 +308,24 @@ function evaluateCategory(input: {
     case 'bonuses':
       metric = metricBonuses(category.maxPoints, input.bonuses);
       break;
+    case 'mandatory-objectives':
+      metric = metricMandatoryObjectives(category.maxPoints, input.challenge);
+      break;
+    case 'financial-flexibility':
+      metric = metricFinancialFlexibility(category.maxPoints, input.after);
+      break;
+    case 'rivalry-accounting':
+      metric = metricRivalryAccounting(category.maxPoints, input.challenge);
+      break;
+    case 'superteam-production':
+      metric = metricSuperteamProduction(category.maxPoints, input.state, input.challenge);
+      break;
+    case 'asset-empire':
+      metric = metricAssetEmpire(category.maxPoints, input.after);
+      break;
+    case 'talent-pipeline':
+      metric = metricTalentPipeline(category.maxPoints, input.challenge);
+      break;
   }
   return {
     id: category.id,
@@ -218,13 +340,17 @@ function evaluateCategory(input: {
 export function liveRebuildRushSpeedScore(input: {
   readonly definition: {
     readonly speedCurve: { readonly eliteSeason: number; readonly zeroSeason: number };
+    readonly targetSeasons?: number;
     readonly grading: { readonly categories: readonly RebuildRushGradingCategoryDefinition[] };
   };
   readonly seasonsTaken: number;
 }): { readonly points: number; readonly maxPoints: number } {
   const category = input.definition.grading.categories.find((entry) => entry.metric === 'speed');
   if (category === undefined) return { points: 0, maxPoints: 0 };
-  return { points: metricSpeed(category.maxPoints, input.seasonsTaken, input.definition.speedCurve).points, maxPoints: category.maxPoints };
+  return {
+    points: metricSpeed(category.maxPoints, input.seasonsTaken, input.definition.speedCurve, input.definition.targetSeasons).points,
+    maxPoints: category.maxPoints,
+  };
 }
 
 export function buildRebuildRushResult(input: {
@@ -232,6 +358,7 @@ export function buildRebuildRushResult(input: {
   readonly definition: {
     readonly id: RebuildRushResult['scenarioId'];
     readonly contentVersion: number;
+    readonly targetSeasons?: number;
     readonly speedCurve: { readonly eliteSeason: number; readonly zeroSeason: number };
     readonly grading: { readonly categories: readonly RebuildRushGradingCategoryDefinition[] };
     readonly bonuses: readonly { readonly id: string; readonly label: string }[];
@@ -252,7 +379,17 @@ export function buildRebuildRushResult(input: {
     detail: bonus.detail,
   }));
   const categories = definition.grading.categories.map((category) =>
-    evaluateCategory({ category, state, seasonsTaken, timeline, after, bonuses: bonusResults, speedCurve: definition.speedCurve }),
+    evaluateCategory({
+      category,
+      state,
+      challenge,
+      seasonsTaken,
+      timeline,
+      after,
+      bonuses: bonusResults,
+      speedCurve: definition.speedCurve,
+      ...(definition.targetSeasons === undefined ? {} : { targetSeasons: definition.targetSeasons }),
+    }),
   );
   const score = round1(
     clamp(

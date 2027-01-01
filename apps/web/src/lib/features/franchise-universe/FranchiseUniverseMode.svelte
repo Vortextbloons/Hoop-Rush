@@ -101,7 +101,17 @@
       {/snippet}
     </Alert>
   {/if}
-  <FranchiseUniverseNotice notice={controller?.notice ?? null} onDismiss={() => controller?.clearNotice()} />
+  <FranchiseUniverseNotice
+    notice={controller?.notice ?? null}
+    onDismiss={() => controller?.clearNotice()}
+    primaryActionLabel={controller?.noticePrimaryAction?.label}
+    onPrimaryAction={controller?.noticePrimaryAction ? () => controller?.noticePrimaryAction?.run() : undefined}
+    resumeLabel={controller?.pendingResumeTargetSlot != null && controller?.notice?.level === 'decision'
+      ? `Resume sim to G${String(controller.pendingResumeTargetSlot)}`
+      : undefined}
+    onResumeSim={() => void controller?.resumePendingSim()}
+    onHoldChange={(held) => (held ? controller?.pauseNoticeTimer() : controller?.resumeNoticeTimer())}
+  />
 {/snippet}
 
 <PageShell

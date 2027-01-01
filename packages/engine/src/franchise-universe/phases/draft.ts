@@ -62,6 +62,7 @@ import {
   universeUdfaMinimumDollars,
 } from './draft-board.ts';
 import { _completeDraft, _ledgerDraftPick, _makeDraftPickResult } from './draft-picks.ts';
+import { rebuildRushSigningRestrictionRejection } from '../variants/rebuild-rush/restrictions.ts';
 
 function buildDraftOrder(state: UniverseState, resolution: _LotteryBuild, draftYear: number): UniverseDraftOrderSlot[] {
   const originalOrder: FranchiseId[] = resolution.fullOrder;
@@ -914,6 +915,12 @@ function signUndraftedProspect(
     contractKind === 'two-way'
       ? universeTwoWaySalaryDollarsForSeason(draft.draftYear, state.header.startedSeasonYear)
       : universeUdfaMinimumDollars(draft.draftYear, state.header.startedSeasonYear);
+  const signingRejection = rebuildRushSigningRestrictionRejection(
+    state,
+    { displayName: prospect.displayName, age: prospect.age, summaryRatings: prospect.summaryRatings },
+    { isExternal: true, salaryDollars: nextSalaryDollars },
+  );
+  if (signingRejection !== null) throw new Error(`hot seat draft: ${signingRejection.message}`);
   const hardCapMessage = universeHardCapViolationMessage(
     state,
     state.userTeamId,

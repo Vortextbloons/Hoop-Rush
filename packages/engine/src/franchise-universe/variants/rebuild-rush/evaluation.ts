@@ -14,13 +14,17 @@ import {
   type RebuildRushSnapshotPick,
   type RebuildRushTimelineEntry,
   type SeasonKey,
+  type RebuildRushRestrictionDefinition,
+  type RebuildRushRivalrySeason,
   type UniversePlayer,
   type UniverseSeasonArchive,
   type UniverseState,
 } from '@hoop-rush/data-contracts';
 import { computeUniverseStandings } from '../../projections.ts';
 import { buildUniverseCapSummary } from '../../insights.ts';
-import { universeRegularStatsStintRows } from '../../stats-rows.ts';
+import { rebuildRushDraftInfoForPlayer, buildRebuildRushRestrictionStatuses, rebuildRushRosterIsLegal } from './restrictions.ts';
+import { universeRegularStatsRows, universeRegularStatsStintRows } from '../../stats-rows.ts';
+import { buildUniverseAwardsView } from '../../awards.ts';
 import { seriesWinnerOf, winsNeededForBestOf } from '../../../league/playoffs.ts';
 import { clamp, round1 } from '../../util.ts';
 import { rebuildRushPlayerId } from './players.ts';
@@ -36,6 +40,7 @@ export function rebuildRushDraftedIdsOf(state: UniverseState): Set<string> {
   const ids = new Set<string>();
   for (const entry of state.gmLedger) {
     if (entry.kind !== 'draft-pick' || entry.teamId !== state.userTeamId) continue;
+    if (entry.pickId.startsWith('udfa-')) continue;
     ids.add(entry.prospectId);
     if (entry.historicalPlayerId !== undefined) ids.add(entry.historicalPlayerId);
   }
@@ -336,11 +341,11 @@ function playerPpgProgress(
   definition: RebuildRushScenarioDefinition,
   condition: Extract<RebuildRushCondition, { type: 'player-ppg' }>,
 ): { met: boolean; value: number; detail: string } {
-  const rows = state.season.regularPlayerStats ?? (state.season.completedRegularSlots >= 82 ? state.season.playerStats : []);
+  const rows = universeRegularStatsRows(state);
   const playerId = rebuildRushOriginalPlayerId(definition, condition.playerId);
   const row = rows.find((entry) => entry.playerId === playerId);
   if (row === undefined || row.gamesPlayed === 0) {
-    return { met: false, value: 0, detail: 'No completed regular-season sample yet.' };
+    return { met: false, value: 0, detail: 'No regular-season sample yet.' };
   }
   const ppg = round1(row.points / row.gamesPlayed);
   const mpg = round1(row.seconds / 60 / row.gamesPlayed);
@@ -350,6 +355,402 @@ function playerPpgProgress(
     value: ppg,
     detail: `${String(ppg)} PPG in ${String(row.gamesPlayed)} games (${String(mpg)} MPG; need ${String(condition.ppg)} PPG, ${String(condition.minGames)} GP, ${String(condition.minMpg)} MPG).`,
   };
+}
+
+function contentNameOf(definition: RebuildRushScenarioDefinition, contentId: string): string {
+  return definition.roster.players.find((player) => player.id === contentId)?.displayName ?? contentId;
+}
+
+function onUserRoster(state: Pick<UniverseState, 'players' | 'userTeamId'>, playerId: string): boolean {
+  return state.players.some((player) => player.teamId === state.userTeamId && String(player.playerId) === playerId);
+}
+
+function targetPlayerIdsFor(
+  challenge: Pick<RebuildRushChallengeState, 'originalPlayers'>,
+  definition: RebuildRushScenarioDefinition,
+  target: { readonly playerId?: string | undefined; readonly group?: string | undefined },
+): Set<string> {
+  if (target.playerId !== undefined) return new Set([rebuildRushOriginalPlayerId(definition, target.playerId)]);
+  if (target.group !== undefined) {
+    return new Set(challenge.originalPlayers.filter((player) => player.group === target.group).map((player) => String(player.playerId)));
+  }
+  return new Set();
+}
+
+function targetLabelFor(
+  challenge: Pick<RebuildRushChallengeState, 'originalPlayers'>,
+  definition: RebuildRushScenarioDefinition,
+  target: { readonly playerId?: string | undefined; readonly group?: string | undefined },
+): string {
+  if (target.playerId !== undefined) return contentNameOf(definition, target.playerId);
+  if (target.group !== undefined) {
+    const names = challenge.originalPlayers.filter((player) => player.group === target.group).map((player) => player.displayName);
+    return names.join(', ') || target.group;
+  }
+  return 'User players';
+}
+
+interface ChampionshipSnapshot {
+  readonly seasonKey: SeasonKey;
+  readonly rosterIds: ReadonlySet<string> | null;
+  readonly starters: readonly string[] | null;
+}
+
+function championshipSnapshots(state: UniverseState, challenge: RebuildRushChallengeState): ChampionshipSnapshot[] {
+  const snapshots: ChampionshipSnapshot[] = [];
+  for (const archive of state.history) {
+    if (archive.championTeamId !== state.userTeamId) continue;
+    const rosterIds = archive.playoffs?.championRosterPlayerIds;
+    snapshots.push({
+      seasonKey: archive.seasonKey,
+      rosterIds: rosterIds === undefined ? null : new Set(rosterIds.map(String)),
+      starters: null,
+    });
+  }
+  if (state.playoffs?.championTeamId === state.userTeamId && !snapshots.some((entry) => entry.seasonKey === state.seasonKey)) {
+    const rosterIds = state.playoffs.championRosterPlayerIds;
+    const starters = (() => {
+      const saved = (state.coaching.startingFive ?? []).map(String);
+      if (saved.length >= 5) return saved.slice(0, 5);
+      const playoffGames = state.season.games.filter(
+        (game) =>
+          game.phase === 'playoff' &&
+          game.boxScore !== undefined &&
+          (game.homeTeamId === state.userTeamId || game.awayTeamId === state.userTeamId),
+      );
+      const last = playoffGames[playoffGames.length - 1];
+      if (last?.boxScore === undefined) return [];
+      return [...last.boxScore]
+        .filter((line) => line.teamId === state.userTeamId)
+        .sort((left, right) => right.seconds - left.seconds || String(left.playerId).localeCompare(String(right.playerId)))
+        .slice(0, 5)
+        .map((line) => String(line.playerId));
+    })();
+    snapshots.push({
+      seasonKey: state.seasonKey,
+      rosterIds:
+        rosterIds === undefined
+          ? new Set(state.players.filter((player) => player.teamId === state.userTeamId).map((player) => String(player.playerId)))
+          : new Set(rosterIds.map(String)),
+      starters,
+    });
+  }
+  void challenge;
+  return snapshots;
+}
+
+function bestSingleGameStat(
+  state: UniverseState,
+  targetIds: ReadonlySet<string>,
+  stat: 'points' | 'rebounds' | 'assists',
+): { readonly best: number; readonly count: number; readonly seasonKey: SeasonKey | null } {
+  let best = 0;
+  let count = 0;
+  let seasonKey: SeasonKey | null = null;
+  for (const game of state.season.games) {
+    for (const line of game.boxScore ?? []) {
+      if (!targetIds.has(String(line.playerId))) continue;
+      const value = stat === 'points' ? line.points : stat === 'rebounds' ? line.rebounds : line.assists;
+      if (value > best) {
+        best = value;
+        seasonKey = state.seasonKey;
+      }
+    }
+  }
+  return { best, count, seasonKey };
+}
+
+function countDoubleDoubles(
+  state: UniverseState,
+  targetIds: ReadonlySet<string>,
+): { readonly count: number; readonly best: number; readonly seasonKey: SeasonKey | null } {
+  let count = 0;
+  let best = 0;
+  let seasonKey: SeasonKey | null = null;
+  for (const game of state.season.games) {
+    for (const line of game.boxScore ?? []) {
+      if (!targetIds.has(String(line.playerId))) continue;
+      const tens = [line.points >= 10, line.rebounds >= 10, line.assists >= 10].filter(Boolean).length;
+      if (tens >= 2) {
+        count += 1;
+        seasonKey = state.seasonKey;
+        best = Math.max(best, tens);
+      }
+    }
+  }
+  return { count, best, seasonKey };
+}
+
+function groupPpgProgress(
+  state: UniverseState,
+  challenge: RebuildRushChallengeState,
+  definition: RebuildRushScenarioDefinition,
+  group: string,
+  minCount: number,
+  ppg: number,
+  minGames: number,
+  minMpg: number,
+): { readonly met: boolean; readonly value: number; readonly detail: string } {
+  const targetIds = targetPlayerIdsFor(challenge, definition, { group });
+  const rows = universeRegularStatsRows(state);
+  const qualifiers: string[] = [];
+  const summaries: string[] = [];
+  for (const playerId of targetIds) {
+    const row = rows.find((entry) => String(entry.playerId) === playerId);
+    const player = challenge.originalPlayers.find((entry) => String(entry.playerId) === playerId);
+    const name = player?.displayName ?? playerId;
+    if (!onUserRoster(state, playerId)) {
+      summaries.push(`${name}: not on roster`);
+      continue;
+    }
+    if (row === undefined || row.gamesPlayed === 0) {
+      summaries.push(`${name}: no sample`);
+      continue;
+    }
+    const playerPpg = round1(row.points / row.gamesPlayed);
+    const playerMpg = round1(row.seconds / 60 / row.gamesPlayed);
+    const qualified = row.gamesPlayed >= minGames && playerMpg >= minMpg && playerPpg >= ppg;
+    if (qualified) qualifiers.push(name);
+    summaries.push(`${name}: ${String(playerPpg)} PPG (${String(row.gamesPlayed)} GP)`);
+  }
+  return {
+    met: qualifiers.length >= minCount,
+    value: qualifiers.length,
+    detail: `${String(qualifiers.length)} of ${String(minCount)} ${group} players at ${String(ppg)}+ PPG (${String(minGames)}+ GP, ${String(minMpg)}+ MPG) — ${summaries.join('; ')}.`,
+  };
+}
+
+function awardsForState(
+  state: UniverseState,
+): {
+  readonly seasonKey: SeasonKey;
+  readonly winners: readonly {
+    readonly awardId: string;
+    readonly playerId: string | null;
+    readonly teamId: string;
+    readonly title: string;
+    readonly displayName: string | null;
+  }[];
+}[] {
+  const results: {
+    seasonKey: SeasonKey;
+    winners: { awardId: string; playerId: string | null; teamId: string; title: string; displayName: string | null }[];
+  }[] = [];
+  for (const archive of state.history) {
+    results.push({
+      seasonKey: archive.seasonKey,
+      winners: [
+        ...archive.awards.map((award) => ({
+          awardId: award.awardId,
+          playerId: award.playerId === null ? null : String(award.playerId),
+          teamId: String(award.teamId),
+          title: award.title,
+          displayName: award.displayName,
+        })),
+        ...(archive.honorTeams ?? []).flatMap((team) =>
+          team.players.map((award) => ({
+            awardId: team.id,
+            playerId: award.playerId === null ? null : String(award.playerId),
+            teamId: String(award.teamId),
+            title: team.title,
+            displayName: award.displayName,
+          })),
+        ),
+      ],
+    });
+  }
+  const view = buildUniverseAwardsView(state);
+  const currentWinners = [
+    ...view.winners.map((award) => ({
+      awardId: award.awardId,
+      playerId: award.playerId === null ? null : String(award.playerId),
+      teamId: String(award.teamId),
+      title: award.title,
+      displayName: award.displayName,
+    })),
+    ...view.teams.flatMap((team) =>
+      team.players.map((award) => ({
+        awardId: team.id,
+        playerId: award.playerId === null ? null : String(award.playerId),
+        teamId: String(award.teamId),
+        title: team.title,
+        displayName: award.displayName,
+      })),
+    ),
+  ];
+  if (currentWinners.length > 0 && !results.some((entry) => entry.seasonKey === state.seasonKey)) {
+    results.push({ seasonKey: state.seasonKey, winners: currentWinners });
+  }
+  return results;
+}
+
+function leaderForCategory(
+  state: UniverseState,
+  category: 'points' | 'rebounds' | 'assists',
+): { readonly playerId: string; readonly displayName: string; readonly value: number; readonly seasonKey: SeasonKey } | null {
+  const rows = universeRegularStatsRows(state).filter((row) => row.gamesPlayed >= 10);
+  if (state.season.completedRegularSlots >= 82 && rows.length > 0) {
+    const sorted = [...rows].sort((left, right) => {
+      const leftValue = left[category] / left.gamesPlayed;
+      const rightValue = right[category] / right.gamesPlayed;
+      return rightValue - leftValue || String(left.playerId).localeCompare(String(right.playerId));
+    });
+    const top = sorted[0];
+    if (top !== undefined) {
+      return {
+        playerId: String(top.playerId),
+        displayName: state.players.find((player) => player.playerId === top.playerId)?.displayName ?? String(top.playerId),
+        value: round1(top[category] / top.gamesPlayed),
+        seasonKey: state.seasonKey,
+      };
+    }
+  }
+  for (const archive of [...state.history].reverse()) {
+    const leaders = archive.leaders.filter((entry) => entry.category === category);
+    const top = [...leaders].sort((left, right) => right.value - left.value)[0];
+    if (top !== undefined) {
+      return { playerId: String(top.playerId), displayName: top.displayName, value: top.value, seasonKey: archive.seasonKey };
+    }
+  }
+  return null;
+}
+
+function rivalrySummaryFor(
+  challenge: RebuildRushChallengeState,
+  rivalTeamId: string,
+): {
+  readonly seasons: readonly RebuildRushRivalrySeason[];
+  readonly regularWins: number;
+  readonly regularLosses: number;
+  readonly largestVictoryMargin: number;
+  readonly playoffEliminations: number;
+  readonly allTimeWins: number;
+  readonly allTimeLosses: number;
+} {
+  const seasons = challenge.rivalrySeasons.filter((entry) => entry.rivalTeamId === rivalTeamId);
+  return {
+    seasons,
+    regularWins: seasons.reduce((sum, entry) => sum + entry.regularWins, 0),
+    regularLosses: seasons.reduce((sum, entry) => sum + entry.regularLosses, 0),
+    largestVictoryMargin: Math.max(0, ...seasons.map((entry) => entry.largestVictoryMargin)),
+    playoffEliminations: seasons.filter((entry) => entry.eliminatedRival).length,
+    allTimeWins: seasons.reduce((sum, entry) => sum + entry.regularWins + entry.playoffWins, 0),
+    allTimeLosses: seasons.reduce((sum, entry) => sum + entry.regularLosses + entry.playoffLosses, 0),
+  };
+}
+
+export function syncRebuildRushRivalryState(state: UniverseState, definition: RebuildRushScenarioDefinition): void {
+  const challenge = state.challenge;
+  if (challenge === undefined) return;
+  const rivalIds = new Set<string>();
+  if (definition.rivalry !== undefined) rivalIds.add(definition.rivalry.teamId);
+  for (const condition of [
+    ...definition.objectives.map((objective) => objective.condition),
+    ...definition.bonuses.map((bonus) => bonus.condition),
+  ]) {
+    if ('rivalTeamId' in condition) rivalIds.add(condition.rivalTeamId);
+  }
+  if (rivalIds.size === 0) return;
+  const existing = [...(challenge.rivalrySeasons ?? [])];
+  const next = existing.filter((entry) => !(entry.seasonKey === state.seasonKey && rivalIds.has(entry.rivalTeamId)));
+  for (const rivalTeamId of rivalIds) {
+    if (rivalTeamId === state.userTeamId) continue;
+    let regularWins = 0;
+    let regularLosses = 0;
+    let largestVictoryMargin = 0;
+    let gamesPlayed = 0;
+    for (const game of state.season.games) {
+      const userHome = game.homeTeamId === state.userTeamId;
+      const userAway = game.awayTeamId === state.userTeamId;
+      const rivalHome = game.homeTeamId === rivalTeamId;
+      const rivalAway = game.awayTeamId === rivalTeamId;
+      if (!((userHome && rivalAway) || (userAway && rivalHome))) continue;
+      gamesPlayed += 1;
+      const userPoints = userHome ? game.homePoints : game.awayPoints;
+      const rivalPoints = userHome ? game.awayPoints : game.homePoints;
+      if (game.phase === 'regular') {
+        if (userPoints > rivalPoints) regularWins += 1;
+        else if (rivalPoints > userPoints) regularLosses += 1;
+      }
+      if (userPoints > rivalPoints) largestVictoryMargin = Math.max(largestVictoryMargin, userPoints - rivalPoints);
+    }
+    let playoffWins = 0;
+    let playoffLosses = 0;
+    let eliminatedRival = false;
+    let playoffSeriesCount = 0;
+    for (const series of state.playoffs?.series ?? []) {
+      const userIn = series.highTeamId === state.userTeamId || series.lowTeamId === state.userTeamId;
+      const rivalIn = series.highTeamId === rivalTeamId || series.lowTeamId === rivalTeamId;
+      if (!userIn || !rivalIn) continue;
+      playoffSeriesCount += 1;
+      const winner = seriesWinnerOf(series, SERIES_WINS_NEEDED);
+      if (winner === state.userTeamId) {
+        playoffWins += 1;
+        eliminatedRival = true;
+      } else if (winner === rivalTeamId) {
+        playoffLosses += 1;
+      }
+    }
+    if (gamesPlayed === 0 && playoffSeriesCount === 0) continue;
+    next.push({
+      rivalTeamId: rivalTeamId as RebuildRushRivalrySeason['rivalTeamId'],
+      seasonKey: state.seasonKey,
+      regularWins,
+      regularLosses,
+      largestVictoryMargin,
+      playoffWins,
+      playoffLosses,
+      eliminatedRival,
+    });
+  }
+  challenge.rivalrySeasons = next.slice(-200);
+}
+
+export function syncRebuildRushDevelopmentState(state: UniverseState, definition: RebuildRushScenarioDefinition): void {
+  const challenge = state.challenge;
+  if (challenge === undefined) return;
+  const records = [...(challenge.developmentPlayers ?? [])];
+  const tradeIncomingNames = new Set(
+    state.gmLedger.filter((entry) => entry.kind === 'trade').flatMap((entry) => (entry.kind === 'trade' ? entry.incomingPlayerNames : [])),
+  );
+  for (const player of state.players.filter((entry) => entry.teamId === state.userTeamId)) {
+    const overall = clamp(Math.round(player.summaryRatings.overallRating), 0, 100);
+    const playerId = String(player.playerId);
+    const index = records.findIndex((entry) => String(entry.playerId) === playerId);
+    const draftInfo = rebuildRushDraftInfoForPlayer(state, playerId);
+    if (index < 0) {
+      const acquisition = draftInfo !== null ? 'draft' : tradeIncomingNames.has(player.displayName) ? 'trade' : 'other';
+      records.push({
+        playerId: player.playerId,
+        displayName: player.displayName,
+        acquisition,
+        acquiredSeasonKey: draftInfo?.seasonKey ?? state.seasonKey,
+        acquiredOverall: overall,
+        draftRound: draftInfo?.round ?? null,
+        draftSeasonKey: draftInfo?.seasonKey ?? null,
+        peakOverall: overall,
+        peakSeasonKey: state.seasonKey,
+      });
+      continue;
+    }
+    const existing = records[index]!;
+    const updated = {
+      ...existing,
+      displayName: player.displayName,
+      ...(draftInfo !== null && existing.draftRound === null
+        ? {
+            acquisition: 'draft' as const,
+            draftRound: draftInfo.round,
+            draftSeasonKey: draftInfo.seasonKey,
+            acquiredSeasonKey: draftInfo.seasonKey,
+          }
+        : {}),
+      ...(overall > existing.peakOverall ? { peakOverall: overall, peakSeasonKey: state.seasonKey } : {}),
+    };
+    records[index] = updated;
+  }
+  void definition;
+  challenge.developmentPlayers = records.slice(0, 500);
 }
 
 interface ConditionResult {
@@ -660,11 +1061,392 @@ function evaluateCondition(input: {
         met ? (input.previousAchievedSeasonKey ?? currentSeasonKey) : null,
       );
     }
+    case 'single-game-stat': {
+      const targetIds = new Set(
+        [...targetPlayerIdsFor(challenge, definition, condition)].filter((playerId) => onUserRoster(state, playerId)),
+      );
+      const targetLabel = targetLabelFor(challenge, definition, condition);
+      const best = bestSingleGameStat(state, targetIds, condition.stat);
+      const met = best.best >= condition.min;
+      return progress(
+        met,
+        best.best,
+        condition.min,
+        best.best > 0
+          ? `${targetLabel}: best ${condition.stat} game ${String(best.best)} (need ${String(condition.min)}${met ? '' : '; not yet achieved'}).`
+          : `${targetLabel}: no ${condition.stat} sample yet (need ${String(condition.min)} in one game).`,
+        met ? (input.previousAchievedSeasonKey ?? best.seasonKey ?? currentSeasonKey) : null,
+      );
+    }
+    case 'player-double-double': {
+      const targetIds = new Set(
+        [...targetPlayerIdsFor(challenge, definition, condition)].filter((playerId) => onUserRoster(state, playerId)),
+      );
+      const targetLabel = targetLabelFor(challenge, definition, condition);
+      const result = countDoubleDoubles(state, targetIds);
+      const met = result.count >= condition.count;
+      return progress(
+        met,
+        result.count,
+        condition.count,
+        result.count > 0
+          ? `${targetLabel}: ${String(result.count)} double-double game${result.count === 1 ? '' : 's'} (need ${String(condition.count)}).`
+          : `${targetLabel}: no double-double yet (need ${String(condition.count)}).`,
+        met ? (input.previousAchievedSeasonKey ?? result.seasonKey ?? currentSeasonKey) : null,
+      );
+    }
+    case 'win-championship-with-player': {
+      const playerId = rebuildRushOriginalPlayerId(definition, condition.playerId);
+      const contentName = contentNameOf(definition, condition.playerId);
+      const snapshots = championshipSnapshots(state, challenge);
+      const matched = [...snapshots].reverse().find((snapshot) => snapshot.rosterIds?.has(playerId) === true);
+      const met = matched !== undefined;
+      return progress(
+        met,
+        met ? 1 : 0,
+        1,
+        met
+          ? `${contentName} won a championship with you in ${matched.seasonKey}.`
+          : `Win a championship with ${contentName} on the title roster.`,
+        met ? (input.previousAchievedSeasonKey ?? matched.seasonKey) : null,
+      );
+    }
+    case 'win-championship-with-group': {
+      const targetIds = targetPlayerIdsFor(challenge, definition, { group: condition.group });
+      const snapshots = championshipSnapshots(state, challenge);
+      let bestCount = 0;
+      let matchedSeason: SeasonKey | null = null;
+      for (const snapshot of snapshots) {
+        const count =
+          snapshot.rosterIds === null ? 0 : [...targetIds].filter((playerId) => snapshot.rosterIds?.has(playerId) === true).length;
+        if (count > bestCount) {
+          bestCount = count;
+          if (count >= condition.minCount) matchedSeason = snapshot.seasonKey;
+        }
+      }
+      const met = matchedSeason !== null;
+      return progress(
+        met,
+        bestCount,
+        condition.minCount,
+        met
+          ? `Won the ${matchedSeason} championship with ${String(bestCount)} original ${condition.group} player${bestCount === 1 ? '' : 's'} on the title roster.`
+          : `Win a championship with at least ${String(condition.minCount)} original ${condition.group} players (best title-roster count ${String(bestCount)}).`,
+        met ? (input.previousAchievedSeasonKey ?? matchedSeason) : null,
+      );
+    }
+    case 'group-player-ppg': {
+      const result = groupPpgProgress(
+        state,
+        challenge,
+        definition,
+        condition.group,
+        condition.minCount,
+        condition.ppg,
+        condition.minGames,
+        condition.minMpg ?? 0,
+      );
+      return progress(
+        result.met,
+        result.value,
+        condition.minCount,
+        result.detail,
+        result.met ? (input.previousAchievedSeasonKey ?? currentSeasonKey) : null,
+      );
+    }
+    case 'player-award': {
+      const targetIds = targetPlayerIdsFor(challenge, definition, condition);
+      const targetsByPlayer = targetIds.size > 0;
+      const awards = awardsForState(state);
+      let matched: { readonly seasonKey: SeasonKey; readonly displayName: string; readonly title: string } | null = null;
+      for (const season of [...awards].reverse()) {
+        for (const award of season.winners) {
+          if (award.awardId !== condition.awardId) continue;
+          const targetMatch = targetsByPlayer
+            ? award.playerId !== null && targetIds.has(award.playerId)
+            : condition.teamScope === 'user'
+              ? award.teamId === state.userTeamId
+              : false;
+          if (condition.teamScope === 'user' && award.teamId !== state.userTeamId) continue;
+          if (targetMatch) {
+            matched = { seasonKey: season.seasonKey, displayName: award.displayName ?? award.playerId ?? 'Player', title: award.title };
+            break;
+          }
+        }
+        if (matched !== null) break;
+      }
+      return progress(
+        matched !== null,
+        matched !== null ? 1 : 0,
+        1,
+        matched !== null
+          ? `${matched.displayName} won ${matched.title} in ${matched.seasonKey}.`
+          : `No qualifying ${condition.awardId} winner yet.`,
+        matched !== null ? (input.previousAchievedSeasonKey ?? matched.seasonKey) : null,
+      );
+    }
+    case 'player-leads-league': {
+      const targetIds = targetPlayerIdsFor(challenge, definition, condition);
+      const leader = leaderForCategory(state, condition.category);
+      const met = leader !== null && targetIds.has(leader.playerId);
+      const targetLabel = targetLabelFor(challenge, definition, condition);
+      return progress(
+        met,
+        met ? 1 : 0,
+        1,
+        leader === null
+          ? 'Regular season leaderboards are not final yet.'
+          : met
+            ? `${leader.displayName} led the league in ${condition.category} in ${leader.seasonKey} at ${String(leader.value)} per game.`
+            : `${targetLabel} do not lead the league in ${condition.category}; current leader is ${leader.displayName} (${String(leader.value)}).`,
+        met && leader !== null ? (input.previousAchievedSeasonKey ?? leader.seasonKey) : null,
+      );
+    }
+    case 'rival-regular-season-wins': {
+      const summary = rivalrySummaryFor(challenge, condition.rivalTeamId);
+      const rivalName = state.teams.find((team) => team.teamId === condition.rivalTeamId)?.displayName ?? condition.rivalTeamId;
+      const met = summary.regularWins >= condition.count;
+      return progress(
+        met,
+        summary.regularWins,
+        condition.count,
+        `${String(summary.regularWins)} regular-season win${summary.regularWins === 1 ? '' : 's'} against ${rivalName} (target ${String(condition.count)}).`,
+        met ? (input.previousAchievedSeasonKey ?? currentSeasonKey) : null,
+      );
+    }
+    case 'finish-above-rival': {
+      const rivalName = state.teams.find((team) => team.teamId === condition.rivalTeamId)?.displayName ?? condition.rivalTeamId;
+      let matched: { seasonKey: SeasonKey; userWins: number; userLosses: number; rivalWins: number; rivalLosses: number } | null = null;
+      for (const archive of state.history) {
+        const userRow = archive.standings.find((row) => row.teamId === state.userTeamId);
+        const rivalRow = archive.standings.find((row) => row.teamId === condition.rivalTeamId);
+        if (userRow === undefined || rivalRow === undefined) continue;
+        if (userRow.wins > rivalRow.wins || (userRow.wins === rivalRow.wins && userRow.losses < rivalRow.losses)) {
+          matched = {
+            seasonKey: archive.seasonKey,
+            userWins: userRow.wins,
+            userLosses: userRow.losses,
+            rivalWins: rivalRow.wins,
+            rivalLosses: rivalRow.losses,
+          };
+        }
+      }
+      const regularComplete = state.season.completedRegularSlots >= 82 || state.phase !== 'regular-season';
+      let currentLine = '';
+      if (regularComplete) {
+        const standings = computeUniverseStandings(state);
+        const userRow = [...standings.east, ...standings.west].find((row) => row.teamId === state.userTeamId);
+        const rivalRow = [...standings.east, ...standings.west].find((row) => row.teamId === condition.rivalTeamId);
+        if (userRow !== undefined && rivalRow !== undefined) {
+          currentLine = `Current season: you ${String(userRow.wins)}-${String(userRow.losses)}, ${rivalName} ${String(rivalRow.wins)}-${String(rivalRow.losses)}.`;
+          if (userRow.wins > rivalRow.wins || (userRow.wins === rivalRow.wins && userRow.losses < rivalRow.losses)) {
+            matched = {
+              seasonKey: state.seasonKey,
+              userWins: userRow.wins,
+              userLosses: userRow.losses,
+              rivalWins: rivalRow.wins,
+              rivalLosses: rivalRow.losses,
+            };
+          }
+        }
+      } else {
+        const row = liveRecord(state);
+        currentLine = `Current season in progress: ${String(row.wins)}-${String(row.losses)}; finish the regular season to lock the comparison.`;
+      }
+      const matchedResult = matched;
+      const met = matchedResult !== null;
+      return progress(
+        met,
+        met ? 1 : 0,
+        1,
+        matchedResult !== null
+          ? `Finished above ${rivalName} in ${matchedResult.seasonKey} (${String(matchedResult.userWins)}-${String(matchedResult.userLosses)} vs ${String(matchedResult.rivalWins)}-${String(matchedResult.rivalLosses)}).`
+          : `Finish a season above ${rivalName} in the standings. ${currentLine}`.trim(),
+        matchedResult !== null ? (input.previousAchievedSeasonKey ?? matchedResult.seasonKey) : null,
+      );
+    }
+    case 'beat-rival-by-margin': {
+      const summary = rivalrySummaryFor(challenge, condition.rivalTeamId);
+      const rivalName = state.teams.find((team) => team.teamId === condition.rivalTeamId)?.displayName ?? condition.rivalTeamId;
+      const met = summary.largestVictoryMargin >= condition.margin;
+      return progress(
+        met,
+        summary.largestVictoryMargin,
+        condition.margin,
+        `Largest victory over ${rivalName}: ${String(summary.largestVictoryMargin)} point${summary.largestVictoryMargin === 1 ? '' : 's'} (target ${String(condition.margin)}).`,
+        met ? (input.previousAchievedSeasonKey ?? currentSeasonKey) : null,
+      );
+    }
+    case 'sweep-rival': {
+      const summary = rivalrySummaryFor(challenge, condition.rivalTeamId);
+      const rivalName = state.teams.find((team) => team.teamId === condition.rivalTeamId)?.displayName ?? condition.rivalTeamId;
+      const minWins = condition.minWins ?? 3;
+      const sweepSeason = [...summary.seasons].reverse().find((entry) => entry.regularLosses === 0 && entry.regularWins >= minWins);
+      const best = [...summary.seasons].sort(
+        (left, right) => Number(right.regularLosses === 0) - Number(left.regularLosses === 0) || right.regularWins - left.regularWins,
+      )[0];
+      return progress(
+        sweepSeason !== undefined,
+        sweepSeason?.regularWins ?? best?.regularWins ?? 0,
+        minWins,
+        sweepSeason !== undefined
+          ? `Swept ${rivalName} in ${sweepSeason.seasonKey}: ${String(sweepSeason.regularWins)}-0.`
+          : best === undefined
+            ? `No regular-season meetings with ${rivalName} yet (sweep needs ${String(minWins)}+ wins and zero losses).`
+            : `Best season series vs ${rivalName}: ${String(best.regularWins)}-${String(best.regularLosses)} in ${best.seasonKey} (sweep needs ${String(minWins)}+ wins and zero losses).`,
+        sweepSeason !== undefined ? (input.previousAchievedSeasonKey ?? sweepSeason.seasonKey) : null,
+      );
+    }
+    case 'rival-playoff-eliminations': {
+      const summary = rivalrySummaryFor(challenge, condition.rivalTeamId);
+      const rivalName = state.teams.find((team) => team.teamId === condition.rivalTeamId)?.displayName ?? condition.rivalTeamId;
+      const met = summary.playoffEliminations >= condition.count;
+      return progress(
+        met,
+        summary.playoffEliminations,
+        condition.count,
+        `${String(summary.playoffEliminations)} playoff elimination${summary.playoffEliminations === 1 ? '' : 's'} of ${rivalName} (target ${String(condition.count)}).`,
+        met ? (input.previousAchievedSeasonKey ?? currentSeasonKey) : null,
+      );
+    }
+    case 'own-first-round-picks-single-draft': {
+      const counts = new Map<number, number>();
+      for (const asset of state.draftAssets) {
+        if (asset.kind !== 'pick' || asset.round !== 1) continue;
+        if (asset.ownerTeamId !== state.userTeamId || asset.draftYear <= state.seasonYear) continue;
+        counts.set(asset.draftYear, (counts.get(asset.draftYear) ?? 0) + 1);
+      }
+      const bestYear = [...counts.entries()].sort((left, right) => right[1] - left[1] || left[0] - right[0])[0];
+      const value = bestYear?.[1] ?? 0;
+      const met = value >= condition.count;
+      return progress(
+        met,
+        value,
+        condition.count,
+        bestYear === undefined
+          ? `No future first-round picks owned (need ${String(condition.count)} in one draft).`
+          : `Most first-round picks in one upcoming draft: ${String(value)} in ${String(bestYear[0])} (target ${String(condition.count)}).`,
+        met ? (input.previousAchievedSeasonKey ?? null) : null,
+      );
+    }
+    case 'cap-space-at-least': {
+      const cap = buildUniverseCapSummary(state);
+      const met = cap.capSpaceDollars >= condition.dollars;
+      return progress(
+        met,
+        cap.capSpaceDollars,
+        condition.dollars,
+        `$${(cap.capSpaceDollars / 1_000_000).toFixed(1)}M cap space on $${(cap.payrollDollars / 1_000_000).toFixed(1)}M payroll (target $${(condition.dollars / 1_000_000).toFixed(1)}M).`,
+        met ? (input.previousAchievedSeasonKey ?? null) : null,
+      );
+    }
+    case 'legal-roster': {
+      const legal = rebuildRushRosterIsLegal(state);
+      const roster = state.players.filter((player) => player.teamId === state.userTeamId);
+      const standard = roster.filter((player) => (player.rosterSlot ?? 'standard') !== 'two-way').length;
+      const twoWay = roster.length - standard;
+      return progress(
+        legal,
+        legal ? 1 : 0,
+        1,
+        `Roster: ${String(standard)} standard-slot player${standard === 1 ? '' : 's'} and ${String(twoWay)} two-way player${twoWay === 1 ? '' : 's'} — ${legal ? 'legal.' : 'not legal.'}`,
+        null,
+      );
+    }
+    case 'developed-players-overall': {
+      const qualified = challenge.developmentPlayers.filter(
+        (record) => record.acquiredOverall < condition.maxAcquiredOverall && record.peakOverall >= condition.targetOverall,
+      );
+      const met = qualified.length >= condition.count;
+      return progress(
+        met,
+        qualified.length,
+        condition.count,
+        `${String(qualified.length)} of ${String(condition.count)} player${condition.count === 1 ? '' : 's'} developed from below ${String(condition.maxAcquiredOverall)} OVR to ${String(condition.targetOverall)}+ OVR${qualified.length > 0 ? `: ${qualified.map((entry) => `${entry.displayName} (${String(entry.acquiredOverall)}→${String(entry.peakOverall)})`).join(', ')}` : ''}.`,
+        met ? (input.previousAchievedSeasonKey ?? currentSeasonKey) : null,
+      );
+    }
+    case 'drafted-players-overall-count': {
+      const qualified = challenge.developmentPlayers.filter(
+        (record) =>
+          record.acquisition === 'draft' &&
+          (condition.round === undefined || record.draftRound === condition.round) &&
+          record.peakOverall >= condition.overall,
+      );
+      const met = qualified.length >= condition.count;
+      return progress(
+        met,
+        qualified.length,
+        condition.count,
+        `${String(qualified.length)} of ${String(condition.count)} drafted player${condition.count === 1 ? '' : 's'}${condition.round === undefined ? '' : ` (round ${String(condition.round)})`} developed to ${String(condition.overall)}+ OVR${qualified.length > 0 ? `: ${qualified.map((entry) => `${entry.displayName} (${String(entry.peakOverall)})`).join(', ')}` : ''}.`,
+        met ? (input.previousAchievedSeasonKey ?? currentSeasonKey) : null,
+      );
+    }
+    case 'cumulative-regular-season-wins': {
+      const archivedWins = state.history.reduce((sum, archive) => sum + archive.userRegularWins, 0);
+      const currentWins = liveRecord(state).wins;
+      const total = archivedWins + currentWins;
+      const met = total >= condition.wins;
+      return progress(
+        met,
+        total,
+        condition.wins,
+        `${String(total)} regular-season wins during the challenge (${String(archivedWins)} prior + ${String(currentWins)} this season; target ${String(condition.wins)}).`,
+        met ? (input.previousAchievedSeasonKey ?? currentSeasonKey) : null,
+      );
+    }
+    case 'win-championship-with-drafted-starters': {
+      const draftedIds = new Set(rebuildRushDraftedIdsOf(state));
+      for (const record of challenge.developmentPlayers) {
+        if (record.acquisition === 'draft') draftedIds.add(String(record.playerId));
+      }
+      const snapshots = championshipSnapshots(state, challenge);
+      let bestCount = 0;
+      let matchedSeason: SeasonKey | null = null;
+      for (const snapshot of snapshots) {
+        if (snapshot.starters === null) continue;
+        const count = snapshot.starters.filter((playerId) => draftedIds.has(playerId)).length;
+        if (count > bestCount) {
+          bestCount = count;
+          if (count >= condition.count) matchedSeason = snapshot.seasonKey;
+        }
+      }
+      const met = matchedSeason !== null;
+      return progress(
+        met,
+        bestCount,
+        condition.count,
+        met
+          ? `Won the ${matchedSeason} championship with ${String(bestCount)} drafted starters.`
+          : `Win a championship with at least ${String(condition.count)} drafted starters in the starting lineup (best title run: ${String(bestCount)}).`,
+        met ? (input.previousAchievedSeasonKey ?? matchedSeason) : null,
+      );
+    }
+    case 'retain-group': {
+      const originalIds = new Set(targetPlayerIdsFor(challenge, definition, { group: condition.group }));
+      const retained = state.players.filter((player) => player.teamId === state.userTeamId && originalIds.has(String(player.playerId)));
+      const met = retained.length >= condition.minCount;
+      return progress(
+        met,
+        retained.length,
+        condition.minCount,
+        `Retained ${String(retained.length)} of ${String(originalIds.size)} original ${condition.group} player${originalIds.size === 1 ? '' : 's'} (minimum ${String(condition.minCount)}).`,
+        null,
+      );
+    }
   }
 }
 
 function isCurrentStateCondition(condition: RebuildRushCondition): boolean {
-  return condition.type === 'retain-player' || condition.type === 'own-first-round-picks' || condition.type === 'retain-original-player';
+  return (
+    condition.type === 'retain-player' ||
+    condition.type === 'own-first-round-picks' ||
+    condition.type === 'retain-original-player' ||
+    condition.type === 'own-first-round-picks-single-draft' ||
+    condition.type === 'cap-space-at-least' ||
+    condition.type === 'legal-roster' ||
+    condition.type === 'retain-group'
+  );
 }
 
 function isRestrictionCondition(condition: RebuildRushCondition): boolean {
@@ -674,9 +1456,14 @@ function isRestrictionCondition(condition: RebuildRushCondition): boolean {
 /**
  * Completion waits for the season's playoffs to finish. Simulating a season in
  * one batch or in incremental commands then freezes the exact same state and
- * grades the same evidence.
+ * grades the same evidence. Immediate challenges (e.g. The Pawn Shop) may
+ * freeze outside season boundaries once every simultaneous requirement holds.
  */
-export function rebuildRushDefersCompletion(state: UniverseState): boolean {
+export function rebuildRushDefersCompletion(
+  state: UniverseState,
+  definition?: Pick<RebuildRushScenarioDefinition, 'completion'> | null,
+): boolean {
+  if (definition?.completion === 'immediate') return false;
   if (state.phase === 'regular-season') return true;
   if (state.phase !== 'playoffs') return false;
   return state.playoffs === null || state.playoffs.championTeamId === null;
@@ -728,6 +1515,32 @@ function permanentlyMissedBonus(input: {
       const badNames = new Set(challenge.originalPlayers.filter((player) => player.isBadContract).map((player) => player.displayName));
       const activeBad = [...state.players, ...state.freeAgentPlayers].filter((player) => badNames.has(player.displayName));
       return activeBad.length < condition.count;
+    }
+    case 'win-championship-with-player': {
+      const playerId = rebuildRushOriginalPlayerId(definition, condition.playerId);
+      return !onUserRoster(state, playerId);
+    }
+    case 'win-championship-with-group': {
+      const targetIds = targetPlayerIdsFor(challenge, definition, { group: condition.group });
+      const onRoster = [...targetIds].filter((playerId) => onUserRoster(state, playerId)).length;
+      return onRoster < condition.minCount;
+    }
+    case 'single-game-stat':
+    case 'player-double-double': {
+      if (condition.playerId === undefined && condition.group === undefined) return false;
+      const targetIds = targetPlayerIdsFor(challenge, definition, condition);
+      return ![...targetIds].some((playerId) => onUserRoster(state, playerId));
+    }
+    case 'group-player-ppg': {
+      const targetIds = targetPlayerIdsFor(challenge, definition, { group: condition.group });
+      const onRoster = [...targetIds].filter((playerId) => onUserRoster(state, playerId)).length;
+      return onRoster < condition.minCount;
+    }
+    case 'player-award':
+    case 'player-leads-league': {
+      if (condition.playerId === undefined && condition.group === undefined) return false;
+      const targetIds = targetPlayerIdsFor(challenge, definition, condition);
+      return ![...targetIds].some((playerId) => onUserRoster(state, playerId));
     }
     default:
       return false;
@@ -838,7 +1651,18 @@ export function reconcileRebuildRushProgress(input: {
     if (earned && previous?.earned !== true) newlyEarnedBonusIds.push(bonus.id);
     return { id: bonus.id, earned, status, points: bonus.points, value, target: evaluated.target, detail, earnedSeasonKey };
   });
-  const restrictions: RebuildRushRestriction[] = definition.bonuses
+  const restrictionProgress: RebuildRushRestriction[] = buildRebuildRushRestrictionStatuses(state, definition).map((status) => {
+    const previous = next.restrictions.find((entry) => entry.id === status.id);
+    const violated = previous?.violated === true || !status.satisfied;
+    return {
+      id: status.id,
+      label: status.label,
+      violated,
+      detail: violated && status.satisfied ? (previous?.detail ?? status.detail) : status.detail,
+      seasonKey: violated ? (previous?.seasonKey ?? state.seasonKey) : null,
+    };
+  });
+  const bonusRestrictions: RebuildRushRestriction[] = definition.bonuses
     .filter((bonus) => isRestrictionCondition(bonus.condition))
     .map((bonus) => {
       const previous = next.restrictions.find((entry) => entry.id === bonus.id);
@@ -846,16 +1670,18 @@ export function reconcileRebuildRushProgress(input: {
       const violated = previous?.violated === true || !evaluated.met;
       return {
         id: bonus.id,
+        label: bonus.label,
         violated,
         detail: violated ? `Restriction violated: ${evaluated.detail}` : (previous?.detail ?? evaluated.detail),
         seasonKey: violated ? (previous?.seasonKey ?? state.seasonKey) : null,
       };
     });
+  const restrictions = [...restrictionProgress, ...bonusRestrictions];
   next.objectives = objectives;
   next.bonuses = bonuses;
   next.restrictions = restrictions;
   const allMandatoryMet = objectives.every((objective) => objective.met);
-  const defersCompletion = allMandatoryMet && rebuildRushDefersCompletion(state);
+  const defersCompletion = allMandatoryMet && rebuildRushDefersCompletion(state, definition);
   if (!persist) {
     return {
       completed: allMandatoryMet && !defersCompletion,
@@ -931,5 +1757,43 @@ export function rebuildRushConditionTarget(condition: RebuildRushCondition): num
       return condition.count;
     case 'playoff-series-win-player-minutes':
       return condition.minMpg;
+    case 'single-game-stat':
+      return condition.min;
+    case 'player-double-double':
+      return condition.count;
+    case 'win-championship-with-player':
+    case 'finish-above-rival':
+    case 'player-leads-league':
+      return 1;
+    case 'win-championship-with-group':
+      return condition.minCount;
+    case 'group-player-ppg':
+      return condition.minCount;
+    case 'player-award':
+      return 1;
+    case 'rival-regular-season-wins':
+      return condition.count;
+    case 'beat-rival-by-margin':
+      return condition.margin;
+    case 'sweep-rival':
+      return condition.minWins ?? 3;
+    case 'rival-playoff-eliminations':
+      return condition.count;
+    case 'own-first-round-picks-single-draft':
+      return condition.count;
+    case 'cap-space-at-least':
+      return condition.dollars;
+    case 'legal-roster':
+      return 1;
+    case 'developed-players-overall':
+      return condition.count;
+    case 'drafted-players-overall-count':
+      return condition.count;
+    case 'cumulative-regular-season-wins':
+      return condition.wins;
+    case 'win-championship-with-drafted-starters':
+      return condition.count;
+    case 'retain-group':
+      return condition.minCount;
   }
 }

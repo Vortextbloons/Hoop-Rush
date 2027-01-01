@@ -97,8 +97,8 @@ export function scenarioCoreCards(state: UniverseState): {
       label: 'Featured cast',
       mandatory: false,
       cards: cast.map((entry) => {
-        const player = roster.find((candidate) => candidate.displayName === entry.definition.displayName) ?? null;
-        return { name: entry.definition.displayName, onTeam: player !== null, player };
+        const player = roster.find((candidate) => candidate.displayName === entry.displayName) ?? null;
+        return { name: entry.displayName, onTeam: player !== null, player };
       }),
     };
   }

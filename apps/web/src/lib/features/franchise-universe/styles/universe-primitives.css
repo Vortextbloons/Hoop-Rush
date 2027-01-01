@@ -358,7 +358,7 @@
 .hs-plan-savebar,
 .wr-savebar {
   position: sticky;
-  bottom: calc(var(--bottom-chrome-height, 0px) + env(safe-area-inset-bottom, 0px) + 0.6rem);
+  bottom: calc(max(var(--bottom-chrome-height, 0px), env(safe-area-inset-bottom, 0px)) + 0.6rem);
   z-index: var(--hs-z-sticky, 20);
   display: flex;
   flex-wrap: wrap;

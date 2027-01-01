@@ -131,6 +131,19 @@ const MAX_REMEMBERED_DISPATCHES = 2;
 // state, queries already queued against the previous state, and remembered
 // retry outcomes without retaining the whole run's history.
 const MAX_CACHED_STATES = 8;
+// A count cap alone retains far more memory late in a season, when most of
+// the state is recorded lineup pairs. Budget retention by approximate
+// weight (one fresh state ≈ 1 unit; a full regular season ≈ 4) so the
+// worker holds roughly three late-season revisions, not eight.
+const MAX_CACHED_STATE_WEIGHT = 12;
+
+function cachedStateWeight(state: UniverseState): number {
+  let pairs = 0;
+  for (const game of state.season.games) {
+    pairs += game.lineups?.pairs.length ?? 0;
+  }
+  return 1 + pairs / 5000;
+}
 
 function errorMessage(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
@@ -254,6 +267,7 @@ export class UniverseWorkerCore {
   private readonly profileCache = new Map<string, Promise<EraSimulationProfile>>();
   private readonly rememberedDispatches = new Map<string, { readonly runId: string; readonly message: UniverseWorkerMessage }>();
   private readonly cachedStates = new Map<string, UniverseState>();
+  private readonly cachedStateWeights = new Map<string, number>();
   private readonly cancelledRequests = new Set<string>();
   private tail: Promise<void> = Promise.resolve();
   private assetRetryCounter = 0;
@@ -270,15 +284,24 @@ export class UniverseWorkerCore {
     return absolutizeUrl(url, this.baseOrigin);
   }
 
+  private evictCachedStates(): void {
+    let weight = 0;
+    for (const entryWeight of this.cachedStateWeights.values()) weight += entryWeight;
+    while (this.cachedStates.size > MAX_CACHED_STATES || (this.cachedStates.size > 1 && weight > MAX_CACHED_STATE_WEIGHT)) {
+      const oldest = this.cachedStates.keys().next().value;
+      if (oldest === undefined) break;
+      weight -= this.cachedStateWeights.get(oldest) ?? 0;
+      this.cachedStates.delete(oldest);
+      this.cachedStateWeights.delete(oldest);
+    }
+  }
+
   private rememberState(state: UniverseState): string {
     this.stateTokenCounter += 1;
     const token = `state-${String(this.stateTokenCounter)}`;
     this.cachedStates.set(token, state);
-    while (this.cachedStates.size > MAX_CACHED_STATES) {
-      const oldest = this.cachedStates.keys().next().value;
-      if (oldest === undefined) break;
-      this.cachedStates.delete(oldest);
-    }
+    this.cachedStateWeights.set(token, cachedStateWeight(state));
+    this.evictCachedStates();
     return token;
   }
 
@@ -287,11 +310,8 @@ export class UniverseWorkerCore {
       if (request.stateToken !== undefined) {
         this.cachedStates.delete(request.stateToken);
         this.cachedStates.set(request.stateToken, request.state);
-        while (this.cachedStates.size > MAX_CACHED_STATES) {
-          const oldest = this.cachedStates.keys().next().value;
-          if (oldest === undefined) break;
-          this.cachedStates.delete(oldest);
-        }
+        this.cachedStateWeights.set(request.stateToken, cachedStateWeight(request.state));
+        this.evictCachedStates();
       }
       return request.state;
     }

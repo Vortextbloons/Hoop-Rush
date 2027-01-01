@@ -4,6 +4,7 @@
   import Button from '#lib/components/ui/Button.svelte';
   import { useUniverseController } from './universe-context.js';
   import FranchiseUniverseProgressionPanel from './FranchiseUniverseProgressionPanel.svelte';
+  import { universeAutomationSettingsOf } from '@hoop-rush/engine';
   import { clockLabelForRun, phaseLabel, seasonLoopSteps, showsOwnerPressure, userTeamOf, variantOfRun } from './universe-presentation.js';
 
   let { run }: { run: UniverseState } = $props();
@@ -17,6 +18,7 @@
   const steps = $derived(seasonLoopSteps(run.phase));
   const currentStep = $derived(Math.max(1, steps.findIndex((step) => step.state === 'current') + 1));
   const draftCompletePending = $derived(run.phase === 'lottery-and-draft' && run.draft?.completed === true);
+  const autoCompleteOffseason = $derived(universeAutomationSettingsOf(run).autoCompleteOffseason);
   const showProgression = $derived(run.phase === 'progression-and-retirements' || run.phase === 'next-season-setup');
 </script>
 
@@ -70,6 +72,11 @@
               Open Offseason <ArrowRight size={16} aria-hidden="true" />
             </Button>
             <Button tone="secondary" onclick={() => controller.openFrontOffice('trade')}>Trade desk</Button>
+            {#if autoCompleteOffseason}
+              <Button tone="primary" disabled={controller.busy} loading={controller.busy} onclick={() => void controller.finishOffseason()}>
+                Finish offseason <ArrowRight size={16} aria-hidden="true" />
+              </Button>
+            {/if}
           {:else if run.phase === 'progression-and-retirements'}
             <Button
               tone="secondary"

@@ -15,6 +15,12 @@ import { resolveUniverseSettings, toPersistedUniverseSettings } from '../univers
 import { counted, guard, moneyLabel, ok, reject, type CommandContext, type CommandHandlerResult } from './command-support.ts';
 import { rebuildRushDefinitionForState } from '../variants/rebuild-rush/catalog.ts';
 import { rebuildRushProtectedPlayerRejection } from '../variants/rebuild-rush/protection.ts';
+import {
+  rebuildRushRestRestrictionRejection,
+  rebuildRushRotationRestrictionRejection,
+  rebuildRushSigningRestrictionRejection,
+  rebuildRushWaiverRestrictionRejection,
+} from '../variants/rebuild-rush/restrictions.ts';
 
 export function nextUserGameDayOffset(state: UniverseState): number | null {
   if (state.phase === 'regular-season') {
@@ -46,6 +52,11 @@ function staffQualityLabel(quality: string): string {
 
 export function handleSetRotation(ctx: CommandContext<Extract<UniverseCommand, { type: 'set-hot-seat-rotation' }>>): CommandHandlerResult {
   const { next, command } = ctx;
+  const rotationRejection = rebuildRushRotationRestrictionRejection(next, {
+    ...(command.startingFive === undefined ? {} : { startingFive: command.startingFive }),
+    ...(command.minuteTargets === undefined ? {} : { minuteTargets: command.minuteTargets }),
+  });
+  if (rotationRejection !== null) return reject(rotationRejection.code, rotationRejection.message);
   const roster = next.players.filter((player) => player.teamId === next.userTeamId);
   const rosterIds = new Set(roster.map((player) => player.playerId as string));
   if (command.startingFive === null) {
@@ -232,6 +243,10 @@ export function handleSetRest(ctx: CommandContext<Extract<UniverseCommand, { typ
   if (player === undefined) {
     return reject('rest-invalid', `${command.playerId} is not on your roster.`);
   }
+  if (command.restDays > 0) {
+    const restRejection = rebuildRushRestRestrictionRejection(next, command.playerId);
+    if (restRejection !== null) return reject(restRejection.code, restRejection.message);
+  }
   let teamHealth = next.season.health[next.userTeamId];
   if (teamHealth === undefined) {
     teamHealth = { teamId: next.userTeamId, players: {}, trainingLoad: 20 };
@@ -259,6 +274,8 @@ export function handleWaivePlayer(ctx: CommandContext<Extract<UniverseCommand, {
   if (phaseMessage !== null) return reject('roster-move-locked', phaseMessage);
   const protectedMessage = rebuildRushProtectedPlayerRejection(next, command.playerId, 'waive');
   if (protectedMessage !== null) return reject('challenge-player-protected', protectedMessage);
+  const waiverRejection = rebuildRushWaiverRestrictionRejection(next, command.playerId);
+  if (waiverRejection !== null) return reject(waiverRejection.code, waiverRejection.message);
   return guard('roster-move-invalid', 'Waive failed.', () => {
     const outcome = waivePlayerFromTeam({
       state: next,
@@ -286,6 +303,11 @@ export function handleSignFreeAgent(
     )
   ) {
     return reject('roster-move-invalid', 'That player is on the offseason free-agent board; sign him through Free Agency.');
+  }
+  const freeAgent = next.freeAgentPlayers.find((entry) => entry.playerId === command.playerId);
+  if (freeAgent !== undefined) {
+    const signingRejection = rebuildRushSigningRestrictionRejection(next, freeAgent, { isExternal: true });
+    if (signingRejection !== null) return reject(signingRejection.code, signingRejection.message);
   }
   return guard('roster-move-invalid', 'Signing failed.', () => {
     const outcome = signFreeAgentToTeam({

@@ -8,7 +8,14 @@ export {
   rebuildRushScenarioDefinitionOrNull,
   resolveRebuildRushAttemptDefinition,
 } from './catalog.ts';
-export { buildRebuildRushPlayer, buildRebuildRushUserRoster, rebuildRushPlayerId, rebuildRushAppearanceFor } from './players.ts';
+export {
+  buildRebuildRushPlayer,
+  buildRebuildRushRoster,
+  buildRebuildRushUserRoster,
+  rebuildRushPlayerId,
+  rebuildRushAppearanceFor,
+  type BuildRebuildRushRosterInput,
+} from './players.ts';
 export { REBUILD_RUSH_PLAYER_TEMPLATE_LIBRARY, templateRatings, templateTendencies } from './player-templates.ts';
 export { createRebuildRushScenarioState, type CreateRebuildRushStateInput } from './initialize.ts';
 export {
@@ -24,6 +31,8 @@ export {
   rebuildRushPlayoffSeriesWinsFor,
   rebuildRushTeamReboundingStandings,
   reconcileRebuildRushProgress,
+  syncRebuildRushDevelopmentState,
+  syncRebuildRushRivalryState,
   type RebuildRushReconcileResult,
 } from './evaluation.ts';
 export {
@@ -33,8 +42,27 @@ export {
   freezeRebuildRushChallenge,
   reconcileRebuildRushState,
   recordRebuildRushTradeAudit,
+  type RebuildRushHouseRuleStatus,
+  type RebuildRushSpotlight,
   type RebuildRushTrackerSnapshot,
 } from './lifecycle.ts';
+export {
+  activeRebuildRushDefinitionForState,
+  applyRebuildRushRotationSafeguards,
+  buildRebuildRushRestrictionStatuses,
+  defaultRestrictionLabel,
+  rebuildRushDraftInfoForPlayer,
+  rebuildRushRestRestrictionRejection,
+  rebuildRushRosterIsLegal,
+  rebuildRushRotationRestrictionRejection,
+  rebuildRushSigningRestrictionRejection,
+  rebuildRushTradeRestrictionRejection,
+  rebuildRushTradeRestrictionViolations,
+  rebuildRushTradesUsed,
+  rebuildRushWaiverRestrictionRejection,
+  type RebuildRushRestrictionStatus,
+  type RebuildRushRestrictionViolation,
+} from './restrictions.ts';
 export { buildRebuildRushResult, liveRebuildRushSpeedScore } from './grading.ts';
 export {
   isRebuildRushProtectedPlayer,

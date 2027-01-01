@@ -26,6 +26,7 @@ import { clamp, compareIds, seasonKeyForYear } from '../util.ts';
 import { generateUniverseProspects } from './draft-prospects.ts';
 import { _freezeUniverseUdfaPool } from './draft-board.ts';
 import { rebuildRushProtectedPlayers } from '../variants/rebuild-rush/protection.ts';
+import { rebuildRushWaiverRestrictionRejection } from '../variants/rebuild-rush/restrictions.ts';
 
 export function _ledgerDraftPick(
   state: UniverseState,
@@ -209,7 +210,11 @@ export function _completeDraft(state: UniverseState, draft: UniverseDraftState, 
             left.summaryRatings.overallRating - right.summaryRatings.overallRating || compareIds(left.playerId, right.playerId),
         );
       if (roster.length <= UNIVERSE_MAX_ROSTER_SIZE) break;
-      const cut = roster.find((player) => !protectedPlayerIds.has(player.playerId as string));
+      const cut = roster.find(
+        (player) =>
+          !protectedPlayerIds.has(player.playerId as string) &&
+          (team.teamId !== state.userTeamId || rebuildRushWaiverRestrictionRejection(state, player.playerId) === null),
+      );
       if (cut === undefined) break;
       addPlayerToFreeAgentPool(state, cut);
     }

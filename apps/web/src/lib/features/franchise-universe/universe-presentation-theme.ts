@@ -269,16 +269,16 @@ const REBUILD_RUSH_SCENARIO_UI_META: readonly HotSeatScenarioUiMeta[] = REBUILD_
   subtitle: presentation.definition.tagline,
   mandateShort: presentation.primaryObjective.label,
   premise: presentation.definition.premise,
-  heroStarName: presentation.hero.definition.displayName,
-  featuredPlayerNames: presentation.featuredPlayers.map((player) => player.definition.displayName),
+  heroStarName: presentation.hero.displayName,
+  featuredPlayerNames: presentation.featuredPlayers.map((player) => player.displayName),
   stakes: `${String(presentation.objectives.length)} objectives · ${String(presentation.bonuses.length)} bonuses`,
   difficulty:
     presentation.definition.difficulty === 'Medium' ? 'Moderate' : presentation.definition.difficulty === 'Hard' ? 'High' : 'Brutal',
-  keyPressureLabel: 'Expected',
-  keyPressureValue: presentation.expectedLabel,
-  ruleTag: 'Open-ended',
+  keyPressureLabel: presentation.targetSeasons === null ? 'Expected' : 'Target',
+  keyPressureValue: presentation.targetSeasons === null ? presentation.expectedLabel : presentation.targetLabel,
+  ruleTag: presentation.lengthLabel ?? 'Open-ended',
   picksOwed: presentation.startingFirstRoundPicksNote,
-  coreNote: presentation.hero.definition.displayName,
+  coreNote: presentation.hero.displayName,
 }));
 
 /** Known scripted-scenario meta (Rebuild Rush, legacy, or retired), or null for ordinary franchise/Fantasy runs. */

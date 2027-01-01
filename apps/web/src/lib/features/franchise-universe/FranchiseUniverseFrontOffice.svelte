@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { UniverseState } from '@hoop-rush/data-contracts';
   import { ArrowRight, CalendarDays, TrendingUp } from '@lucide/svelte';
+  import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import Card from '#lib/components/ui/Card.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
@@ -38,6 +39,21 @@
     { value: 'transition', label: offseasonSectionLabelForPhase(run.phase) },
   ];
   const effectiveSection = $derived(section === 'trade' ? 'assets' : section);
+
+  // Front-office outlook (moved off Home): the organization's read on
+  // its own window, need, and patience horizon.
+  const orgPlan = $derived(run.livingAi?.organizationalPlans?.find((entry) => entry.teamId === run.userTeamId) ?? null);
+  const preseasonExp = $derived(run.livingAi?.preseasonExpectations?.find((entry) => entry.teamId === run.userTeamId) ?? null);
+  const windowLabel = (value: string): string =>
+    value === 'open'
+      ? 'Window open'
+      : value === 'closing'
+        ? 'Window closing'
+        : value === 'emerging'
+          ? 'Emerging core'
+          : value === 'rebuilding'
+            ? 'Rebuilding'
+            : 'Evaluating';
 </script>
 
 <div class="hs-grid-safe grid w-full min-w-0 max-w-full gap-4">
@@ -53,6 +69,37 @@
       idPrefix="hs-office-section"
     />
   </div>
+
+  {#if orgPlan !== null}
+    <section class="hs-deck grid gap-2 p-4" aria-label="Front office outlook">
+      <header class="flex flex-wrap items-center justify-between gap-2">
+        <div class="grid gap-0.5">
+          <p class="hs-label text-[var(--hs-rim-text)]">Front office outlook</p>
+          <h2 class="hs-heading text-[var(--hs-ink)]">{orgPlan.directionSummary}</h2>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <Badge
+            tone={orgPlan.championshipWindow === 'closing'
+              ? 'negative'
+              : orgPlan.championshipWindow === 'open' || orgPlan.championshipWindow === 'emerging'
+                ? 'accent'
+                : 'neutral'}
+          >
+            {windowLabel(orgPlan.championshipWindow)}
+          </Badge>
+          {#if preseasonExp !== null}
+            <Badge tone="neutral">{preseasonExp.expectedWins} proj. W · {preseasonExp.label}</Badge>
+          {/if}
+        </div>
+      </header>
+      <div class="flex flex-wrap gap-x-6 gap-y-1 hs-type-ui text-[var(--hs-muted)]">
+        <span>Need: <strong class="text-[var(--hs-ink)] capitalize">{orgPlan.primaryNeed}</strong></span>
+        <span>Patience: <strong class="text-[var(--hs-ink)]">{orgPlan.patienceRemaining} yr</strong></span>
+        <span>Started: <strong class="text-[var(--hs-ink)]">{orgPlan.startedSeasonYear}</strong></span>
+        <span>Eval year: <strong class="text-[var(--hs-ink)]">{orgPlan.evaluationYear}</strong></span>
+      </div>
+    </section>
+  {/if}
 
   {#key effectiveSection}
     <div

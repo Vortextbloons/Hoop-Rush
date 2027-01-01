@@ -14,31 +14,26 @@
     Trophy,
     Users,
   } from '@lucide/svelte';
+  import { trackBottomChrome } from '#lib/actions/bottom-chrome.js';
   import DialogShell from '#lib/components/DialogShell.svelte';
   import { useUniverseController } from './universe-context.js';
   import { liveUniverseIncomingOffers } from './universe-trade-pieces.ts';
-  import { offseasonSectionLabelForPhase, shellTabForControllerTab } from './universe-presentation.js';
+  import { shellTabForControllerTab } from './universe-presentation.js';
 
   type NavIcon = typeof Home;
 
   /**
    * Phone navigation: a persistent bottom bar (Home · Roster · Trades ·
    * League · More) instead of squeezing eight destinations into the header.
-   * During the offseason the Trades slot names the current activity
-   * (Draft / Free agency / Progression) since the deadline is shut anyway.
-   * More opens a sheet with every remaining destination and save controls.
+   * Trades stays in place all season (including the offseason, when the
+   * current decision is surfaced by the header primary action and the
+   * Home phase desk). More opens a sheet with every remaining destination
+   * and save controls.
    */
   let { run }: { run: UniverseState } = $props();
 
   const controller = useUniverseController();
   const shellTab = $derived(shellTabForControllerTab(controller.activeTab));
-  const inOffseasonPhase = $derived(
-    run.phase === 'lottery-and-draft' ||
-      run.phase === 'options-extensions-fa' ||
-      run.phase === 'progression-and-retirements' ||
-      run.phase === 'next-season-setup',
-  );
-  const contextualLabel = $derived(offseasonSectionLabelForPhase(run.phase));
   const liveOfferCount = $derived(liveUniverseIncomingOffers(run).length);
   const wireBadgeCount = $derived(controller.wireUnreadCount);
 
@@ -57,23 +52,13 @@
       { label: 'Home', icon: Home, active: shellTab === 'home', badge: null, run: () => controller.setTab('home') },
       { label: 'Roster', icon: Users, active: shellTab === 'roster', badge: null, run: () => controller.openTeam('roster') },
     ];
-    if (inOffseasonPhase) {
-      items.push({
-        label: contextualLabel,
-        icon: Briefcase,
-        active: shellTab === 'front-office' && controller.frontOfficeSection === 'transition',
-        badge: '!',
-        run: () => controller.openFrontOffice('transition'),
-      });
-    } else {
-      items.push({
-        label: 'Trades',
-        icon: ArrowLeftRight,
-        active: shellTab === 'trades',
-        badge: liveOfferCount > 0 ? String(liveOfferCount) : null,
-        run: () => controller.openFrontOffice('trade'),
-      });
-    }
+    items.push({
+      label: 'Trades',
+      icon: ArrowLeftRight,
+      active: shellTab === 'trades',
+      badge: liveOfferCount > 0 ? String(liveOfferCount) : null,
+      run: () => controller.openFrontOffice('trade'),
+    });
     items.push({ label: 'League', icon: Trophy, active: shellTab === 'league', badge: null, run: () => controller.setTab('league') });
     return items;
   });
@@ -139,15 +124,6 @@
       },
     },
     {
-      label: 'Trades',
-      hint: 'Trade builder and offers',
-      icon: ArrowLeftRight,
-      run: (close) => {
-        controller.openFrontOffice('trade');
-        close();
-      },
-    },
-    {
       label: 'Settings',
       hint: 'Staff, trade desk, and display',
       icon: SlidersHorizontal,
@@ -168,7 +144,7 @@
   ];
 </script>
 
-<nav class="hs-mobile-nav" aria-label="Franchise destinations">
+<nav class="hs-mobile-nav" aria-label="Franchise destinations" use:trackBottomChrome>
   {#each primaryItems as item (item.label)}
     {@const Icon = item.icon}
     <button
@@ -292,7 +268,7 @@
     font-weight: 800;
   }
   .hs-mobile-nav-label {
-    font-size: 0.62rem;
+    font-size: 0.72rem;
     font-weight: 700;
     letter-spacing: 0.02em;
     max-width: 100%;

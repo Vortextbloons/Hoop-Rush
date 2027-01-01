@@ -49,6 +49,14 @@
     return 'Small ball is working. The rest of the league is checking the height listings.';
   });
   const speedLabel = $derived(tracker === null ? '' : `${tracker.speedPoints.toFixed(0)} / ${String(tracker.speedMaxPoints)} pts`);
+  const houseRules = $derived(tracker?.houseRules ?? []);
+  const spotlight = $derived(tracker?.spotlight ?? null);
+  const bonusPointsAvailable = $derived(presentation?.bonusPointsTotal ?? 0);
+  const houseRulesMet = $derived(houseRules.filter((rule) => rule.satisfied).length);
+  function formatObjectiveValue(value: number, target: number): string {
+    if (target >= 1_000_000) return `$${(value / 1_000_000).toFixed(1)}M / $${(target / 1_000_000).toFixed(1)}M`;
+    return `${String(value)} / ${String(target)}`;
+  }
   function bonusStatusLabel(status: string): string {
     switch (status) {
       case 'earned':
@@ -154,7 +162,7 @@
               <div class="rr-objective-head">
                 <strong>{definition?.label ?? objective.id}</strong>
                 {#if objective.target > 1 && objective.target !== objective.value}
-                  <span class="hs-mono-num">{String(objective.value)} / {String(objective.target)}</span>
+                  <span class="hs-mono-num">{formatObjectiveValue(objective.value, objective.target)}</span>
                 {/if}
               </div>
               <p class="m-0">{objective.detail}</p>
@@ -162,6 +170,63 @@
           </li>
         {/each}
       </ul>
+
+      {#if houseRules.length > 0}
+        <div class="rr-rules-block">
+          <div class="rr-bonus-head">
+            <span class="hs-label m-0">House rules</span>
+            <span class="hs-mono-num hs-type-label font-bold text-[var(--hs-muted)]">{houseRulesMet} / {houseRules.length} satisfied</span>
+          </div>
+          <ul class="rr-rules-list">
+            {#each houseRules as rule (rule.id)}
+              <li class="rr-rule-item" data-satisfied={rule.satisfied ? 'true' : undefined}>
+                {#if rule.satisfied}
+                  <CheckCircle2 size={14} class="rr-obj-icon text-[var(--hs-good)]" aria-hidden="true" />
+                {:else}
+                  <XCircle size={14} class="rr-obj-icon text-[var(--hs-bad-ink)]" aria-hidden="true" />
+                {/if}
+                <div class="min-w-0">
+                  <strong>{rule.label}</strong>
+                  <p class="m-0">{rule.detail}</p>
+                </div>
+              </li>
+            {/each}
+          </ul>
+        </div>
+      {/if}
+
+      {#if spotlight !== null}
+        <div class="rr-spotlight-block" data-kind={spotlight.kind}>
+          <div class="rr-bonus-head">
+            <span class="hs-label m-0">{spotlight.title}</span>
+            <span class="hs-type-label text-[var(--hs-muted)]">{spotlight.subtitle}</span>
+          </div>
+          <div class="rr-spotlight-stats">
+            {#each spotlight.stats as stat (stat.label)}
+              <div class="rr-spotlight-stat">
+                <span>{stat.label}</span>
+                <strong>{stat.value}</strong>
+              </div>
+            {/each}
+          </div>
+          {#if spotlight.rows.length > 0}
+            <ul class="rr-spotlight-rows">
+              {#each spotlight.rows as row (row.label)}
+                <li data-tone={row.tone ?? 'muted'}>
+                  <span class="min-w-0">
+                    <strong>{row.label}</strong>
+                    {#if row.detail !== undefined}<em>{row.detail}</em>{/if}
+                  </span>
+                  <span class="hs-mono-num">{row.value}</span>
+                </li>
+              {/each}
+            </ul>
+          {/if}
+          {#if spotlight.note !== undefined}
+            <p class="rr-evidence m-0">{spotlight.note}</p>
+          {/if}
+        </div>
+      {/if}
 
       <div class="rr-bonus-block">
         <div class="rr-bonus-head">
@@ -245,9 +310,69 @@
         </ul>
       </section>
 
+      {#if houseRules.length > 0}
+        <section class="rr-dialog-section grid gap-2">
+          <div class="rr-dialog-head">
+            <h4><Lock size={14} aria-hidden="true" /> House rules</h4>
+            <span>{houseRulesMet} / {houseRules.length} satisfied</span>
+          </div>
+          <ul class="m-0 grid list-none gap-2 p-0">
+            {#each houseRules as rule (rule.id)}
+              <li class="rr-dialog-row" data-met={rule.satisfied ? 'true' : undefined}>
+                {#if rule.satisfied}
+                  <CheckCircle2 size={16} class="text-[var(--hs-good)]" aria-hidden="true" />
+                {:else}
+                  <XCircle size={16} class="text-[var(--hs-bad-ink)]" aria-hidden="true" />
+                {/if}
+                <div class="min-w-0 flex-1">
+                  <div class="rr-objective-head">
+                    <strong>{rule.label}</strong>
+                    <span class="hs-mono-num">{rule.satisfied ? 'Satisfied' : 'Action required'}</span>
+                  </div>
+                  <p class="m-0 rr-evidence">{rule.detail}</p>
+                </div>
+              </li>
+            {/each}
+          </ul>
+        </section>
+      {/if}
+
+      {#if spotlight !== null}
+        <section class="rr-dialog-section grid gap-2">
+          <div class="rr-dialog-head">
+            <h4><Trophy size={14} aria-hidden="true" /> {spotlight.title}</h4>
+            <span>{spotlight.subtitle}</span>
+          </div>
+          <div class="rr-spotlight-stats">
+            {#each spotlight.stats as stat (stat.label)}
+              <div class="rr-spotlight-stat">
+                <span>{stat.label}</span>
+                <strong>{stat.value}</strong>
+              </div>
+            {/each}
+          </div>
+          {#if spotlight.rows.length > 0}
+            <ul class="rr-spotlight-rows">
+              {#each spotlight.rows as row (row.label)}
+                <li data-tone={row.tone ?? 'muted'}>
+                  <span class="min-w-0">
+                    <strong>{row.label}</strong>
+                    {#if row.detail !== undefined}<em>{row.detail}</em>{/if}
+                  </span>
+                  <span class="hs-mono-num">{row.value}</span>
+                </li>
+              {/each}
+            </ul>
+          {/if}
+          {#if spotlight.note !== undefined}
+            <p class="rr-evidence m-0">{spotlight.note}</p>
+          {/if}
+        </section>
+      {/if}
+
       <section class="rr-dialog-section grid gap-2">
         <div class="rr-dialog-head">
-          <h4><Star size={14} aria-hidden="true" /> Optional bonuses (5 pts each)</h4>
+          <h4><Star size={14} aria-hidden="true" /> Optional bonuses ({bonusPointsAvailable} pts available)</h4>
           <span>{starsEarned} / {totalStars} stars collected this attempt</span>
         </div>
         <div class="rr-bonus-grid">

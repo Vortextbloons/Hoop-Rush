@@ -436,6 +436,16 @@ export const perfUniverseReportSchema = z.object({
     tradeOffersFound: z.number().int().nonnegative(),
   }),
   saveSizeBytes: byteStatsSchema,
+  // Late-season (post-regular-season) payloads; defaulted so baselines
+  // written before these measurements existed still parse.
+  lateSeasonSizeBytes: byteStatsSchema.default({ sampleCount: 0, medianBytes: 0, p95Bytes: 0, minBytes: 0, maxBytes: 0 }),
+  lateSeasonLineupBytes: byteStatsSchema.default({ sampleCount: 0, medianBytes: 0, p95Bytes: 0, minBytes: 0, maxBytes: 0 }),
+  lateSeasonCompactBytes: byteStatsSchema.default({ sampleCount: 0, medianBytes: 0, p95Bytes: 0, minBytes: 0, maxBytes: 0 }),
+  lateSeasonValidate: timingStatsSchema.default({ sampleCount: 0, medianMs: 0, p95Ms: 0, minMs: 0, maxMs: 0 }),
+  lateSeasonCompactValidate: timingStatsSchema.default({ sampleCount: 0, medianMs: 0, p95Ms: 0, minMs: 0, maxMs: 0 }),
+  lateSeasonCompactEncode: timingStatsSchema.default({ sampleCount: 0, medianMs: 0, p95Ms: 0, minMs: 0, maxMs: 0 }),
+  lateSeasonCompactDecode: timingStatsSchema.default({ sampleCount: 0, medianMs: 0, p95Ms: 0, minMs: 0, maxMs: 0 }),
+  lateSeasonClone: timingStatsSchema.default({ sampleCount: 0, medianMs: 0, p95Ms: 0, minMs: 0, maxMs: 0 }),
   phases: perfUniversePhasesSchema,
   heap: z.object({ beforeMb: z.number().nonnegative(), afterMb: z.number().nonnegative(), deltaMb: z.number() }),
   baselineComparison: benchmarkBaselineComparisonSchema,

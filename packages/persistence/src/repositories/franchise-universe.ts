@@ -1,6 +1,10 @@
 import {
+  LINEUP_ENCODING_TUPLES_V1,
   UNIVERSE_STATE_SCHEMA_VERSION,
   UNIVERSE_RUN_VARIANTS,
+  compactUniverseLineups,
+  expandUniverseLineups,
+  validateLineupPlayerDictionary,
   universeScenarioIdSchema,
   universeStateSchema,
   universeRunVariantSchema,
@@ -73,6 +77,29 @@ function corruptSave(message: string): SaveLoadError {
 
 function unsupportedSave(message: string): SaveLoadError {
   return new SaveLoadError('unsupported', [message], `Invalid Hot Seat save: ${message}`);
+}
+
+/**
+ * Expands a compact-tuples stored row (see lineup-compaction) back to the
+ * object-pair form the run schema expects. Rows without the encoding
+ * marker are older saves and pass through untouched.
+ */
+function expandStoredRunRow(row: unknown): unknown {
+  if (typeof row !== 'object' || row === null) return row;
+  const record = row as Record<string, unknown>;
+  if (!('lineupEncoding' in record)) return row;
+  if (record['lineupEncoding'] !== LINEUP_ENCODING_TUPLES_V1) {
+    throw corruptSave(`unknown lineup encoding ${String(record['lineupEncoding'])}`);
+  }
+  const { lineupEncoding: _encoding, lineupPlayerIds: _ids, ...rest } = record;
+  try {
+    // Strict: the marker claims tuple encoding, so dictionaries and
+    // tuples must validate exactly — never silently coerced or filtered.
+    const playerIds = validateLineupPlayerDictionary(record['lineupPlayerIds']);
+    return { ...rest, state: expandUniverseLineups(record['state'], playerIds, { strict: true }) };
+  } catch (cause) {
+    throw corruptSave(cause instanceof Error ? cause.message : 'invalid compact lineup encoding');
+  }
 }
 
 function scenarioIdOf(state: UniverseState): UniverseScenarioId | null {
@@ -209,7 +236,7 @@ export class DexieUniverseRepository {
 
   private parseRunRecord(row: unknown, expectedRunId?: string): StoredUniverseRun {
     assertSaveSchemaVersion(row, UNIVERSE_STATE_SCHEMA_VERSION, unsupportedSave);
-    const record = parseRecord(universeRunRecordSchema, row, 'hot seat run', corruptSave);
+    const record = parseRecord(universeRunRecordSchema, expandStoredRunRow(row), 'hot seat run', corruptSave);
     if (expectedRunId !== undefined && record.runId !== expectedRunId) {
       throw corruptSave('hot seat run key mismatch');
     }
@@ -239,14 +266,22 @@ export class DexieUniverseRepository {
     state: UniverseState,
     name: string,
     stateValidated = false,
-  ): { readonly run: StoredUniverseRun; readonly summary: StoredUniverseSlotSummary } {
+  ): { readonly run: StoredUniverseRun; readonly summary: StoredUniverseSlotSummary; readonly state: UniverseState } {
     const validatedState = stateValidated ? state : universeStateSchema.parse(state);
-    const run: StoredUniverseRun = {
+    // At rest, lineup pairs use the compact tuple encoding (see
+    // lineup-compaction); the returned record is cast because the stored
+    // row shape differs from the expanded schema type. Callers that need
+    // the expanded state (frozen-outcome capture) use the returned
+    // `state`, never `run.state`.
+    const compacted = compactUniverseLineups(validatedState);
+    const run = {
       saveSchemaVersion: UNIVERSE_STATE_SCHEMA_VERSION,
       runId: validatedState.runId,
       updatedAtIso: validatedState.updatedAtIso,
-      state: validatedState,
-    };
+      lineupEncoding: LINEUP_ENCODING_TUPLES_V1,
+      lineupPlayerIds: [...compacted.playerIds],
+      state: compacted.state,
+    } as unknown as StoredUniverseRun;
     const scenarioId = validatedState.header.scenarioId;
     const record = slotRecordOf(validatedState);
     const seed = slotSeedOf(validatedState);
@@ -268,7 +303,7 @@ export class DexieUniverseRepository {
       ...(seasonIndex === undefined ? {} : { seasonIndex }),
       revision: validatedState.revision,
     });
-    return { run, summary };
+    return { run, summary, state: validatedState };
   }
 
   private pointerForRun(runId: string): StoredUniverseActive {
@@ -500,7 +535,7 @@ export class DexieUniverseRepository {
   async createSlot(state: UniverseState, name: string): Promise<void> {
     const totalStart = this.perfObserver === null ? 0 : this.nowMs();
     const parseStart = totalStart;
-    const { run, summary } = this.recordsForState(state, name);
+    const { run, summary, state: expandedState } = this.recordsForState(state, name);
     this.recordTiming('create-slot-parse', parseStart);
     const writeStart = this.perfObserver === null ? 0 : this.nowMs();
     try {
@@ -521,7 +556,7 @@ export class DexieUniverseRepository {
           await this.db.universeRuns.put(run);
           await this.db.universeSlotSummaries.put(summary);
           await this.db.universeActive.put(this.pointerForRun(run.runId));
-          await this.captureFrozenOutcome(run.state, true);
+          await this.captureFrozenOutcome(expandedState, true);
         },
       );
     } finally {
@@ -574,10 +609,10 @@ export class DexieUniverseRepository {
               { expected: expectedRevision, actual: storedRevision },
             );
           }
-          const { run, summary } = this.recordsForState(validated, existingSummary.name, true);
+          const { run, summary, state: expandedState } = this.recordsForState(validated, existingSummary.name, true);
           await this.db.universeRuns.put(run);
           await this.db.universeSlotSummaries.put(summary);
-          await this.captureFrozenOutcome(run.state);
+          await this.captureFrozenOutcome(expandedState);
         },
       );
     } finally {

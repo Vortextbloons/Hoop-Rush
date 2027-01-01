@@ -15,6 +15,7 @@ import {
 import { advanceUniverseOffseason } from '../phases/offseason.ts';
 import { universeHasLiveOffseasonOffer, isUniverseIncomingOfferExpired } from '../trade-tools.ts';
 import { universeAutomationSettingsOf } from '../automation-settings.ts';
+import { rebuildRushSigningRestrictionRejection } from '../variants/rebuild-rush/restrictions.ts';
 import { counted, guard, ok, reject, requirePhase, type CommandContext, type CommandHandlerResult } from './command-support.ts';
 
 const LIVE_OFFSEASON_OFFER_NOTE =
@@ -139,6 +140,14 @@ export function handleOfferExtension(
   const blocked = offseasonPhase(ctx);
   if (blocked !== null) return blocked;
   const { next, command } = ctx;
+  const extensionPlayer = next.players.find((player) => player.playerId === command.playerId && player.teamId === next.userTeamId);
+  if (extensionPlayer !== undefined) {
+    const extensionRejection = rebuildRushSigningRestrictionRejection(next, extensionPlayer, {
+      isExternal: false,
+      transaction: 'extension',
+    });
+    if (extensionRejection !== null) return reject(extensionRejection.code, extensionRejection.message);
+  }
   return guard('extension-failed', 'Extension failed.', () => {
     const offered = offerUniverseExtension(next, command.playerId, command.salaryDollars, command.yearsRemaining);
     return ok(`${offered.playerName} ${offered.extension.accepted ? 'accepted' : 'refused'} the extension offer.`, [

@@ -89,8 +89,22 @@
       >
         <div class="grid min-w-0 content-center gap-4">
           <div class="flex flex-wrap items-center gap-2">
-            <Badge tone={item.difficultyTone}>{item.definition.difficulty}</Badge>
-            <Badge tone="neutral">{item.definition.team.conference === 'east' ? 'Eastern Conference' : 'Western Conference'}</Badge>
+            <span
+              class="rr-difficulty-stars inline-flex items-center gap-0.5"
+              role="img"
+              aria-label={`Difficulty ${String(item.difficultyStars)} out of 5 stars`}
+            >
+              {#each Array.from({ length: 5 }, (_, index) => index < item.difficultyStars) as lit, index (index)}
+                <Star size={14} class={lit ? 'rr-difficulty-star-lit' : 'rr-difficulty-star-dim'} aria-hidden="true" />
+              {/each}
+            </span>
+            {#if item.lengthLabel !== null}
+              <Badge tone="accent">{item.lengthLabel}</Badge>
+            {/if}
+            {#if item.categoryLabel !== null}
+              <Badge tone="neutral">{item.categoryLabel}</Badge>
+            {/if}
+            <Badge tone={item.difficultyTone}>{item.targetLabel}</Badge>
             <span class="rr-hero-kicker">{item.definition.season.seasonKey} · {item.definition.team.teamName}</span>
           </div>
           <div class="grid gap-1">
@@ -103,8 +117,8 @@
 
           <dl class="rr-facts">
             <div>
-              <dt><Clock3 size={13} aria-hidden="true" /> Expected</dt>
-              <dd>{item.expectedLabel}</dd>
+              <dt><Clock3 size={13} aria-hidden="true" /> Target</dt>
+              <dd>{item.targetLabel}</dd>
             </div>
             <div>
               <dt><Trophy size={13} aria-hidden="true" /> Elite pace</dt>
@@ -156,8 +170,11 @@
           </div>
           <div class="rr-hero-portrait relative z-[1] flex h-64 w-64 items-end justify-center sm:h-72 sm:w-72">
             <PlayerPortrait
-              displayName={item.hero.definition.displayName}
+              playerId={item.hero.portraitPlayerId}
+              displayName={item.hero.displayName}
               appearance={item.hero.appearance}
+              seasonKey={item.hero.portraitSeasonKey}
+              franchiseId={item.hero.portraitFranchiseId}
               variant="cutout"
               frame="hero"
               eager
@@ -167,16 +184,24 @@
             <div class="flex shrink-0 items-center -space-x-2" aria-hidden="true">
               {#each item.featuredPlayers.slice(0, 4) as player (player.id)}
                 <span class="h-9 w-9 overflow-hidden rounded-full border-2 border-[#0e1118] bg-[var(--hs-surface-2)]">
-                  <PlayerPortrait displayName={player.definition.displayName} appearance={player.appearance} variant="circle" eager />
+                  <PlayerPortrait
+                    playerId={player.portraitPlayerId}
+                    displayName={player.displayName}
+                    appearance={player.appearance}
+                    seasonKey={player.portraitSeasonKey}
+                    franchiseId={player.portraitFranchiseId}
+                    variant="circle"
+                    eager
+                  />
                 </span>
               {/each}
             </div>
             <div class="min-w-0 text-right">
               <strong class="block truncate font-display hs-type-subhead leading-none font-extrabold text-[var(--hs-ink)] uppercase">
-                {item.hero.definition.displayName}
+                {item.hero.displayName}
               </strong>
               <span class="mt-0.5 block truncate hs-type-label font-medium text-[var(--rr-accent)]">
-                {item.hero.overallLabel} · {item.hero.definition.position}
+                {item.hero.overallLabel} · {item.hero.position}
               </span>
             </div>
           </div>
@@ -210,8 +235,11 @@
         </div>
         <div class="-mr-2 flex h-28 w-32 items-end justify-end" aria-hidden="true">
           <PlayerPortrait
-            displayName={item.hero.definition.displayName}
+            playerId={item.hero.portraitPlayerId}
+            displayName={item.hero.displayName}
             appearance={item.hero.appearance}
+            seasonKey={item.hero.portraitSeasonKey}
+            franchiseId={item.hero.portraitFranchiseId}
             variant="cutout"
             frame="thumb"
             eager
@@ -223,7 +251,7 @@
           <span class="hs-mono-num hs-type-label font-medium text-[var(--hs-muted)]"
             >{item.definition.team.abbreviation} · {item.definition.season.seasonKey}</span
           >
-          <span class="hs-type-label font-semibold text-[var(--hs-dim)]">{item.definition.difficulty}</span>
+          <span class="hs-type-label font-semibold text-[var(--hs-dim)]">{item.targetLabel}</span>
         </div>
         <strong class="truncate font-display hs-type-heading leading-none font-extrabold text-[var(--hs-ink)] uppercase">
           {item.definition.title}
@@ -249,8 +277,21 @@
           <h2 class="m-0 font-display text-2xl font-extrabold text-[var(--hs-ink)] uppercase">{scenario.definition.title}</h2>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-          <Badge tone={scenario.difficultyTone}>{scenario.definition.difficulty}</Badge>
-          <span class="hs-type-label text-[var(--hs-muted)]">{scenario.expectedLabel} expected · {scenario.eliteLabel} elite</span>
+          <span
+            class="rr-difficulty-stars inline-flex items-center gap-0.5"
+            role="img"
+            aria-label={`Difficulty ${String(scenario.difficultyStars)} out of 5 stars`}
+          >
+            {#each Array.from({ length: 5 }, (_, index) => index < scenario.difficultyStars) as lit, index (index)}
+              <Star size={14} class={lit ? 'rr-difficulty-star-lit' : 'rr-difficulty-star-dim'} aria-hidden="true" />
+            {/each}
+          </span>
+          {#if scenario.lengthLabel !== null}
+            <Badge tone="accent">{scenario.lengthLabel} · {scenario.targetLabel}</Badge>
+          {:else}
+            <Badge tone={scenario.difficultyTone}>{scenario.expectedLabel} expected</Badge>
+          {/if}
+          <span class="hs-type-label text-[var(--hs-muted)]">{scenario.eliteLabel} elite</span>
         </div>
       </div>
 
@@ -286,17 +327,36 @@
             {/each}
           </ul>
           <div class="rr-bonus-list">
-            <p class="hs-label m-0">Optional bonuses · 5 pts each</p>
+            <p class="hs-label m-0">Optional bonuses · {scenario.bonusPointsTotal} pts available</p>
             {#each scenario.bonuses as bonus (bonus.id)}
               <div class="rr-bonus-row">
                 <Star size={13} aria-hidden="true" />
                 <div class="min-w-0">
-                  <strong>{bonus.label}</strong>
+                  <strong>{bonus.label} <span class="rr-bonus-points">+{bonus.points} pts</span></strong>
                   <span>{bonus.description}</span>
                 </div>
               </div>
             {/each}
           </div>
+        </article>
+
+        <article class="rr-panel grid gap-2">
+          <h3 class="rr-panel-title"><Lock size={14} aria-hidden="true" /> House rules</h3>
+          {#if scenario.houseRules.length === 0}
+            <p class="m-0 hs-type-label text-[var(--hs-muted)]">No extra roster restrictions. Standard league rules apply.</p>
+          {:else}
+            <ul class="m-0 grid list-none gap-2 p-0">
+              {#each scenario.houseRules as rule (rule.id)}
+                <li class="rr-objective">
+                  <span class="rr-objective-dot" aria-hidden="true"></span>
+                  <div class="min-w-0">
+                    <strong>{rule.label}</strong>
+                    {#if rule.description !== ''}<span>{rule.description}</span>{/if}
+                  </div>
+                </li>
+              {/each}
+            </ul>
+          {/if}
         </article>
 
         <article class="rr-panel grid gap-2">
@@ -336,26 +396,39 @@
             <p class="hs-label m-0 text-[var(--hs-rim-text)]">Featured cast</p>
             <h3 class="m-0 font-display text-xl font-extrabold text-[var(--hs-ink)] uppercase">Meet the roster</h3>
           </div>
-          <span class="hs-type-label text-[var(--hs-muted)]">Handcrafted fictional players</span>
+          <span class="hs-type-label text-[var(--hs-muted)]">
+            {scenario.featuredPlayers.some((player) => player.isSource)
+              ? 'Imported legends, current players and handcrafted prospects'
+              : 'Handcrafted fictional players'}
+          </span>
         </div>
         <div class="rr-player-grid">
           {#each scenario.featuredPlayers as player (player.id)}
             <article class="rr-player-card">
               <div class="rr-player-face">
-                <PlayerPortrait displayName={player.definition.displayName} appearance={player.appearance} variant="circle" eager />
+                <PlayerPortrait
+                  playerId={player.portraitPlayerId}
+                  displayName={player.displayName}
+                  appearance={player.appearance}
+                  seasonKey={player.portraitSeasonKey}
+                  franchiseId={player.portraitFranchiseId}
+                  variant="circle"
+                  eager
+                />
               </div>
               <div class="min-w-0">
                 <div class="flex items-baseline justify-between gap-2">
-                  <strong class="truncate font-display text-base leading-none font-extrabold uppercase"
-                    >{player.definition.displayName}</strong
-                  >
+                  <strong class="truncate font-display text-base leading-none font-extrabold uppercase">{player.displayName}</strong>
                   <span class="hs-mono-num shrink-0 hs-type-label font-bold text-[var(--rr-accent)]">{player.overallLabel}</span>
                 </div>
                 <p class="m-0 hs-type-label text-[var(--hs-muted)]">
-                  {player.definition.position} · {player.definition.age}y · {player.contractLabel}
+                  {player.position} · {player.age !== null ? `${String(player.age)}y` : '—'} · {player.contractLabel}
                 </p>
-                <p class="rr-player-bio m-0">{player.definition.bio}</p>
-                <p class="rr-player-persona m-0">{player.definition.personality}</p>
+                {#if player.sourceLabel !== undefined}
+                  <p class="rr-source-chip m-0">{player.sourceLabel}</p>
+                {/if}
+                <p class="rr-player-bio m-0">{player.bio}</p>
+                <p class="rr-player-persona m-0">{player.personality}</p>
               </div>
             </article>
           {/each}
@@ -440,6 +513,35 @@
     font-family: var(--hs-font-body);
     font-size: 0.78rem;
     font-weight: 600;
+  }
+  .rr-difficulty-stars {
+    flex: none;
+  }
+  .rr-difficulty-star-lit {
+    color: var(--rr-accent);
+    fill: var(--rr-accent);
+  }
+  .rr-difficulty-star-dim {
+    color: rgb(243 241 235 / 0.24);
+  }
+  .rr-bonus-points {
+    color: var(--rr-accent);
+    font-family: var(--hs-font-mono);
+    font-size: 0.64rem;
+    font-weight: 700;
+  }
+  .rr-source-chip {
+    display: inline-block;
+    margin-top: 0.3rem !important;
+    padding: 0.08rem 0.4rem;
+    border: 1px solid color-mix(in oklab, var(--rr-accent) 42%, transparent);
+    border-radius: 999px;
+    color: var(--rr-accent);
+    font-family: var(--hs-font-body);
+    font-size: 0.6rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
   }
   .rr-tagline {
     color: var(--rr-accent);

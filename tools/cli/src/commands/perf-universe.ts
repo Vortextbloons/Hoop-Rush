@@ -1,7 +1,13 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { isAbsolute, resolve } from 'node:path';
-import { universeStateSchema, type UniverseCommand, type UniverseState } from '@hoop-rush/data-contracts';
+import {
+  compactUniverseLineups,
+  expandUniverseLineups,
+  universeStateSchema,
+  type UniverseCommand,
+  type UniverseState,
+} from '@hoop-rush/data-contracts';
 import {
   applyUniverseCommand,
   buildUniverseReportCard,
@@ -133,11 +139,15 @@ function advanceRegularChunk(state: UniverseState, env: LeagueEnv): { state: Uni
 }
 
 /** Plays one season from the current phase to the next regular season (or run end). */
-function playOneSeason(initialState: UniverseState, env: LeagueEnv): { state: UniverseState; buckets: Partial<Record<PhaseKey, number>> } {
+function playOneSeason(
+  initialState: UniverseState,
+  env: LeagueEnv,
+): { state: UniverseState; buckets: Partial<Record<PhaseKey, number>>; lateSeasonState: UniverseState | null } {
   const buckets: Partial<Record<PhaseKey, number>> = {};
   const add = (key: PhaseKey, ms: number) => {
     buckets[key] = (buckets[key] ?? 0) + ms;
   };
+  let lateSeasonState: UniverseState | null = null;
   let state = initialState;
   const startYear = state.seasonYear;
   let guard = 0;
@@ -152,6 +162,11 @@ function playOneSeason(initialState: UniverseState, env: LeagueEnv): { state: Un
         const step = advanceRegularChunk(state, env);
         state = step.state;
         add('seasonRegular', step.ms);
+        // First state with every regular-season slot recorded is the
+        // late-season payload the save path has to carry and validate.
+        if (lateSeasonState === null && state.season.completedRegularSlots >= 82) {
+          lateSeasonState = state;
+        }
         break;
       }
       case 'playoffs': {
@@ -189,7 +204,7 @@ function playOneSeason(initialState: UniverseState, env: LeagueEnv): { state: Un
         break;
     }
   }
-  return { state, buckets };
+  return { state, buckets, lateSeasonState };
 }
 
 export function universeBenchmark(args: {
@@ -207,6 +222,14 @@ export function universeBenchmark(args: {
   const context = createEngineContext();
   const phaseSamples = Object.fromEntries(PHASE_KEYS.map((key) => [key, [] as number[]])) as unknown as Record<PhaseKey, number[]>;
   const saveSizeSamples: number[] = [];
+  const lateSeasonSizeSamples: number[] = [];
+  const lateSeasonLineupSamples: number[] = [];
+  const lateSeasonCompactSamples: number[] = [];
+  const lateSeasonValidateSamples: number[] = [];
+  const lateSeasonCompactValidateSamples: number[] = [];
+  const lateSeasonCompactEncodeSamples: number[] = [];
+  const lateSeasonCompactDecodeSamples: number[] = [];
+  const lateSeasonCloneSamples: number[] = [];
   let playerCount = 0;
   let tradeOffersFound = 0;
   let dataVersion = 'unknown';
@@ -270,6 +293,36 @@ export function universeBenchmark(args: {
       if (bucket !== undefined) phaseSamples[key].push(bucket);
     }
     phaseSamples.seasonTotal.push(lifecycleMs);
+
+    const lateState = played.lateSeasonState;
+    if (lateState !== null) {
+      const lateJson = JSON.stringify(lateState);
+      lateSeasonSizeSamples.push(new TextEncoder().encode(lateJson).length);
+      const lineupJson = JSON.stringify(lateState.season.games.map((game) => game.lineups ?? null));
+      lateSeasonLineupSamples.push(new TextEncoder().encode(lineupJson).length);
+      started = performance.now();
+      universeStateSchema.parse(JSON.parse(lateJson) as unknown);
+      lateSeasonValidateSamples.push(performance.now() - started);
+
+      started = performance.now();
+      const compacted = compactUniverseLineups(lateState);
+      lateSeasonCompactEncodeSamples.push(performance.now() - started);
+
+      started = performance.now();
+      void expandUniverseLineups(compacted.state, compacted.playerIds, { strict: true });
+      lateSeasonCompactDecodeSamples.push(performance.now() - started);
+
+      started = performance.now();
+      void structuredClone(lateState);
+      lateSeasonCloneSamples.push(performance.now() - started);
+
+      const compactJson = JSON.stringify({ state: compacted.state, playerIds: compacted.playerIds });
+      lateSeasonCompactSamples.push(new TextEncoder().encode(compactJson).length);
+      started = performance.now();
+      const expanded = expandUniverseLineups((JSON.parse(compactJson) as { state: unknown }).state, compacted.playerIds);
+      universeStateSchema.parse(expanded);
+      lateSeasonCompactValidateSamples.push(performance.now() - started);
+    }
   }
   const heapAfterMb = process.memoryUsage().heapUsed / 1024 / 1024;
 
@@ -295,6 +348,14 @@ export function universeBenchmark(args: {
     samples,
     counts: { teamCount, playerCount, tradeOffersFound },
     saveSizeBytes: sizes,
+    lateSeasonSizeBytes: byteStats(lateSeasonSizeSamples),
+    lateSeasonLineupBytes: byteStats(lateSeasonLineupSamples),
+    lateSeasonCompactBytes: byteStats(lateSeasonCompactSamples),
+    lateSeasonValidate: timingStats(lateSeasonValidateSamples),
+    lateSeasonCompactValidate: timingStats(lateSeasonCompactValidateSamples),
+    lateSeasonCompactEncode: timingStats(lateSeasonCompactEncodeSamples),
+    lateSeasonCompactDecode: timingStats(lateSeasonCompactDecodeSamples),
+    lateSeasonClone: timingStats(lateSeasonCloneSamples),
     phases,
     heap: {
       beforeMb: Math.round(heapBeforeMb * 100) / 100,
@@ -311,6 +372,7 @@ export function universeBenchmark(args: {
     }
   }
   if (sizes.medianBytes <= 0) failures.push('serialized save size is zero');
+  if (payload.lateSeasonSizeBytes.sampleCount === 0) failures.push('season lifecycle produced no late-season samples');
 
   const fmt = (key: PhaseKey) => `${phases[key].medianMs.toFixed(2)} ms med · p95 ${phases[key].p95Ms.toFixed(2)} ms`;
   const details = [
@@ -326,6 +388,9 @@ export function universeBenchmark(args: {
     `  regular remainder ${fmt('seasonRegular')} · playoffs ${fmt('seasonPlayoffs')}`,
     `  draft ${fmt('seasonDraft')} · offseason ${fmt('seasonOffseason')} · progression ${fmt('seasonProgression')} · next-season setup ${fmt('seasonNextSeason')}`,
     `heap used ${String(payload.heap.afterMb)} MB · delta ${payload.heap.deltaMb.toFixed(2)} MB`,
+    `late-season save: median ${(payload.lateSeasonSizeBytes.medianBytes / 1024 / 1024).toFixed(2)} MB · lineup pairs ${(payload.lateSeasonLineupBytes.medianBytes / 1024 / 1024).toFixed(2)} MB · compact tuples ${(payload.lateSeasonCompactBytes.medianBytes / 1024 / 1024).toFixed(2)} MB`,
+    `late-season validate: ${payload.lateSeasonValidate.medianMs.toFixed(2)} ms med · p95 ${payload.lateSeasonValidate.p95Ms.toFixed(2)} ms · compact expand+validate: ${payload.lateSeasonCompactValidate.medianMs.toFixed(2)} ms med · p95 ${payload.lateSeasonCompactValidate.p95Ms.toFixed(2)} ms`,
+    `late-season compact encode: ${payload.lateSeasonCompactEncode.medianMs.toFixed(2)} ms med · decode: ${payload.lateSeasonCompactDecode.medianMs.toFixed(2)} ms med · structured clone (worker-transfer proxy): ${payload.lateSeasonClone.medianMs.toFixed(2)} ms med`,
   ];
 
   if (args['write-baseline']) {

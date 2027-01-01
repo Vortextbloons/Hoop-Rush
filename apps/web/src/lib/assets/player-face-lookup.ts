@@ -81,7 +81,8 @@ export function resolvePlayerFace(
   }
 
   if (playerId !== null) {
-    return index.byPlayerId.get(playerId) ?? null;
+    const direct = index.byPlayerId.get(playerId);
+    if (direct !== undefined) return direct;
   }
 
   if (options.fallbackToDisplayName) {

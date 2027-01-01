@@ -30,6 +30,7 @@
     Zap,
   } from '@lucide/svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
+  import { trackStickyControlHeight } from '#lib/actions/bottom-chrome.js';
   import Button from '#lib/components/ui/Button.svelte';
   import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
   import Meter from '#lib/components/ui/Meter.svelte';
@@ -65,6 +66,8 @@
     universeTwoWayGamesPlayedOf,
   } from './universe-coaching-model.js';
   import { promiseBadgeForRow, promiseTrackerForRun } from './universe-promise-tracker.js';
+  import { developmentSpotlightForRun } from './universe-development-spotlight.ts';
+  import { _loadNamedRotationPresets, _saveNamedRotationPresets, type NamedRotationPreset } from './universe-controller-storage.ts';
   import {
     applyRotationPreset,
     createUniverseRotationDraft,
@@ -142,6 +145,7 @@
     buildUniverseCoachingModel({ run, roster, health, draft, savedSignature, intensity, devPlayerId, trainingFocus, offseasonProgram }),
   );
   const devRows = $derived(buildUniverseDevelopmentRows({ roster, preview, draft, injuredIds, devSearch }));
+  const devSpotlight = $derived(developmentSpotlightForRun(run));
   const promiseBadges = $derived.by(() => {
     const map = new Map<string, { label: string; kind: 'warn' | 'accent' | 'muted' }>();
     for (const row of promiseTrackerForRun(run)) map.set(row.playerId, promiseBadgeForRow(row));
@@ -285,6 +289,54 @@
   }
 
   const rotationPresetOptions = UNIVERSE_ROTATION_PRESET_OPTIONS;
+
+  // User-named rotation presets (per run): save the current draft shape,
+  // reapply it after trades/injuries reshuffle the roster.
+  let namedPresets = $state<readonly NamedRotationPreset[]>(untrack(() => _loadNamedRotationPresets(run.runId)));
+  let namedPresetName = $state('');
+  let lastPresetRunId = run.runId;
+  $effect(() => {
+    if (run.runId === lastPresetRunId) return;
+    lastPresetRunId = run.runId;
+    namedPresets = _loadNamedRotationPresets(run.runId);
+    namedPresetName = '';
+  });
+
+  function saveNamedPreset(): void {
+    const name = namedPresetName.trim().slice(0, 40);
+    if (name === '' || controller.busy) return;
+    const next: NamedRotationPreset[] = [
+      ...namedPresets.filter((preset) => preset.name !== name),
+      { name, startingFive: [...draft.startingFive], minuteTargets: { ...draft.minuteTargets }, lockedIds: [...draft.lockedIds] },
+    ].slice(-12);
+    namedPresets = next;
+    _saveNamedRotationPresets(run.runId, next);
+    namedPresetName = '';
+    clearRotationFeedback();
+    announcement = `Rotation preset “${name}” saved.`;
+  }
+
+  function applyNamedPreset(preset: NamedRotationPreset): void {
+    if (controller.busy) return;
+    clearRotationFeedback();
+    const rosterIds = new Set<string>(roster.map((player) => player.playerId));
+    const minuteTargets: Record<string, number> = {};
+    for (const [playerId, minutes] of Object.entries(preset.minuteTargets)) {
+      if (rosterIds.has(playerId)) minuteTargets[playerId] = minutes;
+    }
+    draft = {
+      startingFive: preset.startingFive.filter((id) => rosterIds.has(id)) as unknown as typeof draft.startingFive,
+      minuteTargets,
+      lockedIds: preset.lockedIds.filter((id) => rosterIds.has(id)),
+    };
+    lastEditedId = null;
+    announcement = `Applied rotation preset “${preset.name}”. Review minutes, then save rotation.`;
+  }
+
+  function deleteNamedPreset(name: string): void {
+    namedPresets = namedPresets.filter((preset) => preset.name !== name);
+    _saveNamedRotationPresets(run.runId, namedPresets);
+  }
 
   function applyPreset(preset: UniverseRotationPresetId): void {
     if (controller.busy) return;
@@ -441,6 +493,43 @@
           </Alert>
         {/if}
 
+        <div class="flex flex-wrap items-end gap-2" aria-label="Saved rotation presets">
+          <TextField
+            label="Preset name"
+            size="sm"
+            placeholder="e.g. Healthy rotation"
+            bind:value={namedPresetName}
+            onkeydown={(event: KeyboardEvent) => {
+              if (event.key === 'Enter') saveNamedPreset();
+            }}
+          />
+          <Button size="sm" tone="secondary" disabled={controller.busy || namedPresetName.trim() === ''} onclick={saveNamedPreset}>
+            Save preset
+          </Button>
+          {#each namedPresets as preset (preset.name)}
+            <span class="inline-flex items-center gap-1">
+              <Button
+                size="sm"
+                variant="surface"
+                disabled={controller.busy}
+                title={`Apply “${preset.name}”`}
+                onclick={() => applyNamedPreset(preset)}
+              >
+                {preset.name}
+              </Button>
+              <Button
+                size="sm"
+                tone="ghost"
+                disabled={controller.busy}
+                aria-label={`Delete preset ${preset.name}`}
+                onclick={() => deleteNamedPreset(preset.name)}
+              >
+                ✕
+              </Button>
+            </span>
+          {/each}
+        </div>
+
         <div class="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_26rem] xl:items-start 2xl:grid-cols-[minmax(0,1fr)_29rem]">
           <div class="grid min-w-0 content-start gap-3">
             <FranchiseUniverseStartingFive
@@ -588,6 +677,20 @@
                 <span class="hs-type-label text-[var(--hs-muted)]">One player · all season</span>
               {/snippet}
             </SectionHeading>
+
+            {#if devSpotlight.length > 0}
+              <div class="grid gap-1.5" aria-label="Development watch">
+                <p class="hs-label m-0 text-[var(--hs-good)]">Development watch</p>
+                {#each devSpotlight as line (line.playerId)}
+                  <p class="m-0 text-sm text-[var(--hs-muted)]">
+                    <strong class="text-[var(--hs-ink)]">{line.playerName}</strong>
+                    {#if line.teamName !== null}
+                      · {line.teamName}{/if}
+                    · {line.headline} — {line.detail}
+                  </p>
+                {/each}
+              </div>
+            {/if}
 
             <div class="hs-dev-layout">
               <div class="hs-dev-picker">
@@ -826,7 +929,7 @@
         </div>
 
         {#if coachingDirty}
-          <div class="hs-plan-savebar hs-fade-enter" role="region" aria-label="Unsaved coaching plan">
+          <div class="hs-plan-savebar hs-fade-enter" role="region" aria-label="Unsaved coaching plan" use:trackStickyControlHeight>
             <span class="hs-plan-savebar-text">
               <strong>Unsaved plan</strong>
               <span>

@@ -30,6 +30,7 @@
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
+  import { trackStickyControlHeight } from '#lib/actions/bottom-chrome.js';
   import Button from '#lib/components/ui/Button.svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import Meter from '#lib/components/ui/Meter.svelte';
@@ -900,7 +901,13 @@
                the tray's actions (hidden on phones below) mirror here as
                a sticky bottom bar that follows the thumb. The tray above
                keeps the full verdict detail. -->
-          <div class="deal-tray deal-bar-mobile" data-tone={verdict.tone} role="region" aria-label="Current trade package actions">
+          <div
+            class="deal-tray deal-bar-mobile"
+            data-tone={verdict.tone}
+            role="region"
+            aria-label="Current trade package actions"
+            use:trackStickyControlHeight
+          >
             <div class="deal-tray-verdict deal-bar-mobile-verdict">
               <span class="deal-tray-verdict-icon" aria-hidden="true">
                 {#if verdict.tone === 'approved'}

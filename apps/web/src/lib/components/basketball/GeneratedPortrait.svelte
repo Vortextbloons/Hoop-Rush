@@ -56,25 +56,35 @@
   // every well aspect. `bust` uses meet so landscape wells letterbox
   // instead of cropping proportions.
   const FRAMING: Readonly<Record<'avatar' | 'portrait' | 'bust', { readonly viewBox: string; readonly preserveAspectRatio: string }>> = {
-    // Meet for avatars: the whole head incl. chin stays in frame at any
-    // well aspect (square circles letterbox slightly at the sides).
-    avatar: { viewBox: '0 35 400 530', preserveAspectRatio: 'xMidYMid meet' },
-    portrait: { viewBox: '0 35 400 530', preserveAspectRatio: 'xMidYMid slice' },
-    bust: { viewBox: '0 35 400 530', preserveAspectRatio: 'xMidYMid meet' },
+    // `meet` at every intent preserves the complete face (including chin) in
+    // square, circular and narrow wells instead of slicing it off. The viewBox
+    // crops the unused outer canvas only.
+    avatar: { viewBox: '22 28 356 540', preserveAspectRatio: 'xMidYMid meet' },
+    portrait: { viewBox: '22 28 356 540', preserveAspectRatio: 'xMidYMid meet' },
+    bust: { viewBox: '14 18 372 560', preserveAspectRatio: 'xMidYMid meet' },
   };
 
   $effect(() => {
     const node = faceEl;
     if (node === null) return;
+    faceRendered = false;
+    // Clear any previous SVG before drawing a new appearance; Faces.js
+    // appends into the host node, so stale faces must never stack behind a
+    // freshly rendered one (or behind the fallback monogram).
+    node.replaceChildren();
     try {
       displayFace(node, face);
       const svg = node.firstElementChild;
       const frame = FRAMING[framing];
-      svg?.setAttribute('viewBox', frame.viewBox);
-      svg?.setAttribute('preserveAspectRatio', frame.preserveAspectRatio);
+      if (svg === null) {
+        faceRendered = false;
+        return;
+      }
+      svg.setAttribute('viewBox', frame.viewBox);
+      svg.setAttribute('preserveAspectRatio', frame.preserveAspectRatio);
       // The face painted: the monogram fallback must not show through the
       // SVG's transparent areas ever again.
-      faceRendered = svg !== null;
+      faceRendered = true;
     } catch {
       faceRendered = false;
       node.replaceChildren();
@@ -102,11 +112,15 @@
   .generated-portrait {
     position: relative;
     width: 100%;
+    height: 100%;
     aspect-ratio: 4 / 5;
     overflow: hidden;
-    border-radius: 0.85rem;
+    border-radius: inherit;
     background: radial-gradient(circle at 50% 22%, #2b3142 0%, #12151d 82%);
     container-type: inline-size;
+  }
+  .generated-portrait[data-framing='avatar'] {
+    background: transparent;
   }
 
   .generated-well {

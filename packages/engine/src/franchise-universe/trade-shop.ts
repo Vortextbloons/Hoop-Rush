@@ -16,6 +16,7 @@ import {
 import { _standardSlotCounts, _twoWayCounts } from './trade-support.ts';
 import { _rawPackageValueFor } from './trade-acceptance.ts';
 import { _hardCapViolationsForProposal, _universeTradePhaseRejection, tradePayrollSnapshotOf } from './trade-verdict.ts';
+import { rebuildRushTradeRestrictionRejection } from './variants/rebuild-rush/restrictions.ts';
 
 export function _universeCandidateFilter(
   state: UniverseState,
@@ -43,6 +44,7 @@ export function _universeCandidateFilter(
   const youngReturnRatio = UNIVERSE_YOUNG_CORE_MIN_RETURN_RATIO;
   return ({ proposal, partnerTeamId, partnerEvaluation }) => {
     if (phaseLocked) return false;
+    if (rebuildRushTradeRestrictionRejection(state, proposal) !== null) return false;
     if (_hardCapViolationsForProposal(state, proposal, payroll).length > 0) return false;
     if (options.partnerTeamId !== undefined && partnerTeamId !== options.partnerTeamId) {
       return false;

@@ -1,16 +1,14 @@
 <script lang="ts">
   import { UNIVERSE_SETTING_DEFINITIONS, type UniverseSettings, type UniverseState } from '@hoop-rush/data-contracts';
   import { resolveUniverseSettings, universeAutomationSettingsOf } from '@hoop-rush/engine';
-  import { tick } from 'svelte';
-  import { RefreshCw } from '@lucide/svelte';
+  import { tick, type Component } from 'svelte';
+  import { Play, RefreshCw, X } from '@lucide/svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Button from '#lib/components/ui/Button.svelte';
+  import IconButton from '#lib/components/ui/IconButton.svelte';
   import FranchiseUniverseAutomationSettingsDialog from './FranchiseUniverseAutomationSettingsDialog.svelte';
   import UniverseSettingsDialog from './settings/UniverseSettingsDialog.svelte';
   import FranchiseUniverseDraftPickTheater from './FranchiseUniverseDraftPickTheater.svelte';
-  import FranchiseUniverseFrontOffice from './FranchiseUniverseFrontOffice.svelte';
-  import FranchiseUniverseHistory from './FranchiseUniverseHistory.svelte';
-  import FranchiseUniverseLeague from './FranchiseUniverseLeague.svelte';
   import FranchiseUniverseLiveOfferAlert from './FranchiseUniverseLiveOfferAlert.svelte';
   import FranchiseUniverseNotice from './FranchiseUniverseNotice.svelte';
   import FranchiseUniverseMobileNav from './FranchiseUniverseMobileNav.svelte';
@@ -18,12 +16,9 @@
   import FranchiseUniversePlayerProfileDialog from './FranchiseUniversePlayerProfileDialog.svelte';
   import FranchiseUniverseSearchPalette from './FranchiseUniverseSearchPalette.svelte';
   import FranchiseUniverseShellHeader from './FranchiseUniverseShellHeader.svelte';
-  import FranchiseUniverseStats from './FranchiseUniverseStats.svelte';
   import FranchiseUniverseTeam from './FranchiseUniverseTeam.svelte';
   import FranchiseUniverseTradePopups from './FranchiseUniverseTradePopups.svelte';
   import FranchiseUniverseRetiredProfileDialog from './FranchiseUniverseRetiredProfileDialog.svelte';
-  import FranchiseUniverseTradeRoom from './FranchiseUniverseTradeRoom.svelte';
-  import FranchiseUniverseWirePage from './FranchiseUniverseWirePage.svelte';
   import type { HistorySection, LeagueSection } from './universe-league.js';
   import { useUniverseController } from './universe-context.js';
   import { revealTabPanel } from './universe-motion.js';
@@ -44,12 +39,20 @@
   const variant = $derived(variantOfRun(run));
   const brand = $derived(brandOfRun(run));
   const shellTab = $derived(shellTabForControllerTab(controller.activeTab));
+  // Preserve per-destination scroll position (and the existing
+  // subsection via controller state) when leaving and returning.
+  const scrollByTab = new Map<string, number>();
   let lastTab = shellTab;
   $effect(() => {
     const tab = shellTab;
     if (tab === lastTab) return;
+    scrollByTab.set(lastTab, window.scrollY);
     lastTab = tab;
-    void tick().then(() => revealTabPanel(`hs-hub-panel-${tab}`));
+    void tick().then(() => {
+      revealTabPanel(`hs-hub-panel-${tab}`);
+      const restoreY = scrollByTab.get(tab);
+      if (restoreY !== undefined) window.scrollTo({ top: restoreY, behavior: 'auto' });
+    });
   });
 
   // League/History section deep-links: the legacy controller tabs 'around'
@@ -130,6 +133,31 @@
 
   const primaryAction = $derived(primaryActionFor(controller, run));
 
+  // Heavy destinations load on first visit instead of taxing the initial
+  // route chunk; Home/Roster/Coaching stay eager. Components cache after
+  // their first load for the rest of the session.
+  type LazyTabComponent = Component<Record<string, unknown>>;
+  const lazyTabLoaders: Partial<Record<string, () => Promise<{ default: LazyTabComponent }>>> = {
+    trades: () => import('./FranchiseUniverseTradeRoom.svelte') as Promise<{ default: LazyTabComponent }>,
+    'front-office': () => import('./FranchiseUniverseFrontOffice.svelte') as Promise<{ default: LazyTabComponent }>,
+    league: () => import('./FranchiseUniverseLeague.svelte') as Promise<{ default: LazyTabComponent }>,
+    stats: () => import('./FranchiseUniverseStats.svelte') as Promise<{ default: LazyTabComponent }>,
+    wire: () => import('./FranchiseUniverseWirePage.svelte') as Promise<{ default: LazyTabComponent }>,
+    history: () => import('./FranchiseUniverseHistory.svelte') as Promise<{ default: LazyTabComponent }>,
+  };
+  let lazyTabComponents = $state<Partial<Record<string, LazyTabComponent>>>({});
+  $effect(() => {
+    const loader = lazyTabLoaders[shellTab];
+    if (loader === undefined || lazyTabComponents[shellTab] !== undefined) return;
+    let cancelled = false;
+    void loader().then((module) => {
+      if (!cancelled) lazyTabComponents = { ...lazyTabComponents, [shellTab]: module.default };
+    });
+    return () => {
+      cancelled = true;
+    };
+  });
+
   const resolvedUniverseSettings = $derived(resolveUniverseSettings(run));
   const settingsLocked = $derived(run.challenge !== undefined);
   const incomingOfferPolicyNote = $derived.by(() => {
@@ -182,9 +210,31 @@
     </Alert>
   {/if}
 
-  <FranchiseUniverseNotice notice={controller.notice} onDismiss={() => controller.clearNotice()} />
+  <FranchiseUniverseNotice
+    notice={controller.notice}
+    onDismiss={() => controller.clearNotice()}
+    primaryActionLabel={controller.noticePrimaryAction?.label}
+    onPrimaryAction={controller.noticePrimaryAction === null ? undefined : () => controller.noticePrimaryAction?.run()}
+    resumeLabel={controller.pendingResumeTargetSlot !== null && controller.notice?.level === 'decision'
+      ? `Resume sim to G${String(controller.pendingResumeTargetSlot)}`
+      : undefined}
+    onResumeSim={() => void controller.resumePendingSim()}
+    onHoldChange={(held) => (held ? controller.pauseNoticeTimer() : controller.resumeNoticeTimer())}
+  />
 
   <FranchiseUniverseLiveOfferAlert {run} />
+
+  {#if controller.pendingResumeTargetSlot !== null && controller.notice === null}
+    <div class="hs-resume-chip" role="status">
+      <span class="hs-resume-chip-text">Paused sim · target G{String(controller.pendingResumeTargetSlot)}</span>
+      <Button size="sm" tone="primary" onclick={() => void controller.resumePendingSim()}>
+        <Play size={13} aria-hidden="true" /> Resume
+      </Button>
+      <IconButton label="Discard paused simulation target" size="sm" onclick={() => controller.discardResumeTarget()}>
+        <X size={13} aria-hidden="true" />
+      </IconButton>
+    </div>
+  {/if}
 
   <div id={`hs-hub-panel-${shellTab}`} role="tabpanel" aria-labelledby={`hs-hub-tab-${shellTab}`} class="hs-tab-panel min-w-0">
     {#key shellTab}
@@ -196,17 +246,47 @@
         {:else if shellTab === 'coaching'}
           <FranchiseUniverseTeam {run} destination="coaching" />
         {:else if shellTab === 'trades'}
-          <FranchiseUniverseTradeRoom {run} />
+          {#if lazyTabComponents[shellTab] !== undefined}
+            {@const TradeRoom = lazyTabComponents[shellTab]}
+            <TradeRoom {run} />
+          {:else}
+            <p class="hs-type-ui m-0 text-[var(--hs-muted)]" role="status">Loading trade room…</p>
+          {/if}
         {:else if shellTab === 'front-office'}
-          <FranchiseUniverseFrontOffice {run} />
+          {#if lazyTabComponents[shellTab] !== undefined}
+            {@const FrontOffice = lazyTabComponents[shellTab]}
+            <FrontOffice {run} />
+          {:else}
+            <p class="hs-type-ui m-0 text-[var(--hs-muted)]" role="status">Loading front office…</p>
+          {/if}
         {:else if shellTab === 'league'}
-          <FranchiseUniverseLeague {run} section={leagueSection} onSectionChange={(next) => (leagueSection = next)} />
+          {#if lazyTabComponents[shellTab] !== undefined}
+            {@const League = lazyTabComponents[shellTab]}
+            <League {run} section={leagueSection} onSectionChange={(next: LeagueSection | null) => (leagueSection = next)} />
+          {:else}
+            <p class="hs-type-ui m-0 text-[var(--hs-muted)]" role="status">Loading league…</p>
+          {/if}
         {:else if shellTab === 'stats'}
-          <FranchiseUniverseStats {run} />
+          {#if lazyTabComponents[shellTab] !== undefined}
+            {@const Stats = lazyTabComponents[shellTab]}
+            <Stats {run} />
+          {:else}
+            <p class="hs-type-ui m-0 text-[var(--hs-muted)]" role="status">Loading stats…</p>
+          {/if}
         {:else if shellTab === 'wire'}
-          <FranchiseUniverseWirePage {run} />
+          {#if lazyTabComponents[shellTab] !== undefined}
+            {@const WirePage = lazyTabComponents[shellTab]}
+            <WirePage {run} />
+          {:else}
+            <p class="hs-type-ui m-0 text-[var(--hs-muted)]" role="status">Loading wire…</p>
+          {/if}
         {:else}
-          <FranchiseUniverseHistory {run} section={historySection} onSectionChange={(next) => (historySection = next)} />
+          {#if lazyTabComponents[shellTab] !== undefined}
+            {@const History = lazyTabComponents[shellTab]}
+            <History {run} section={historySection} onSectionChange={(next: HistorySection | null) => (historySection = next)} />
+          {:else}
+            <p class="hs-type-ui m-0 text-[var(--hs-muted)]" role="status">Loading history…</p>
+          {/if}
         {/if}
       </div>
     {/key}
@@ -236,11 +316,28 @@
 />
 
 <style>
-  /* Clear the phone bottom navigation so page endings stay reachable
-     (the trade room's sticky action bar lifts above it in its own CSS). */
-  @media (max-width: 767px) {
-    .hs-hub {
-      padding-bottom: 4.9rem;
-    }
+  /* Resume chip: independent of notice state, docked above the measured
+     bottom chrome so it survives trade confirmations and tab switches.
+     (Page bottom clearance itself comes from the mode page's
+     --bottom-chrome-height padding — no duplicate hub padding.) */
+  .hs-resume-chip {
+    position: fixed;
+    right: 0.75rem;
+    bottom: calc(max(var(--bottom-chrome-height, 0px), env(safe-area-inset-bottom, 0px)) + var(--sticky-control-height, 0px) + 0.75rem);
+    z-index: var(--hs-z-toast, 70);
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.35rem 0.4rem 0.35rem 0.8rem;
+    border: 1px solid var(--hs-line);
+    border-radius: 999px;
+    background: var(--hs-surface-2);
+    box-shadow: var(--hs-shadow-panel);
+    color: var(--hs-ink);
+  }
+  .hs-resume-chip-text {
+    font-size: 0.82rem;
+    font-weight: 600;
+    white-space: nowrap;
   }
 </style>

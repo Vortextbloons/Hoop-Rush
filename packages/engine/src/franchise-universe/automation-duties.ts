@@ -18,6 +18,7 @@ import { twoWayGamesPlayedForTeam } from './roster.ts';
 import { resolveUniverseRotation, universeTwoWayLockedIds } from './rotation.ts';
 import { staffAggressivenessOf, universeAutomationSettingsOf, type StaffAggressivenessPreset } from './automation-settings.ts';
 import { compareIds } from './util.ts';
+import { applyRebuildRushRotationSafeguards } from './variants/rebuild-rush/restrictions.ts';
 
 const LOW_LOAD_THRESHOLD = 70;
 const MIN_AVAILABLE_AFTER_REST = 5;
@@ -120,15 +121,20 @@ export function applyUniverseAutoRotation(state: UniverseState): string | null {
   );
   const schemeId = recommendedUniverseSchemeForStaff(state, state.userTeamId);
   const current: FranchiseUniverseCoaching = state.coaching;
+  state.coaching = { ...current, startingFive: [...startingFive], minuteTargets };
+  applyRebuildRushRotationSafeguards(state);
+  const finalStarters = state.coaching.startingFive ?? startingFive;
+  const finalMinutes = state.coaching.minuteTargets ?? minuteTargets;
   if (
-    samePlayerList(current.startingFive, startingFive) &&
-    sameNumberRecord(current.minuteTargets, minuteTargets) &&
+    samePlayerList(current.startingFive, finalStarters) &&
+    sameNumberRecord(current.minuteTargets, finalMinutes) &&
     current.schemeId === schemeId &&
     current.prepId === undefined
   ) {
+    state.coaching = current;
     return null;
   }
-  const next: FranchiseUniverseCoaching = { ...current, startingFive: [...startingFive], minuteTargets, schemeId };
+  const next: FranchiseUniverseCoaching = { ...current, startingFive: [...finalStarters], minuteTargets: finalMinutes, schemeId };
   delete next.prepId;
   state.coaching = next;
   return 'Staff set the rotation, minutes, and best-fit system.';

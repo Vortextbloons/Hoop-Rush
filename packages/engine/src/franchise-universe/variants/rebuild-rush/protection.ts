@@ -8,6 +8,8 @@ export interface RebuildRushProtectedPlayer {
   readonly displayName: string;
   readonly objectiveId: string;
   readonly objectiveLabel: string;
+  /** False for retain-group members: they are lifecycle-protected (no retirement/FA loss) but may be traded above the group minimum. */
+  readonly tradeBlocked: boolean;
 }
 
 /**
@@ -40,7 +42,39 @@ function protectedPlayersForDefinition(definition: RebuildRushScenarioDefinition
       displayName: contentPlayer?.displayName ?? condition.playerId,
       objectiveId: objective.id,
       objectiveLabel: objective.label,
+      tradeBlocked: true,
     });
+  }
+  for (const restriction of definition.restrictions) {
+    if (restriction.type === 'protect-player') {
+      const playerId = rebuildRushPlayerId(definition.id, restriction.playerId);
+      if (seen.has(playerId)) continue;
+      seen.add(playerId);
+      const contentPlayer = definition.roster.players.find((player) => player.id === restriction.playerId);
+      protectedPlayers.push({
+        playerId,
+        contentId: restriction.playerId,
+        displayName: contentPlayer?.displayName ?? restriction.playerId,
+        objectiveId: restriction.id,
+        objectiveLabel: restriction.label ?? 'Protected franchise player',
+        tradeBlocked: true,
+      });
+    } else if (restriction.type === 'retain-group') {
+      for (const contentPlayer of definition.roster.players) {
+        if (contentPlayer.group !== restriction.group) continue;
+        const playerId = rebuildRushPlayerId(definition.id, contentPlayer.id);
+        if (seen.has(playerId)) continue;
+        seen.add(playerId);
+        protectedPlayers.push({
+          playerId,
+          contentId: contentPlayer.id,
+          displayName: contentPlayer.displayName,
+          objectiveId: restriction.id,
+          objectiveLabel: restriction.label ?? `Retain at least ${String(restriction.minCount)} original ${restriction.group} players`,
+          tradeBlocked: false,
+        });
+      }
+    }
   }
   return protectedPlayers;
 }
@@ -55,7 +89,7 @@ export function rebuildRushProtectedPlayerRejection(
   action: 'trade' | 'waive' = 'trade',
 ): string | null {
   const protectedPlayer = rebuildRushProtectedPlayer(state, playerId);
-  if (protectedPlayer === null) return null;
+  if (protectedPlayer === null || !protectedPlayer.tradeBlocked) return null;
   return `${protectedPlayer.displayName} cannot be ${action === 'waive' ? 'waived' : 'traded'} or otherwise removed while the Rebuild Rush objective “${protectedPlayer.objectiveLabel}” is active.`;
 }
 

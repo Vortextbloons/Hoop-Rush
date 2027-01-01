@@ -7,8 +7,22 @@ import {
 import { START_WITH_NOTHING_SCENARIO } from './content/start-with-nothing.ts';
 import { GENERATIONAL_DEBT_SCENARIO } from './content/generational-debt.ts';
 import { FIVE_FOOT_FRANCHISE_SCENARIO } from './content/five-foot-franchise.ts';
+import { DADDYS_MONEY_SCENARIO } from './content/daddys-money.ts';
+import { THE_LEBRON_PARADOX_SCENARIO } from './content/the-lebron-paradox.ts';
+import { PUBLIC_ENEMY_NUMBER_ONE_SCENARIO } from './content/public-enemy-number-one.ts';
+import { THE_PAWN_SHOP_SCENARIO } from './content/the-pawn-shop.ts';
+import { THE_BASKETBALL_ACADEMY_SCENARIO } from './content/the-basketball-academy.ts';
 
-const RAW_DEFINITIONS = [START_WITH_NOTHING_SCENARIO, GENERATIONAL_DEBT_SCENARIO, FIVE_FOOT_FRANCHISE_SCENARIO] as const;
+const RAW_DEFINITIONS = [
+  START_WITH_NOTHING_SCENARIO,
+  GENERATIONAL_DEBT_SCENARIO,
+  FIVE_FOOT_FRANCHISE_SCENARIO,
+  DADDYS_MONEY_SCENARIO,
+  THE_LEBRON_PARADOX_SCENARIO,
+  PUBLIC_ENEMY_NUMBER_ONE_SCENARIO,
+  THE_PAWN_SHOP_SCENARIO,
+  THE_BASKETBALL_ACADEMY_SCENARIO,
+] as const;
 
 /**
  * The single runtime-validated Rebuild Rush content catalog. Adding a

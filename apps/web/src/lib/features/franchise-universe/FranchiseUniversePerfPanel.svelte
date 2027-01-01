@@ -46,6 +46,17 @@
     return () => clearInterval(timer);
   });
 
+  // Retained-heap baseline captured when the panel opens; the page-stats
+  // tile shows growth since then (Chrome only — null elsewhere).
+  let heapBaselineMb = $state<number | null>(null);
+  $effect(() => {
+    if (!open) {
+      heapBaselineMb = null;
+      return;
+    }
+    if (heapBaselineMb === null) heapBaselineMb = snapshot.environment.heapUsedMb;
+  });
+
   function fmtMs(value: number | null): string {
     if (value === null) return '—';
     return value >= 1000 ? `${(value / 1000).toFixed(2)}s` : `${value.toFixed(1)}ms`;
@@ -85,6 +96,10 @@
     ['DOM ready', fmtMs(env.domContentLoadedMs)],
     ['Page load', fmtMs(env.loadEventMs)],
     ['JS heap', env.heapUsedMb === null ? '—' : `${env.heapUsedMb.toFixed(0)} MB`],
+    [
+      'Heap retained since open',
+      env.heapUsedMb === null || heapBaselineMb === null ? '—' : `${fmtDelta((env.heapUsedMb - heapBaselineMb) * 1024 * 1024)}`,
+    ],
     ['Long tasks', `${env.longTaskCount} · max ${fmtMs(env.longTaskMaxMs)}`],
     ['Resources', `${fmtBytes(env.resourceTransferBytes)} transferred`],
   ]);

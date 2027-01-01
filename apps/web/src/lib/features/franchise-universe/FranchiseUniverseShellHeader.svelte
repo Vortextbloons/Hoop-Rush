@@ -662,7 +662,9 @@
       text-align: center;
     }
     .hs-shell-record-label {
-      text-align: center;
+      /* Game x/82 duplicates the Home matchup card; the record alone
+         carries the scorebar on phones. */
+      display: none;
     }
     .hs-shell-record-value {
       font-size: 1.15rem;
@@ -760,7 +762,8 @@
       padding-left: 0;
       border: 0;
       --sim-action-primary-width: auto;
-      --sim-action-primary-height: 2.75rem;
+      /* The primary sim decision gets a full thumb-sized target on phones. */
+      --sim-action-primary-height: 3.4rem;
     }
     .hs-shell-sim-cluster :global(.ui-sim-action-cluster) {
       display: flex;
@@ -773,10 +776,14 @@
     .hs-shell-sim-cluster :global(.ui-sim-action-cluster-primary) {
       flex: 1 1 auto;
       width: auto;
-      min-height: 2.75rem;
+      /* Must consume the var: a hardcoded height here previously won the
+         cascade over SimActionCluster's var-based rules, silently
+         keeping the rendered button at 44px despite the 3.4rem token. */
+      min-height: var(--sim-action-primary-height);
     }
     .hs-shell-sim-cluster :global(.ui-sim-action-primary) {
       font-size: 0.95rem;
+      min-height: var(--sim-action-primary-height);
     }
     .hs-shell-actions :global(.hs-sim-pref) {
       min-width: 2.75rem;

@@ -14,6 +14,7 @@ import type {
 } from '@hoop-rush/data-contracts';
 import {
   buildContractOffer,
+  contractYearlySalariesFor,
   evaluateFreeAgentOffers,
   evaluateOfferLegality,
   formatOffseasonMoneyCompact,
@@ -43,6 +44,7 @@ import type { UniverseFreeAgentOfferInput } from './offseason-session-support.ts
 import { _offerEvaluationCandidate, _tradePlayerFromEntry } from './offseason-offers.ts';
 import { evaluateUniverseFreeAgentOffer } from './offseason-user-offer.ts';
 import { _computeSignedPlayer, _processedIdsOf } from './offseason-signing.ts';
+import { rebuildRushSigningRestrictionRejection } from './variants/rebuild-rush/restrictions.ts';
 
 export interface UniverseSignAndTradeInput {
   readonly playerId: string;
@@ -93,6 +95,17 @@ export function evaluateUniverseSignAndTrade(state: UniverseState, input: Univer
   if (incumbentTeamId === state.userTeamId) {
     add('snt-incumbent', 'Sign-and-trades move a player from his incumbent club — just bid normally for your own free agent.');
   }
+  const signingRejection = rebuildRushSigningRestrictionRejection(state, fa.player, {
+    isExternal: true,
+    salaryDollars: Math.max(
+      ...contractYearlySalariesFor(
+        input.firstYearSalaryDollars,
+        Math.max(1, Math.min(4, Math.round(input.years))),
+        maxRaisePercentForContractType(fa.birdRights ? 'bird-rights' : 'cap-space'),
+      ),
+    ),
+  });
+  if (signingRejection !== null) add(signingRejection.code, signingRejection.message);
   const alreadySigned =
     session.signings.some((signing) => signing.playerId === input.playerId) ||
     state.players.some((player) => player.playerId === input.playerId);

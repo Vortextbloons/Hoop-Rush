@@ -46,6 +46,7 @@ import {
 } from './offseason-session-support.ts';
 import { _generateOfferForTeam, _offerEvaluationCandidate, _tradePlayerFromEntry } from './offseason-offers.ts';
 import { _legalityForUserOffer, _userOfferResult } from './offseason-user-offer.ts';
+import { rebuildRushSigningRestrictionRejection } from './variants/rebuild-rush/restrictions.ts';
 
 export function _computeSignedPlayer(
   fa: UniverseOffseasonFreeAgent,
@@ -273,6 +274,11 @@ export function _autoUserBidsForWave(state: UniverseState, session: UniverseOffs
     if (session.signings.some((signing) => signing.playerId === fa.player.playerId)) continue;
     const offer = _generateOfferForTeam({ state, session, fa, wave, teamId: state.userTeamId, personality: userTeam.gmPersonality });
     if (offer === null) continue;
+    const restrictionRejection = rebuildRushSigningRestrictionRejection(state, fa.player, {
+      isExternal: fa.incumbentTeamId !== state.userTeamId,
+      salaryDollars: Math.max(...contractYearlySalariesFor(offer.firstYearSalaryDollars, offer.years, offer.raisePercent ?? 0)),
+    });
+    if (restrictionRejection !== null) continue;
     const interest = _userOfferResult(state, session, fa, offer, []);
     if (interest.interestLabel === 'cold' && bids > 0) continue;
     session.userOffers = session.userOffers.filter(

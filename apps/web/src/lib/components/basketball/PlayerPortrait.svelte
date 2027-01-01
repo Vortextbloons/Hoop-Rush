@@ -99,6 +99,10 @@
   const isFramed = $derived(player !== undefined);
   const effectiveVariant = $derived(variant ?? (isFramed ? 'framed' : 'circle'));
   const effectiveDisplayName = $derived(displayName ?? player?.displayName ?? '');
+  // Scenario imports distinguish duplicate historical versions with a
+  // trailing season suffix ("LeBron James '04"); photo lookup uses the real
+  // player name so each imported version still resolves shared artwork.
+  const artworkLookupName = $derived(effectiveDisplayName.replace(/ '\d{2}$/, ''));
   const effectiveManifest = $derived(manifest ?? art?.manifest ?? null);
 
   const resolvedEntry = $derived.by(() => {
@@ -107,7 +111,7 @@
       return faceEntryFor(art, {
         playerId: player.playerId,
         playerVersionId: playerVersionId ?? player.playerVersionId,
-        displayName: effectiveDisplayName,
+        displayName: artworkLookupName,
         franchiseId: franchiseId ?? player.franchiseId,
         seasonKey: seasonKey ?? player.seasonKey,
       });
@@ -115,7 +119,7 @@
     const entry = faceEntryFor(art, {
       playerId: playerId || null,
       playerVersionId,
-      displayName: effectiveDisplayName,
+      displayName: artworkLookupName,
       franchiseId,
       seasonKey,
     });
@@ -206,7 +210,7 @@
   // the full bust, everything else is a standard portrait crop.
   const generatedFraming = $derived.by((): 'avatar' | 'portrait' | 'bust' => {
     if (effectiveVariant === 'circle') return 'avatar';
-    if (effectiveVariant === 'cutout') return frame === 'hero' ? 'bust' : 'portrait';
+    if (effectiveVariant === 'cutout') return frame === 'hero' || frame === 'thumb' ? 'bust' : 'portrait';
     return size === 'xs' || size === 'sm' ? 'avatar' : size === 'xl' || size === 'fill' ? 'bust' : 'portrait';
   });
   const faceSizeClass = $derived(playerFaceSizeClass(size));

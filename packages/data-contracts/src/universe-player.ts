@@ -454,6 +454,14 @@ const universePlayerBaseSchema = z.object({
   hometown: z.string().min(1).max(64).optional(),
   country: z.string().min(1).max(48).optional(),
   nickname: z.string().min(1).max(64).nullable().optional(),
+  /** Catalog identity carried by Rebuild Rush scenario imports (absent on ordinary players). */
+  sourcePlayerId: z.string().min(1).max(64).optional(),
+  /** Authoring season of a Rebuild Rush historical/current import, e.g. 2012-13. */
+  sourceSeasonKey: z.string().min(1).max(16).optional(),
+  /** Scenario-scoped identity for duplicate imports, e.g. lebron-miami. */
+  scenarioIdentity: z.string().min(1).max(48).optional(),
+  /** Optional scenario group used by objectives and retention rules, e.g. lebrons. */
+  scenarioGroup: z.string().min(1).max(48).optional(),
   /**
    * Permanent Faces.js appearance for generated (non-historical) players,
    * generated once at creation and preserved for the player's career.
@@ -498,6 +506,10 @@ export function migrateUniversePlayerAppearance(player: UniversePlayerInput): Om
     const { portrait: legacy, ...rest } = player;
     return { ...rest, appearance: player.appearance ?? appearanceFromLegacyPortrait(legacy, String(player.playerId)) };
   }
+  // Rebuild Rush historical/current catalog imports carry a source identity
+  // and resolve through shared real-player artwork; they must never gain a
+  // generated Faces.js fallback just because the simulation id is `rr-`.
+  if (player.sourcePlayerId !== undefined && player.sourceSeasonKey !== undefined) return player;
   const id = String(player.playerId);
   if (id.startsWith('hs-') || id.startsWith('rr-') || id.startsWith('pg-')) {
     return { ...player, appearance: appearanceFromSeed(id, { age: player.age, heightInches: player.heightInches }) };

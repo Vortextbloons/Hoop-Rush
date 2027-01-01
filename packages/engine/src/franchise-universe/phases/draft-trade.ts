@@ -7,6 +7,7 @@ import { universeHardCapViolationMessage, universeTeamPayrollDollars } from '../
 import { rosterCountsForTeam, rosterSlotOf } from '../roster.ts';
 import { ensureUniverseDraftStarted } from './draft.ts';
 import { rebuildRushProtectedPlayerRejection } from '../variants/rebuild-rush/protection.ts';
+import { rebuildRushTradeRestrictionRejection } from '../variants/rebuild-rush/restrictions.ts';
 
 export interface UniverseDraftTradeRosterCount {
   readonly teamId: FranchiseId;
@@ -180,6 +181,10 @@ function prepareDraftTrade(
         throw new Error(`hot seat draft: ${protectionMessage}`);
       }
     }
+  }
+  const restrictionRejection = rebuildRushTradeRestrictionRejection(state, proposal);
+  if (restrictionRejection !== null) {
+    throw new Error(`hot seat draft: ${restrictionRejection.message}`);
   }
   const roster = draftTradeRosterCounts(state, initiatorSide, partnerSide);
 

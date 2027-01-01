@@ -6,9 +6,19 @@ export interface _RevisionCache<T> {
   readonly value: T;
 }
 
+export type UniverseNoticeLevel = 'quiet' | 'action' | 'decision';
+
 export interface UniverseNotice {
   readonly tone: 'positive' | 'negative' | 'neutral';
   readonly text: string;
+  /**
+   * Feedback level: `quiet` is a brief inline-style confirmation,
+   * `action` is worth acknowledging and auto-expires slowly, and
+   * `decision` blocks until the player acts or dismisses it. When
+   * omitted, the controller derives it from the tone (negative →
+   * action, otherwise quiet).
+   */
+  readonly level?: UniverseNoticeLevel;
 }
 
 export type SaveIndicator = 'idle' | 'saving' | 'saved' | 'error';
@@ -109,6 +119,65 @@ export function _saveWatchlist(runId: string, playerIds: readonly string[]): voi
     }
   } catch {
     // Watchlist persistence is best-effort.
+  }
+}
+
+export interface NamedRotationPreset {
+  readonly name: string;
+  readonly startingFive: readonly string[];
+  readonly minuteTargets: Readonly<Record<string, number>>;
+  readonly lockedIds: readonly string[];
+}
+
+const ROTATION_PRESETS_KEY_PREFIX = 'hoop-rush.franchise-universe.rotation-presets:';
+
+/** User-named rotation presets for a run (view preference), capped at 12. */
+export function _loadNamedRotationPresets(runId: string): readonly NamedRotationPreset[] {
+  try {
+    if (typeof localStorage === 'undefined') return [];
+    const raw = localStorage.getItem(`${ROTATION_PRESETS_KEY_PREFIX}${runId}`);
+    if (raw === null) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    const presets: NamedRotationPreset[] = [];
+    for (const entry of parsed) {
+      if (typeof entry !== 'object' || entry === null) continue;
+      const candidate = entry as { name?: unknown; startingFive?: unknown; minuteTargets?: unknown; lockedIds?: unknown };
+      if (typeof candidate.name !== 'string' || candidate.name.trim() === '') continue;
+      if (!Array.isArray(candidate.startingFive) || !candidate.startingFive.every((id) => typeof id === 'string')) continue;
+      if (!Array.isArray(candidate.lockedIds) || !candidate.lockedIds.every((id) => typeof id === 'string')) continue;
+      if (typeof candidate.minuteTargets !== 'object' || candidate.minuteTargets === null) continue;
+      const minuteTargets: Record<string, number> = {};
+      let valid = true;
+      for (const [playerId, minutes] of Object.entries(candidate.minuteTargets)) {
+        if (typeof minutes !== 'number' || !Number.isFinite(minutes)) {
+          valid = false;
+          break;
+        }
+        minuteTargets[playerId] = minutes;
+      }
+      if (!valid) continue;
+      presets.push({
+        name: candidate.name.slice(0, 40),
+        startingFive: candidate.startingFive,
+        minuteTargets,
+        lockedIds: candidate.lockedIds,
+      });
+      if (presets.length >= 12) break;
+    }
+    return presets;
+  } catch {
+    return [];
+  }
+}
+
+export function _saveNamedRotationPresets(runId: string, presets: readonly NamedRotationPreset[]): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(`${ROTATION_PRESETS_KEY_PREFIX}${runId}`, JSON.stringify(presets.slice(0, 12)));
+    }
+  } catch {
+    // Seen-tracking is best-effort.
   }
 }
 
