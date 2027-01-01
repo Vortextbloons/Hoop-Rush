@@ -151,7 +151,9 @@ function findSalaryDumpProposal(
   const winsByTeam = new Map([...standings.east, ...standings.west].map((row) => [row.teamId as string, row.wins]));
   const partners = [...state.teams]
     .filter((team) => team.teamId !== sellerTeamId && (includeUserTeamAsAi || team.teamId !== state.userTeamId))
-    .sort((a, b) => (winsByTeam.get(a.teamId as string) ?? 41) - (winsByTeam.get(b.teamId as string) ?? 41) || compareIds(a.teamId, b.teamId));
+    .sort(
+      (a, b) => (winsByTeam.get(a.teamId as string) ?? 41) - (winsByTeam.get(b.teamId as string) ?? 41) || compareIds(a.teamId, b.teamId),
+    );
   const sellerAssets = [...(index.assetsByTeam.get(sellerTeamId) ?? [])].filter((asset) => asset.kind === 'pick');
   const sweeteners: string[][] = [[]];
   const nearestSecond = sellerAssets
@@ -167,7 +169,11 @@ function findSalaryDumpProposal(
     if (partnerPayroll + vetSalary > rules.firstApronDollars) continue;
     const incomingPlayers = [...(index.playersByTeam.get(partner.teamId) ?? [])]
       .filter((player) => player.contract.salaryDollars <= vetSalary * 0.55)
-      .sort((a, b) => playerTradeValue(index, b.playerId, sellerTeamId) - playerTradeValue(index, a.playerId, sellerTeamId) || compareIds(a.playerId, b.playerId))
+      .sort(
+        (a, b) =>
+          playerTradeValue(index, b.playerId, sellerTeamId) - playerTradeValue(index, a.playerId, sellerTeamId) ||
+          compareIds(a.playerId, b.playerId),
+      )
       .slice(0, 5);
     for (const sweetener of sweeteners) {
       for (const incoming of incomingPlayers) {

@@ -131,11 +131,7 @@ export function tradePayrollSnapshotOf(state: UniverseState): TradePayrollSnapsh
  */
 export const RECENTLY_SIGNED_TRADE_LOCK_SLOT = 25;
 
-export function _recentlySignedLockViolations(
-  state: UniverseState,
-  proposal: TradeProposal,
-  slot: number,
-): UniverseTradeViolation[] {
+export function _recentlySignedLockViolations(state: UniverseState, proposal: TradeProposal, slot: number): UniverseTradeViolation[] {
   if (state.phase !== 'regular-season' || slot >= RECENTLY_SIGNED_TRADE_LOCK_SLOT) return [];
   // Opening-day rosters are grandfathered: at creation every contract is
   // stamped with the starting season key synthetically, so the lock would

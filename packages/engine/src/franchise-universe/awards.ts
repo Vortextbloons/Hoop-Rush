@@ -376,18 +376,8 @@ function buildMipRace(state: UniverseState, qualified: readonly AwardRow[]): Uni
     // candidate needs a real leap somewhere — scoring, role (minutes), or
     // playmaking/rebounding — not just a +2 PPG drift.
     const establishedFactor = baseline.pointsPerGame >= 24 ? 0.5 : baseline.pointsPerGame >= 18 ? 0.62 : 1;
-    const hasRealLeap =
-      rawGap >= 3 ||
-      minuteAdjustedGap >= 3 ||
-      currentMpg - baseline.minutesPerGame >= 6 ||
-      reboundsGap + assistsGap >= 4;
-    const score = jitteredScore(
-      'mip',
-      state.seasonYear,
-      state.runSeed,
-      candidate,
-      rawScore * establishedFactor * (hasRealLeap ? 1 : 0.35),
-    );
+    const hasRealLeap = rawGap >= 3 || minuteAdjustedGap >= 3 || currentMpg - baseline.minutesPerGame >= 6 || reboundsGap + assistsGap >= 4;
+    const score = jitteredScore('mip', state.seasonYear, state.runSeed, candidate, rawScore * establishedFactor * (hasRealLeap ? 1 : 0.35));
     scored.push({ candidate, score });
   }
   scored.sort((left, right) => right.score - left.score || compareIds(left.candidate.playerId, right.candidate.playerId));
@@ -439,8 +429,7 @@ function awardContext(
         isRookie: player?.isRookie === true,
         positions: player?.positions.playable ?? [],
         winPct,
-        teamWins:
-          standing !== undefined && standing.gamesPlayed > 0 ? Math.round(standing.winPct * 82) : Math.round(winPct * 82),
+        teamWins: standing !== undefined && standing.gamesPlayed > 0 ? Math.round(standing.winPct * 82) : Math.round(winPct * 82),
         teamDefRank: defRankByTeam.get(teamId as string) ?? defRankByTeam.get(stats.teamId as string) ?? 15,
         impact: impactByPlayer.get(stats.playerId),
       };
@@ -451,11 +440,8 @@ function awardContext(
 function computeAwardsProjection(state: UniverseState, statsRows: readonly UniversePlayerSeasonStats[]): AwardProjection {
   const { qualified } = awardContext(state, statsRows);
   const mvpOf = (candidate: AwardRow) => jitteredScore('mvp', state.seasonYear, state.runSeed, candidate, mvpScore(candidate));
-  const defenseOf = (candidate: AwardRow) =>
-    jitteredScore('defense', state.seasonYear, state.runSeed, candidate, defensiveScore(candidate));
   const sixthOf = (candidate: AwardRow) => jitteredScore('sixth', state.seasonYear, state.runSeed, candidate, sixthManScore(candidate));
-  const mvpRaceOf = (candidate: AwardRow) =>
-    jitteredScore('mvp', state.seasonYear, state.runSeed, candidate, mvpRaceScore(candidate));
+  const mvpRaceOf = (candidate: AwardRow) => jitteredScore('mvp', state.seasonYear, state.runSeed, candidate, mvpRaceScore(candidate));
   const dpoyRaceOf = (candidate: AwardRow) =>
     jitteredScore('defense', state.seasonYear, state.runSeed, candidate, dpoyRaceScore(candidate));
   const mvpRace = buildRace({

@@ -217,9 +217,7 @@ function runFullCourtGameInner(input: FullCourtGameInput, context: EngineContext
     options.neutralVenue === true
       ? 0
       : Math.round(
-          FULL_COURT_HOME_COURT_MAKE_BONUS *
-            fullCourtEraHomeCourtScale(input.profile.parameters) *
-            (options.homeCourtBonusScale ?? 1),
+          FULL_COURT_HOME_COURT_MAKE_BONUS * fullCourtEraHomeCourtScale(input.profile.parameters) * (options.homeCourtBonusScale ?? 1),
         );
   const effects = legacyVersionless ? chosenEffects : fullCourtHomeCourtEffects(chosenEffects, homeCourtBonus);
   const ctx = createTripContext(possessionRng, recorder, state, profile, [home.lineup.team, away.lineup.team], effects, [

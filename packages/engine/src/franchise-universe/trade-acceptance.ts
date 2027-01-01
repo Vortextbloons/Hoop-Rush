@@ -96,10 +96,7 @@ export function _teamTradeAcceptanceWithIndex(
     }
     // Formal-demand override: once the player has publicly forced his way
     // out, the seller's leverage collapses — a ~75% return clears.
-    const floor =
-      player.demandStage === 'formal-demand'
-        ? UNIVERSE_YOUNG_CORE_DEMAND_RETURN_RATIO
-        : UNIVERSE_YOUNG_CORE_MIN_RETURN_RATIO;
+    const floor = player.demandStage === 'formal-demand' ? UNIVERSE_YOUNG_CORE_DEMAND_RETURN_RATIO : UNIVERSE_YOUNG_CORE_MIN_RETURN_RATIO;
     youngCoreReturnFloor = Math.min(youngCoreReturnFloor, floor);
     const playerValue = playerTradeValue(index, playerId, teamId);
     if (playerValue > 0 && incomingRawValue < playerValue * floor) {

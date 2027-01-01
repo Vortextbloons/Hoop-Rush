@@ -8,7 +8,15 @@ import { spawn } from 'node:child_process';
 import { readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { applyUniverseCommand, createEngineContext, createUniverseRuntimeDriver, seasonKeyForYear, universeEraProfileForSeason, buildUniversePatienceBoard, type UniverseCommandEnvironment } from '@hoop-rush/engine';
+import {
+  applyUniverseCommand,
+  createEngineContext,
+  createUniverseRuntimeDriver,
+  seasonKeyForYear,
+  universeEraProfileForSeason,
+  buildUniversePatienceBoard,
+  type UniverseCommandEnvironment,
+} from '@hoop-rush/engine';
 import type { UniverseCommand, UniversePlayer, UniverseState } from '@hoop-rush/data-contracts';
 import { buildInitialUniverseLeague, resolveUniverseSeed } from './src/commands/lab-franchise-universe.ts';
 import { createPackagedData, eraIdForSeasonYear, resolveEraProfile } from './src/commands/data-loader.ts';
@@ -26,10 +34,24 @@ function makeDriver(initial: UniverseState) {
     n: 0,
     cmd(draft: Record<string, unknown>) {
       d.n += 1;
-      const command = { ...draft, commandId: `cmd-${String(d.n).padStart(5, '0')}`, runId: d.state.runId, expectedRevision: d.state.revision } as unknown as UniverseCommand;
-      const env: UniverseCommandEnvironment = { nowIso: NOW, profile: universeEraProfileForSeason(baseProfile, { seasonYear: d.state.seasonYear, baseSeasonYear: d.state.header.startedSeasonYear }), context, experiment: createUniverseRuntimeDriver(d.state) };
+      const command = {
+        ...draft,
+        commandId: `cmd-${String(d.n).padStart(5, '0')}`,
+        runId: d.state.runId,
+        expectedRevision: d.state.revision,
+      } as unknown as UniverseCommand;
+      const env: UniverseCommandEnvironment = {
+        nowIso: NOW,
+        profile: universeEraProfileForSeason(baseProfile, {
+          seasonYear: d.state.seasonYear,
+          baseSeasonYear: d.state.header.startedSeasonYear,
+        }),
+        context,
+        experiment: createUniverseRuntimeDriver(d.state),
+      };
       const outcome = applyUniverseCommand(d.state, command, env);
-      if (outcome.result.status !== 'accepted') return { ok: false, summary: `${command.type}: ${outcome.result.rejection?.code} ${outcome.result.rejection?.message}` };
+      if (outcome.result.status !== 'accepted')
+        return { ok: false, summary: `${command.type}: ${outcome.result.rejection?.code} ${outcome.result.rejection?.message}` };
       d.state = outcome.state as typeof d.state;
       return { ok: true, summary: outcome.result.summary };
     },
@@ -50,7 +72,9 @@ function probeSignFlipNeutral() {
   const cpuBench = state.players.filter((p) => (p.teamId as string) !== user).sort((a, b) => ovr(a) - ovr(b))[5]!;
   (cpuBench.contract as unknown as Record<string, unknown>).signedSeasonKey = state.seasonKey;
   const ourWorst = state.players.filter((p) => (p.teamId as string) === user).sort((a, b) => ovr(a) - ovr(b))[0]!;
-  const our2nd = state.draftAssets.filter((a) => a.kind === 'pick' && a.round === 2 && (a.ownerTeamId as string) === user).sort((a, b) => a.draftYear - b.draftYear)[0];
+  const our2nd = state.draftAssets
+    .filter((a) => a.kind === 'pick' && a.round === 2 && (a.ownerTeamId as string) === user)
+    .sort((a, b) => a.draftYear - b.draftYear)[0];
   const verdict = universeTradeVerdict(state, {
     sides: [
       { teamId: user, playerIds: [ourWorst.playerId], assetIds: our2nd ? [our2nd.pickId] : [] },
@@ -60,7 +84,9 @@ function probeSignFlipNeutral() {
   const result = {
     player: `${cpuBench.displayName} (${ovr(cpuBench)}) @${cpuBench.teamId}, signedSeasonKey=${cpuBench.contract.signedSeasonKey}`,
     gave: `${ourWorst.displayName} (${ovr(ourWorst)}) + 2nd`,
-    executable: verdict.executable, legal: verdict.legal, partnerAccepted: verdict.partnerAccepted,
+    executable: verdict.executable,
+    legal: verdict.legal,
+    partnerAccepted: verdict.partnerAccepted,
     violations: verdict.violations.map((v) => `${v.code}: ${v.message}`),
   };
   console.log('signFlipNeutral', JSON.stringify(result));
@@ -83,7 +109,8 @@ function probeTankRollover() {
   while (driver.state.history.length < 1 && guard < 200) {
     guard += 1;
     const s = driver.state;
-    if (s.phase === 'regular-season') driver.cmd({ type: 'advance-hot-seat-regular', slots: Math.min(10, 82 - s.season.completedRegularSlots) });
+    if (s.phase === 'regular-season')
+      driver.cmd({ type: 'advance-hot-seat-regular', slots: Math.min(10, 82 - s.season.completedRegularSlots) });
     else if (s.phase === 'playoffs') driver.cmd({ type: 'advance-hot-seat-playoffs', finish: true });
     else if (s.phase === 'lottery-and-draft') driver.cmd({ type: 'run-hot-seat-draft' });
     else if (s.phase === 'options-extensions-fa') driver.cmd({ type: 'advance-hot-seat-offseason' });
@@ -95,11 +122,23 @@ function probeTankRollover() {
   const boardAfter = buildUniversePatienceBoard(s).players.filter((p) => stars.some((st) => st.playerId === p.playerId));
   const starState = stars.map((st) => {
     const now = s.players.find((p) => p.playerId === st.playerId) ?? s.freeAgentPlayers.find((p) => p.playerId === st.playerId);
-    return { name: st.displayName, ovr: ovr(st), teamNow: now ? (now.teamId as string) : 'GONE', starPatience: now?.starPatience ?? null, demandStage: (now as unknown as Record<string, unknown> | undefined)?.demandStage ?? null };
+    return {
+      name: st.displayName,
+      ovr: ovr(st),
+      teamNow: now ? (now.teamId as string) : 'GONE',
+      starPatience: now?.starPatience ?? null,
+      demandStage: (now as unknown as Record<string, unknown> | undefined)?.demandStage ?? null,
+    };
   });
   const result = {
     boardBefore: boardBefore.map((p) => ({ name: (p as any).displayName, patience: p.patience, band: p.band })),
-    boardAfter: boardAfter.map((p) => ({ name: (p as any).displayName, patience: p.patience, band: p.band, demanded: p.tradeDemanded, summary: p.summary })),
+    boardAfter: boardAfter.map((p) => ({
+      name: (p as any).displayName,
+      patience: p.patience,
+      band: p.band,
+      demanded: p.tradeDemanded,
+      summary: p.summary,
+    })),
     starsAfterRollover: starState,
     historySeasons: s.history.length,
     userWinsY1: s.history[0]?.standings.find((r) => r.teamId === user)?.wins ?? null,
@@ -134,15 +173,29 @@ async function main() {
   if (jobs === 1) {
     names.forEach((name, i) => writeFileSync(shards[i]!, JSON.stringify({ [name]: REPROBES[name]() })));
   } else {
-    await Promise.all(names.map((name, i) => new Promise<void>((resolve, reject) => {
-      const child = spawn(process.execPath, [SCRIPT_PATH, '--probe', name, '--out', shards[i]!], { stdio: 'inherit', cwd: process.cwd() });
-      child.on('error', reject);
-      child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`reprobe ${name} exited ${String(code)}`))));
-    })));
+    await Promise.all(
+      names.map(
+        (name, i) =>
+          new Promise<void>((resolve, reject) => {
+            const child = spawn(process.execPath, [SCRIPT_PATH, '--probe', name, '--out', shards[i]!], {
+              stdio: 'inherit',
+              cwd: process.cwd(),
+            });
+            child.on('error', reject);
+            child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`reprobe ${name} exited ${String(code)}`))));
+          }),
+      ),
+    );
   }
   const out: Record<string, unknown> = JSON.parse(readFileSync('torture-probes.json', 'utf8'));
   for (const name of names) Object.assign(out, JSON.parse(readFileSync(`torture-shard-${name}.json`, 'utf8')));
-  for (const shard of shards) { try { unlinkSync(shard); } catch { /* already gone */ } }
+  for (const shard of shards) {
+    try {
+      unlinkSync(shard);
+    } catch {
+      /* already gone */
+    }
+  }
   writeFileSync('torture-probes.json', JSON.stringify(out, null, 1));
   console.log(`DONE reprobe in ${((Date.now() - started) / 1000).toFixed(1)}s wall`);
 }

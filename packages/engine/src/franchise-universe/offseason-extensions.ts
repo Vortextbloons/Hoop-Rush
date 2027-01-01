@@ -232,11 +232,7 @@ export function _resolveAiExtensions(
       .filter((player) => player.teamId === team.teamId)
       .sort((left, right) => compareIds(left.playerId, right.playerId));
     for (const player of roster) {
-      if (
-        apronPressured &&
-        player.summaryRatings.overallRating < 84 &&
-        (player.age >= 29 || player.summaryRatings.overallRating < 78)
-      ) {
+      if (apronPressured && player.summaryRatings.overallRating < 84 && (player.age >= 29 || player.summaryRatings.overallRating < 78)) {
         continue;
       }
       const tradePlayer = _toTradePlayer(player);

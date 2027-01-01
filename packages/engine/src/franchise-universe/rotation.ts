@@ -13,7 +13,14 @@ import {
   type UniverseTeamHealth,
   type PlayerId,
 } from '@hoop-rush/data-contracts';
-import { allocateMinutes, ensurePositiveMinutes, minutesBaselineOf, pickStarters, rotationForPlayers, type RotationTier } from '../league/rotation.ts';
+import {
+  allocateMinutes,
+  ensurePositiveMinutes,
+  minutesBaselineOf,
+  pickStarters,
+  rotationForPlayers,
+  type RotationTier,
+} from '../league/rotation.ts';
 import { canPlay } from '../domain/positions.ts';
 import { universeInjurySeverityOf, universeRestingForDay } from './health.ts';
 import { compareIds } from './util.ts';
