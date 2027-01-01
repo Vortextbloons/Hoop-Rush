@@ -31,6 +31,20 @@
   );
   const wins = $derived(results.filter((result) => result.won).length);
   const losses = $derived(results.length - wins);
+  // Tiles scale with batch size so the scorebug block keeps a similar
+  // footprint for a 2-game sim and a 33-game sim instead of stretching
+  // to full-width slabs or scrolling through endless fixed-height rows.
+  const scorebugDensity = $derived.by(() => {
+    const count = results.length;
+    return count <= 2 ? 'xxl' : count <= 4 ? 'xl' : count <= 8 ? 'lg' : count <= 16 ? 'base' : count <= 28 ? 'compact' : 'dense';
+  });
+  const scorebugLogoSize = $derived<'sm' | 'md' | 'lg'>(
+    scorebugDensity === 'xxl' || scorebugDensity === 'xl'
+      ? 'lg'
+      : scorebugDensity === 'compact' || scorebugDensity === 'dense'
+        ? 'sm'
+        : 'md',
+  );
 
   function dismiss(): void {
     controller.dismissSimRecap();
@@ -134,7 +148,7 @@
   {#if recap !== null}
     <div class="hs-recap-body">
       {#if recap.results.length > 0}
-        <div class="hs-recap-scorebug" role="group" aria-label="Game results in this stretch">
+        <div class="hs-recap-scorebug" data-density={scorebugDensity} role="group" aria-label="Game results in this stretch">
           {#each recap.results as result (result.gameId)}
             {@const opponentTeam = opponentTeamOf(result.gameId)}
             <button
@@ -147,7 +161,7 @@
               <strong>{result.won ? 'W' : 'L'}</strong>
               {#if opponentTeam !== null}
                 <span class="hs-recap-chip-logo" aria-hidden="true">
-                  <TeamLogo team={teamIdentityOf(opponentTeam)} seasonKey={run.seasonKey} size="md" />
+                  <TeamLogo team={teamIdentityOf(opponentTeam)} seasonKey={run.seasonKey} size={scorebugLogoSize} />
                 </span>
               {/if}
               <span class="hs-recap-chip-opp">{result.opponentAbbreviation}</span>
@@ -329,6 +343,84 @@
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
     gap: 0.55rem;
+  }
+  /* Density scales with batch size so the block keeps a similar footprint
+     for a couple of games and for a month-long sim. */
+  .hs-recap-scorebug[data-density='xxl'] {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+    gap: 0.7rem;
+  }
+  .hs-recap-scorebug[data-density='xl'] {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: 0.65rem;
+  }
+  .hs-recap-scorebug[data-density='lg'] {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5rem), 1fr));
+  }
+  .hs-recap-scorebug[data-density='compact'] {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+    gap: 0.45rem;
+  }
+  .hs-recap-scorebug[data-density='dense'] {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.25rem), 1fr));
+    gap: 0.4rem;
+  }
+  .hs-recap-scorebug[data-density='xxl'] .hs-recap-chip {
+    min-height: 5rem;
+    padding: 0.7rem 1rem;
+  }
+  .hs-recap-scorebug[data-density='xl'] .hs-recap-chip {
+    min-height: 4.4rem;
+    padding: 0.6rem 0.9rem;
+  }
+  .hs-recap-scorebug[data-density='lg'] .hs-recap-chip {
+    min-height: 3.9rem;
+  }
+  .hs-recap-scorebug[data-density='compact'] .hs-recap-chip {
+    min-height: 3rem;
+    padding: 0.4rem 0.6rem;
+  }
+  .hs-recap-scorebug[data-density='dense'] .hs-recap-chip {
+    min-height: 2.6rem;
+    padding: 0.35rem 0.55rem;
+    gap: 0.4rem;
+    border-radius: 0.4rem;
+  }
+  .hs-recap-scorebug[data-density='xxl'] .hs-recap-chip strong {
+    font-size: 2rem;
+  }
+  .hs-recap-scorebug[data-density='xl'] .hs-recap-chip strong {
+    font-size: 1.75rem;
+  }
+  .hs-recap-scorebug[data-density='compact'] .hs-recap-chip strong {
+    font-size: 1.25rem;
+  }
+  .hs-recap-scorebug[data-density='dense'] .hs-recap-chip strong {
+    font-size: 1.05rem;
+  }
+  .hs-recap-scorebug[data-density='xxl'] .hs-recap-chip-opp {
+    font-size: 1.3rem;
+  }
+  .hs-recap-scorebug[data-density='xl'] .hs-recap-chip-opp {
+    font-size: 1.2rem;
+  }
+  .hs-recap-scorebug[data-density='compact'] .hs-recap-chip-opp {
+    font-size: 0.98rem;
+  }
+  .hs-recap-scorebug[data-density='dense'] .hs-recap-chip-opp {
+    font-size: 0.88rem;
+  }
+  .hs-recap-scorebug[data-density='xxl'] .hs-recap-chip-score {
+    font-size: 1.2rem;
+  }
+  .hs-recap-scorebug[data-density='xl'] .hs-recap-chip-score {
+    font-size: 1.1rem;
+  }
+  .hs-recap-scorebug[data-density='compact'] .hs-recap-chip-score {
+    font-size: 0.88rem;
+  }
+  .hs-recap-scorebug[data-density='dense'] .hs-recap-chip-score {
+    font-size: 0.8rem;
   }
   .hs-recap-chip {
     display: flex;
