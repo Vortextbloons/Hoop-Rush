@@ -324,7 +324,9 @@
               ? 'Quiet timeline.'
               : filter === 'following'
                 ? 'Nothing from your follows yet.'
-                : `Nothing from ${wirePersonaMeta(filter).label} yet.`}
+                : filter === 'my-team'
+                  ? 'Nothing from your team yet.'
+                  : `Nothing from ${wirePersonaMeta(filter).label} yet.`}
           message={topic !== null
             ? 'Try another trending topic, or clear the filter to see the full timeline.'
             : filter === 'all'

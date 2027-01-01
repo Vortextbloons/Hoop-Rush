@@ -586,7 +586,6 @@
     <section class="warroom-head hs-glass hs-glass-rim grid min-w-0 gap-4" aria-label="Trade war room overview">
       <div class="warroom-title-row">
         <div class="min-w-0">
-          <p class="hs-kicker">Front office · {userTeam.abbreviation}</p>
           <h2 class="warroom-title">Trades</h2>
         </div>
 
@@ -763,7 +762,6 @@
     <section class="staff-declined-log hs-glass" aria-label="Offers declined by staff">
       <div class="staff-declined-head">
         <div class="min-w-0">
-          <span class="hs-kicker">Staff decline log</span>
           <strong>
             {staffDeclinedLog.length} offer{staffDeclinedLog.length === 1 ? '' : 's'} filtered
             {#if offerPolicy === 'decline-all'}by decline-all policy{:else}as not filling a need{/if}

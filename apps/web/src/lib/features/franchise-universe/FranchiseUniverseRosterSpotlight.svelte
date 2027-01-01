@@ -16,7 +16,6 @@
   import type { UniversePlayerFlavor } from './universe-flavor.js';
 
   const controller = useUniverseController();
-  const watched = $derived(controller.isWatchedPlayer(player.playerId));
 
   let {
     player,
@@ -63,6 +62,7 @@
     onShop: () => void;
   } = $props();
 
+  const watched = $derived(controller.isWatchedPlayer(player.playerId));
   const overall = $derived(Math.max(0, Math.min(100, Math.round(player.summaryRatings.overallRating))));
   const name = $derived(playerNameParts(player.displayName));
   const tags = $derived(playerProfileTagsOf(player));

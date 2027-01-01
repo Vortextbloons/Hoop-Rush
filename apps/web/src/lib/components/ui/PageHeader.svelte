@@ -2,17 +2,19 @@
   import type { Snippet } from 'svelte';
 
   let {
-    eyebrow,
+    eyebrow = '',
     title,
     description = null,
     actions = null,
     class: className = '',
-  }: { eyebrow: string; title: string | Snippet; description?: string | null; actions?: Snippet | null; class?: string } = $props();
+  }: { eyebrow?: string; title: string | Snippet; description?: string | null; actions?: Snippet | null; class?: string } = $props();
 </script>
 
 <header class={['ui-page-header', className]}>
   <div class="ui-page-header-text">
-    <p class="ui-page-eyebrow">{eyebrow}</p>
+    {#if eyebrow !== ''}
+      <p class="ui-page-eyebrow">{eyebrow}</p>
+    {/if}
     <h1 class="ui-page-title">
       {#if typeof title === 'function'}{@render title()}{:else}{title}{/if}
     </h1>

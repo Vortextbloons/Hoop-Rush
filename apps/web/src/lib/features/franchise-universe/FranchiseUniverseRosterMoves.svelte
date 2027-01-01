@@ -276,7 +276,11 @@
                   <span class="hs-move-col-contract hs-move-money">{money(player.contract.salaryDollars)}</span>
                   <span class="hs-move-col-status">
                     <Badge tone={slot === 'two-way' || slot === 'ten-day' ? 'accent' : 'neutral'}>
-                      {rosterSlotLabelOf(player)}{slot === 'two-way' ? ` · ${twoWayGamesOf(player)}/${UNIVERSE_TWO_WAY_GAME_LIMIT} GP` : ''}
+                      {rosterSlotLabelOf(player)}{slot === 'two-way'
+                        ? ` · ${twoWayGamesOf(player)}/${UNIVERSE_TWO_WAY_GAME_LIMIT} GP`
+                        : slot === 'ten-day' && tenDayGamesRemainingOf(player, run.season.completedRegularSlots) !== null
+                          ? ` · ${tenDayGamesRemainingOf(player, run.season.completedRegularSlots)}G left`
+                          : ''}
                     </Badge>
                   </span>
                   <span class="hs-move-col-action hs-move-chevron" aria-hidden="true">

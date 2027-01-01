@@ -42,7 +42,7 @@
             </div>
             {#if controller.simRecap !== null}
               <div class="hs-ov-slot hs-ov-slot-recap">
-                <FranchiseUniverseSimRecap recap={controller.simRecap} />
+                <FranchiseUniverseSimRecap {run} recap={controller.simRecap} />
               </div>
             {/if}
             <div class="hs-ov-slot hs-ov-slot-schedule">

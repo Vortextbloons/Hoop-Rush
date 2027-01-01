@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { CheckCircle2, CircleAlert, Lock, RefreshCw, Scale, XCircle } from '@lucide/svelte';
+  import { CheckCircle2, CircleAlert, Lock, RefreshCw, XCircle } from '@lucide/svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import type { TradeVerdictView } from './trade-view.ts';
 
@@ -44,8 +44,6 @@
         <span class={['trade-spin-wrap', { 'trade-spin-wrap-active': spinning }]}>
           <RefreshCw size={20} strokeWidth={2.3} />
         </span>
-      {:else if verdict.tone === 'empty'}
-        <Scale size={20} strokeWidth={2.2} />
       {:else}
         <CircleAlert size={20} strokeWidth={2.2} />
       {/if}

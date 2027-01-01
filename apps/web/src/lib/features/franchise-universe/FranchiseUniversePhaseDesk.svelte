@@ -4,8 +4,20 @@
   import Button from '#lib/components/ui/Button.svelte';
   import { useUniverseController } from './universe-context.js';
   import FranchiseUniverseProgressionPanel from './FranchiseUniverseProgressionPanel.svelte';
-  import { universeAutomationSettingsOf } from '@hoop-rush/engine';
-  import { clockLabelForRun, phaseLabel, seasonLoopSteps, showsOwnerPressure, userTeamOf, variantOfRun } from './universe-presentation.js';
+  import { rosterCountsForTeam, universeAutomationSettingsOf } from '@hoop-rush/engine';
+  import { UNIVERSE_MAX_ROSTER_SIZE } from '@hoop-rush/data-contracts';
+  import {
+    capPresentationForState,
+    clockLabelForRun,
+    formatMoneyForScenario,
+    phaseLabel,
+    seasonLoopSteps,
+    showsOwnerPressure,
+    userRosterOf,
+    userTeamOf,
+    variantOfRun,
+    waveLabel,
+  } from './universe-presentation.js';
 
   let { run }: { run: UniverseState } = $props();
 
@@ -20,6 +32,71 @@
   const draftCompletePending = $derived(run.phase === 'lottery-and-draft' && run.draft?.completed === true);
   const autoCompleteOffseason = $derived(universeAutomationSettingsOf(run).autoCompleteOffseason);
   const showProgression = $derived(run.phase === 'progression-and-retirements' || run.phase === 'next-season-setup');
+
+  // Phase decision strip: the numbers that define this phase's job, from
+  // recorded state only. Items with nothing behind them are hidden.
+  const roster = $derived(userRosterOf(run));
+  const scenarioId = $derived(run.header.scenarioId);
+  const capPresentation = $derived(capPresentationForState(run, controller.capSummary));
+  const openSpots = $derived(Math.max(0, UNIVERSE_MAX_ROSTER_SIZE - rosterCountsForTeam(run, run.userTeamId).standardSlotsUsed));
+  const pendingOfferCount = $derived(run.incomingTradeOffers.filter((offer) => offer.status === 'pending').length);
+
+  interface PhaseFact {
+    readonly label: string;
+    readonly value: string;
+    readonly warn?: boolean;
+  }
+
+  const phaseFacts = $derived.by((): PhaseFact[] => {
+    const facts: PhaseFact[] = [];
+    if (run.phase === 'lottery-and-draft' && run.draft !== null) {
+      const selections = run.draft.order
+        .filter((slot) => slot.teamId === run.userTeamId)
+        .sort((left, right) => left.pickNumber - right.pickNumber)
+        .map((slot) => `#${String(slot.pickNumber)}`);
+      if (selections.length > 0) {
+        facts.push({ label: 'Your selections', value: selections.join(' · ') });
+      }
+      const workoutsLeft = Math.max(0, 3 - (run.draft.workoutProspectIds?.length ?? 0));
+      facts.push({ label: 'Workouts left', value: String(workoutsLeft) });
+      const picksMade = run.draft.picks.filter((pick) => pick.teamId === run.userTeamId).length;
+      if (picksMade > 0) facts.push({ label: 'Picks made', value: String(picksMade) });
+    } else if (run.phase === 'options-extensions-fa') {
+      const board = controller.offseasonBoard;
+      if (board !== null) {
+        facts.push({ label: 'Free agency', value: waveLabel(board.currentWave) });
+        if (board.pendingOptions.length > 0) {
+          facts.push({ label: 'Team options', value: `${String(board.pendingOptions.length)} to decide`, warn: true });
+        }
+      }
+      const capSpace = capPresentation.summary?.capSpaceDollars;
+      if (capSpace !== undefined && capSpace !== null) {
+        facts.push({ label: 'Cap room', value: formatMoneyForScenario(capSpace, scenarioId), warn: capSpace < 0 });
+      }
+      facts.push({ label: 'Open roster spots', value: String(openSpots) });
+      if (pendingOfferCount > 0) {
+        facts.push({ label: 'Pending offers', value: String(pendingOfferCount) });
+      }
+    } else if (run.phase === 'progression-and-retirements') {
+      const breakout = roster.filter(
+        (player) => player.age <= 23 && player.potentialOverall - player.summaryRatings.overallRating >= 6,
+      ).length;
+      const declineRisk = roster.filter((player) => player.age >= 34).length;
+      if (breakout > 0) facts.push({ label: 'Breakout candidates', value: String(breakout) });
+      if (declineRisk > 0) facts.push({ label: 'Veterans 34+', value: String(declineRisk) });
+      if (facts.length === 0) facts.push({ label: 'Roster profile', value: 'No extreme movers' });
+    } else if (run.phase === 'next-season-setup') {
+      const starterIds = new Set<string>((run.coaching.startingFive ?? []).map((id) => String(id)));
+      const returning = roster.filter((player) => starterIds.has(player.playerId)).length;
+      facts.push({ label: 'Returning starters', value: `${String(returning)}/5` });
+      facts.push({ label: 'Roster size', value: `${String(roster.length)}/${String(UNIVERSE_MAX_ROSTER_SIZE)}` });
+      if (roster.length > 0) {
+        const avg = Math.round(roster.reduce((sum, player) => sum + player.summaryRatings.overallRating, 0) / roster.length);
+        facts.push({ label: 'Team overall', value: String(avg) });
+      }
+    }
+    return facts;
+  });
 </script>
 
 <section class="hs-phase-desk hs-glass hs-glass-rim" aria-label={`${phaseLabel(run.phase)} command desk`}>
@@ -100,6 +177,17 @@
     </div>
   </div>
 
+  {#if phaseFacts.length > 0}
+    <dl class="hs-phase-strip" aria-label="Phase decisions at a glance">
+      {#each phaseFacts as fact (fact.label)}
+        <div class="hs-phase-fact">
+          <dt>{fact.label}</dt>
+          <dd data-warn={fact.warn === true ? 'true' : undefined}>{fact.value}</dd>
+        </div>
+      {/each}
+    </dl>
+  {/if}
+
   {#if showProgression}
     <div class="hs-phase-progression">
       <FranchiseUniverseProgressionPanel {run} />
@@ -177,6 +265,39 @@
     min-width: 0;
     padding-top: 0.8rem;
     border-top: 1px solid var(--hs-line-soft);
+  }
+  .hs-phase-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem 1.6rem;
+    margin: 0;
+    padding: 0.75rem 0 0.1rem;
+    border-top: 1px solid var(--hs-line-soft);
+  }
+  .hs-phase-fact {
+    display: grid;
+    gap: 0.15rem;
+    min-width: 0;
+  }
+  .hs-phase-fact dt {
+    font-family: var(--hs-font-mono);
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--hs-muted);
+  }
+  .hs-phase-fact dd {
+    margin: 0;
+    font-family: var(--hs-font-display);
+    font-size: 1.35rem;
+    font-weight: 800;
+    line-height: 1.05;
+    color: #ffffff;
+    font-variant-numeric: tabular-nums;
+  }
+  .hs-phase-fact dd[data-warn='true'] {
+    color: var(--hs-bad-ink);
   }
   /* Phones: actions go full-width so the one job of the screen is
      thumb-sized. */

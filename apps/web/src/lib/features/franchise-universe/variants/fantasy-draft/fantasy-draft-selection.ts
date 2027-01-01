@@ -109,7 +109,7 @@ export function completeFantasyPicks(
   pickedIds: readonly string[],
   preference: readonly UniverseSeasonPlayer[],
 ): readonly string[] {
-  const byId = new Map(pool.map((player) => [player.playerId, player]));
+  const byId = new Map<string, UniverseSeasonPlayer>(pool.map((player) => [String(player.playerId), player]));
   const picked = pickedIds.map((id) => byId.get(id)).filter((player): player is UniverseSeasonPlayer => player !== undefined);
   const pickedIdSet = new Set(picked.map((player) => player.playerId));
   const orderedPool = preference.filter((player) => byId.has(player.playerId));

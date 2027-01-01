@@ -22,7 +22,7 @@
     userRosterOf,
     userTeamOf,
   } from './universe-presentation.js';
-  import { lockerPressureForRun, type LockerPressureItem, type LockerPressureSeverity } from './universe-locker-pressure.ts';
+  import { lockerPressureForRun, type LockerPressureItem } from './universe-locker-pressure.ts';
   import { promiseTrackerForRun } from './universe-promise-tracker.ts';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
@@ -38,12 +38,6 @@
   const appearanceByPlayerId = $derived(appearanceByPlayerIdOf(run));
   const pressureItems = $derived(lockerPressureForRun(run));
   const promiseRows = $derived(promiseTrackerForRun(run));
-
-  function pressureTone(severity: LockerPressureSeverity): 'info' | 'warning' | 'danger' {
-    if (severity === 'danger') return 'danger';
-    if (severity === 'warning') return 'warning';
-    return 'info';
-  }
 
   function patienceMeterTone(value: number): MeterTone {
     if (value >= 65) return 'positive';
@@ -88,6 +82,8 @@
     readonly key: string;
     readonly player: UniversePlayer | null;
     readonly items: LockerPressureItem[];
+    /** Highest-severity item (pressure arrives sorted) — always present. */
+    readonly primary: LockerPressureItem;
   }
 
   const concernGroups = $derived.by(() => {
@@ -97,7 +93,7 @@
       const key = player === null ? `team:${item.id}` : `player:${player.playerId}`;
       const existing = groups.get(key);
       if (existing === undefined) {
-        groups.set(key, { key, player, items: [item] });
+        groups.set(key, { key, player, items: [item], primary: item });
       } else {
         groups.set(key, { ...existing, items: [...existing.items, item] });
       }
@@ -122,7 +118,7 @@
       .sort((left, right) => right.mood - left.mood),
   );
   const happiest = $derived(moodRows[0] ?? null);
-  const unhappiest = $derived(moodRows.length > 0 ? moodRows[moodRows.length - 1] : null);
+  const unhappiest = $derived(moodRows.length > 0 ? (moodRows[moodRows.length - 1] ?? null) : null);
   const avgMood = $derived(moodRows.length === 0 ? null : Math.round(moodRows.reduce((sum, row) => sum + row.mood, 0) / moodRows.length));
 
   const patienceBoard = $derived(controller.patienceBoard);
@@ -195,7 +191,7 @@
           </Panel>
         {:else}
           {#each urgentGroups as group (group.key)}
-            {@const primary = group.items[0]}
+            {@const primary = group.primary}
             {@const player = group.player}
             <article class="hs-concern-card" data-severity={primary.severity}>
               {#if player !== null}
@@ -312,7 +308,7 @@
             </summary>
             <div class="grid gap-2.5 pt-2.5">
               {#each calmGroups as group (group.key)}
-                {@const primary = group.items[0]}
+                {@const primary = group.primary}
                 {@const player = group.player}
                 <article class="hs-concern-card" data-severity={primary.severity}>
                   {#if player !== null}

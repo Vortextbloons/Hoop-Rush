@@ -216,11 +216,7 @@
           </div>
         {:else if section === 'honors'}
           <div class="grid gap-4">
-            <FranchiseUniverseSectionPanel
-              class="hs-glass hs-resume-panel grid gap-3"
-              eyebrow="Franchise résumé"
-              title="The whole story so far"
-            >
+            <FranchiseUniverseSectionPanel class="hs-glass hs-resume-panel grid gap-3" title="The whole story so far">
               <StatGrid columns={4} mobile={2} gap="sm">
                 <StatTile
                   label="All-time record"
@@ -273,7 +269,7 @@
             </FranchiseUniverseSectionPanel>
 
             {#if titleSeasons.length > 0 || evictedTitles > 0 || finalsSeasons.length > 0}
-              <FranchiseUniverseSectionPanel class="hs-glass grid gap-3" eyebrow="Championship banners" title="Raised to the rafters">
+              <FranchiseUniverseSectionPanel class="hs-glass grid gap-3" title="Raised to the rafters">
                 {#snippet actions()}
                   <Badge class={championshipCount > 0 ? 'hs-gold-seal' : undefined} tone={championshipCount > 0 ? 'accent' : 'neutral'}>
                     {championshipCount}
@@ -340,7 +336,7 @@
             {/if}
 
             {#if stretchBadges.length > 0}
-              <FranchiseUniverseSectionPanel class="hs-glass grid gap-3" eyebrow="Dynasty markers" title="Stretch badges">
+              <FranchiseUniverseSectionPanel class="hs-glass grid gap-3" title="Stretch badges">
                 {#snippet actions()}
                   <Badge tone={stretchBadges.length > 0 ? 'accent' : 'neutral'}>
                     {stretchBadges.length}
@@ -374,7 +370,7 @@
             {/if}
 
             {#if ownerPressure && run.seatAssessments.length > 0}
-              <FranchiseUniverseSectionPanel class="hs-glass grid gap-3" eyebrow="Ownership file" title="Annual ownership reviews">
+              <FranchiseUniverseSectionPanel class="hs-glass grid gap-3" title="Annual ownership reviews">
                 {#snippet actions()}
                   <Badge tone="neutral">
                     {run.seatAssessments.length}
@@ -440,7 +436,7 @@
             {/if}
 
             {#if userAwardWinners.length > 0}
-              <FranchiseUniverseSectionPanel class="hs-glass grid gap-3" eyebrow="Individual honors" title="Your award winners">
+              <FranchiseUniverseSectionPanel class="hs-glass grid gap-3" title="Your award winners">
                 {#snippet actions()}
                   <Badge tone={userAwardWinners.length > 0 ? 'accent' : 'neutral'}>
                     {userAwardWinners.length}
@@ -473,7 +469,7 @@
             {/if}
 
             {#if ownerPressure && controller.records.length > 0}
-              <FranchiseUniverseSectionPanel class="hs-glass grid gap-3" eyebrow="Pressure wall ledger" title="Scenario records">
+              <FranchiseUniverseSectionPanel class="hs-glass grid gap-3" title="Scenario records">
                 {#snippet actions()}
                   <Badge tone="neutral">
                     {controller.records.length}

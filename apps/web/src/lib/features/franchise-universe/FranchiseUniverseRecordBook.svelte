@@ -7,6 +7,9 @@
   import Badge from '#lib/components/ui/Badge.svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import FranchiseUniversePlayerProfileDialog from './FranchiseUniversePlayerProfileDialog.svelte';
+  import FranchiseUniverseBoxScoreDialog from './FranchiseUniverseBoxScoreDialog.svelte';
+  import type { UniverseBoxScoreModalPayload } from './universe-box-score.js';
+  import { teamOf } from './universe-presentation-teams.js';
   import FranchiseUniverseSectionPanel from './FranchiseUniverseSectionPanel.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import {
@@ -101,6 +104,34 @@
 
   function seasonLeaderName(entry: { readonly playerId: string; readonly displayName: string }): string {
     return entry.displayName;
+  }
+
+  // Featured museum row: the three headline single-game highs (points,
+  // rebounds, assists) with the record holder front and center.
+  const featuredHighs = $derived(
+    categories
+      .slice(0, 3)
+      .map((category) => ({ category, entry: view.franchisePlayerGameHighs[category.key] }))
+      .filter((item) => item.entry !== null),
+  );
+
+  let boxModal = $state<UniverseBoxScoreModalPayload | null>(null);
+  function gameSummaryById(gameId: string) {
+    return run.season.games.find((game) => game.gameId === gameId) ?? null;
+  }
+  function openRecordGame(entry: RecordBookPlayerGameEntry): void {
+    const summary = gameSummaryById(entry.record.gameId);
+    if (summary === null) return;
+    boxModal = {
+      awayTeam: teamOf(teamById, summary.awayTeamId),
+      homeTeam: teamOf(teamById, summary.homeTeamId),
+      awayPoints: summary.awayPoints,
+      homePoints: summary.homePoints,
+      overtimePeriods: summary.overtimePeriods ?? 0,
+      gameLabel: `${entry.seasonKey} · ${entry.record.phase === 'playoff' ? 'Playoffs' : 'Regular season'} · ${entry.record.displayName} record game`,
+      boxScore: summary.boxScore ?? null,
+      coachingNotes: summary.coachingNotes ?? [],
+    };
   }
 </script>
 
@@ -204,11 +235,7 @@
   </div>
 
   {#if recordTab === 'franchise'}
-    <FranchiseUniverseSectionPanel
-      class="hs-glass hs-record-wall"
-      aria-label="Franchise record wall"
-      title="Record wall"
-    >
+    <FranchiseUniverseSectionPanel class="hs-glass hs-record-wall" aria-label="Franchise record wall" title="Record wall">
       {#snippet actions()}
         <Badge tone={view.archivedSeasons > 0 ? 'accent' : 'neutral'}>
           {view.archivedSeasons} archived {view.archivedSeasons === 1 ? 'season' : 'seasons'}
@@ -258,11 +285,7 @@
     </FranchiseUniverseSectionPanel>
 
     <div>
-      <FranchiseUniverseSectionPanel
-        class="hs-glass grid content-start gap-3"
-        aria-label="Team game records"
-        title="Scoreboard records"
-      >
+      <FranchiseUniverseSectionPanel class="hs-glass grid content-start gap-3" aria-label="Team game records" title="Scoreboard records">
         <div class="grid gap-2.5">
           <article class="hs-record-line" data-empty={mostPoints === null ? 'true' : undefined}>
             <div class="hs-record-line-main flex flex-wrap items-baseline justify-between text-[var(--hs-muted)] hs-type-label">
@@ -306,6 +329,48 @@
         </div>
       </FranchiseUniverseSectionPanel>
     </div>
+
+    {#if featuredHighs.length > 0}
+      <section class="hs-record-featured-grid" aria-label="Featured franchise records">
+        {#each featuredHighs as item (item.category.key)}
+          {@const entry = item.entry}
+          {@const gameFound = entry !== null && gameSummaryById(entry.record.gameId) !== null}
+          {#if entry !== null}
+            <article class="hs-record-featured">
+              <span class="hs-record-featured-art" aria-hidden="true">
+                <PlayerPortrait
+                  playerId={entry.record.playerId}
+                  displayName={entry.record.displayName}
+                  appearance={appearanceByPlayerId.get(entry.record.playerId)}
+                  variant="cutout"
+                  frame="hero"
+                />
+              </span>
+              <strong class="hs-record-featured-value">{entry.value}</strong>
+              <span class="hs-record-featured-label">{item.category.label}</span>
+              {#if playerExists(entry.record.playerId)}
+                <button
+                  type="button"
+                  class="hs-record-featured-name"
+                  aria-label={`View ${entry.record.displayName} profile`}
+                  onclick={() => openPlayer(entry.record.playerId)}
+                >
+                  {entry.record.displayName}
+                </button>
+              {:else}
+                <strong class="hs-record-featured-name-static">{entry.record.displayName}</strong>
+              {/if}
+              <span class="hs-record-featured-context">
+                vs {entry.record.opponentAbbreviation} · {entry.seasonKey}{entry.record.phase === 'playoff' ? ' · Playoffs' : ''}
+              </span>
+              {#if gameFound}
+                <button type="button" class="hs-record-featured-game" onclick={() => openRecordGame(entry)}> View the game </button>
+              {/if}
+            </article>
+          {/if}
+        {/each}
+      </section>
+    {/if}
 
     <FranchiseUniverseSectionPanel
       class="hs-glass grid content-start gap-3"
@@ -544,11 +609,7 @@
       {/if}
     </FranchiseUniverseSectionPanel>
 
-    <FranchiseUniverseSectionPanel
-      class="hs-glass grid content-start gap-3"
-      aria-label="Championship history"
-      title="Champions by season"
-    >
+    <FranchiseUniverseSectionPanel class="hs-glass grid content-start gap-3" aria-label="Championship history" title="Champions by season">
       {#if champions.length === 0}
         <p class="m-0 text-[var(--hs-muted)] hs-type-label">No champion has been crowned in this save yet.</p>
       {:else}
@@ -569,12 +630,104 @@
 
 <FranchiseUniversePlayerProfileDialog {run} player={profilePlayer} onClose={() => (profilePlayerId = null)} />
 
+<FranchiseUniverseBoxScoreDialog {run} {boxModal} onClose={() => (boxModal = null)} animate />
+
 <style>
   .hs-record-tabs {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.4rem;
+  }
+  .hs-record-featured-grid {
+    display: grid;
+    gap: 0.75rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  }
+  .hs-record-featured {
+    display: grid;
+    justify-items: center;
+    gap: 0.2rem;
+    min-width: 0;
+    padding: 0.9rem 1rem 1rem;
+    overflow: hidden;
+    border: 1px solid color-mix(in oklab, var(--hs-gold, #d8a93c) 35%, var(--hs-line));
+    border-radius: 0.6rem;
+    background:
+      radial-gradient(80% 70% at 50% 0%, color-mix(in oklab, var(--hs-gold, #d8a93c) 14%, transparent) 0%, transparent 65%),
+      linear-gradient(168deg, #171b24 0%, #0b0e14 100%);
+    text-align: center;
+  }
+  .hs-record-featured-art {
+    display: grid;
+    place-items: end center;
+    width: 6.5rem;
+    height: 7rem;
+    overflow: hidden;
+    border-radius: 0.5rem;
+    background: radial-gradient(70% 90% at 50% 100%, color-mix(in oklab, var(--hs-rim) 20%, transparent) 0%, transparent 72%);
+  }
+  .hs-record-featured-art :global(.player-portrait) {
+    height: 100%;
+  }
+  .hs-record-featured-value {
+    font-family: var(--hs-font-display);
+    font-size: clamp(2.6rem, 6vw, 3.6rem);
+    font-weight: 800;
+    line-height: 0.95;
+    color: var(--hs-ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .hs-record-featured-label {
+    font-family: var(--hs-font-mono);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--hs-gold-bright, #f0c75e);
+  }
+  .hs-record-featured-name,
+  .hs-record-featured-name-static {
+    overflow: hidden;
+    max-width: 100%;
+    border: 0;
+    background: transparent;
+    color: var(--hs-ink);
+    font-family: var(--hs-font-display);
+    font-size: 1.25rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  button.hs-record-featured-name {
+    cursor: pointer;
+    padding: 0.1rem 0.3rem;
+  }
+  button.hs-record-featured-name:hover {
+    text-decoration: underline;
+  }
+  .hs-record-featured-context {
+    font-family: var(--hs-font-mono);
+    font-size: 0.75rem;
+    color: var(--hs-muted);
+  }
+  .hs-record-featured-game {
+    margin-top: 0.45rem;
+    min-height: 2.4rem;
+    padding: 0.35rem 0.8rem;
+    border: 1px solid var(--hs-line-strong);
+    border-radius: 999px;
+    background: rgb(8 10 14 / 0.6);
+    color: var(--hs-rim-text);
+    font: inherit;
+    font-size: 0.8rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .hs-record-featured-game:hover {
+    border-color: var(--hs-select);
+    color: var(--hs-ink);
   }
   :global(.hs-record-highlight) {
     box-shadow:

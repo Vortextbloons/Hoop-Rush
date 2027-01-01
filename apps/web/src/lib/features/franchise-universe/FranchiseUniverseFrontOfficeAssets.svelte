@@ -78,6 +78,22 @@
       ? [...contractLedger].sort((a, b) => a.yearsRemaining - b.yearsRemaining || b.salaryDollars - a.salaryDollars)
       : contractLedger,
   );
+  let expiringOnly = $state(false);
+  const visibleLedger = $derived(expiringOnly ? displayLedger.filter((row) => row.yearsRemaining === 1) : displayLedger);
+  // Salary-by-season timeline columns (index-aligned two-digit years) and
+  // per-year totals for the rows currently shown.
+  const timelineYears = $derived.by(() => {
+    const years: string[] = [];
+    for (const row of contractLedger) {
+      row.schedule.forEach((year, index) => {
+        years[index] ??= year.label;
+      });
+    }
+    return years;
+  });
+  const timelineTotals = $derived.by(() =>
+    timelineYears.map((_, index) => visibleLedger.reduce((sum, row) => sum + (row.schedule[index]?.dollars ?? 0), 0)),
+  );
   // Next-season payroll from the ledger schedules (second yearly chip).
   const nextSeasonPayrollSim = $derived(contractLedger.reduce((sum, row) => sum + (row.schedule[1]?.dollars ?? 0), 0));
   const topExpiringRow = $derived(
@@ -111,10 +127,10 @@
   <Panel as="section" padding="md" class="hs-glass hs-glass-rim hs-assets-panel grid min-w-0 gap-4">
     <div class="flex flex-wrap items-start justify-between gap-2">
       <div>
-        <p class="hs-kicker">
+        <h2 class="m-0 font-display text-2xl leading-none font-extrabold uppercase">Cap &amp; assets</h2>
+        <p class="m-0 mt-1 font-mono hs-type-label text-[var(--hs-muted)]">
           {team.abbreviation} cap sheet · {capSeasonYear} · {displayDollarYearLabelForRun(run)}
         </p>
-        <h2 class="m-0 font-display text-2xl leading-none font-extrabold uppercase">Cap &amp; assets</h2>
       </div>
       <Badge tone={capTierTone(capPresentation.tier)}>
         {capTierLabel(capPresentation.tier)}
@@ -239,6 +255,14 @@
             { value: 'expiry' as const, label: 'Expiry' },
           ]}
         />
+        <Button
+          variant="chip"
+          data-active={expiringOnly ? 'true' : undefined}
+          aria-pressed={expiringOnly}
+          onclick={() => (expiringOnly = !expiringOnly)}
+        >
+          Expiring only
+        </Button>
         {#if topExpiringRow !== null}
           <Button
             size="sm"
@@ -253,8 +277,65 @@
           </Button>
         {/if}
       </div>
+      <div class="hs-payroll-timeline-wrap">
+        <table class="hs-payroll-timeline" aria-label="Scheduled salaries by season">
+          <thead>
+            <tr>
+              <th scope="col" class="hs-tl-id">Player</th>
+              {#each timelineYears as year (year)}
+                <th scope="col">{year}</th>
+              {/each}
+            </tr>
+          </thead>
+          <tbody>
+            {#each visibleLedger as row (row.player.playerId)}
+              <tr>
+                <th scope="row" class="hs-tl-id">
+                  <span class="hs-tl-player">
+                    <span class="hs-tl-portrait">
+                      <PlayerPortrait
+                        playerId={row.player.playerId}
+                        displayName={row.player.displayName}
+                        appearance={appearanceWithTeamJersey(row.player)}
+                        variant="circle"
+                      />
+                    </span>
+                    <span class="hs-tl-name">
+                      <strong>{row.player.displayName}</strong>
+                      {#if row.optionType !== 'none'}
+                        <small>{optionTypeLabel(row.optionType)}</small>
+                      {/if}
+                    </span>
+                  </span>
+                </th>
+                {#each timelineYears as _year, index (index)}
+                  {@const cell = row.schedule[index]}
+                  <td data-final={cell !== undefined && index === row.schedule.length - 1 ? 'true' : undefined}>
+                    {cell !== undefined ? moneyOf(cell.dollars) : '—'}
+                  </td>
+                {/each}
+              </tr>
+            {/each}
+          </tbody>
+          <tfoot>
+            <tr>
+              <th scope="row" class="hs-tl-id">Total</th>
+              {#each timelineTotals as total, index (index)}
+                <td>{moneyOf(total)}</td>
+              {/each}
+            </tr>
+          </tfoot>
+        </table>
+        <p class="hs-tl-note m-0">
+          Scheduled salaries from current contracts, including recorded raises and options. Future moves will change these numbers.
+        </p>
+      </div>
+
+      {#if visibleLedger.length === 0}
+        <p class="m-0 text-sm text-[var(--hs-muted)]">No expiring contracts on the roster.</p>
+      {/if}
       <ul class="cap-contract-list m-0 grid list-none p-0">
-        {#each displayLedger as row (row.player.playerId)}
+        {#each visibleLedger as row (row.player.playerId)}
           <li class="cap-contract-row">
             <div class="cap-contract-top">
               <span class="h-11 w-11 shrink-0 overflow-hidden rounded-full border border-[var(--hs-line)] bg-[var(--hs-surface-2)]">
@@ -474,6 +555,99 @@
   .cap-contract-list {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
     gap: 0.7rem;
+  }
+  .hs-payroll-timeline-wrap {
+    display: none;
+    min-width: 0;
+    overflow-x: auto;
+  }
+  @media (min-width: 900px) {
+    .hs-payroll-timeline-wrap {
+      display: block;
+    }
+  }
+  .hs-payroll-timeline {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 0.82rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .hs-payroll-timeline th,
+  .hs-payroll-timeline td {
+    padding: 0.42rem 0.6rem;
+    border-bottom: 1px solid var(--hs-line-soft);
+    text-align: right;
+    color: var(--hs-muted);
+  }
+  .hs-payroll-timeline thead th {
+    font-family: var(--hs-font-mono);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: var(--hs-dim);
+  }
+  .hs-payroll-timeline td[data-final='true'] {
+    color: var(--hs-warn-ink);
+    font-weight: 700;
+  }
+  .hs-payroll-timeline .hs-tl-id {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    text-align: left;
+    background: #10141b;
+    box-shadow: 1px 0 0 var(--hs-line-soft);
+  }
+  .hs-tl-player {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+  .hs-tl-portrait {
+    display: block;
+    flex: none;
+    width: 1.9rem;
+    height: 1.9rem;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--hs-surface-2);
+  }
+  .hs-tl-name {
+    display: grid;
+    gap: 0.05rem;
+    min-width: 0;
+  }
+  .hs-tl-name strong {
+    overflow: hidden;
+    font-family: var(--hs-font-display);
+    font-size: 0.92rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    text-overflow: ellipsis;
+    color: var(--hs-ink);
+  }
+  .hs-tl-name small {
+    font-family: var(--hs-font-mono);
+    font-size: 0.65rem;
+    color: var(--hs-rim-text);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .hs-payroll-timeline tfoot th,
+  .hs-payroll-timeline tfoot td {
+    border-top: 1px solid var(--hs-line-strong);
+    border-bottom: 0;
+    font-weight: 800;
+    color: var(--hs-ink);
+  }
+  .hs-tl-note {
+    padding-top: 0.45rem;
+    font-size: 0.75rem;
+    line-height: 1.45;
+    color: var(--hs-dim);
   }
   .cap-contract-row {
     display: flex;

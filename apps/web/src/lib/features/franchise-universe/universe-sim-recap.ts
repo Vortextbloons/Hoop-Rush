@@ -1,6 +1,7 @@
 import type { UniverseState } from '@hoop-rush/data-contracts';
 import { computeUniverseStandings } from '@hoop-rush/engine';
 import { promiseTrackerForRun } from './universe-promise-tracker.ts';
+import { buildUniverseCalendar } from './universe-calendar.ts';
 
 /**
  * Post-simulation recap: a factual diff between the state before a batch
@@ -11,11 +12,31 @@ import { promiseTrackerForRun } from './universe-promise-tracker.ts';
  * card shown on the Overview.
  */
 
+export interface SimRecapResult {
+  readonly won: boolean;
+  readonly opponentAbbreviation: string;
+  readonly userPoints: number;
+  readonly opponentPoints: number;
+  readonly gameId: string;
+}
+
+export interface SimRecapPlayerOfStretch {
+  readonly playerId: string;
+  readonly displayName: string;
+  readonly pointsPerGame: number;
+  readonly reboundsPerGame: number;
+  readonly assistsPerGame: number;
+}
+
 export interface UniverseSimRecap {
   readonly kind: 'sim-recap';
   readonly gamesSimulated: number;
   readonly recordLine: string;
   readonly seedLine: string | null;
+  readonly results: readonly SimRecapResult[];
+  readonly playerOfStretch: SimRecapPlayerOfStretch | null;
+  readonly biggestWinLine: string | null;
+  readonly nextGameLine: string | null;
   readonly trending: readonly string[];
   readonly rotation: readonly string[];
   readonly medical: readonly string[];
@@ -215,11 +236,82 @@ export function buildUniverseSimRecap(
     attention.push('No fires. The league held its shape while you simmed.');
   }
 
+  // Structured highlights for the visual recap: per-game results, the
+  // stretch's top performer (segment box-score sums), biggest win, and
+  // the next opponent — all from recorded facts in the window.
+  const teamAbbrOf = (teamId: string): string =>
+    after.teams.find((team) => team.teamId === teamId)?.abbreviation ?? teamId.slice(0, 3).toUpperCase();
+  const userAbbr = teamAbbrOf(after.userTeamId);
+  const results: SimRecapResult[] = [...userGames]
+    .sort((left, right) => left.slot - right.slot)
+    .map((game) => {
+      const isHome = game.homeTeamId === after.userTeamId;
+      const userPoints = isHome ? game.homePoints : game.awayPoints;
+      const opponentPoints = isHome ? game.awayPoints : game.homePoints;
+      return {
+        won: userPoints > opponentPoints,
+        opponentAbbreviation: teamAbbrOf(isHome ? game.awayTeamId : game.homeTeamId),
+        userPoints,
+        opponentPoints,
+        gameId: game.gameId,
+      };
+    });
+  const biggestWin = results
+    .filter((result) => result.won)
+    .sort((left, right) => right.userPoints - right.opponentPoints - (left.userPoints - left.opponentPoints))[0];
+  const biggestWinLine =
+    biggestWin === undefined
+      ? null
+      : `Biggest win · ${userAbbr} ${String(biggestWin.userPoints)}–${String(biggestWin.opponentPoints)} ${biggestWin.opponentAbbreviation}`;
+
+  const segmentByPlayer = new Map<string, { displayName: string; points: number; rebounds: number; assists: number; games: number }>();
+  for (const game of userGames) {
+    const seenInGame = new Set<string>();
+    for (const line of game.boxScore ?? []) {
+      if (line.teamId !== after.userTeamId) continue;
+      const entry = segmentByPlayer.get(line.playerId) ?? { displayName: line.displayName, points: 0, rebounds: 0, assists: 0, games: 0 };
+      entry.points += line.points;
+      entry.rebounds += line.rebounds;
+      entry.assists += line.assists;
+      if (!seenInGame.has(line.playerId)) {
+        entry.games += 1;
+        seenInGame.add(line.playerId);
+      }
+      segmentByPlayer.set(line.playerId, entry);
+    }
+  }
+  let playerOfStretch: SimRecapPlayerOfStretch | null = null;
+  for (const [playerId, entry] of segmentByPlayer) {
+    if (entry.games === 0) continue;
+    const candidate: SimRecapPlayerOfStretch = {
+      playerId,
+      displayName: entry.displayName,
+      pointsPerGame: entry.points / entry.games,
+      reboundsPerGame: entry.rebounds / entry.games,
+      assistsPerGame: entry.assists / entry.games,
+    };
+    if (
+      playerOfStretch === null ||
+      candidate.pointsPerGame > playerOfStretch.pointsPerGame ||
+      (candidate.pointsPerGame === playerOfStretch.pointsPerGame &&
+        candidate.reboundsPerGame + candidate.assistsPerGame > playerOfStretch.reboundsPerGame + playerOfStretch.assistsPerGame)
+    ) {
+      playerOfStretch = candidate;
+    }
+  }
+
+  const nextGame = buildUniverseCalendar(after).nextGame;
+  const nextGameLine = nextGame === null ? null : `Next: ${nextGame.isHome === true ? 'vs' : '@'} ${teamAbbrOf(nextGame.opponentTeamId)}`;
+
   return {
     kind: 'sim-recap',
     gamesSimulated: userGames.length,
     recordLine,
     seedLine,
+    results,
+    playerOfStretch,
+    biggestWinLine,
+    nextGameLine,
     trending: trending.slice(0, 2),
     rotation: rotation.slice(0, 2),
     medical: medical.slice(0, 3),

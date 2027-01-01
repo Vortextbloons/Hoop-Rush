@@ -31,10 +31,15 @@
 
   const flipDuration = flipDurationMs();
 
-  let { run }: { run: UniverseState } = $props();
+  let { run, preferArchived = false }: { run: UniverseState; preferArchived?: boolean } = $props();
   const controller = useUniverseController();
 
-  let selectedSeasonKey = $state<string>('__current__');
+  // History surfaces pass preferArchived so "Past Winners" opens on the
+  // latest archived season instead of live races; Stats keeps the current
+  // season (with the picker still offering every archive).
+  let selectedSeasonKey = $state<string>(
+    preferArchived && run.history.length > 0 ? (run.history.at(-1)?.seasonKey ?? '__current__') : '__current__',
+  );
 
   const teamById = $derived(teamLookupOf(run));
   const appearanceByPlayerId = $derived(appearanceByPlayerIdOf(run));

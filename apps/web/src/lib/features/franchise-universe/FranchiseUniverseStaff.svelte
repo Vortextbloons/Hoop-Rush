@@ -47,6 +47,8 @@
   const otherRoles: FranchiseStaffRole[] = ['assistant-coach', 'development-coach', 'performance-staff', 'scout'];
   const performedTier = $derived(staffQualityLabel(performanceStaffQualityTier(userStaffTeam?.staff['performance-staff']?.quality ?? 50)));
 
+  const HeadCoachIcon = ClipboardList;
+
   const ROLE_ICONS = {
     'head-coach': ClipboardList,
     'assistant-coach': Users,
@@ -144,8 +146,7 @@
     <div class="hs-staff-feature">
       <article class="hs-staff-headcoach">
         <div class="hs-staff-role-line" data-featured="true">
-          {@const HCIcon = ROLE_ICONS['head-coach']}
-          <HCIcon size={15} aria-hidden="true" />
+          <HeadCoachIcon size={15} aria-hidden="true" />
           <span>Head Coach</span>
         </div>
         <div class="hs-staff-head-flex">

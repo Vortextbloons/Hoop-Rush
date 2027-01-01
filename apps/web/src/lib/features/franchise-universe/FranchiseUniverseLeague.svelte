@@ -320,9 +320,7 @@
                             ({pairedOpponent.wins}–{pairedOpponent.losses}).
                           </p>
                           <div class="hs-picture-actions">
-                            <Button size="sm" tone="secondary" onclick={() => openTeam(pairedOpponent.teamId)}>
-                              View opponent
-                            </Button>
+                            <Button size="sm" tone="secondary" onclick={() => openTeam(pairedOpponent.teamId)}>View opponent</Button>
                             <Button size="sm" tone="ghost" onclick={() => setSection('standings')}>Full standings</Button>
                           </div>
                         {/if}
@@ -346,9 +344,7 @@
                             {:else}
                               {@const leader = conferenceRows[0]}
                               <span class="hs-picture-ladder-gb">
-                                {leader !== undefined
-                                  ? formatGamesBehind((leader.wins - row.wins + (row.losses - leader.losses)) / 2)
-                                  : ''}
+                                {leader !== undefined ? formatGamesBehind((leader.wins - row.wins + (row.losses - leader.losses)) / 2) : ''}
                               </span>
                             {/if}
                           </li>
@@ -420,7 +416,6 @@
       </div>
     </Panel>
   {/if}
-
 </div>
 
 <DialogShell
@@ -583,8 +578,7 @@
     border: 1px solid var(--hs-line);
     border-radius: var(--hs-radius);
     background:
-      radial-gradient(70% 110% at 0% 0%, color-mix(in oklab, var(--hs-rim) 12%, transparent) 0%, transparent 62%),
-      rgb(8 10 14 / 0.5);
+      radial-gradient(70% 110% at 0% 0%, color-mix(in oklab, var(--hs-rim) 12%, transparent) 0%, transparent 62%), rgb(8 10 14 / 0.5);
   }
   .hs-picture-side {
     display: grid;

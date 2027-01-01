@@ -158,7 +158,7 @@
   const visibleDevRows = $derived.by(() => {
     const rows = [...devRows];
     if (devSortPotential) {
-      const potentialById = new Map(roster.map((player) => [player.playerId, player.potentialOverall]));
+      const potentialById = new Map<string, number>(roster.map((player) => [String(player.playerId), player.potentialOverall]));
       rows.sort((left, right) => (potentialById.get(right.id) ?? 0) - (potentialById.get(left.id) ?? 0));
     }
     return rows;
