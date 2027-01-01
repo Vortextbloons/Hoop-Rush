@@ -185,7 +185,7 @@ interface HistoryDriftCoefficients {
  * (0 = True History, 50 = Alternate Timeline, 100 = Wild Card); between
  * stops each row interpolates linearly within its half of the slider, so
  * more drift always reduces historical influence. Formula (arc-less)
- * headroom is monotonic in drift (0.58 / 0.78 / 1.0 stops): sliding toward
+ * headroom is monotonic in drift (0.58 / 0.72 / 1.0 stops): sliding toward
  * Wild Card smoothly unlocks more upside instead of dipping at the middle
  * stop. The middle stop also offers the rare leap.
  */
@@ -195,7 +195,7 @@ export function historyDriftCoefficients(driftInput: number): HistoryDriftCoeffi
     drift,
     anchorChance: interpolateUniverseSlider(drift, 0.9, 0.55, 0),
     anchoredHeadroomShare: interpolateUniverseSlider(drift, 1, 0.7, 0.7),
-    formulaHeadroomShare: interpolateUniverseSlider(drift, 0.58, 0.78, 1),
+    formulaHeadroomShare: interpolateUniverseSlider(drift, 0.58, 0.72, 1),
     leapChance: interpolateUniverseSlider(drift, 0, 1 / 15, 0),
     wildCard: drift === 100,
   };

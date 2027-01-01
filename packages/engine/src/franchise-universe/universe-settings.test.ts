@@ -296,14 +296,14 @@ describe('history drift', () => {
       leapChance: 0,
       wildCard: false,
     });
-    expect(at(50)).toMatchObject({ anchorChance: 0.55, anchoredHeadroomShare: 0.7, formulaHeadroomShare: 0.78, wildCard: false });
+    expect(at(50)).toMatchObject({ anchorChance: 0.55, anchoredHeadroomShare: 0.7, formulaHeadroomShare: 0.72, wildCard: false });
     expect(at(50).leapChance).toBeCloseTo(1 / 15, 12);
     expect(at(100).wildCard).toBe(true);
     expect(at(100).anchorChance).toBe(0);
     expect(at(25).anchorChance).toBeCloseTo(0.725, 12);
     expect(at(75).anchorChance).toBeCloseTo(0.275, 12);
     expect(at(25).anchoredHeadroomShare).toBeCloseTo(0.85, 12);
-    expect(at(75).formulaHeadroomShare).toBeCloseTo(0.89, 12);
+    expect(at(75).formulaHeadroomShare).toBeCloseTo(0.86, 12);
     // Formula (arc-less) headroom is monotonic in drift: no mid-slider dip.
     const formulaShares = [0, 25, 50, 75, 99].map((drift) => at(drift).formulaHeadroomShare);
     for (let index = 1; index < formulaShares.length; index += 1) {

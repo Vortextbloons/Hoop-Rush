@@ -254,7 +254,12 @@ function minuteWeight(player: LeagueRotationPlayer, options: RotationPlanOptions
   const tier = options.tiers[player.playerId] ?? 'bench';
   const developmentBoost = options.developmentPlayerId === player.playerId ? 1.18 : 1;
   const baseline = minutesBaselineOf(player);
-  const effective = options.overallMinuteFloor === true ? Math.max(baseline, ovrMinuteFloorOf(overallOfPlayer(player))) : baseline;
+  // Starter-caliber talent only: the floor exists so a buried star can't
+  // rot behind a stale baseline, not to re-churn every mid-tier rotation.
+  const effective =
+    options.overallMinuteFloor === true && overallOfPlayer(player) >= 80
+      ? Math.max(baseline, ovrMinuteFloorOf(overallOfPlayer(player)))
+      : baseline;
   return effective * TIER_FACTOR[tier] * developmentBoost;
 }
 
