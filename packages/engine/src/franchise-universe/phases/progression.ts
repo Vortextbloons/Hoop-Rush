@@ -1106,7 +1106,7 @@ function finishProgressionYear(input: {
       stamina: {
         ...player.stamina,
         historicalMpg: newBaselineMpg,
-        rating: clamp(player.stamina.rating - (last.age >= 34 ? 1 : 0) - (last.age >= 38 ? 1 : 0), 40, 95),
+        rating: clamp(player.stamina.rating - (last.age >= 34 ? 1 : 0) - (last.age >= 38 ? 1 : 0), 45, 95),
       },
       ...(developmentEntry === null ? {} : { developmentHistory: [...(player.developmentHistory ?? []), developmentEntry].slice(-20) }),
       age: clamp(last.age, 18, 45),

@@ -582,4 +582,45 @@ describe('hot seat health controls and depth', () => {
     });
     expect(universeStateSchema.parse(state)).toEqual(state);
   });
+
+  test('progression never ages stamina below the 45 schema floor', () => {
+    const state = buildLeague();
+    // Every player is a 39-year-old veteran sitting just above the stamina
+    // floor: aging subtracts 2/season at this age, and a former 40 floor
+    // produced 44s that failed universeStateSchema.parse — bricking the
+    // save at the first offseason rollover (surfaced in free agency).
+    for (const player of state.players) {
+      player.age = 39;
+      player.stamina = { ...player.stamina, rating: 46 };
+    }
+    advanceUniverseProgression(state);
+    const pool = [...state.players, ...state.freeAgentPlayers];
+    expect(pool.length).toBeGreaterThan(0);
+    for (const player of pool) {
+      expect(player.stamina.rating).toBeGreaterThanOrEqual(45);
+      expect(player.durability.rating).toBeGreaterThanOrEqual(45);
+    }
+    expect(universeStateSchema.parse(state)).toEqual(state);
+  });
+
+  test('loading a save written with sub-45 health ratings repairs them to the schema floor', () => {
+    const state = buildLeague();
+    // Simulate the stored row from a save written by the old progression:
+    // a free agent whose stamina aged to 40, below the schema minimum.
+    const stored = JSON.parse(JSON.stringify(state)) as UniverseState;
+    const freeAgent = must(stored.players[0], 'free agent');
+    stored.players = stored.players.slice(1);
+    freeAgent.stamina = { ...freeAgent.stamina, rating: 40 };
+    stored.freeAgentPlayers = [freeAgent];
+    const rostered = must(stored.players[0], 'rostered player');
+    rostered.durability = { ...rostered.durability, rating: 41 };
+    rostered.stamina = { ...rostered.stamina, rating: 99 };
+
+    const repaired = universeStateSchema.parse(stored);
+    expect(repaired.freeAgentPlayers[0]?.stamina.rating).toBe(45);
+    expect(repaired.players[0]?.durability.rating).toBe(45);
+    expect(repaired.players[0]?.stamina.rating).toBe(95);
+    // Idempotent: the repaired save parses to itself on the next load.
+    expect(universeStateSchema.parse(repaired)).toEqual(repaired);
+  });
 });

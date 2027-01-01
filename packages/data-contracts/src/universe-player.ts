@@ -393,6 +393,22 @@ export const UNIVERSE_DEMAND_STAGES = ['content', 'grumbling', 'role-pushback', 
 export const universeDemandStageSchema = z.enum(UNIVERSE_DEMAND_STAGES);
 export type UniverseDemandStage = z.infer<typeof universeDemandStageSchema>;
 
+/**
+ * Save-boundary repair for health ratings. Every producer floors stamina
+ * and durability at 45 (the schema range), but an older progression build
+ * floored stamina at 40, so long-running saves can hold aging free agents
+ * at 40-44 — below the schema minimum, which bricks every action that
+ * validates the state. Clamp on parse (like the rating-model and
+ * appearance migrations in this file) so those saves reload and re-save
+ * cleanly; the strict catalog candidate schemas stay untouched.
+ */
+const clampedUniverseHealthRatingSchema = z
+  .number()
+  .finite()
+  .transform((rating) => Math.min(95, Math.max(45, Math.round(rating))));
+const universePlayerStaminaSchema = seasonDraftCandidateStaminaSchema.extend({ rating: clampedUniverseHealthRatingSchema });
+const universePlayerDurabilitySchema = seasonDraftCandidateDurabilitySchema.extend({ rating: clampedUniverseHealthRatingSchema });
+
 const universePlayerBaseSchema = z.object({
   playerId: playerIdSchema,
   playerVersionId: playerVersionIdSchema,
@@ -418,8 +434,8 @@ const universePlayerBaseSchema = z.object({
    */
   ratingProvenance: universePlayerRatingProvenanceSchema.optional(),
   tendencies: simulationTendenciesSchema,
-  stamina: seasonDraftCandidateStaminaSchema,
-  durability: seasonDraftCandidateDurabilitySchema,
+  stamina: universePlayerStaminaSchema,
+  durability: universePlayerDurabilitySchema,
   anchors: simulationAnchorsSchema.optional(),
   reconstructedThreePoint: reconstructedThreePointProfileSchema.optional(),
   isRookie: z.boolean(),
