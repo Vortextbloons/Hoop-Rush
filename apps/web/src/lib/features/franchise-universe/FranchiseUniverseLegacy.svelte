@@ -189,6 +189,7 @@
                             userHighlight={award.teamId === run.userTeamId}
                             index={idx}
                             appearance={award.playerId ? appearanceByPlayerId.get(award.playerId) : undefined}
+                            onSelect={(playerId) => controller.openPlayerById(playerId)}
                           />
                         {/each}
                       </div>
@@ -463,6 +464,7 @@
                       index={idx}
                       portraitClass="h-10 w-10"
                       appearance={row.award.playerId ? appearanceByPlayerId.get(row.award.playerId) : undefined}
+                      onSelect={(playerId) => controller.openPlayerById(playerId)}
                     />
                   {/each}
                 </div>

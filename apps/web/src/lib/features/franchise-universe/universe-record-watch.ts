@@ -38,38 +38,124 @@ interface CareerPoolEntry {
   readonly displayName: string;
   readonly teamId: FranchiseId;
   readonly regular: UniverseCareerStatLine;
+  /** Production recorded specifically for the user's franchise (per-team stints). */
+  readonly franchiseRegular: UniverseCareerStatLine;
   readonly championships: number;
+  readonly franchiseChampionships: number;
   readonly honorsCount: number;
+  readonly franchiseHonorsCount: number;
   readonly userSeasons: number;
   readonly isRetired: boolean;
   readonly isUserPlayer: boolean;
+}
+
+function blankLine(): UniverseCareerStatLine {
+  return {
+    gamesPlayed: 0,
+    starts: 0,
+    seconds: 0,
+    points: 0,
+    rebounds: 0,
+    offRebounds: 0,
+    assists: 0,
+    steals: 0,
+    blocks: 0,
+    turnovers: 0,
+    fouls: 0,
+    fgm: 0,
+    fga: 0,
+    tpm: 0,
+    tpa: 0,
+    ftm: 0,
+    fta: 0,
+  };
+}
+
+const STAT_FIELDS = Object.keys(blankLine()) as (keyof UniverseCareerStatLine)[];
+
+/**
+ * Franchise-only production from per-team stints. Seasons folded before
+ * stint accounting fall back to their single recorded team. A player who
+ * scored 10,000 elsewhere before arriving contributes zero here until he
+ * actually produces for this franchise.
+ */
+function franchiseProductionOf(
+  state: UniverseState,
+  totals: UniverseCareerStatLine | null,
+  career: {
+    readonly seasons: readonly {
+      readonly seasonKey: string;
+      readonly teamId: string;
+      readonly regular: UniverseCareerStatLine;
+      readonly stints?: readonly { readonly teamId: string; readonly regular: UniverseCareerStatLine }[];
+      readonly championships?: number;
+    }[];
+    readonly honors: readonly { readonly seasonKey: string }[];
+    readonly honorCounts?: Readonly<Record<string, number>>;
+  } | null,
+  currentTeamId: string,
+): { readonly line: UniverseCareerStatLine; readonly championships: number; readonly honorsCount: number; readonly userSeasons: number } {
+  const line = blankLine();
+  let championships = 0;
+  let userSeasons = 0;
+  const userSeasonKeys = new Set<string>();
+  for (const season of career?.seasons ?? []) {
+    const stints = season.stints ?? [];
+    const userStints = stints.filter((stint) => stint.teamId === state.userTeamId);
+    const franchiseLine = stints.length > 0 ? userStints : season.teamId === state.userTeamId ? [season] : [];
+    if (franchiseLine.length === 0) continue;
+    userSeasons += 1;
+    userSeasonKeys.add(season.seasonKey);
+    for (const stint of franchiseLine) {
+      for (const field of STAT_FIELDS) line[field] += stint.regular[field];
+    }
+    championships += season.championships ?? 0;
+  }
+  void totals;
+  // Legacy fallback: no per-season detail but the player is (or retired as)
+  // a franchise player — count lifetime honors/championships as franchise.
+  if (userSeasons === 0 && career !== null && currentTeamId === state.userTeamId) {
+    const legacyHonors =
+      career.honorCounts !== undefined ? Object.values(career.honorCounts).reduce((sum, n) => sum + n, 0) : career.honors.length;
+    return { line, championships: 0, honorsCount: legacyHonors, userSeasons };
+  }
+  const honorsCount = (career?.honors ?? []).filter((honor) => userSeasonKeys.has(honor.seasonKey)).length;
+  return { line, championships, honorsCount, userSeasons };
 }
 
 function careerPoolOf(state: UniverseState): readonly CareerPoolEntry[] {
   const entries: CareerPoolEntry[] = [];
   for (const player of [...state.players, ...state.freeAgentPlayers]) {
     const totals = playerCareerTotalsOf(state, player);
+    const franchise = franchiseProductionOf(state, null, player.careerTotals ?? null, player.teamId);
     entries.push({
       playerId: player.playerId,
       displayName: player.displayName,
       teamId: player.teamId,
       regular: totals.regular,
+      franchiseRegular: franchise.line,
       championships: totals.championships,
+      franchiseChampionships: franchise.championships,
       honorsCount: player.careerTotals?.honors.length ?? 0,
-      userSeasons: (player.careerTotals?.seasons ?? []).filter((season) => season.teamId === state.userTeamId).length,
+      franchiseHonorsCount: franchise.honorsCount,
+      userSeasons: franchise.userSeasons,
       isRetired: false,
       isUserPlayer: player.teamId === state.userTeamId,
     });
   }
   for (const record of state.retiredPlayers ?? []) {
+    const franchise = franchiseProductionOf(state, null, record.careerTotals, record.teamId);
     entries.push({
       playerId: record.playerId,
       displayName: record.displayName,
       teamId: record.teamId,
       regular: record.careerTotals.regular,
+      franchiseRegular: franchise.line,
       championships: record.careerTotals.championships,
+      franchiseChampionships: franchise.championships,
       honorsCount: record.careerTotals.honors.length,
-      userSeasons: record.careerTotals.seasons.filter((season) => season.teamId === state.userTeamId).length,
+      franchiseHonorsCount: franchise.honorsCount,
+      userSeasons: franchise.userSeasons,
       isRetired: true,
       isUserPlayer: record.teamId === state.userTeamId,
     });
@@ -108,52 +194,54 @@ export interface FranchiseLegend {
   readonly detail: string;
 }
 
-/** Automatic franchise distinctions from recorded career accounting. */
+/** Automatic franchise distinctions from production recorded for this franchise only. */
 export function buildFranchiseLegends(state: UniverseState): readonly FranchiseLegend[] {
-  const pool = careerPoolOf(state).filter((entry) => entry.isUserPlayer || entry.userSeasons > 0);
+  const pool = careerPoolOf(state).filter(
+    (entry) => entry.franchiseRegular.gamesPlayed > 0 || entry.franchiseChampionships > 0 || entry.userSeasons > 0,
+  );
   if (pool.length === 0) return [];
   const userTeam = state.teams.find((team) => team.teamId === state.userTeamId);
   const teamName = userTeam?.displayName ?? 'the franchise';
   const legends: FranchiseLegend[] = [];
   const best = (pick: (entry: CareerPoolEntry) => number): CareerPoolEntry | null =>
     pool.reduce<CareerPoolEntry | null>((top, entry) => (top === null || pick(entry) > pick(top) ? entry : top), null);
-  const scorer = best((entry) => entry.regular.points);
-  if (scorer !== null && scorer.regular.points > 0) {
+  const scorer = best((entry) => entry.franchiseRegular.points);
+  if (scorer !== null && scorer.franchiseRegular.points > 0) {
     legends.push({
       title: 'All-time leading scorer',
       playerId: scorer.isRetired ? null : scorer.playerId,
       playerName: scorer.displayName,
-      detail: `${scorer.regular.points.toLocaleString()} recorded points for ${teamName}`,
+      detail: `${scorer.franchiseRegular.points.toLocaleString()} recorded points for ${teamName}`,
     });
   }
-  const games = best((entry) => entry.regular.gamesPlayed);
-  if (games !== null && games.regular.gamesPlayed > 0) {
+  const games = best((entry) => entry.franchiseRegular.gamesPlayed);
+  if (games !== null && games.franchiseRegular.gamesPlayed > 0) {
     legends.push({
       title: 'Most games played',
       playerId: games.isRetired ? null : games.playerId,
       playerName: games.displayName,
-      detail: `${games.regular.gamesPlayed.toLocaleString()} recorded games`,
+      detail: `${games.franchiseRegular.gamesPlayed.toLocaleString()} recorded games for ${teamName}`,
     });
   }
-  const assists = best((entry) => entry.regular.assists);
-  if (assists !== null && assists.regular.assists > 0) {
+  const assists = best((entry) => entry.franchiseRegular.assists);
+  if (assists !== null && assists.franchiseRegular.assists > 0) {
     legends.push({
       title: 'All-time assist leader',
       playerId: assists.isRetired ? null : assists.playerId,
       playerName: assists.displayName,
-      detail: `${assists.regular.assists.toLocaleString()} recorded assists`,
+      detail: `${assists.franchiseRegular.assists.toLocaleString()} recorded assists for ${teamName}`,
     });
   }
-  const decorated = best((entry) => entry.championships * 10 + entry.honorsCount);
-  if (decorated !== null && (decorated.championships > 0 || decorated.honorsCount > 0)) {
+  const decorated = best((entry) => entry.franchiseChampionships * 10 + entry.franchiseHonorsCount);
+  if (decorated !== null && (decorated.franchiseChampionships > 0 || decorated.franchiseHonorsCount > 0)) {
     legends.push({
       title: 'Most decorated',
       playerId: decorated.isRetired ? null : decorated.playerId,
       playerName: decorated.displayName,
-      detail: `${String(decorated.championships)} title${decorated.championships === 1 ? '' : 's'} · ${String(decorated.honorsCount)} recorded honors`,
+      detail: `${String(decorated.franchiseChampionships)} title${decorated.franchiseChampionships === 1 ? '' : 's'} · ${String(decorated.franchiseHonorsCount)} recorded honors with ${teamName}`,
     });
   }
-  const longevity = best((entry) => entry.userSeasons * 1000 + entry.regular.gamesPlayed);
+  const longevity = best((entry) => entry.userSeasons * 1000 + entry.franchiseRegular.gamesPlayed);
   if (longevity !== null && longevity.userSeasons > 1) {
     legends.push({
       title: 'Longest-serving player',
@@ -210,11 +298,26 @@ export function buildRecordChases(
       const entry = board[index];
       const ahead = board[index - 1];
       if (entry === undefined || ahead === undefined) continue;
+      // Retired players are record holders and targets, never challengers.
+      if (entry.isRetired) continue;
       const gap = ahead.value - entry.value;
       if (gap <= 0) continue;
       const withinReach = ahead.value > 0 && gap / ahead.value <= 0.1;
       if (!entry.isUserPlayer && !withinReach) continue;
-      const rate = entry.isRetired ? null : rateOf(entry.playerId, category);
+      const rate = rateOf(entry.playerId, category);
+      const aheadRate = ahead.isRetired ? null : rateOf(ahead.playerId, category);
+      // A passing estimate is only honest when the challenger is gaining:
+      // against a retired (static) target use his raw rate; against an
+      // active leader, net him against the leader's current rate and show
+      // no estimate while the leader is extending the gap.
+      let gamesEstimate: number | null = null;
+      if (rate !== null && rate > 0) {
+        if (ahead.isRetired || aheadRate === null) {
+          gamesEstimate = Math.ceil(gap / rate);
+        } else if (rate > aheadRate) {
+          gamesEstimate = Math.ceil(gap / (rate - aheadRate));
+        }
+      }
       chases.push({
         playerId: entry.playerId,
         playerName: entry.displayName,
@@ -225,7 +328,7 @@ export function buildRecordChases(
         gap,
         aheadName: ahead.displayName,
         isUserPlayer: entry.isUserPlayer,
-        gamesEstimate: rate !== null && rate > 0 ? Math.ceil(gap / rate) : null,
+        gamesEstimate,
       });
     }
   }

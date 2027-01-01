@@ -111,6 +111,12 @@ export class UniverseController {
   searchOpen = $state(false);
   /** Player whose profile dialog is open hub-wide (search, directory, wire). */
   inspectedPlayerId = $state<string | null>(null);
+  /** Retired player whose read-only career profile is open hub-wide. */
+  inspectedRetiredPlayerId = $state<string | null>(null);
+  /** Monotonic request to open a Stats section (Record Watch deep links). */
+  statsSectionRequest = $state(0);
+  private pendingStatsSection: { readonly section: string; readonly category: string | null } | null = null;
+  private consumedStatsSectionRequest = 0;
   /** Monotonic request for the League screen to open a team's sheet. */
   teamSheetRequest = $state(0);
   /** Monotonic request to open a specific League section (e.g. directory). */
@@ -187,6 +193,7 @@ export class UniverseController {
     this.watchlistIds = runId === null ? [] : _loadWatchlist(runId);
     this.simRecap = null;
     this.inspectedPlayerId = null;
+    this.inspectedRetiredPlayerId = null;
     this.searchOpen = false;
   }
 
@@ -204,6 +211,59 @@ export class UniverseController {
 
   closePlayerProfile(): void {
     this.inspectedPlayerId = null;
+  }
+
+  openRetiredProfile(playerId: string): void {
+    this.inspectedRetiredPlayerId = playerId;
+  }
+
+  closeRetiredProfile(): void {
+    this.inspectedRetiredPlayerId = null;
+  }
+
+  /** Opens the active profile for a player id, or their retired career profile. */
+  openPlayerById(playerId: string): void {
+    const run = this.run;
+    if (run === null) return;
+    const active = [...run.players, ...run.freeAgentPlayers].find((player) => player.playerId === playerId);
+    if (active !== undefined) {
+      this.openPlayerProfile(active.playerId);
+      return;
+    }
+    if ((run.retiredPlayers ?? []).some((record) => record.playerId === playerId)) {
+      this.openRetiredProfile(playerId);
+    }
+  }
+
+  /** Name-based variant for surfaces that only carry display names (Wire posts). */
+  openPlayerByName(playerName: string): void {
+    const run = this.run;
+    if (run === null) return;
+    const active = [...run.players, ...run.freeAgentPlayers].find((player) => player.displayName === playerName);
+    if (active !== undefined) {
+      this.openPlayerProfile(active.playerId);
+      return;
+    }
+    const retired = (run.retiredPlayers ?? []).find((record) => record.displayName === playerName);
+    if (retired !== undefined) this.openRetiredProfile(retired.playerId);
+  }
+
+  requestStatsSection(section: string, category: string | null = null): void {
+    this.pendingStatsSection = { section, category };
+    this.statsSectionRequest += 1;
+    this.activeTab = 'stats';
+    this.error = null;
+    void this.loadVisibleQueries();
+  }
+
+  consumeStatsSectionRequest(): { readonly section: string; readonly category: string | null } | null {
+    if (this.statsSectionRequest > this.consumedStatsSectionRequest) {
+      this.consumedStatsSectionRequest = this.statsSectionRequest;
+      const pending = this.pendingStatsSection;
+      this.pendingStatsSection = null;
+      return pending;
+    }
+    return null;
   }
 
   /** Opens the League team sheet for a team from anywhere (search, wire). */
@@ -1372,7 +1432,7 @@ export class UniverseController {
       tasks.push(this.ensurePatience(force));
       tasks.push(this.ensureStandings(force));
       tasks.push(this.ensureWire(force));
-    } else if (this.activeTab === 'around') {
+    } else if (this.activeTab === 'around' || this.activeTab === 'wire') {
       tasks.push(this.ensureWire(force));
     } else if (this.activeTab === 'team' || this.activeTab === 'roster' || this.activeTab === 'coaching') {
       tasks.push(this.ensurePatience(force));

@@ -55,7 +55,7 @@
     if (hit.kind === 'player') {
       controller.openPlayerProfile(hit.player.playerId);
     } else {
-      controller.requestLeagueSection('players');
+      controller.openRetiredProfile(hit.record.playerId);
     }
   }
 

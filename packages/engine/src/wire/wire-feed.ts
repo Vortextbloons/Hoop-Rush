@@ -606,7 +606,9 @@ export function parseWireFeedResponse(text: string, sparks: readonly StorySpark[
         .replace(/\s+/g, ' ')
         .trim()
         .replace(/[.!?]+$/, '');
-    if (normalize(post.body).startsWith(normalize(post.headline))) {
+    // Empty headlines are the norm for ordinary posts; every string starts
+    // with the empty string, so the repeat check only applies to real ones.
+    if (post.headline.trim() !== '' && normalize(post.body).startsWith(normalize(post.headline))) {
       throw new WireFeedValidationError(`model feed repeats its headline in the body (persona: ${post.persona})`);
     }
     const allowed = spark === undefined ? allAllowed : allowedNumbersForSpark(spark);

@@ -201,6 +201,14 @@
   });
 
   const initials = $derived(fallbackInitials ?? initialsOf(effectiveDisplayName));
+  // Generated-face framing by well intent (centralized in GeneratedPortrait):
+  // circles are tight face crops that must keep the chin, hero cutouts show
+  // the full bust, everything else is a standard portrait crop.
+  const generatedFraming = $derived.by((): 'avatar' | 'portrait' | 'bust' => {
+    if (effectiveVariant === 'circle') return 'avatar';
+    if (effectiveVariant === 'cutout') return frame === 'hero' ? 'bust' : 'portrait';
+    return size === 'xs' || size === 'sm' ? 'avatar' : size === 'xl' || size === 'fill' ? 'bust' : 'portrait';
+  });
   const faceSizeClass = $derived(playerFaceSizeClass(size));
   const bgClass = $derived(size === 'fill' || effectiveVariant === 'cutout' ? '' : 'bg-surface-3');
   const intrinsicSize = $derived(size === 'xs' ? 32 : size === 'sm' ? 48 : size === 'xl' || size === 'fill' ? 240 : 96);
@@ -244,7 +252,13 @@
 
 {#snippet content()}
   {#if appearance !== undefined}
-    <GeneratedPortrait {appearance} {jerseyColors} displayName={effectiveDisplayName} class="pointer-events-none h-full w-full" />
+    <GeneratedPortrait
+      {appearance}
+      {jerseyColors}
+      framing={generatedFraming}
+      displayName={effectiveDisplayName}
+      class="pointer-events-none h-full w-full"
+    />
   {:else}
     {#if src !== ''}
       {#key src}

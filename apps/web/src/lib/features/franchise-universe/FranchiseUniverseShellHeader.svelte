@@ -231,7 +231,7 @@
           <span class="hidden lg:inline">Settings</span>
         </Button>
 
-        <Button size="sm" tone="secondary" class="hs-shell-wire" onclick={() => controller.setWireOpen(true)}>
+        <Button size="sm" tone="secondary" class="hs-shell-wire" onclick={() => controller.setTab('wire')}>
           <Newspaper size={14} aria-hidden="true" />
           <span>Wire</span>
           {#if wireBadgeCount > 0}

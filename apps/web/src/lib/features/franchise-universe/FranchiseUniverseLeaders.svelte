@@ -28,7 +28,7 @@
   // View prefs only (scope/category/value mode) — restored across visits,
   // never part of the run/save.
   const LEADER_PREFS_KEY = viewPrefKey('leaders');
-  const LEADER_SCOPES: readonly LeaderScope[] = ['players', 'rookies', 'sophomores', 'teams', 'games', 'records'];
+  const LEADER_SCOPES: readonly LeaderScope[] = ['players', 'rookies', 'sophomores', 'teams', 'games'];
   const LEADER_CATEGORIES = Object.keys(LEADER_CATEGORY_META) as LeaderCategory[];
   const leaderPrefs = readViewPrefs(
     LEADER_PREFS_KEY,
@@ -74,7 +74,6 @@
     { value: 'sophomores' as const, label: 'Sophomores' },
     { value: 'teams' as const, label: 'Teams' },
     { value: 'games' as const, label: 'Game highs' },
-    { value: 'records' as const, label: 'Records' },
   ];
   const valueOptions = [
     { value: 'per-game' as const, label: 'Per game' },
@@ -90,13 +89,10 @@
           ? 'Sophomore leap'
           : scope === 'teams'
             ? 'Team rankings'
-            : scope === 'games'
-              ? 'Single-game highs'
-              : 'Record book leaders',
+            : 'Single-game highs',
   );
   const modeSummary = $derived.by(() => {
     if (scope === 'games') return 'Single game';
-    if (scope === 'records') return 'All-time';
     if (activeMeta.key === 'ladder') return 'Rookie ladder';
     if (activeMeta.key === 'leap') return 'Efficiency leap';
     if (activeMeta.percentage) return 'Season percentage';
@@ -118,9 +114,7 @@
           ? 'No rookie leaders yet'
           : scope === 'sophomores'
             ? 'No sophomore leap yet'
-            : scope === 'records'
-              ? 'No record book marks yet'
-              : 'No player leaders yet',
+            : 'No player leaders yet',
   );
 
   function changeScope(next: LeaderScope): void {
@@ -438,9 +432,7 @@
       <Info size={14} aria-hidden="true" />
       <span>
         {#if scope === 'games'}
-          Single-game highs come from recorded box scores in user games. Multi-game sims only keep team scores.
-        {:else if scope === 'records'}
-          Record-book leaderboards combine archived season leaders and saved single-game records with the current season.
+          Single-game highs here come from your games' box scores. League-wide marks (CPU games included) live in the Record Book tab.
         {:else if scope === 'rookies'}
           Rookie Watch filters the leaderboards to first-year players. Ladder score blends efficiency, scoring, playmaking, defense, and
           minutes.

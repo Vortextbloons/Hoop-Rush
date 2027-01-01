@@ -21,8 +21,9 @@
   import FranchiseUniverseStats from './FranchiseUniverseStats.svelte';
   import FranchiseUniverseTeam from './FranchiseUniverseTeam.svelte';
   import FranchiseUniverseTradePopups from './FranchiseUniverseTradePopups.svelte';
+  import FranchiseUniverseRetiredProfileDialog from './FranchiseUniverseRetiredProfileDialog.svelte';
   import FranchiseUniverseTradeRoom from './FranchiseUniverseTradeRoom.svelte';
-  import FranchiseUniverseWireDrawer from './FranchiseUniverseWireDrawer.svelte';
+  import FranchiseUniverseWirePage from './FranchiseUniverseWirePage.svelte';
   import type { HistorySection, LeagueSection } from './universe-league.js';
   import { useUniverseController } from './universe-context.js';
   import { revealTabPanel } from './universe-motion.js';
@@ -77,12 +78,12 @@
     if (historyLink !== null) historySection = historyLink;
   });
 
-  // The legacy News destination is the Wire now: deep links open the Wire
-  // drawer (permanent, from any screen) and land League on Standings.
+  // The legacy News destination is the full Wire page now: deep links land
+  // there directly.
   function applyLeagueDeepLink(ctrlTab: typeof controller.activeTab): void {
     const link = leagueSectionDeepLink(ctrlTab);
     if (link === 'news') {
-      controller.setWireOpen(true);
+      controller.setTab('wire');
       leagueSection = 'standings';
     } else if (link !== null) {
       leagueSection = link;
@@ -102,6 +103,11 @@
     const id = controller.inspectedPlayerId;
     if (id === null) return null;
     return [...run.players, ...run.freeAgentPlayers].find((player) => player.playerId === id) ?? null;
+  });
+  const inspectedRetired = $derived.by(() => {
+    const id = controller.inspectedRetiredPlayerId;
+    if (id === null) return null;
+    return (run.retiredPlayers ?? []).find((record) => record.playerId === id) ?? null;
   });
 
   function onHubKeydown(event: KeyboardEvent): void {
@@ -197,6 +203,8 @@
           <FranchiseUniverseLeague {run} section={leagueSection} onSectionChange={(next) => (leagueSection = next)} />
         {:else if shellTab === 'stats'}
           <FranchiseUniverseStats {run} />
+        {:else if shellTab === 'wire'}
+          <FranchiseUniverseWirePage {run} />
         {:else}
           <FranchiseUniverseHistory {run} section={historySection} onSectionChange={(next) => (historySection = next)} />
         {/if}
@@ -207,10 +215,10 @@
 
 <svelte:window onkeydown={onHubKeydown} />
 
-<FranchiseUniverseWireDrawer />
 <FranchiseUniverseMobileNav {run} />
 <FranchiseUniverseSearchPalette {run} />
 <FranchiseUniversePlayerProfileDialog {run} player={inspectedPlayer} onClose={() => controller.closePlayerProfile()} />
+<FranchiseUniverseRetiredProfileDialog {run} record={inspectedRetired} onClose={() => controller.closeRetiredProfile()} />
 <FranchiseUniverseTradePopups {run} />
 <FranchiseUniverseDraftPickTheater {run} />
 <FranchiseUniverseAutomationSettingsDialog {run} open={controller.settingsOpen} onOpenChange={(open) => controller.setSettingsOpen(open)} />

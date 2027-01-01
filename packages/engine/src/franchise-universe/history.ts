@@ -23,8 +23,8 @@ import {
   tradeLedgerStats,
 } from './insights.ts';
 import { historicalDisplayDollars } from './scenarios/economics.ts';
-import { recordUniverseCareerEvent } from './career-history.ts';
-import { buildUniverseSeasonRecordBook } from './records.ts';
+import { championshipPlayerIdsOf, recordUniverseCareerEvent } from './career-history.ts';
+import { buildUniverseSeasonRecordBook, mergeUniverseLeagueGameHighs } from './records.ts';
 import { getHotSeatScenarioRule } from './variants/hot-seat/scenario-rules.ts';
 import { compareIds, round1 } from './util.ts';
 
@@ -102,8 +102,12 @@ export function archiveUniverseSeason(state: UniverseState): UniverseSeasonArchi
   const archive = buildUniverseSeasonArchive(state);
   state.history.push(archive);
   if (archive.championTeamId !== null) {
+    // Credit the roster captured when the Finals concluded, not whoever
+    // happens to wear the jersey at archive time.
+    const championRoster = championshipPlayerIdsOf(state);
     for (const player of state.players) {
-      if (player.teamId !== archive.championTeamId) continue;
+      const isChampion = championRoster !== null ? championRoster.has(player.playerId) : player.teamId === archive.championTeamId;
+      if (!isChampion) continue;
       recordUniverseCareerEvent(
         state,
         player,
@@ -120,6 +124,12 @@ export function archiveUniverseSeason(state: UniverseState): UniverseSeasonArchi
     const dropped = state.history.splice(0, overflow);
     for (const entry of dropped) {
       state.careerTotals = addUniverseCareerTotals(state.careerTotals, universeArchiveTotalsOf(entry));
+      // Preserve evicted seasons' league game highs permanently so the
+      // all-time boards outlive the rolling archive window.
+      state.permanentGameHighs = mergeUniverseLeagueGameHighs(
+        state.permanentGameHighs ?? [],
+        (entry.records?.leaguePlayerGameHighs ?? []).map((record) => ({ ...record, seasonKey: entry.seasonKey })),
+      );
     }
   }
   return archive;

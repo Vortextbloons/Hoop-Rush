@@ -64,6 +64,13 @@ export const universePlayoffStateSchema = z.object({
   series: z.array(leaguePlayoffSeriesSchema).max(15),
   championTeamId: franchiseIdSchema.nullable(),
   userFinish: leaguePlayoffFinishSchema.nullable(),
+  /**
+   * Roster snapshot captured the moment the Finals conclude, before any
+   * offseason transactions. Permanent championship accounting reads this
+   * immutable list — never the post-offseason roster, which would credit
+   * incoming signings/draftees and erase departing champions.
+   */
+  championRosterPlayerIds: z.array(playerIdSchema).max(40).optional(),
 });
 export type UniversePlayoffState = z.infer<typeof universePlayoffStateSchema>;
 

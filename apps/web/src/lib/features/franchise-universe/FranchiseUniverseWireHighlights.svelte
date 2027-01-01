@@ -24,7 +24,7 @@
       <p class="hs-label m-0 inline-flex items-center gap-1.5">
         <Newspaper size={14} aria-hidden="true" /> Around the league
       </p>
-      <Button size="sm" tone="ghost" onclick={() => controller.setWireOpen(true)}>Open the Wire</Button>
+      <Button size="sm" tone="ghost" onclick={() => controller.setTab('wire')}>Open the Wire</Button>
     </div>
     <div class="grid gap-2.5">
       {#each highlights as post, index (`${post.sparkId ?? 'post'}-${index}`)}
@@ -35,10 +35,7 @@
           timestamp={wirePostAgeLabelFor(post, run)}
           threaded={index < highlights.length - 1}
           interactionRunId={run.runId}
-          onPlayerSelect={(playerName) => {
-            const player = [...run.players, ...run.freeAgentPlayers].find((entry) => entry.displayName === playerName);
-            if (player !== undefined) controller.openPlayerProfile(player.playerId);
-          }}
+          onPlayerSelect={(playerName) => controller.openPlayerByName(playerName)}
         />
       {/each}
     </div>

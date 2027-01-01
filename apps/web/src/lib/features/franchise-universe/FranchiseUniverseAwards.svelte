@@ -24,6 +24,7 @@
     type UniverseAwardsView,
   } from './universe-awards.js';
   import { requestUniverseAwardsNightReplay } from './universe-awards-night.svelte.js';
+  import { useUniverseController } from './universe-context.js';
   import { flipDurationMs } from './universe-motion.js';
   import { playoffFinishLabel, appearanceByPlayerIdOf } from './universe-presentation.js';
   import { teamMetaFromMap } from './universe-presentation-teams.js';
@@ -31,6 +32,7 @@
   const flipDuration = flipDurationMs();
 
   let { run }: { run: UniverseState } = $props();
+  const controller = useUniverseController();
 
   let selectedSeasonKey = $state<string>('__current__');
 
@@ -373,7 +375,18 @@
                               </div>
                             {/if}
 
-                            <h3 class="hs-aw-hero-name">{hero.displayName}</h3>
+                            {#if hero.playerId !== null && hero.playerId !== undefined}
+                              <button
+                                type="button"
+                                class="hs-aw-hero-name hs-aw-hero-link"
+                                aria-label={`View ${hero.displayName} profile`}
+                                onclick={() => controller.openPlayerById(hero.playerId as string)}
+                              >
+                                {hero.displayName}
+                              </button>
+                            {:else}
+                              <h3 class="hs-aw-hero-name">{hero.displayName}</h3>
+                            {/if}
 
                             {#if heroChips.length > 0}
                               <div class="mt-1 flex flex-wrap gap-1.5">
@@ -428,9 +441,20 @@
                           </div>
                           <div class="min-w-0 grid gap-0.5">
                             <div class="flex min-w-0 items-baseline gap-1.5">
-                              <strong class="truncate hs-type-ui font-bold text-[var(--hs-ink)]">
-                                {cand.displayName ?? '—'}
-                              </strong>
+                              {#if cand.playerId !== null && cand.playerId !== undefined}
+                                <button
+                                  type="button"
+                                  class="hs-runner-name-link truncate hs-type-ui font-bold text-[var(--hs-ink)]"
+                                  aria-label={`View ${cand.displayName ?? 'candidate'} profile`}
+                                  onclick={() => controller.openPlayerById(cand.playerId as string)}
+                                >
+                                  {cand.displayName ?? '—'}
+                                </button>
+                              {:else}
+                                <strong class="truncate hs-type-ui font-bold text-[var(--hs-ink)]">
+                                  {cand.displayName ?? '—'}
+                                </strong>
+                              {/if}
                               <span class="shrink-0 font-mono hs-type-label font-bold text-[var(--hs-dim)]">
                                 {rMeta.abbr}
                               </span>
@@ -800,6 +824,27 @@
   .hs-aw-hero-pending {
     color: var(--hs-dim);
     text-shadow: none;
+  }
+
+  .hs-aw-hero-link {
+    border: 0;
+    background: transparent;
+    padding: 0;
+    text-align: left;
+    cursor: pointer;
+  }
+  .hs-aw-hero-link:hover {
+    text-decoration: underline;
+  }
+  .hs-runner-name-link {
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    padding: 0;
+    text-align: left;
+  }
+  .hs-runner-name-link:hover {
+    text-decoration: underline;
   }
 
   .hs-stat-chip {

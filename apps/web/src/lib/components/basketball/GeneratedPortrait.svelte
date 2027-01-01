@@ -5,10 +5,15 @@
 
   /**
    * Renders a generated player's permanent Faces.js appearance as inline
-   * SVG (fully local, no network). Framing is standardized: the 2:3
-   * Faces.js canvas is sliced into the shared 4:5 portrait well so every
-   * generated face sits at the same head scale on every screen — no
-   * per-player crop, mirroring, or overlay alignment. `jerseyColors`
+   * SVG (fully local, no network).
+   *
+   * Framing is by intent, applied centrally here so dozens of wells share
+   * it: `avatar` centers the whole face including the chin in square/circle
+   * wells, `portrait` shows the full head with a little shoulder in 4:5
+   * wells, and `bust` letterboxes the full head-and-jersey composition in
+   * hero/landscape wells so proportions are never cropped. The previous
+   * full-canvas `xMidYMin slice` anchored the 2:3 canvas to the top of any
+   * squarer well and cut mouths/chins off entirely. `jerseyColors`
    * re-stamps the kit to the player's current club; the face itself is
    * never altered. This renderer is also the character creator's live
    * preview surface.
@@ -18,12 +23,14 @@
     displayName = '',
     jerseyColors = undefined,
     showPlaceholderMeta = false,
+    framing = 'portrait',
     class: className = '',
   }: {
     appearance: PlayerAppearanceConfig;
     displayName?: string;
     jerseyColors?: readonly [string, string, string];
     showPlaceholderMeta?: boolean;
+    framing?: 'avatar' | 'portrait' | 'bust';
     class?: string;
   } = $props();
 
@@ -41,16 +48,35 @@
   // live DOM after mount keeps SSR to the monogram placeholder, which
   // also stays as the fallback if drawing ever fails.
   let faceEl = $state<HTMLElement | null>(null);
+  let faceRendered = $state(false);
+
+  // Faces.js canvas is 400x600; the face (mouth ~y448, chin ~y500) sits in
+  // the upper middle. Cropping the viewBox around the whole head — instead
+  // of slicing the full canvas anchored top — keeps chin/jaw in frame at
+  // every well aspect. `bust` uses meet so landscape wells letterbox
+  // instead of cropping proportions.
+  const FRAMING: Readonly<Record<'avatar' | 'portrait' | 'bust', { readonly viewBox: string; readonly preserveAspectRatio: string }>> = {
+    // Meet for avatars: the whole head incl. chin stays in frame at any
+    // well aspect (square circles letterbox slightly at the sides).
+    avatar: { viewBox: '0 35 400 530', preserveAspectRatio: 'xMidYMid meet' },
+    portrait: { viewBox: '0 35 400 530', preserveAspectRatio: 'xMidYMid slice' },
+    bust: { viewBox: '0 35 400 530', preserveAspectRatio: 'xMidYMid meet' },
+  };
 
   $effect(() => {
     const node = faceEl;
     if (node === null) return;
     try {
       displayFace(node, face);
-      // Slice (cover-crop) instead of Faces.js's default letterboxed meet so
-      // the head fills the well at a consistent scale in any frame shape.
-      node.firstElementChild?.setAttribute('preserveAspectRatio', 'xMidYMin slice');
+      const svg = node.firstElementChild;
+      const frame = FRAMING[framing];
+      svg?.setAttribute('viewBox', frame.viewBox);
+      svg?.setAttribute('preserveAspectRatio', frame.preserveAspectRatio);
+      // The face painted: the monogram fallback must not show through the
+      // SVG's transparent areas ever again.
+      faceRendered = svg !== null;
     } catch {
+      faceRendered = false;
       node.replaceChildren();
     }
   });
@@ -58,6 +84,8 @@
 
 <div
   class={['generated-portrait', className]}
+  data-framing={framing}
+  data-rendered={faceRendered ? 'true' : undefined}
   role="img"
   aria-label={displayName.trim() === '' ? 'Generated player portrait' : displayName}
 >
@@ -86,6 +114,11 @@
     inset: 0;
     display: grid;
     place-items: center;
+  }
+
+  /* Once the SVG face is in, the monogram fallback is gone for good. */
+  .generated-portrait[data-rendered='true'] .generated-well {
+    display: none;
   }
 
   .generated-monogram {

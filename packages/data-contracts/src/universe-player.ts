@@ -316,12 +316,24 @@ export const universeCareerStatLineSchema = z.object({
 });
 export type UniverseCareerStatLine = z.infer<typeof universeCareerStatLineSchema>;
 
+/** One team stint within a completed season (midseason trades split production). */
+export const universeCareerStintLineSchema = z.object({
+  teamId: franchiseIdSchema,
+  regular: universeCareerStatLineSchema,
+  playoffs: universeCareerStatLineSchema,
+});
+export type UniverseCareerStintLine = z.infer<typeof universeCareerStintLineSchema>;
+
 /** One completed season's exact line, split by competition. */
 export const universeCareerSeasonLineSchema = z.object({
   seasonKey: z.string().min(1).max(16),
   teamId: franchiseIdSchema,
   regular: universeCareerStatLineSchema,
   playoffs: universeCareerStatLineSchema,
+  /** Per-team breakdowns summing to the season line; absent on seasons folded before stint accounting. */
+  stints: z.array(universeCareerStintLineSchema).max(4).optional(),
+  /** 1 when the player won the championship that season (per the Finals roster snapshot). */
+  championships: _nonnegativeInt.optional(),
 });
 export type UniverseCareerSeasonLine = z.infer<typeof universeCareerSeasonLineSchema>;
 
@@ -339,6 +351,16 @@ export const universePlayerCareerTotalsSchema = z.object({
   championships: _nonnegativeInt,
   seasons: z.array(universeCareerSeasonLineSchema).max(30),
   honors: z.array(universeCareerHonorSchema).max(48),
+  /** Lifetime honor counts by award id; permanent even when detail entries above age out. */
+  honorCounts: z.record(z.string().min(1).max(48), _nonnegativeInt).optional(),
+  /**
+   * True when totals include a pre-save catalog baseline (historical
+   * seasons before the run's start year, seeded at creation from catalog
+   * anchors). Baseline starts/fouls are unknown (0) and steals/blocks/
+   * turnovers/seconds are catalog-rate reconstructions; folded save
+   * production from the first played season onward is exact.
+   */
+  historicalBaseline: z.boolean().optional(),
   /** Season whose line was folded last; makes the fold idempotent per season. */
   lastFoldedSeasonKey: z.string().min(1).max(16).optional(),
 });

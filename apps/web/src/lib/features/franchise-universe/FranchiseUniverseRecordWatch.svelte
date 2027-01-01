@@ -23,7 +23,7 @@
       <p class="hs-label m-0 inline-flex items-center gap-1.5">
         <Telescope size={14} aria-hidden="true" /> Record watch
       </p>
-      <Button size="sm" tone="ghost" onclick={() => controller.setTab('stats')}>Record book</Button>
+      <Button size="sm" tone="ghost" onclick={() => controller.requestStatsSection('records')}>Record book</Button>
     </div>
     {#each chases as chase (chase.playerId + chase.category)}
       <p class="m-0 text-sm text-[var(--hs-muted)]">
@@ -37,6 +37,14 @@
         {#if chase.gamesEstimate !== null}
           <span class="hs-type-label">At his current pace · ~{chase.gamesEstimate} games</span>
         {/if}
+        <Button
+          size="sm"
+          tone="ghost"
+          aria-label={`View the ${chase.categoryLabel} record chase in the record book`}
+          onclick={() => controller.requestStatsSection('records', chase.category)}
+        >
+          View chase
+        </Button>
       </p>
     {/each}
   </Panel>

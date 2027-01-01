@@ -135,7 +135,16 @@
       icon: Newspaper,
       run: (close) => {
         close();
-        controller.setWireOpen(true);
+        controller.setTab('wire');
+      },
+    },
+    {
+      label: 'Trades',
+      hint: 'Trade builder and offers',
+      icon: ArrowLeftRight,
+      run: (close) => {
+        controller.openFrontOffice('trade');
+        close();
       },
     },
     {

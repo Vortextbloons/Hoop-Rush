@@ -22,7 +22,7 @@ export type UniverseVariant = UniverseKind;
  * Eight primary destinations (one navigation level; each destination owns
  * at most one contextual sub-navigation level inside its screen).
  */
-export type UniverseShellTab = 'home' | 'roster' | 'coaching' | 'trades' | 'front-office' | 'league' | 'stats' | 'history';
+export type UniverseShellTab = 'home' | 'roster' | 'coaching' | 'trades' | 'front-office' | 'league' | 'stats' | 'history' | 'wire';
 
 /** Controller tab values, including the legacy five-tab aliases the shell maps from. */
 export type UniverseControllerTab =
@@ -34,6 +34,7 @@ export type UniverseControllerTab =
   | 'league'
   | 'stats'
   | 'history'
+  | 'wire'
   | 'team'
   | 'office'
   | 'around'
@@ -187,6 +188,7 @@ export function shellTabForControllerTab(tab: UniverseControllerTab): UniverseSh
     case 'league':
     case 'stats':
     case 'history':
+    case 'wire':
       return tab;
     case 'team':
       // Legacy deep link: the roster is the team destination's front door.

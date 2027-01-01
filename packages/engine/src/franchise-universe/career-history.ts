@@ -137,6 +137,22 @@ function statLineOf(row: UniversePlayerSeasonStats | null | undefined): Universe
  * lines stay separate; honors and the championship flag fold alongside the
  * counting stats so a veteran's first title never scrolls away.
  */
+export interface UniverseCareerStintInput {
+  readonly teamId: FranchiseId;
+  readonly regular: UniversePlayerSeasonStats | null;
+  readonly playoffs: UniversePlayerSeasonStats | null;
+}
+
+/**
+ * The immutable championship roster captured when the Finals concluded.
+ * Returns null when no snapshot exists (saves from before capture), in
+ * which case callers fall back to the champion-team check.
+ */
+export function championshipPlayerIdsOf(state: UniverseState): ReadonlySet<string> | null {
+  const roster = state.playoffs?.championRosterPlayerIds;
+  return roster === undefined ? null : new Set(roster);
+}
+
 export function foldUniverseCareerSeason(
   state: UniverseState,
   player: UniversePlayer,
@@ -145,6 +161,8 @@ export function foldUniverseCareerSeason(
     readonly playoffs: UniversePlayerSeasonStats | null;
     readonly honors: readonly UniverseCareerHonor[];
     readonly champion: boolean;
+    /** Per-team production breakdown for the season (midseason trades). */
+    readonly stints?: readonly UniverseCareerStintInput[];
   },
 ): void {
   const existing = player.careerTotals;
@@ -155,13 +173,27 @@ export function foldUniverseCareerSeason(
   addStatLine(totals.regular, regularLine);
   addStatLine(totals.playoffs, playoffLine);
   if (input.champion) totals.championships += 1;
+  const honorCounts: Record<string, number> = { ...(totals.honorCounts ?? {}) };
   for (const honor of input.honors) {
     const duplicate = totals.honors.some((entry) => entry.seasonKey === honor.seasonKey && entry.awardId === honor.awardId);
-    if (!duplicate) totals.honors = [...totals.honors, honor].slice(-48);
+    if (!duplicate) {
+      totals.honors = [...totals.honors, honor].slice(-48);
+      // Lifetime counts are permanent even when detail entries age out above.
+      honorCounts[honor.awardId] = (honorCounts[honor.awardId] ?? 0) + 1;
+    }
   }
+  totals.honorCounts = honorCounts;
   const playedRegular = regularLine !== null && regularLine.gamesPlayed > 0;
   const playedPlayoffs = playoffLine !== null && playoffLine.gamesPlayed > 0;
   if (playedRegular || playedPlayoffs) {
+    const stints = (input.stints ?? []).flatMap((stint) => {
+      const regular = statLineOf(stint.regular);
+      const playoffs = statLineOf(stint.playoffs);
+      if ((regular?.gamesPlayed ?? 0) === 0 && (playoffs?.gamesPlayed ?? 0) === 0) return [];
+      return [
+        { teamId: stint.teamId, regular: regular ?? blankUniverseCareerStatLine(), playoffs: playoffs ?? blankUniverseCareerStatLine() },
+      ];
+    });
     totals.seasons = [
       ...totals.seasons,
       {
@@ -169,6 +201,8 @@ export function foldUniverseCareerSeason(
         teamId: (input.playoffs?.teamId ?? input.regular?.teamId ?? player.teamId) as FranchiseId,
         regular: regularLine ?? blankUniverseCareerStatLine(),
         playoffs: playoffLine ?? blankUniverseCareerStatLine(),
+        ...(stints.length > 0 ? { stints } : {}),
+        championships: input.champion ? 1 : 0,
       },
     ].slice(-30);
   }
@@ -196,7 +230,28 @@ export function recordUniverseRetiredPlayer(state: UniverseState, player: Univer
       retiredSeasonKey: state.seasonKey,
       careerTotals: player.careerTotals ?? blankUniverseCareerTotals(),
     },
-  ].slice(-1000);
+  ];
+  // Cap the archive, but pin current record holders: a legendary scoring
+  // leader must never vanish merely because enough other players retired.
+  const RETIRED_CAP = 1000;
+  if (state.retiredPlayers.length > RETIRED_CAP) {
+    const fields = ['points', 'rebounds', 'assists', 'steals', 'blocks', 'tpm', 'gamesPlayed'] as const;
+    const pinned = new Set<string>();
+    for (const field of fields) {
+      const top = [...state.retiredPlayers].sort((a, b) => b.careerTotals.regular[field] - a.careerTotals.regular[field]).slice(0, 10);
+      for (const entry of top) pinned.add(entry.playerId);
+    }
+    const decorated = [...state.retiredPlayers].sort((a, b) => b.careerTotals.championships - a.careerTotals.championships).slice(0, 10);
+    for (const entry of decorated) pinned.add(entry.playerId);
+    const evictable = state.retiredPlayers
+      .filter((entry) => !pinned.has(entry.playerId))
+      .sort(
+        (a, b) => a.retiredSeasonKey.localeCompare(b.retiredSeasonKey) || a.careerTotals.regular.points - b.careerTotals.regular.points,
+      );
+    const evictCount = state.retiredPlayers.length - RETIRED_CAP;
+    const evictIds = new Set(evictable.slice(0, evictCount).map((entry) => entry.playerId));
+    state.retiredPlayers = state.retiredPlayers.filter((entry) => !evictIds.has(entry.playerId));
+  }
 }
 
 /** Most recent team (other than the current one) a player has belonged to. */

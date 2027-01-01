@@ -19,6 +19,7 @@ export type UniverseHubTab =
   | 'league'
   | 'stats'
   | 'history'
+  | 'wire'
   | 'team'
   | 'office'
   | 'around'

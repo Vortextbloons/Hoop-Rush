@@ -63,6 +63,8 @@ export const universeSeasonPlayerGameRecordSchema = z.object({
   phase: z.enum(['regular', 'playoff']),
   dayOffset: _nonnegativeInt,
   slot: z.number().int().min(0).max(82),
+  /** Present on permanent all-time entries merged from evicted archives. */
+  seasonKey: seasonKeySchema.optional(),
 });
 export type UniverseSeasonPlayerGameRecord = z.infer<typeof universeSeasonPlayerGameRecordSchema>;
 
@@ -75,7 +77,8 @@ export const universeSeasonRecordBookSchema = z.object({
   longestWinStreak: universeSeasonStreakRecordSchema.nullable(),
   longestLossStreak: universeSeasonStreakRecordSchema.nullable(),
   playerGameHighs: z.array(universeSeasonPlayerGameRecordSchema).max(12),
-  leaguePlayerGameHighs: z.array(universeSeasonPlayerGameRecordSchema).max(12).optional(),
+  // Top ten per category per competition (6 categories × 2 phases × 10).
+  leaguePlayerGameHighs: z.array(universeSeasonPlayerGameRecordSchema).max(120).optional(),
 });
 export type UniverseSeasonRecordBook = z.infer<typeof universeSeasonRecordBookSchema>;
 

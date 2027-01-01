@@ -810,7 +810,12 @@
             ·
             {careerLine.assists.toLocaleString()} AST · {careerLine.steals.toLocaleString()} STL · {careerLine.blocks.toLocaleString()} BLK ·
             {careerLine.tpm.toLocaleString()} 3PM
-            {#if careerTotals.recordedFromSeasonKey !== null && careerTotals.recordedFromSeasonKey !== run.seasonKey}
+            {#if careerTotals.historicalBaseline}
+              <span class="hs-profile-stats-note">
+                Includes the pre-save catalog baseline (through {careerTotals.recordedFromSeasonKey ?? 'the season before this run'});
+                starts, fouls, and other uncatalogued columns record from this save onward.
+              </span>
+            {:else if careerTotals.recordedFromSeasonKey !== null && careerTotals.recordedFromSeasonKey !== run.seasonKey}
               <span class="hs-profile-stats-note">
                 Exact totals recorded in this save from {careerTotals.recordedFromSeasonKey} onward.
               </span>

@@ -1,4 +1,5 @@
 import type {
+  FranchiseId,
   UniversePlayer,
   UniversePlayerSeasonStats,
   UniverseRetirementRecord,
@@ -28,8 +29,8 @@ import { currentAbilityForPlayer, evaluateUniverseOverall, priorQualifyingSeason
 import { createRng } from '../../sim/rng.ts';
 import { minutesBaselineOf } from '../../league/rotation.ts';
 import { buildUniverseAwardsView, ensureUniverseAwardsLocks, universeRegularStatsRows } from '../awards.ts';
-import { foldUniverseCareerSeason, recordUniverseRetiredPlayer } from '../career-history.ts';
-import { mergeUniverseStatsRows } from '../stats-rows.ts';
+import { championshipPlayerIdsOf, foldUniverseCareerSeason, recordUniverseRetiredPlayer } from '../career-history.ts';
+import { mergeUniverseStatsRows, universeRegularStatsStintRows } from '../stats-rows.ts';
 import { buildUniverseDevelopmentStats, type UniverseDevelopmentImpactSnapshot } from '../development-history.ts';
 import { buildUniverseLeagueImpact } from '../impact.ts';
 import { ensureHealthForRoster } from './game-sim.ts';
@@ -1092,6 +1093,26 @@ export function advanceUniverseProgression(
       'ftm',
       'fta',
     ] as const;
+    // Per-team stints (midseason trades keep production attributed to the
+    // franchise where it was actually recorded) and the immutable Finals
+    // championship roster captured before offseason transactions.
+    const championIds = championshipPlayerIdsOf(state);
+    const stintsByPlayer = new Map<
+      string,
+      Map<string, { regular: UniversePlayerSeasonStats | null; total: UniversePlayerSeasonStats | null }>
+    >();
+    const addStintRow = (row: UniversePlayerSeasonStats, kind: 'regular' | 'total'): void => {
+      let byTeam = stintsByPlayer.get(row.playerId);
+      if (byTeam === undefined) {
+        byTeam = new Map();
+        stintsByPlayer.set(row.playerId, byTeam);
+      }
+      const entry = byTeam.get(row.teamId) ?? { regular: null, total: null };
+      entry[kind] = row;
+      byTeam.set(row.teamId, entry);
+    };
+    for (const row of universeRegularStatsStintRows(state)) addStintRow(row, 'regular');
+    for (const row of state.season.playerStats) addStintRow(row, 'total');
     for (const player of careerPoolBefore) {
       const regular = regularStatsByPlayer.get(player.playerId) ?? null;
       const total = totalByPlayer.get(player.playerId) ?? null;
@@ -1103,11 +1124,26 @@ export function advanceUniverseProgression(
         }
         if (playoffs.gamesPlayed === 0) playoffs = null;
       }
+      const stints = [...(stintsByPlayer.get(player.playerId)?.entries() ?? [])].map(([teamId, stint]) => {
+        let stintPlayoffs: UniversePlayerSeasonStats | null = null;
+        if (stint.total !== null) {
+          stintPlayoffs = { ...stint.total };
+          if (stint.regular !== null) {
+            for (const field of statFields) stintPlayoffs[field] = Math.max(0, stint.total[field] - stint.regular[field]);
+          }
+          if (stintPlayoffs.gamesPlayed === 0) stintPlayoffs = null;
+        }
+        return { teamId: teamId as FranchiseId, regular: stint.regular, playoffs: stintPlayoffs };
+      });
       foldUniverseCareerSeason(state, player, {
         regular,
         playoffs,
         honors: honorsByPlayer.get(player.playerId) ?? [],
-        champion: state.playoffs?.championTeamId !== null && state.playoffs?.championTeamId === player.teamId,
+        champion:
+          championIds !== null
+            ? championIds.has(player.playerId)
+            : state.playoffs?.championTeamId !== null && state.playoffs?.championTeamId === player.teamId,
+        stints,
       });
     }
   }

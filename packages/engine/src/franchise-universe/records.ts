@@ -110,6 +110,38 @@ function playerGameRecord(
   };
 }
 
+/**
+ * Merge league game-high entries keeping the top ten per category and
+ * phase, deduped by game + player + category. Used for the live capture,
+ * the archived season book, and the permanent all-time highs that survive
+ * archive eviction — so a legitimate second-place mark never disappears
+ * merely because the best mark happened in the same season.
+ */
+export function mergeUniverseLeagueGameHighs(
+  existing: readonly UniverseSeasonPlayerGameRecord[],
+  incoming: readonly UniverseSeasonPlayerGameRecord[],
+): UniverseSeasonPlayerGameRecord[] {
+  const byKey = new Map<string, UniverseSeasonPlayerGameRecord>();
+  for (const record of [...existing, ...incoming]) {
+    const key = `${record.category}|${record.phase}|${record.gameId}|${record.playerId}`;
+    const current = byKey.get(key);
+    if (current === undefined || record.value > current.value) byKey.set(key, record);
+  }
+  const merged = [...byKey.values()];
+  const result: UniverseSeasonPlayerGameRecord[] = [];
+  for (const category of PLAYER_GAME_RECORD_CATEGORIES) {
+    for (const phase of ['regular', 'playoff'] as const) {
+      result.push(
+        ...merged
+          .filter((record) => record.category === category && record.phase === phase)
+          .sort((a, b) => b.value - a.value || a.gameId.localeCompare(b.gameId) || a.playerId.localeCompare(b.playerId))
+          .slice(0, 10),
+      );
+    }
+  }
+  return result.slice(0, 120);
+}
+
 export function buildUniverseSeasonRecordBook(state: UniverseState): UniverseSeasonRecordBook {
   const teamById = new Map(state.teams.map((team) => [team.teamId, team]));
   const games = userGamesOf(state);
@@ -185,20 +217,13 @@ export function buildUniverseSeasonRecordBook(state: UniverseState): UniverseSea
     return record === undefined ? [] : [record];
   });
   // League-wide highs prefer the entries captured as every game result was
-  // processed (CPU-vs-CPU games included). Pre-capture saves fall back to
-  // the user-game derivation above. The archived book keeps the best mark
-  // per category and phase (schema cap), regular season first.
+  // processed (CPU-vs-CPU games included), preserving the top ten per
+  // category and phase. Pre-capture saves fall back to the user-game
+  // derivation above (best mark per category only).
   const capturedLeagueHighs = state.leagueGameHighs ?? [];
   const leaguePlayerGameHighs =
     capturedLeagueHighs.length > 0
-      ? PLAYER_GAME_RECORD_CATEGORIES.flatMap((category) =>
-          (['regular', 'playoff'] as const).flatMap((phase) => {
-            const best = capturedLeagueHighs
-              .filter((record) => record.category === category && record.phase === phase)
-              .sort((left, right) => right.value - left.value || left.gameId.localeCompare(right.gameId))[0];
-            return best === undefined ? [] : [best];
-          }),
-        )
+      ? mergeUniverseLeagueGameHighs([], capturedLeagueHighs)
       : PLAYER_GAME_RECORD_CATEGORIES.flatMap((category) => {
           const record = bestLeaguePlayerByCategory.get(category);
           return record === undefined ? [] : [record];

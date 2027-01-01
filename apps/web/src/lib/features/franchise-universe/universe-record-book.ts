@@ -226,8 +226,25 @@ export function buildUniverseRecordBookView(state: UniverseState): UniverseRecor
   let hasHistoricalRecords = false;
 
   const addLeagueEntry = (category: UniversePlayerGameRecordCategory, entry: RecordBookPlayerGameEntry): void => {
+    // Dedupe by game + player + category (permanent, archived, and live
+    // sources can all carry the same performance).
+    const existingIndex = leagueHighs[category].findIndex(
+      (candidate) => candidate.record.gameId === entry.record.gameId && candidate.record.playerId === entry.record.playerId,
+    );
+    if (existingIndex >= 0) {
+      const existing = leagueHighs[category][existingIndex];
+      if (existing !== undefined && entry.value > existing.value) leagueHighs[category][existingIndex] = entry;
+      return;
+    }
     leagueHighs[category].push(entry);
   };
+
+  // Permanent all-time highs merged from evicted archives survive here
+  // even when their season detail has rolled out of history.
+  for (const record of state.permanentGameHighs ?? []) {
+    hasHistoricalRecords = true;
+    addLeagueEntry(record.category, playerGameEntryOf(record.seasonKey ?? '', record));
+  }
 
   for (const archive of state.history) {
     const records = archive.records;
@@ -282,8 +299,16 @@ export function buildUniverseRecordBookView(state: UniverseState): UniverseRecor
   }
 
   for (const category of GAME_CATEGORIES) {
-    leagueHighs[category].sort(compareLeaderboardEntries);
-    leagueHighs[category] = leagueHighs[category].slice(0, LEADERBOARD_LIMIT);
+    // Limit per competition BEFORE any phase filtering downstream: each
+    // phase keeps its own top ten, so a lone playoff mark is never crowded
+    // out by ten higher regular-season games.
+    const retained = (['regular', 'playoff'] as const).flatMap((phase) =>
+      leagueHighs[category]
+        .filter((entry) => entry.record.phase === phase)
+        .sort(compareLeaderboardEntries)
+        .slice(0, LEADERBOARD_LIMIT),
+    );
+    leagueHighs[category] = retained.sort(compareLeaderboardEntries);
   }
   for (const category of SEASON_LEADER_CATEGORIES) {
     seasonLeaders[category].sort(compareSeasonLeaders);

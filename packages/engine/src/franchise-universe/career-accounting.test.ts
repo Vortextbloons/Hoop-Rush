@@ -12,7 +12,8 @@ import {
   type UniverseState,
 } from '@hoop-rush/data-contracts';
 import { createUniverseBaseState, createSyntheticUniversePlayer, type UniverseInitialTeam } from './index.ts';
-import { foldUniverseCareerSeason, recordUniverseRetiredPlayer } from './career-history.ts';
+import { blankUniverseCareerTotals, foldUniverseCareerSeason, recordUniverseRetiredPlayer } from './career-history.ts';
+import { advanceUniverseProgression } from './phases/progression.ts';
 import { buildUniverseSeasonRecordBook } from './records.ts';
 import { projectUniverseStorySparks } from './wire.ts';
 
@@ -232,5 +233,118 @@ describe('wire sparks', () => {
     expect(eruption?.summary).not.toContain('loss over Team 1');
     // A 25-minute zero is a situational spark grounded in the actual line.
     expect(sparks.some((spark) => spark.facts['comedyHook'] === 'zero-points')).toBe(true);
+  });
+});
+
+describe('championship roster snapshot', () => {
+  test('departing champions are credited; incoming players and rookies are not', () => {
+    const state = buildLeague();
+    const championTeamId = state.userTeamId;
+    const departing = state.players.find((p) => p.teamId === championTeamId)!;
+    const incoming = state.players.find((p) => p.teamId === championTeamId && p.playerId !== departing.playerId)!;
+    const rookie = state.players.find(
+      (p) => p.teamId === championTeamId && p.playerId !== departing.playerId && p.playerId !== incoming.playerId,
+    )!;
+    rookie.isRookie = true;
+    rookie.draftYear = 2026;
+    // Offseason turnover: the champion left, a new signing arrived.
+    departing.teamId = franchiseIdSchema.parse('team-02');
+    state.playoffs = { totalRounds: 4, series: [], championTeamId, userFinish: 'champion', championRosterPlayerIds: [departing.playerId] };
+    advanceUniverseProgression(state);
+    expect(departing.careerTotals?.championships).toBe(1);
+    expect(incoming.careerTotals?.championships ?? 0).toBe(0);
+    expect(rookie.careerTotals?.championships ?? 0).toBe(0);
+  });
+
+  test('stints preserve per-team production across a midseason trade', () => {
+    const state = buildLeague();
+    const player = state.players[0]!;
+    const otherTeam = franchiseIdSchema.parse('team-01');
+    foldUniverseCareerSeason(state, player, {
+      regular: statsRow(player, { points: 1500 }),
+      playoffs: null,
+      honors: [],
+      champion: false,
+      stints: [
+        { teamId: player.teamId, regular: statsRow(player, { points: 1000 }), playoffs: null },
+        { teamId: otherTeam, regular: statsRow({ ...player, teamId: otherTeam }, { points: 500 }), playoffs: null },
+      ],
+    });
+    const season = player.careerTotals?.seasons[0];
+    expect(season?.stints).toHaveLength(2);
+    expect(season?.stints?.reduce((sum, stint) => sum + stint.regular.points, 0)).toBe(1500);
+  });
+});
+
+describe('record retention', () => {
+  test('archiving keeps the top ten per category and phase, not just the best', () => {
+    const state = buildLeague();
+    const star = state.players.find((p) => p.teamId === 'team-02')!;
+    state.leagueGameHighs = [
+      ...Array.from({ length: 10 }, (_, i) => ({
+        category: 'points' as const,
+        value: 90 - i,
+        gameId: `g-${String(i)}`,
+        playerId: star.playerId,
+        displayName: star.displayName,
+        teamId: star.teamId,
+        opponentTeamId: franchiseIdSchema.parse('team-03'),
+        opponentAbbreviation: 'T3',
+        phase: 'regular' as const,
+        dayOffset: i + 1,
+        slot: i + 1,
+      })),
+      {
+        category: 'points' as const,
+        value: 40,
+        gameId: 'g-playoff',
+        playerId: star.playerId,
+        displayName: star.displayName,
+        teamId: star.teamId,
+        opponentTeamId: franchiseIdSchema.parse('team-03'),
+        opponentAbbreviation: 'T3',
+        phase: 'playoff' as const,
+        dayOffset: 100,
+        slot: 1,
+      },
+    ];
+    const book = buildUniverseSeasonRecordBook(state);
+    const points = (book.leaguePlayerGameHighs ?? []).filter((record) => record.category === 'points');
+    expect(points).toHaveLength(11);
+    expect(points.some((record) => record.phase === 'playoff')).toBe(true);
+  });
+
+  test('retired record holders are pinned against archive eviction', () => {
+    const state = buildLeague();
+    const legendTotals = blankUniverseCareerTotals();
+    legendTotals.regular.points = 99999;
+    legendTotals.regular.gamesPlayed = 1200;
+    state.retiredPlayers = [
+      {
+        playerId: starId(0),
+        displayName: 'Old Legend',
+        teamId: franchiseIdSchema.parse('team-00'),
+        overall: 97,
+        age: 45,
+        retiredSeasonKey: '2010-11',
+        careerTotals: legendTotals,
+      },
+      ...Array.from({ length: 999 }, (_, i) => ({
+        playerId: starId(i + 1),
+        displayName: `Retired ${String(i + 1)}`,
+        teamId: franchiseIdSchema.parse('team-01'),
+        overall: 80,
+        age: 40,
+        retiredSeasonKey: '2020-21',
+        careerTotals: { ...blankUniverseCareerTotals(), regular: { ...blankUniverseCareerTotals().regular, points: i } },
+      })),
+    ];
+    function starId(index: number) {
+      return playerIdSchema.parse(`player-retired-${String(index)}`);
+    }
+    const newcomer = state.players[0]!;
+    recordUniverseRetiredPlayer(state, newcomer);
+    expect(state.retiredPlayers).toHaveLength(1000);
+    expect(state.retiredPlayers?.some((record) => record.displayName === 'Old Legend')).toBe(true);
   });
 });

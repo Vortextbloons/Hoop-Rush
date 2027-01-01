@@ -39,8 +39,7 @@
   type WireFilter = 'all' | 'following' | WirePersona;
 
   function openPlayerByName(playerName: string): void {
-    const player = [...run.players, ...run.freeAgentPlayers].find((entry) => entry.displayName === playerName);
-    if (player !== undefined) controller.openPlayerProfile(player.playerId);
+    controller.openPlayerByName(playerName);
   }
 
   const FOLLOW_KEY = 'hoop-rush.franchise-universe.wire-follows';
@@ -352,11 +351,15 @@
               {/if}
             </Button>
           {/if}
-          <Button size="sm" tone="ghost" onclick={() => controller.setWireOpen(true)}>
-            <BookOpen size={14} aria-hidden="true" /> Wire ledger &amp; heat
+          <Button
+            size="sm"
+            tone="ghost"
+            onclick={() => document.getElementById('hs-wire-ledger-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+          >
+            <BookOpen size={14} aria-hidden="true" /> GM ledger &amp; heat below
           </Button>
           <span class="hs-wire-feed-hint text-[var(--hs-dim)] hs-type-micro">
-            Ledger receipts, patience heat, and every league deal live in the Wire drawer.
+            Ledger receipts, patience heat, and every league deal are collected below the feed.
           </span>
         </div>
       {/if}

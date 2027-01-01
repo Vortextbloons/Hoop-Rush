@@ -130,6 +130,12 @@ export const universeStateSchema = z
      */
     leagueGameHighs: z.array(universeSeasonPlayerGameRecordSchema).max(120).optional(),
     /**
+     * Permanent all-time game highs merged in when season archives age out
+     * of the rolling history window, so record holders never vanish merely
+     * because their season's detail was evicted. Top ten per category/phase.
+     */
+    permanentGameHighs: z.array(universeSeasonPlayerGameRecordSchema).max(120).optional(),
+    /**
      * Compact records of retired players (see universe-player.ts). Absent on
      * older saves; filled as players retire from here on.
      */
@@ -435,6 +441,7 @@ export {
   universeCareerEventKindSchema,
   universeCareerEventSchema,
   universeCareerStatLineSchema,
+  universeCareerStintLineSchema,
   universeCareerSeasonLineSchema,
   universeCareerHonorSchema,
   universePlayerCareerTotalsSchema,
@@ -464,6 +471,7 @@ export type {
   UniverseCareerEventKind,
   UniverseCareerEvent,
   UniverseCareerStatLine,
+  UniverseCareerStintLine,
   UniverseCareerSeasonLine,
   UniverseCareerHonor,
   UniversePlayerCareerTotals,

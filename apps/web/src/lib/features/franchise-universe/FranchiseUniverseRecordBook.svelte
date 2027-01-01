@@ -20,7 +20,7 @@
   import { buildFranchiseLegends, buildUniverseCareerLeaders, type CareerLeaderCategory } from './universe-record-watch.ts';
   import type { FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
 
-  let { run }: { run: UniverseState } = $props();
+  let { run, highlightCategory = null }: { run: UniverseState; highlightCategory?: string | null } = $props();
 
   const view = $derived(buildUniverseRecordBookView(run));
   const careerLeaders = $derived(buildUniverseCareerLeaders(run));
@@ -31,6 +31,9 @@
       .map((archive) => ({ seasonKey: archive.seasonKey, teamName: archive.championTeamName ?? archive.championTeamId ?? '—' })),
   );
   let recordTab = $state<'franchise' | 'league' | 'career' | 'team'>('franchise');
+  $effect(() => {
+    if (highlightCategory !== null) recordTab = 'league';
+  });
   let recordPhase = $state<'all' | 'regular' | 'playoff'>('all');
   const careerCategories: readonly { readonly key: CareerLeaderCategory; readonly label: string }[] = [
     { key: 'points', label: 'Career points' },
@@ -428,7 +431,7 @@
       {#each categories as category (category.key)}
         {@const entries = leagueEntriesOf(category.key).slice(0, 5)}
         <FranchiseUniverseSectionPanel
-          class="hs-glass grid content-start gap-2"
+          class={`hs-glass grid content-start gap-2${category.key === highlightCategory ? ' hs-record-highlight' : ''}`}
           aria-label={`League single-game ${category.label} highs`}
           eyebrow="League single-game highs"
           title={`${category.label} · one night`}
@@ -467,8 +470,8 @@
     </div>
   {:else if recordTab === 'career'}
     <p class="m-0 text-[var(--hs-muted)] hs-type-label">
-      Exact career totals folded season by season in this save — retired players stay in the books. Regulated and playoff lines are tracked
-      separately on each player's profile.
+      Exact career totals folded season by season (including catalog baselines seeded at creation where available) — retired players stay in
+      the books. Regular-season and playoff lines are tracked separately on each player's profile.
     </p>
     <div class="hs-record-career-grid">
       {#each careerCategories as category (category.key)}
@@ -580,6 +583,11 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.4rem;
+  }
+  :global(.hs-record-highlight) {
+    box-shadow:
+      0 0 0 2px var(--hs-gold-bright),
+      var(--hs-shadow-panel);
   }
   .hs-record-phase {
     display: inline-flex;

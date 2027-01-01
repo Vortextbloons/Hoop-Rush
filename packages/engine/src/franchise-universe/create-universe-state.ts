@@ -9,6 +9,7 @@ import {
 } from '@hoop-rush/data-contracts';
 import { buildFantasyDraftState } from './variants/fantasy-draft/build.ts';
 import { buildFranchiseState } from './variants/franchise/build.ts';
+import { stampHistoricalCareerBaselines } from './scenarios/historical-baseline.ts';
 import { createHotSeatScenarioState } from './variants/hot-seat/scenarios/initialize.ts';
 import type { UniverseHistoricalCatalog } from './scenarios/types.ts';
 import { resolveUniverseSettingsForSetup } from './universe-settings.ts';
@@ -52,40 +53,46 @@ function assertRebuildRushLockedSetup(
  */
 export function createUniverseState(input: CreateUniverseStateInput): UniverseState {
   const setup = universeSetupSchema.parse(input.setup);
-  switch (setup.kind) {
-    case 'hot-seat': {
-      const rebuildDefinition = rebuildRushScenarioDefinitionOrNull(setup.scenarioId);
-      if (rebuildDefinition !== null) {
-        assertRebuildRushLockedSetup(setup, rebuildDefinition.lockedSettings);
-        const state = createRebuildRushScenarioState({
-          scenarioId: rebuildDefinition.id,
-          definition: rebuildDefinition,
+  const created = ((): UniverseState => {
+    switch (setup.kind) {
+      case 'hot-seat': {
+        const rebuildDefinition = rebuildRushScenarioDefinitionOrNull(setup.scenarioId);
+        if (rebuildDefinition !== null) {
+          assertRebuildRushLockedSetup(setup, rebuildDefinition.lockedSettings);
+          const state = createRebuildRushScenarioState({
+            scenarioId: rebuildDefinition.id,
+            definition: rebuildDefinition,
+            runId: input.runId,
+            catalog: input.catalog,
+            runSeed: input.runSeed,
+            nowIso: input.nowIso,
+            ...(setup.automation === undefined ? {} : { automation: setup.automation }),
+          });
+          return universeStateSchema.parse({ ...state, variant: 'hot-seat' });
+        }
+        const state = createHotSeatScenarioState({
+          scenarioId: setup.scenarioId as HotSeatScenarioId,
           runId: input.runId,
           catalog: input.catalog,
           runSeed: input.runSeed,
           nowIso: input.nowIso,
+          settings: resolveUniverseSettingsForSetup(setup),
+          ...(setup.destiny === undefined ? {} : { destiny: setup.destiny }),
+          ...(setup.injuryFrequency === undefined ? {} : { injuryFrequency: setup.injuryFrequency }),
           ...(setup.automation === undefined ? {} : { automation: setup.automation }),
         });
         return universeStateSchema.parse({ ...state, variant: 'hot-seat' });
       }
-      const state = createHotSeatScenarioState({
-        scenarioId: setup.scenarioId as HotSeatScenarioId,
-        runId: input.runId,
-        catalog: input.catalog,
-        runSeed: input.runSeed,
-        nowIso: input.nowIso,
-        settings: resolveUniverseSettingsForSetup(setup),
-        ...(setup.destiny === undefined ? {} : { destiny: setup.destiny }),
-        ...(setup.injuryFrequency === undefined ? {} : { injuryFrequency: setup.injuryFrequency }),
-        ...(setup.automation === undefined ? {} : { automation: setup.automation }),
-      });
-      return universeStateSchema.parse({ ...state, variant: 'hot-seat' });
+      case 'franchise': {
+        return buildFranchiseState({ setup, catalog: input.catalog, runId: input.runId, runSeed: input.runSeed, nowIso: input.nowIso });
+      }
+      case 'fantasy-draft': {
+        return buildFantasyDraftState({ setup, catalog: input.catalog, runId: input.runId, runSeed: input.runSeed, nowIso: input.nowIso });
+      }
     }
-    case 'franchise': {
-      return buildFranchiseState({ setup, catalog: input.catalog, runId: input.runId, runSeed: input.runSeed, nowIso: input.nowIso });
-    }
-    case 'fantasy-draft': {
-      return buildFantasyDraftState({ setup, catalog: input.catalog, runId: input.runId, runSeed: input.runSeed, nowIso: input.nowIso });
-    }
-  }
+  })();
+  // Seed exact catalog baselines (pre-start seasons only) so historical
+  // stars arrive with their real recorded scoring/rebounding/assist totals.
+  stampHistoricalCareerBaselines(created, input.catalog);
+  return universeStateSchema.parse(created);
 }

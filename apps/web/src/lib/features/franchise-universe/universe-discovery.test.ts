@@ -3,7 +3,8 @@ import type { UniverseCareerStatLine, UniverseScoutReport } from '@hoop-rush/dat
 import { buildTestLeague } from './universe-test-league.ts';
 import { normalizeSearchText, searchUniversePlayers, searchUniverseTeams } from './universe-search.ts';
 import { filterLeagueDirectory, leagueDirectoryRows } from './universe-league-players.ts';
-import { buildRecordChases, buildUniverseCareerLeaders } from './universe-record-watch.ts';
+import { buildFranchiseLegends, buildRecordChases, buildUniverseCareerLeaders } from './universe-record-watch.ts';
+import { buildUniverseRecordBookView } from './universe-record-book.ts';
 import { contextualScoutLinesOf } from './universe-draft-presenter.ts';
 import { controllerTabForShellTab, offseasonSectionLabelForPhase, shellTabForControllerTab } from './entry/universe-shell.ts';
 import { loadLocalWirePosts, saveLocalWirePosts } from './universe-wire-interactions.ts';
@@ -201,8 +202,10 @@ describe('shell mapping', () => {
     expect(shellTabForControllerTab('office')).toBe('front-office');
     expect(shellTabForControllerTab('awards')).toBe('history');
     expect(shellTabForControllerTab('around')).toBe('league');
+    expect(shellTabForControllerTab('wire')).toBe('wire');
     expect(controllerTabForShellTab('stats')).toBe('stats');
     expect(controllerTabForShellTab('trades')).toBe('trades');
+    expect(controllerTabForShellTab('wire')).toBe('wire');
   });
 
   test('contextual offseason labels name the activity', () => {
@@ -266,6 +269,184 @@ describe('contextual scouting lines', () => {
     const broad = contextualScoutLinesOf(unscouted);
     expect(broad.strengths).toEqual(['Speed in transition']);
     expect(broad.comboLine).toBeNull();
+  });
+});
+
+describe('franchise legends and chase integrity', () => {
+  test('production scored for another franchise never becomes a franchise record', () => {
+    const run = buildTestLeague();
+    const outsider = run.players.find((player) => player.teamId === 'team-01')!;
+    outsider.careerTotals = {
+      regular: blankLine({ gamesPlayed: 800, points: 10000 }),
+      playoffs: blankLine(),
+      championships: 0,
+      seasons: [
+        {
+          seasonKey: '2025-26',
+          teamId: outsider.teamId,
+          regular: blankLine({ gamesPlayed: 800, points: 10000 }),
+          playoffs: blankLine(),
+          stints: [{ teamId: outsider.teamId, regular: blankLine({ gamesPlayed: 800, points: 10000 }), playoffs: blankLine() }],
+        },
+      ],
+      honors: [],
+      lastFoldedSeasonKey: '2025-26',
+    };
+    const local = run.players.find((player) => player.teamId === run.userTeamId)!;
+    local.careerTotals = {
+      regular: blankLine({ gamesPlayed: 200, points: 500 }),
+      playoffs: blankLine(),
+      championships: 0,
+      seasons: [
+        {
+          seasonKey: '2025-26',
+          teamId: run.userTeamId,
+          regular: blankLine({ gamesPlayed: 200, points: 500 }),
+          playoffs: blankLine(),
+          stints: [{ teamId: run.userTeamId, regular: blankLine({ gamesPlayed: 200, points: 500 }), playoffs: blankLine() }],
+        },
+      ],
+      honors: [],
+      lastFoldedSeasonKey: '2025-26',
+    };
+    const legends = buildFranchiseLegends(run);
+    const scorer = legends.find((legend) => legend.title === 'All-time leading scorer');
+    expect(scorer?.playerName).toBe(local.displayName);
+    expect(scorer?.detail).toContain('500');
+  });
+
+  test('retired players are targets, never active chasers', () => {
+    const run = buildTestLeague();
+    const leader = run.players.find((player) => player.teamId === 'team-01')!;
+    leader.careerTotals = {
+      regular: blankLine({ gamesPlayed: 900, points: 20000 }),
+      playoffs: blankLine(),
+      championships: 0,
+      seasons: [],
+      honors: [],
+      lastFoldedSeasonKey: run.seasonKey,
+    };
+    const chaser = run.players.find((player) => player.teamId === run.userTeamId)!;
+    chaser.careerTotals = {
+      regular: blankLine({ gamesPlayed: 800, points: 19500 }),
+      playoffs: blankLine(),
+      championships: 0,
+      seasons: [],
+      honors: [],
+      lastFoldedSeasonKey: run.seasonKey,
+    };
+    run.retiredPlayers = [
+      {
+        playerId: leader.playerId,
+        displayName: 'Retired Challenger',
+        teamId: 'team-02',
+        overall: 95,
+        age: 44,
+        retiredSeasonKey: '2025-26',
+        careerTotals: {
+          regular: blankLine({ gamesPlayed: 850, points: 19800 }),
+          playoffs: blankLine(),
+          championships: 0,
+          seasons: [],
+          honors: [],
+        },
+      } as never,
+    ];
+    const chases = buildRecordChases(run, buildUniverseCareerLeaders(run), 10);
+    expect(chases.some((chase) => chase.playerName === 'Retired Challenger')).toBe(false);
+    expect(chases.some((chase) => chase.playerId === chaser.playerId)).toBe(true);
+  });
+
+  test('no passing estimate while an active leader is extending the gap', () => {
+    const run = buildTestLeague();
+    const leader = run.players.find((player) => player.teamId === 'team-01')!;
+    const chaser = run.players.find((player) => player.teamId === run.userTeamId)!;
+    leader.careerTotals = {
+      regular: blankLine({ gamesPlayed: 900, points: 20000 }),
+      playoffs: blankLine(),
+      championships: 0,
+      seasons: [],
+      honors: [],
+      lastFoldedSeasonKey: run.seasonKey,
+    };
+    chaser.careerTotals = {
+      regular: blankLine({ gamesPlayed: 800, points: 19000 }),
+      playoffs: blankLine(),
+      championships: 0,
+      seasons: [],
+      honors: [],
+      lastFoldedSeasonKey: '2025-26',
+    };
+    const seasonRow = (player: typeof leader, pointsPerGame: number) => ({
+      playerId: player.playerId,
+      teamId: player.teamId,
+      gamesPlayed: 25,
+      starts: 25,
+      seconds: 25 * 30 * 60,
+      points: pointsPerGame * 25,
+      rebounds: 100,
+      offRebounds: 20,
+      assists: 100,
+      steals: 25,
+      blocks: 10,
+      turnovers: 50,
+      fouls: 50,
+      fgm: 180,
+      fga: 360,
+      tpm: 40,
+      tpa: 100,
+      ftm: 100,
+      fta: 120,
+    });
+    run.season.playerStats = [seasonRow(leader, 30), seasonRow(chaser, 25)];
+    const chases = buildRecordChases(run, buildUniverseCareerLeaders(run), 10);
+    const chase = chases.find((entry) => entry.playerId === chaser.playerId);
+    expect(chase).toBeDefined();
+    // 19000 + 625 current = 19625, gap 375 — but the leader scores 30/game
+    // to the chaser's 25, so no honest passing estimate exists.
+    expect(chase?.gamesEstimate).toBeNull();
+  });
+
+  test('playoff marks survive the top-ten limit applied per competition', () => {
+    const run = buildTestLeague();
+    const star = run.players[0]!;
+    const record = (value: number, phase: 'regular' | 'playoff', gameId: string) => ({
+      category: 'points' as const,
+      value,
+      gameId,
+      playerId: star.playerId,
+      displayName: star.displayName,
+      teamId: star.teamId,
+      opponentTeamId: run.userTeamId,
+      opponentAbbreviation: 'T0',
+      phase,
+      dayOffset: 1,
+      slot: 1,
+    });
+    run.leagueGameHighs = [
+      ...Array.from({ length: 10 }, (_, i) => record(90 - i, 'regular' as const, `g-${String(i)}`)),
+      record(50, 'playoff' as const, 'g-po'),
+    ];
+    run.season.games = [
+      {
+        gameId: 'g-0',
+        phase: 'regular',
+        slot: 1,
+        round: null,
+        seriesId: null,
+        gameOrdinal: null,
+        dayOffset: 1,
+        homeTeamId: run.userTeamId,
+        awayTeamId: star.teamId,
+        homePoints: 100,
+        awayPoints: 90,
+        overtimePeriods: 0,
+      },
+    ];
+    const view = buildUniverseRecordBookView(run);
+    const playoffEntries = view.leagueGameHighs.points.filter((entry) => entry.record.phase === 'playoff');
+    expect(playoffEntries).toHaveLength(1);
+    expect(playoffEntries[0]?.value).toBe(50);
   });
 });
 

@@ -329,6 +329,9 @@ function advanceUniversePlayoffStep(
     const champion = seriesWinner(finals);
     if (champion !== null) {
       playoffs.championTeamId = champion as FranchiseId;
+      // Immutable championship roster, captured before any offseason moves
+      // so permanent accounting credits the players who actually won it.
+      playoffs.championRosterPlayerIds ??= state.players.filter((player) => player.teamId === champion).map((player) => player.playerId);
       if (champion === state.userTeamId) playoffs.userFinish = 'champion';
       lockUniverseFinalsMvp(state);
       updatePlayoffBadges(state);

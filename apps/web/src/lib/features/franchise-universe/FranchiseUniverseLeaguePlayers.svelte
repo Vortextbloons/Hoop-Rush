@@ -298,7 +298,14 @@
         <p class="hs-label m-0 text-[var(--hs-rim-text)]">Retired legends still in the books</p>
         {#each retiredRows as record (record.playerId)}
           <p class="m-0 text-sm text-[var(--hs-muted)]">
-            <strong class="text-[var(--hs-ink)]">{record.displayName}</strong>
+            <button
+              type="button"
+              class="hs-dir-retired-link"
+              aria-label={`View ${record.displayName} career profile`}
+              onclick={() => controller.openRetiredProfile(record.playerId)}
+            >
+              <strong>{record.displayName}</strong>
+            </button>
             · retired {record.retiredSeasonKey} · {record.careerTotals.regular.points.toLocaleString()} career points ·
             {record.careerTotals.championships} title{record.careerTotals.championships === 1 ? '' : 's'}
           </p>
@@ -471,6 +478,17 @@
     gap: 0.3rem;
     border-top: 1px solid var(--hs-line-soft);
     padding-top: 0.6rem;
+  }
+  .hs-dir-retired-link {
+    border: 0;
+    background: transparent;
+    color: var(--hs-ink);
+    cursor: pointer;
+    font: inherit;
+    padding: 0;
+  }
+  .hs-dir-retired-link:hover {
+    text-decoration: underline;
   }
   @media (max-width: 820px) {
     .hs-dir-row {

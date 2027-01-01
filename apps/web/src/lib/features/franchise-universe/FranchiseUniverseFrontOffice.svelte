@@ -33,8 +33,8 @@
   // Trades live in their own top-level destination. Here the third tab
   // names the current offseason activity instead of a generic Transition.
   const sectionOptions: readonly { readonly value: UniverseFrontOfficeSection; readonly label: string }[] = [
-    { value: 'assets', label: 'Cap & Assets' },
-    { value: 'moves', label: 'Moves & slots' },
+    { value: 'assets', label: 'Contracts & cap' },
+    { value: 'moves', label: 'Roster moves' },
     { value: 'transition', label: offseasonSectionLabelForPhase(run.phase) },
   ];
   const effectiveSection = $derived(section === 'trade' ? 'assets' : section);

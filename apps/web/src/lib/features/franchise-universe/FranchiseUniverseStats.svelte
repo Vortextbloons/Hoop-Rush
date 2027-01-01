@@ -15,6 +15,19 @@
 
   const controller = useUniverseController();
   let section = $state<'leaders' | 'records' | 'awards'>('leaders');
+  let recordCategory = $state<string | null>(null);
+
+  // Deep links (Record Watch chases) land directly on the Record Book,
+  // optionally highlighting one category board.
+  $effect(() => {
+    const request = controller.consumeStatsSectionRequest();
+    if (request !== null) {
+      if (request.section === 'records' || request.section === 'leaders' || request.section === 'awards') {
+        section = request.section;
+      }
+      recordCategory = request.category;
+    }
+  });
 </script>
 
 <div class="hs-grid-safe grid w-full min-w-0 max-w-full gap-4">
@@ -51,7 +64,7 @@
             }}
           />
         {:else if section === 'records'}
-          <FranchiseUniverseRecordBook {run} />
+          <FranchiseUniverseRecordBook {run} highlightCategory={recordCategory} />
         {:else}
           <FranchiseUniverseAwards {run} />
         {/if}

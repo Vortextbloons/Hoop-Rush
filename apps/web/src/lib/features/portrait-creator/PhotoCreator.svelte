@@ -174,7 +174,7 @@
   <div class="creator-grid">
     <div class="creator-preview-col">
       <Panel padding="md" aria-label="Character preview">
-        <GeneratedPortrait {appearance} {displayName} />
+        <GeneratedPortrait {appearance} {displayName} framing="bust" />
         <div class="creator-badges">
           <Badge>{prettyFeatureId(appearance.hair.id)} hair</Badge>
           {#if appearance.facialHair.id !== 'none'}

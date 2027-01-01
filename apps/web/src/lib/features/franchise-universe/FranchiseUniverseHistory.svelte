@@ -35,7 +35,7 @@
   }
 
   const historyTabOptions = [
-    { value: 'awards' as const, label: 'Awards', badge: null },
+    { value: 'awards' as const, label: 'Past winners', badge: null },
     { value: 'legacy' as const, label: 'Legacy', badge: null },
   ];
 </script>

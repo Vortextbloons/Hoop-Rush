@@ -25,10 +25,12 @@ export { archiveUniverseSeason, buildUniverseReportCard, buildUniverseSeasonArch
 export {
   blankUniverseCareerStatLine,
   blankUniverseCareerTotals,
+  championshipPlayerIdsOf,
   foldUniverseCareerSeason,
   previousTeamIdOf,
   recordUniverseCareerEvent,
   recordUniverseRetiredPlayer,
+  type UniverseCareerStintInput,
 } from './career-history.ts';
 export {
   UNIVERSE_PAUSE_CONDITION_IDS,

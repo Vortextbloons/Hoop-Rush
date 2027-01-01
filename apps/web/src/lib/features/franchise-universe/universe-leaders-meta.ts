@@ -1,7 +1,7 @@
 import type { UniversePlayer } from '@hoop-rush/data-contracts';
 import leadersMetaJson from './data/leaders-meta.json';
 
-export type LeaderScope = 'players' | 'teams' | 'games' | 'rookies' | 'sophomores' | 'records';
+export type LeaderScope = 'players' | 'teams' | 'games' | 'rookies' | 'sophomores';
 
 export type LeaderCategory =
   | 'points'
@@ -18,16 +18,7 @@ export type LeaderCategory =
   | 'oppPoints'
   | 'turnovers'
   | 'ladder'
-  | 'leap'
-  | 'seasonPoints'
-  | 'seasonRebounds'
-  | 'seasonAssists'
-  | 'gamePoints'
-  | 'gameRebounds'
-  | 'gameAssists'
-  | 'gameSteals'
-  | 'gameBlocks'
-  | 'gameThrees';
+  | 'leap';
 
 export type LeaderValueMode = 'per-game' | 'totals';
 

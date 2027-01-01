@@ -9,7 +9,6 @@ import {
   type LeaderValueMode,
 } from './universe-leaders-meta.ts';
 import { buildPlayerLeaderBoard } from './universe-leaders-players.ts';
-import { buildRecordLeaderBoard } from './universe-leaders-records.ts';
 import { buildTeamLeaderBoard } from './universe-leaders-teams.ts';
 
 export type {
@@ -39,6 +38,7 @@ export function buildLeaderBoard(
     return buildPlayerLeaderBoard(state, scope, category, meta, mode);
   }
   if (scope === 'teams') return buildTeamLeaderBoard(state, category, meta, mode);
-  if (scope === 'games') return buildGameHighLeaderBoard(state, category, meta);
-  return buildRecordLeaderBoard(state, category, meta);
+  // Records have a single home in the Record Book (Stats); there is no
+  // duplicate records scope competing with it here.
+  return buildGameHighLeaderBoard(state, category, meta);
 }

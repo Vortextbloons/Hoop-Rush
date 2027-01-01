@@ -353,10 +353,15 @@ export function playerProfileSeasonLinesOf(run: UniverseState, player: UniverseP
   const teamById = new Map(run.teams.map((team) => [team.teamId, team]));
   const bySeason = new Map<string, PlayerProfileSeasonLine>();
   for (const season of player.careerTotals?.seasons ?? []) {
+    const stintTeams = season.stints ?? [];
+    const multiTeam = new Set(stintTeams.map((stint) => stint.teamId)).size > 1;
     bySeason.set(season.seasonKey, {
       seasonKey: season.seasonKey,
       teamId: season.teamId,
-      teamAbbreviation: teamById.get(season.teamId)?.abbreviation ?? season.teamId.slice(0, 3).toUpperCase(),
+      teamAbbreviation: multiTeam
+        ? 'TOT'
+        : (teamById.get(stintTeams[0]?.teamId ?? season.teamId)?.abbreviation ??
+          (stintTeams[0]?.teamId ?? season.teamId).slice(0, 3).toUpperCase()),
       regular: season.regular.gamesPlayed > 0 ? season.regular : null,
       playoffs: season.playoffs.gamesPlayed > 0 ? season.playoffs : null,
       isCurrent: season.seasonKey === run.seasonKey,
@@ -385,6 +390,8 @@ export interface PlayerCareerTotalsView {
   readonly championships: number;
   /** First season folded into the totals; totals are exact from here on ("recorded in this save"). */
   readonly recordedFromSeasonKey: string | null;
+  /** Totals include a catalog baseline from before the run's start year. */
+  readonly historicalBaseline: boolean;
 }
 
 /** Career totals: folded permanent lines plus the not-yet-folded current season. */
@@ -407,6 +414,7 @@ export function playerCareerTotalsOf(run: UniverseState, player: UniversePlayer)
     playoffs,
     championships,
     recordedFromSeasonKey: firstFolded ?? (regular.gamesPlayed > 0 || playoffs.gamesPlayed > 0 ? run.seasonKey : null),
+    historicalBaseline: folded?.historicalBaseline ?? false,
   };
 }
 
@@ -493,6 +501,21 @@ export function playerProfileAchievementsOf(run: UniverseState, player: Universe
     } else {
       existing.count += 1;
       existing.seasonKeys.push(honor.seasonKey);
+    }
+  }
+  // Lifetime counts are permanent even when detailed honor entries aged out.
+  for (const [awardId, count] of Object.entries(player.careerTotals?.honorCounts ?? {})) {
+    const existing = grouped.get(awardId);
+    if (existing !== undefined) {
+      existing.count = Math.max(existing.count, count);
+    } else {
+      grouped.set(awardId, {
+        awardId,
+        title: ACHIEVEMENT_SHORT_LABELS[awardId] ?? awardId,
+        shortLabel: ACHIEVEMENT_SHORT_LABELS[awardId] ?? awardId,
+        count,
+        seasonKeys: [],
+      });
     }
   }
   const lines = [...grouped.values()].sort((a, b) => b.count - a.count || a.title.localeCompare(b.title));
