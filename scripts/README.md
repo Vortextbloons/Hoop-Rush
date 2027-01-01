@@ -2,6 +2,12 @@
 
 Root-level harnesses and generators, invoked through the root `package.json` scripts. This file is the index; each script's header comment is the detailed reference.
 
+## Shared agent work
+
+See [coordination and recovery](agent/README.md) for `bun run agent`, assignment checks
+(`bun run verify --task=RUN/TASK`) and independent acceptance (`bun run verify --integration=RUN`).
+Run `bun run test:agent` for the tooling tests.
+
 ## Verify harness — `verify-agent.mjs`
 
 The agent/CI gate. Default run scopes format and tests to packages changed versus `--base=<ref>` (default `origin/main`, falling back to `HEAD`); `--all` runs everything.

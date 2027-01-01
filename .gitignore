@@ -10,9 +10,8 @@
 !packages/*/AGENTS.md
 *.mdc
 
-/AGENTS.md
-/packages/engine/AGENTS.md
-/packages/importer/AGENTS.md
+!/AGENTS.md
+/.agent/
 plans/
 plans/*
 plans/
@@ -94,7 +93,10 @@ agent-transcripts/*
 .codex-remote-attachments/
 .scratch-*
 
-Docs/
+/Docs/*
+!/Docs/02-architecture/
+/Docs/02-architecture/*
+!/Docs/02-architecture/module-map.md
 strip-comments.mjs
 Guide/
 

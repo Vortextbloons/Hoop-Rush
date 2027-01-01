@@ -40,6 +40,8 @@ export interface TripContext {
   prepOptions?: TeamPrepOptions;
   /** Coverage heat per player key (defensive adaptation), 5v5 trips. */
   adaptationHeat?: Map<string, number>;
+  /** Team rhythm heat per side (defense keyed to recent makes), 5v5 trips. */
+  teamRhythmHeat?: [number, number];
   /** Active player keys cached by the game loop until the next lineup sync. */
   activePlayerKeys?: ReadonlySet<string>;
   /** Set when the kernel reported changed personal-foul counts this trip. */
@@ -67,6 +69,7 @@ export function createTripContext(
     passingAnchorFactor: 0.5 + (profile.parameters.assistAnchorRating - 50) / 100,
     possessionStart: 'neutral',
     adaptationHeat: new Map<string, number>(),
+    teamRhythmHeat: [0, 0],
     ...(effects !== undefined ? { effects } : {}),
     ...(prepOptions !== undefined ? { prepOptions } : {}),
   };

@@ -9,6 +9,16 @@ import { fileURLToPath } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const runStartedAt = Date.now();
 const args = process.argv.slice(2);
+if (args.some((arg) => /^--(?:task|integration)(?:=|$)/.test(arg))) {
+  try {
+    if (args.length !== 1 || !args[0].includes('=')) throw Error('Use --task=RUN/TASK or --integration=RUN alone.');
+    const { verify } = await import('./agent/verify.mjs');
+    process.exit(verify(root, args[0]) ? 0 : 1);
+  } catch (error) {
+    console.error(error.message);
+    process.exit(1);
+  }
+}
 const all = args.includes('--all');
 const fast = args.includes('--fast');
 const fresh = args.includes('--fresh');
@@ -178,6 +188,10 @@ if (ordered.length === 0 && !allChanged) {
 
 const fmtArgs = fix ? ['fmt', '--write', '.'] : all || hasPkgFilter ? ['fmt', '--check', '.'] : ['fmt', '--check', `--changed=${baseRef}`];
 await runAsync(fix ? 'fix:format' : 'format', ['bun', ...fmtArgs], root, 'bun run format');
+
+if (!fix && (all || uniquePaths.some((path) => path.startsWith('scripts/agent/') || path === 'scripts/verify-agent.mjs'))) {
+  await runAsync('agent:tests', ['bun', 'run', 'test:agent'], root, 'bun run test:agent');
+}
 
 if (fix) {
   await runAsync('barrels:generate', ['bun', 'scripts/generate-barrels.mjs'], root, 'bun run barrels');

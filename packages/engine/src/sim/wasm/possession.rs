@@ -1536,6 +1536,12 @@ impl Trip<'_> {
         for heat in self.shooter_heat.iter_mut() {
             *heat *= 0.96;
         }
+        // Team rhythm heat (slot 5) cools faster than individual shooter
+        // heat: a defensive scheme keyed to the offense's recent makes
+        // fades within a couple of trips once the makes stop.
+        for side in 0..2 {
+            self.shooter_heat[side * 10 + 5] *= 0.94;
+        }
         let offense = self.offense;
         let defense = 1 - offense;
         let handler = if self.continuations == 0 {
@@ -2141,6 +2147,14 @@ impl Trip<'_> {
                 adaptation += (max_heat * 0.005).min(0.035) * 0.3 * strength;
             }
         }
+        // Team rhythm adaptation: an offense that has been making shots
+        // faces a defense keyed up across every zone and player, not just
+        // the hot shooter. This is the run-stopper — repeated makes make
+        // the next good look scarcer until the defense cools.
+        if strength > 0.0 && self.teams[offense].interaction_active {
+            let rhythm = self.shooter_heat[offense * 10 + 5];
+            adaptation -= (rhythm * 0.012).min(0.06) * strength;
+        }
         let raw = base
             + skill
             + contest
@@ -2186,6 +2200,17 @@ impl Trip<'_> {
         if three && side * 10 + player < 20 {
             let slot = &mut self.shooter_heat[side * 10 + player];
             *slot = (*slot + heat_delta).min(8.0);
+        }
+        // Team rhythm: made baskets raise the whole offense's coverage
+        // temperature (the defense loads up on what is working); misses
+        // add nothing and the heat decays in phase_shot. Gated to
+        // interaction-active trips so legacy/battle paths are untouched.
+        if made
+            && self.teams[side].interaction_active
+            && self.teams[side].adaptation_strength > 0.0
+        {
+            let slot = &mut self.shooter_heat[side * 10 + 5];
+            *slot = (*slot + if three { 1.5 } else { 1.0 }).min(7.0);
         }
         if !record_stats {
             return;
@@ -2461,6 +2486,7 @@ impl Trip<'_> {
             for slot in 0..5 {
                 output[916 + side * 5 + slot] = self.shooter_heat[side * 10 + slot];
             }
+            output[926 + side] = self.shooter_heat[side * 10 + 5];
         }
     }
 }
@@ -2578,6 +2604,13 @@ pub extern "C" fn run_trip() -> u32 {
     for side in 0..2 {
         for slot in 0..5 {
             trip.shooter_heat[side * 10 + slot] = dynamic[33 + side * 5 + slot];
+        }
+        // Slot 5 per side carries the team rhythm heat (see phase_shot);
+        // the host persists it through dynamic slots 43..44, free in 5v5
+        // layouts after the evidence block. Interaction-inactive trips
+        // (battle, duels, fixed-five legacy paths) never read it.
+        if trip.teams[side].interaction_active {
+            trip.shooter_heat[side * 10 + 5] = dynamic[43 + side];
         }
     }
     if c.has_havoc {

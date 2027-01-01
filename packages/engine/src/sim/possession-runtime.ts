@@ -186,6 +186,8 @@ function writeDynamic(runtime: _Runtime, offense: SideIndex): void {
       values[33 + slot] = key0 === undefined ? (heat.get(ctx.preps[0].keyOf(players0[slot]!)) ?? 0) : (heat.get(key0) ?? 0);
       values[38 + slot] = key1 === undefined ? (heat.get(ctx.preps[1].keyOf(players1[slot]!)) ?? 0) : (heat.get(key1) ?? 0);
     }
+    values[43] = ctx.teamRhythmHeat?.[0] ?? 0;
+    values[44] = ctx.teamRhythmHeat?.[1] ?? 0;
   }
 }
 
@@ -333,6 +335,10 @@ function applyOutput(runtime: _Runtime, output: Float64Array): void {
       const key1 = keys1[slot];
       heat.set(key0 ?? ctx.preps[0].keyOf(players0[slot]!), output[916 + slot]!);
       heat.set(key1 ?? ctx.preps[1].keyOf(players1[slot]!), output[921 + slot]!);
+    }
+    if (ctx.teamRhythmHeat !== undefined) {
+      ctx.teamRhythmHeat[0] = output[926]!;
+      ctx.teamRhythmHeat[1] = output[927]!;
     }
   }
 }
