@@ -115,8 +115,9 @@ breaks the "preserve historical files" rule above, deliberately: local saves
 were dropped at the same time (client database namespace
 `hoop-rush-saves-v3`; `hoop-rush-saves-v2` and older are never read again),
 and Supabase holds only temporary room coordination, so in-flight rooms end
-at cutover. Fresh databases need nothing — `supabase db push` applies the
-baseline and the six follow-ups in order.
+at cutover. Fresh databases need nothing — `supabase db push` applies the baseline and the
+six follow-ups in order locally, or `supabase db push --remote --yes` on a
+fresh hosted project.
 
 A hosted database that already applied the old chain has remote-only history
 rows. Adopting the squash there:
@@ -126,21 +127,23 @@ rows. Adopting the squash there:
    `pg_dump "$DB_URL" > backup-before-squash.sql` (keep the file; it is the
    rollback path).
 3. Check what the hosted project believes is applied:
-   `supabase migration list --linked`. Note every remote-only version.
+   `supabase migration list --remote`. Note every remote-only version.
 4. Decide by schema, not by hope: dump the hosted schema-only
    (`pg_dump "$DB_URL" --schema-only`) and compare with
    `20261229000000_baseline.sql`.
    - **Schemas match (expected):** the baseline is already the hosted schema.
      Reconcile history without re-running DDL:
-     `supabase migration repair --status reverted <each remote-only old version>`,
-     then `supabase migration repair --status applied 20261229000000`,
-     then `supabase db push` to apply `20261229000001`–`20261229000006`.
+     `supabase migration repair --remote --yes --status reverted <each remote-only old version>`,
+     then
+     `supabase migration repair --remote --yes --status applied 20261229000000`,
+     then `supabase db push --remote --yes` to apply
+     `20261229000001`–`20261229000006`.
    - **Schemas differ:** stop. Either fix the drift by hand until they match,
-     or — acceptable only because this data is temporary coordination —
-     reset the linked database (`supabase db reset --linked`) during the
-     window and let it rebuild from the baseline. This destroys all rooms.
-5. Verify: `supabase migration list --linked` shows no remote-only/local-only
-   drift; re-run `supabase db lint --linked` and the SQL suites against a
+     or — acceptable only because this data is temporary coordination — reset
+     the linked database (`supabase db reset --remote --yes`) during the window
+     and let it rebuild from the baseline. This destroys all rooms.
+5. Verify: `supabase migration list --remote` shows no remote-only/local-only
+   drift; re-run `supabase db lint --remote` and the SQL suites against a
    local stack built from this chain; exercise room create/join/sync with
    the v2 protocol client before reopening traffic.
 6. Rollback if verification fails: restore `backup-before-squash.sql` into
