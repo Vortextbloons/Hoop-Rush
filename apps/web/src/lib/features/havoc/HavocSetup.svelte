@@ -61,7 +61,7 @@
     </Panel>
   {:else}
     <PageHeader eyebrow="Hoop Havoc · Anything but ordinary">
-      {#snippet title()}Real legends.<br /><span>Unreal powers.</span>{/snippet}
+      {#snippet title()}Real legends.<br /><span class="text-[var(--h-pink)]">Unreal powers.</span>{/snippet}
       {#snippet actions()}
         <ActionLink tone="secondary" href={resolve('havoc/history/')}>Run history</ActionLink>
       {/snippet}
