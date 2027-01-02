@@ -2,50 +2,17 @@ import type {
   HavocComparison,
   HavocDraftPick,
   HavocGameResult,
-  HavocMutationEntry,
   HavocMutationId,
   HavocParticipantKind,
   HavocScoringEntry,
   HavocStatLine,
   HavocTier,
 } from '@hoop-rush/data-contracts';
-import { trueShootingRate, usagePossessions } from '#lib/format.js';
+import { formatSignedPoints, trueShootingRate, usagePossessions } from '#lib/format.js';
 import type { HavocRunView } from '@hoop-rush/application/havoc';
-import { havocMutationDefinitionOf, havocMutationIsTeamExclusive } from '@hoop-rush/engine';
-import { gamecastBattleMutationNameOf } from '#lib/gamecast/gamecast-battle-playback.js';
+import { havocMutationIsTeamExclusive } from '@hoop-rush/engine';
 
 export const HAVOC_TIER_COLORS: Record<HavocTier, string> = { 1: '#37B7CC', 2: '#E8AD38', 3: '#B39AE8' };
-
-export function havocRecordLabel(wins: number, losses: number): string {
-  return `${String(wins)}–${String(losses)}`;
-}
-
-export { formatGamecastClock as formatHavocClock, gamecastPeriodLabel as havocPeriodLabel } from '#lib/gamecast/gamecast-broadcast-view.js';
-export {
-  gamecastBattleEventMutationIdOf as havocEventMutationIdOf,
-  gamecastBattleEventTextOf as havocEventTextOf,
-} from '#lib/gamecast/gamecast-battle-playback.js';
-export type { GamecastBattleEventNameContext as HavocEventNameContext } from '#lib/gamecast/gamecast-battle-playback.js';
-
-export const mutationNameOf = gamecastBattleMutationNameOf;
-
-export function formatSignedPoints(points: number): string {
-  return points > 0 ? `+${String(points)}` : String(points);
-}
-
-export { gamecastBattleParticipantKindLabel as havocParticipantKindLabel } from '#lib/gamecast/gamecast-battle-labels.js';
-
-export function mutationDescriptionOf(mutationId: HavocMutationId): string {
-  return havocMutationDefinitionOf(mutationId).description;
-}
-
-export function mutationDownsideOf(mutationId: HavocMutationId): string {
-  return havocMutationDefinitionOf(mutationId).downside;
-}
-
-export function mutationTierOf(mutationId: HavocMutationId): HavocTier {
-  return havocMutationDefinitionOf(mutationId).tier;
-}
 
 const HAVOC_SCORING_SOURCE_LABELS: Record<string, string> = {
   roulette: 'Basketball Roulette',
@@ -223,27 +190,6 @@ export function havocMvpFormulaLabel(weights: HavocComparison['mvpIndexWeights']
     term(weights.turnovers, 'turnovers', false),
   ].join(' ');
 }
-export function havocFieldLabel(field: string): string {
-  const spaced = field.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2');
-  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
-}
-
-export function mutationEntriesSummary(entries: readonly HavocMutationEntry[]): string {
-  return entries.map((entry) => mutationNameOf(entry.mutationId)).join(', ');
-}
-
-const HAVOC_SPECIALIST_CATEGORY_LABELS: Record<string, string> = {
-  scoring: 'Scoring',
-  playmaking: 'Playmaking',
-  defense: 'Defense',
-  rebounding: 'Rebounding',
-  athleticism: 'Athleticism',
-};
-
-export function havocSpecialistCategoryLabel(category: string): string {
-  return HAVOC_SPECIALIST_CATEGORY_LABELS[category] ?? category;
-}
-
 export function havocOwnedExclusiveMutationIds(picks: readonly HavocDraftPick[]): ReadonlySet<HavocMutationId> {
   const owned = new Set<HavocMutationId>();
   for (const pick of picks) {

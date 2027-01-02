@@ -4,18 +4,12 @@
   import HavocComparisonView from './HavocComparisonView.svelte';
   import HavocMvpCard from './HavocMvpCard.svelte';
   import RarityTierBadge from '#lib/components/RarityTierBadge.svelte';
-  import { trueShootingPct, usagePct } from '#lib/format.js';
+  import { recordLabel, trueShootingPct, usagePct } from '#lib/format.js';
+  import { gamecastBattleParticipantKindLabel } from '#lib/gamecast/gamecast-battle-labels.js';
+  import { mutationNameOf } from '#lib/components/basketball/mutation-presentation.js';
   import type { PlayerStatColumn, PlayerStatsTotals } from '#lib/components/player-stats-table.js';
   import PlayerStatsTable from '#lib/components/PlayerStatsTable.svelte';
-  import {
-    havocParticipantKindLabel,
-    havocRecordLabel,
-    havocTeamUsageOf,
-    havocTrueShootingDelta,
-    havocUsageDelta,
-    havocUsageOf,
-    mutationNameOf,
-  } from './havoc-presentation';
+  import { havocTeamUsageOf, havocTrueShootingDelta, havocUsageDelta, havocUsageOf } from './havoc-presentation';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Disclosure from '#lib/components/ui/Disclosure.svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
@@ -138,7 +132,7 @@
   <Panel as="section" padding="md" aria-labelledby="havoc-report-heading">
     <SectionHeading eyebrow={`Havoc Report · ${report.runId}`} headingId="havoc-report-heading" align="end">
       {#snippet title()}
-        {havocRecordLabel(report.havoc.wins, report.havoc.losses)}
+        {recordLabel(report.havoc.wins, report.havoc.losses)}
         {#if report.perfectSeason}
           <span class="text-primary">· 82–0</span>
         {/if}
@@ -325,7 +319,7 @@
                   <span class="block max-w-44 truncate text-left font-semibold">
                     {line.displayName}
                     <span class="ml-1 font-mono text-[11px] font-normal text-muted-foreground">
-                      {havocParticipantKindLabel(line.kind)}
+                      {gamecastBattleParticipantKindLabel(line.kind)}
                     </span>
                   </span>
                 {/snippet}

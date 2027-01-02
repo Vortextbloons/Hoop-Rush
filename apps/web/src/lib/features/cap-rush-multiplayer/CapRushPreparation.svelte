@@ -8,7 +8,7 @@
   import { CAP_RUSH_CAP_LINE_DOLLARS, CAP_RUSH_SPIN_PURCHASES, REQUIRED_RATING_KEYS } from '@hoop-rush/data-contracts';
   import { capRushSpinEligibility } from '@hoop-rush/engine';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
-  import { havocFieldLabel } from '#lib/features/havoc/havoc-presentation.js';
+  import { fieldLabel } from '#lib/format.js';
   import type { CapRushArt } from '../cap-rush/cap-rush-art.js';
   import { capRushSpinPurchaseLabel, capStatusClass, capStatusLabel } from '../cap-rush/cap-rush-presentation.js';
   import CapRushSpinDecision from '../cap-rush/CapRushSpinDecision.svelte';
@@ -95,7 +95,7 @@
     const baseline = marketPlayer(pickForReceipt(receipt)?.playerId ?? null)?.source.profile.ratings;
     if (baseline === undefined) return [];
     return REQUIRED_RATING_KEYS.filter((key) => baseline[key] !== receipt.effective.ratings[key]).map((key) => ({
-      label: havocFieldLabel(key),
+      label: fieldLabel(key),
       from: baseline[key],
       to: receipt.effective.ratings[key],
     }));

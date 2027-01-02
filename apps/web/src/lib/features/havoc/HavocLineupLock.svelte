@@ -5,7 +5,7 @@
   import { initialsOf } from '#lib/branding.js';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import RarityTierBadge from '#lib/components/RarityTierBadge.svelte';
-  import HavocMutationList from './HavocMutationList.svelte';
+  import MutationList from '#lib/components/basketball/MutationList.svelte';
   import Disclosure from '#lib/components/ui/Disclosure.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
@@ -54,7 +54,7 @@
         <div class="lineup-abilities">
           <Disclosure summary={`Abilities · ${String(slot.mutations.length)}`}>
             <div class="lineup-powers" data-havoc-lineup-package>
-              <HavocMutationList mutations={slot.mutations} readable />
+              <MutationList mutations={slot.mutations} readable />
             </div>
           </Disclosure>
         </div>

@@ -6,7 +6,9 @@
   import RarityTierBadge from '#lib/components/RarityTierBadge.svelte';
   import HavocSquadReport from './HavocSquadReport.svelte';
   import HavocLineupLock from './HavocLineupLock.svelte';
-  import { havocComparisonStatusLabel, havocRecordLabel, mutationEntriesSummary } from './havoc-presentation';
+  import { havocComparisonStatusLabel } from './havoc-presentation';
+  import { mutationEntriesSummary } from '#lib/components/basketball/mutation-presentation.js';
+  import { recordLabel } from '#lib/format.js';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Disclosure from '#lib/components/ui/Disclosure.svelte';
@@ -40,7 +42,7 @@
     <div class="mt-4">
       <PageHeader
         eyebrow="Hoop Havoc · Saved season"
-        title={`${havocRecordLabel(run.havocWins, run.havocLosses)}${run.perfectSeason ? ' · 82–0' : ''}`}
+        title={`${recordLabel(run.havocWins, run.havocLosses)}${run.perfectSeason ? ' · 82–0' : ''}`}
       >
         {#snippet actions()}
           {#if run.completionState === 'abandoned'}<Badge tone="neutral">Unsuccessful run preserved</Badge>{/if}
@@ -62,10 +64,10 @@
         <Panel as="section" padding="md">
           <SectionHeading title="Record" level={2} size="sm" />
           <StatGrid class="mt-3" columns={2} mobile={2} gap="md">
-            <StatTile label="Havoc record" size="sm" valueClass="font-mono" value={havocRecordLabel(run.havocWins, run.havocLosses)} />
+            <StatTile label="Havoc record" size="sm" valueClass="font-mono" value={recordLabel(run.havocWins, run.havocLosses)} />
             <StatTile label="Normal record" size="sm" valueClass="font-mono" data-havoc-detail-normal-record>
               {#if comparisonComplete && comparison !== null}
-                {havocRecordLabel(comparison.normal.wins, comparison.normal.losses)}
+                {recordLabel(comparison.normal.wins, comparison.normal.losses)}
               {:else}
                 <span class="text-muted-foreground">Hidden until the comparison completes</span>
               {/if}

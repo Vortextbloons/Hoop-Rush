@@ -10,13 +10,14 @@
     havocTrueShootingRateOf,
     havocUsageDelta,
     havocUsageOf,
-    mutationNameOf,
+  } from './havoc-presentation';
+  import {
     mutationDescriptionOf,
     mutationDownsideOf,
+    mutationNameOf,
     mutationTierOf,
-    formatSignedPoints,
-  } from './havoc-presentation';
-  import { trueShootingRate } from '#lib/format.js';
+  } from '#lib/components/basketball/mutation-presentation.js';
+  import { formatSignedPoints, trueShootingRate } from '#lib/format.js';
   import { faceEntryFor } from '#lib/assets/shared-art.js';
   import { useSharedArt } from '#lib/assets/use-shared-art.svelte.js';
   import { initialsOf } from '#lib/branding.js';

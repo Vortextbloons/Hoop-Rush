@@ -9,7 +9,8 @@
   import HavocComparisonChart from './HavocComparisonChart.svelte';
   import HavocGameDetail from './HavocGameDetail.svelte';
   import AchievementReveal from '#lib/features/profile/AchievementReveal.svelte';
-  import { havocRecordLabel, havocDeltaTitle, formatSignedPoints } from './havoc-presentation';
+  import { havocDeltaTitle } from './havoc-presentation';
+  import { formatSignedPoints, recordLabel } from '#lib/format.js';
   import Button from '#lib/components/ui/Button.svelte';
   import Disclosure from '#lib/components/ui/Disclosure.svelte';
   import DialogShell from '#lib/components/DialogShell.svelte';
@@ -79,7 +80,7 @@
           eyebrow="Report preparation"
           title="Playing the comparison season"
           metrics={[
-            { label: 'With powers', value: havocRecordLabel(run.havocWins, run.havocLosses) },
+            { label: 'With powers', value: recordLabel(run.havocWins, run.havocLosses) },
             { label: 'Comparison pass', value: `${String(completed)} / 82 played` },
           ]}
           statusLabel={completed >= 82 ? 'Comparison season complete' : `Game ${String(completed + 1)} of 82`}
@@ -106,10 +107,10 @@
     >
       {#snippet hero()}
         <ResultHero
-          score={havocRecordLabel(run.havocWins, run.havocLosses)}
+          score={recordLabel(run.havocWins, run.havocLosses)}
           caption="With powers"
           meta={comparison !== null && resultState.comparisonComplete
-            ? `Without powers ${havocRecordLabel(
+            ? `Without powers ${recordLabel(
                 comparison.normal.wins,
                 comparison.normal.losses,
               )} · Wins delta ${formatSignedPoints(comparison.winsGained)}`

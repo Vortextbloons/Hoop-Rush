@@ -2,18 +2,18 @@
   import { Handshake, RefreshCcw, Trophy } from '@lucide/svelte';
   import type { HavocMultiplayerDraftPick, HavocMultiplayerParticipantId, HavocMultiplayerSeriesSnapshot } from '@hoop-rush/data-contracts';
   import type { HavocMultiplayerGameOutput, HavocMultiplayerSeriesMvp } from '@hoop-rush/persistence';
-  import HavocMutationList from '#lib/features/havoc/HavocMutationList.svelte';
+  import MutationList from '#lib/components/basketball/MutationList.svelte';
   import { faceEntryFor } from '#lib/assets/shared-art.js';
   import { useSharedArt } from '#lib/assets/use-shared-art.svelte.js';
   import { initialsOf } from '#lib/branding.js';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import PlayerStatsControls from '#lib/components/basketball/PlayerStatsControls.svelte';
   import RarityTierBadge from '#lib/components/RarityTierBadge.svelte';
-  import { perGameText, ratioPct, trueShootingPct } from '#lib/format.js';
+  import { formatSignedPoints, perGameText, ratioPct, trueShootingPct } from '#lib/format.js';
+  import { mutationNameOf } from '#lib/components/basketball/mutation-presentation.js';
   import GamecastBattleBox from '#lib/gamecast/GamecastBattleBox.svelte';
   import { gamecastBattleFinalBoxes } from '#lib/gamecast/gamecast-battle-view.js';
   import { havocMultiplayerSeriesStats } from './havoc-multiplayer-series-stats';
-  import { mutationNameOf, formatSignedPoints } from '#lib/features/havoc/havoc-presentation.js';
   import { havocMultiplayerMvpPick, havocMultiplayerSeriesRows } from './havoc-multiplayer-room-view';
   import type { ComparisonRow, SeriesRecapGame } from '#lib/components/ui/types.js';
   import Button from '#lib/components/ui/Button.svelte';
@@ -175,7 +175,7 @@
         </MvpCard>
         {#if mvpPick}
           <div class="hm-mvp-powers">
-            <HavocMutationList mutations={mvpPick.card.mutations} compact />
+            <MutationList mutations={mvpPick.card.mutations} compact />
             <RarityTierBadge tier={mvpPick.card.tier} />
           </div>
         {:else}

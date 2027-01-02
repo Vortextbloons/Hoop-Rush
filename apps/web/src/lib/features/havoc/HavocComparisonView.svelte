@@ -3,7 +3,8 @@
   import HavocComparisonChart from './HavocComparisonChart.svelte';
   import HavocComparisonTable from './HavocComparisonTable.svelte';
   import HavocGameDetail from './HavocGameDetail.svelte';
-  import { havocRecordLabel, mutationNameOf } from './havoc-presentation';
+  import { mutationNameOf } from '#lib/components/basketball/mutation-presentation.js';
+  import { recordLabel } from '#lib/format.js';
   import type { ComparisonRow } from '#lib/components/ui/types.js';
   import ComparisonTable from '#lib/components/screens/ComparisonTable.svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
@@ -16,8 +17,8 @@
   const seasonRows = $derived<readonly ComparisonRow[]>([
     {
       label: 'Record',
-      left: havocRecordLabel(comparison.havoc.wins, comparison.havoc.losses),
-      right: havocRecordLabel(comparison.normal.wins, comparison.normal.losses),
+      left: recordLabel(comparison.havoc.wins, comparison.havoc.losses),
+      right: recordLabel(comparison.normal.wins, comparison.normal.losses),
     },
     { label: 'Points for', left: comparison.havoc.pointsFor, right: comparison.normal.pointsFor },
     { label: 'Points against', left: comparison.havoc.pointsAgainst, right: comparison.normal.pointsAgainst },

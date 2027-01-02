@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { HavocComparison } from '@hoop-rush/data-contracts';
-  import { formatHavocClock, havocPeriodLabel, mutationNameOf } from './havoc-presentation';
+  import { formatGamecastClock, gamecastPeriodLabel } from '#lib/gamecast/gamecast-broadcast-view.js';
+  import { mutationNameOf } from '#lib/components/basketball/mutation-presentation.js';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
   import StatGrid from '#lib/components/ui/StatGrid.svelte';
   import StatTile from '#lib/components/ui/StatTile.svelte';
@@ -73,7 +74,7 @@
         <ul class="mt-1 flex flex-col gap-1">
           {#each game.highlights as highlight, index (index)}
             <li class="text-xs">
-              {havocPeriodLabel(highlight.period)} · {formatHavocClock(highlight.clockSeconds)} ·
+              {gamecastPeriodLabel(highlight.period)} · {formatGamecastClock(highlight.clockSeconds)} ·
               {#if highlight.kind === 'mutation' && highlight.mutationId !== null}
                 <span class="font-semibold">{mutationNameOf(highlight.mutationId)}</span> —
                 {nameOf(highlight.instanceId)} ({highlight.pointsDelta >= 0 ? '+' : ''}{highlight.pointsDelta} pts)

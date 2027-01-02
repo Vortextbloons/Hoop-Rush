@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { ChevronDown } from '@lucide/svelte';
-  import HavocMutationList from '#lib/features/havoc/HavocMutationList.svelte';
+  import MutationList from '#lib/components/basketball/MutationList.svelte';
   import RarityTierBadge from '#lib/components/RarityTierBadge.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
@@ -66,7 +66,7 @@
           {formatMoney(latestReceipt.priceDollars)}
         </p>
         <div class="mt-2">
-          <HavocMutationList mutations={latestReceipt.mutations} readable />
+          <MutationList mutations={latestReceipt.mutations} readable />
           {#if receiptEffects !== null}{@render receiptEffects(latestReceipt)}{/if}
         </div>
       </div>
@@ -112,7 +112,7 @@
             <ChevronDown size={14} class="receipt-chevron shrink-0 text-muted-foreground" aria-hidden="true" />
           </summary>
           <div class="border-t border-line-soft p-2.5">
-            <HavocMutationList mutations={receipt.mutations} readable />
+            <MutationList mutations={receipt.mutations} readable />
             {#if receiptEffects !== null}{@render receiptEffects(receipt)}{/if}
           </div>
         </details>

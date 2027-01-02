@@ -5,7 +5,8 @@
   import HavocDraftCard from './HavocDraftCard.svelte';
   import HavocLineupLock from './HavocLineupLock.svelte';
   import { havocLineupSlotsFromPicks } from '@hoop-rush/application/havoc';
-  import { havocOwnedExclusiveMutationIds, mutationNameOf, HAVOC_TIER_COLORS } from './havoc-presentation';
+  import { havocOwnedExclusiveMutationIds, HAVOC_TIER_COLORS } from './havoc-presentation';
+  import { mutationNameOf } from '#lib/components/basketball/mutation-presentation.js';
   import Button from '#lib/components/ui/Button.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   let {

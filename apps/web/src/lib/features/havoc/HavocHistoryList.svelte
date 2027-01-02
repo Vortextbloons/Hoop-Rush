@@ -4,7 +4,8 @@
   import LeagueHistoryList from '#lib/components/basketball/LeagueHistoryList.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import type { HavocHistoryState } from './havoc-history-state.svelte.js';
-  import { havocCompletionStateLabel, havocRecordLabel } from './havoc-presentation';
+  import { havocCompletionStateLabel } from './havoc-presentation';
+  import { recordLabel } from '#lib/format.js';
 
   let { state }: { state: HavocHistoryState } = $props();
 </script>
@@ -27,7 +28,7 @@
       <HistoryEntryCard href={resolve('/havoc/history/[runId]', { runId: entry.runId })} data-havoc-history-entry={entry.runId}>
         {#snippet title()}
           <span class="font-display text-lg font-extrabold tracking-tight uppercase">
-            {havocRecordLabel(entry.havocWins, entry.havocLosses)}
+            {recordLabel(entry.havocWins, entry.havocLosses)}
             {#if entry.perfectSeason}
               <span class="text-primary">· 82–0</span>
             {/if}

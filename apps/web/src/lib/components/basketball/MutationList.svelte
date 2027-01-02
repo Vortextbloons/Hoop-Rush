@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { HavocMutationEntry } from '@hoop-rush/data-contracts';
-  import { havocSpecialistCategoryLabel, mutationDescriptionOf, mutationDownsideOf, mutationNameOf } from './havoc-presentation';
+  import { mutationDescriptionOf, mutationDownsideOf, mutationNameOf, mutationSpecialistCategoryLabel } from './mutation-presentation.js';
   let {
     mutations,
     compact = false,
@@ -52,7 +52,7 @@
         {/if}
         {#if entry.specialistCategory !== undefined}
           <span class="font-mono text-[11px] text-muted-foreground">
-            {havocSpecialistCategoryLabel(entry.specialistCategory)}
+            {mutationSpecialistCategoryLabel(entry.specialistCategory)}
           </span>
         {/if}
       </p>

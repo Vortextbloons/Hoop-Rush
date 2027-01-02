@@ -9,7 +9,9 @@ import type {
 } from '@hoop-rush/data-contracts';
 import { POSITIONS } from '@hoop-rush/data-contracts';
 import type { HavocService, HavocWatchSession } from '@hoop-rush/application/havoc';
-import { formatHavocClock, havocEventMutationIdOf, havocEventTextOf, havocPeriodLabel, havocScoringTextOf } from './havoc-presentation';
+import { havocScoringTextOf } from './havoc-presentation';
+import { formatGamecastClock, gamecastPeriodLabel } from '#lib/gamecast/gamecast-broadcast-view.js';
+import { gamecastBattleEventMutationIdOf, gamecastBattleEventTextOf } from '#lib/gamecast/gamecast-battle-playback.js';
 import { errorMessageOf } from '#lib/errors.js';
 import { prefersReducedMotion } from '#lib/device-capabilities.js';
 import { GamecastPlaybackLifecycle } from '#lib/gamecast/gamecast-playback-lifecycle.svelte.js';
@@ -122,8 +124,8 @@ export class HavocGamecastState {
         period: event.period,
         clockSeconds: event.clockSeconds,
         index,
-        text: havocEventTextOf(event, context),
-        mutationId: havocEventMutationIdOf(event),
+        text: gamecastBattleEventTextOf(event, context),
+        mutationId: gamecastBattleEventMutationIdOf(event),
         side: null,
         pointsDelta: 0,
         event,
@@ -226,7 +228,7 @@ export class HavocGamecastState {
   }
 
   get clockLabel(): string {
-    return `${havocPeriodLabel(this.period)} · ${formatHavocClock(this.clockSeconds)}`;
+    return `${gamecastPeriodLabel(this.period)} · ${formatGamecastClock(this.clockSeconds)}`;
   }
 
   visibleItems(): HavocGamecastItem[] {

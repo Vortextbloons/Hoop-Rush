@@ -4,7 +4,7 @@
   import type { HavocHubState } from './havoc-hub-state.svelte.js';
   import HavocLineupLock from './HavocLineupLock.svelte';
   import { buildHavocCalendar } from './havoc-calendar.js';
-  import { havocRecordLabel } from './havoc-presentation.js';
+  import { recordLabel } from '#lib/format.js';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import ActionLink from '#lib/components/ui/ActionLink.svelte';
@@ -54,12 +54,8 @@
         : 'Havoc season complete'
       : `Game ${String(through + 1)} of ${String(HAVOC_GAME_COUNT)}`,
   );
-  const recordLabel = $derived(
-    run === null
-      ? null
-      : normalPass
-        ? havocRecordLabel(run.normalWins, run.normalLosses)
-        : havocRecordLabel(run.havocWins, run.havocLosses),
+  const recordText = $derived(
+    run === null ? null : normalPass ? recordLabel(run.normalWins, run.normalLosses) : recordLabel(run.havocWins, run.havocLosses),
   );
   async function resume() {
     if (await hub.playSeason()) onOpenResult();
@@ -117,13 +113,11 @@
         eyebrow={normalPass ? 'Without powers' : 'With powers'}
         title={finalizing ? 'Finishing your report' : normalPass ? 'Playing the comparison season' : 'Playing your season'}
         metrics={[
-          { label: 'With powers', value: havocRecordLabel(run.havocWins, run.havocLosses) },
+          { label: 'With powers', value: recordLabel(run.havocWins, run.havocLosses) },
           {
             label: 'Without powers',
             value:
-              run.comparisonStatus === 'complete' || run.normalCursor > 0
-                ? havocRecordLabel(run.normalWins, run.normalLosses)
-                : 'Not started',
+              run.comparisonStatus === 'complete' || run.normalCursor > 0 ? recordLabel(run.normalWins, run.normalLosses) : 'Not started',
           },
           {
             label: 'Comparison',
@@ -132,7 +126,7 @@
           },
         ]}
         {statusLabel}
-        {recordLabel}
+        recordLabel={recordText}
         months={calendar.months}
         games={calendar.games}
         label={normalPass ? 'Comparison season schedule' : 'Havoc season schedule'}

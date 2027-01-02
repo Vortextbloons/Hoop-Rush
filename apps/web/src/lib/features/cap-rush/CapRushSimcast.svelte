@@ -16,7 +16,7 @@
   import GamecastBattleBox from '#lib/gamecast/GamecastBattleBox.svelte';
   import GamecastLivePanels, { type GamecastLivePanelRow, type GamecastLivePanelSide } from '#lib/gamecast/GamecastLivePanels.svelte';
   import GamecastPlaybackControls from '#lib/gamecast/GamecastPlaybackControls.svelte';
-  import { formatHavocClock, havocPeriodLabel } from '#lib/features/havoc/havoc-presentation.js';
+  import { formatGamecastClock, gamecastPeriodLabel } from '#lib/gamecast/gamecast-broadcast-view.js';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Disclosure from '#lib/components/ui/Disclosure.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
@@ -164,7 +164,7 @@
       {leader}
       complete={finished}
       {paused}
-      clockText={`${havocPeriodLabel(visible.period)} · ${formatHavocClock(visible.clockSeconds)}`}
+      clockText={`${gamecastPeriodLabel(visible.period)} · ${formatGamecastClock(visible.clockSeconds)}`}
       note={finished
         ? null
         : possession?.kind === 'possession-start'

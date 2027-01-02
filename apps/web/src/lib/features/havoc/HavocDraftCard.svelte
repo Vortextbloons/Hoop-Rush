@@ -6,9 +6,11 @@
   import { initialsOf } from '#lib/branding.js';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
-  import HavocMutationList from './HavocMutationList.svelte';
+  import MutationList from '#lib/components/basketball/MutationList.svelte';
   import RarityTierBadge from '#lib/components/RarityTierBadge.svelte';
-  import { mutationNameOf, mutationDescriptionOf, mutationDownsideOf, havocFieldLabel, HAVOC_TIER_COLORS } from './havoc-presentation';
+  import { HAVOC_TIER_COLORS } from './havoc-presentation';
+  import { mutationDescriptionOf, mutationDownsideOf, mutationNameOf } from '#lib/components/basketball/mutation-presentation.js';
+  import { fieldLabel } from '#lib/format.js';
   import Button from '#lib/components/ui/Button.svelte';
   import Disclosure from '#lib/components/ui/Disclosure.svelte';
   let {
@@ -92,14 +94,14 @@
           {card.source.seasonKey ?? ''} · {franchiseName(card.source.franchiseId ?? '')}
         </p>
       </div>
-      <HavocMutationList mutations={card.mutations} readable />
+      <MutationList mutations={card.mutations} readable />
       <section aria-label="Affected attributes" data-havoc-affected-attributes>
         <h4 class="h-eyebrow">What changes</h4>
         <p class="h-copy text-xs mb-2">Original → Havoc</p>
         <dl class="h-affected-grid">
           {#each affectedRatings as key (key)}
             <div data-havoc-changed="true" data-havoc-rating={key}>
-              <dt>{havocFieldLabel(key)}</dt>
+              <dt>{fieldLabel(key)}</dt>
               <dd>
                 <span>{card.source.profile.ratings[key]}</span><span aria-hidden="true"> → </span><strong
                   class:reduced={card.effective.ratings[key] < card.source.profile.ratings[key]}
@@ -123,7 +125,7 @@
         {#if affectedTendencies.length > 0}<h4 class="h-eyebrow mt-3">Play style changes</h4>
           <dl class="h-affected-grid mt-2">
             {#each affectedTendencies as key (key)}<div>
-                <dt>{havocFieldLabel(key)}</dt>
+                <dt>{fieldLabel(key)}</dt>
                 <dd>
                   <span>{card.source.profile.tendencies[key]}</span><span aria-hidden="true"> → </span><strong
                     >{card.effective.tendencies[key]}</strong
@@ -150,7 +152,7 @@
               data-havoc-rating={key}
               data-havoc-changed={card.source.profile.ratings[key] !== card.effective.ratings[key] ? 'true' : 'false'}
             >
-              <dt>{havocFieldLabel(key)}</dt>
+              <dt>{fieldLabel(key)}</dt>
               <dd>
                 {#if card.source.profile.ratings[key] !== card.effective.ratings[key]}{card.source.profile.ratings[key]} →
                 {/if}{mode === 'effective' ? card.effective.ratings[key] : card.source.profile.ratings[key]}

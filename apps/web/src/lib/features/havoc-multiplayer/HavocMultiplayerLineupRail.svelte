@@ -6,7 +6,7 @@
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import RarityTierBadge from '#lib/components/RarityTierBadge.svelte';
   import { havocLineupSlotsFromPicks } from '@hoop-rush/application/havoc';
-  import { mutationEntriesSummary } from '#lib/features/havoc/havoc-presentation.js';
+  import { mutationEntriesSummary } from '#lib/components/basketball/mutation-presentation.js';
   import Panel from '#lib/components/ui/Panel.svelte';
 
   let {

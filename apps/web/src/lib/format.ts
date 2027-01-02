@@ -106,6 +106,16 @@ export function formatAverage(total: number, games: number): string {
 export function formatShootingPercentage(made: number, attempted: number): string {
   return ratioPct(made, attempted);
 }
+export function formatSignedPoints(points: number): string {
+  return points > 0 ? `+${String(points)}` : String(points);
+}
+
+/** Camel-case field key as a sentence label, e.g. 'threePointPct' -> 'Three Point Pct'. */
+export function fieldLabel(field: string): string {
+  const spaced = field.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2');
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}
+
 export function ordinal(value: number): string {
   const mod100 = value % 100;
   if (mod100 >= 11 && mod100 <= 13) return `${value}th`;
