@@ -17,9 +17,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-repo
-      - uses: supabase/setup-cli@v1
+      - uses: supabase/setup-cli@v3
         with:
-          version: 2.117.0
+          version: 3.8.0
       - name: Start local Supabase
         run: supabase start
       - name: Run latency harness
