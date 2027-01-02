@@ -235,7 +235,8 @@ export function _teamTablesContentKey(
   extraKey: string,
 ): string {
   const players = team.players;
-  let key = `${String(eraProfileContentId(profile))}|${String(passingAnchorFactor)}|${String(prep.spacing)}|${prep.interactionPass ? 'i1' : 'i0'}|${extraKey}|${String(players.length)}|`;
+  const interaction = prep.interactionPass ? `i1:${String(prep.makeOffset ?? C.interaction.leagueMakeOffset)}` : 'i0';
+  let key = `${String(eraProfileContentId(profile))}|${String(passingAnchorFactor)}|${String(prep.spacing)}|${interaction}|${extraKey}|${String(players.length)}|`;
   for (let i = 0; i < players.length; i += 1) {
     if (i > 0) key += ',';
     key += String(prep.responsibilitySlots[i] ?? i);

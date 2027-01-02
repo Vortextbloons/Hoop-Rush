@@ -322,6 +322,7 @@ export function buildUniverseGameDayModel(input: UniverseGameDayModelInput): Uni
   };
   const rankedTeamIds = (totals: ReadonlyMap<string, number>, ascending: boolean): readonly string[] =>
     run.teams
+      .filter((team) => (gamesByTeam.get(team.teamId) ?? 0) > 0)
       .map((team) => ({ teamId: team.teamId, value: pointsPerGameOf(totals, team.teamId) }))
       .sort((a, b) => (ascending ? a.value - b.value : b.value - a.value) || a.teamId.localeCompare(b.teamId))
       .map((entry) => entry.teamId);

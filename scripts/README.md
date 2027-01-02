@@ -16,10 +16,11 @@ The agent/CI gate. Default run scopes format and tests to packages changed versu
 bun run verify            # changed-package scoped check + lint + tests (agent gate)
 bun run verify:fast       # --fast: reduced set for quick passes
 bun run verify:ci         # --all --json: full static + full test suite (what CI runs)
+bun run verify --plan     # read-only plan: affected packages, agent tests, check/test scopes; runs nothing
 bun run clean             # wipe stale caches, then re-run verify
 ```
 
-Flags (see header of `verify-agent.mjs`): `--all`, `--fast`, `--fresh`, `--fix` (write formatting instead of checking), `--type-lint` / `--full`, `--pkg=<name,...>`, `--base=<ref>`, `--json [path]` (default report at repo-root `.verify-report.json`), `--build` (opt-in `apps/web` production build; CI has a separate build job). The harness also check-fails stale generated barrels. Audit the harness itself with `bun run hoop-rush perf harness`.
+Flags (see header of `verify-agent.mjs`): `--all`, `--fast`, `--plan`, `--fresh`, `--fix` (write formatting instead of checking), `--type-lint` / `--full`, `--pkg=<name,...>`, `--base=<ref>`, `--json [path]` (default report at repo-root `.verify-report.json`), `--build` (opt-in `apps/web` production build; CI has a separate build job). `--plan` reuses selection with `--all` / `--fast` / `--pkg` / `--base` / `--build`, prints direct vs dependent packages and the exact commands without running checks or writing files, and rejects `--fix`, `--fresh`, `--json`, `--task` and `--integration`. The harness also check-fails stale generated barrels. Audit the harness itself with `bun run hoop-rush perf harness`.
 
 ## Generators and maintenance
 

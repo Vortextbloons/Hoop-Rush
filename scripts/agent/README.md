@@ -9,6 +9,17 @@ Use `resume RUN` or `handoff RUN` for a full lead view.
 The parent records the actual user scope and assigns a distinct owner per worker. Use unique thread labels,
 not credentials. These labels are advisory, not authentication. The CLI does not start or message agents.
 
+For a shared interface, give the affected workers one contact and name the decision they share. A short
+T3 message with the symbol, change and requested action is enough. Keep other workers' briefs private.
+The lead handles scope changes and can relay a dependency when direct messaging is unavailable.
+
+Before an authorized commit, `bun run agent staged RUN [--json]` checks the Git index against completed
+assignments. It exits nonzero for paths outside that work or overlapping active claims, including both
+sides of renames. It never stages or unstages files. Inspect the staged diff for mixed edits within a file.
+
+In a fresh worktree, `bun run agent doctor` (or `--json`) checks local dependency resolution without installing
+anything or using coordination records. It is read-only and works without an active run.
+
 ## Example
 
 ```sh
@@ -51,6 +62,9 @@ A passing task is provisional. Integration runs the full verification harness (i
 static checks and package suites), then independently reruns the declared focused tests. It fingerprints
 HEAD, tracked differences and nonignored untracked files. Ignored artifacts, environment changes and installed
 dependencies are outside these fingerprints. Exercise relevant runtime, UI and benchmark scenarios separately.
+
+Task and integration verification print compact console summaries with check status and timings; full check
+logs and timings are saved in the JSON reports under `.agent/reports/`.
 
 A changed fingerprint during checks fails verification. A later change prevents completion or acceptance
 until a fresh pass. Review output and the actual diff before accepting. Record rejected experiments,

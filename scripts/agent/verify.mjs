@@ -12,19 +12,44 @@ export function verify(root, arg) {
   if (run.accepted) throw Error('Run already accepted.');
   const task = integration ? null : findTask(run, name);
   if (task) active(task);
-  else if (blockers(run).length || !run.tasks.some((t) => t.status === 'done'))
-    throw Error('Complete verified work and resolve outstanding claims first: ' + blockers(run).join(', '));
+  else {
+    const blocking = blockers(run);
+    if (blocking.length) throw Error('Complete verified work and resolve outstanding claims first: ' + blocking.join(', '));
+    if (!run.tasks.some((t) => t.status === 'done'))
+      throw Error('No completed work to verify. Complete and verify at least one task with --task before running --integration.');
+  }
   const inputs = task ? [...task.paths, ...task.tests] : undefined;
   const hash = fingerprint(root, inputs);
   const dir = '.agent/reports/' + id;
   mkdirSync(join(root, dir), { recursive: true });
   const report = dir + '/' + (name ?? 'integration') + '-' + crypto.randomUUID() + '.json';
   const results = [];
+  function printResult(label, status, output, elapsedMs) {
+    const shown = label.length > 160 ? label.slice(0, 157) + '...' : label;
+    if (status === 0) return console.log(`PASS ${shown} (${elapsedMs} ms)`);
+    console.log(`FAIL ${shown} (${elapsedMs} ms)`);
+    const lines = output
+      .split(/\r?\n/)
+      .map((line) => line.trimEnd())
+      .filter(Boolean)
+      .map((line) => (line.length > 240 ? line.slice(0, 237) + '...' : line));
+    if (!lines.length) lines.push('(no output)');
+    const head = 6;
+    const tail = 6;
+    if (lines.length <= head + tail) for (const line of lines) console.log('  ' + line);
+    else {
+      for (const line of lines.slice(0, head)) console.log('  ' + line);
+      console.log(`  ... (${lines.length - head - tail} lines omitted; full output in ${report})`);
+      for (const line of lines.slice(-tail)) console.log('  ' + line);
+    }
+  }
   function check(args) {
+    const started = Date.now();
     const result = spawnSync(process.execPath, args, { cwd: root, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
+    const elapsedMs = Date.now() - started;
     const output = [result.stdout, result.stderr, result.error?.message].filter(Boolean).join('\n');
-    results.push({ args, status: result.status, output });
-    console.log(output.trim());
+    results.push({ args, status: result.status, elapsedMs, output });
+    printResult(args.join(' '), result.status, output, elapsedMs);
   }
   if (task) {
     const owned = files(root, task.paths).filter(
@@ -32,9 +57,11 @@ export function verify(root, arg) {
     );
     for (let i = 0; i < owned.length; i += 80) check(['fmt', '--check', ...owned.slice(i, i + 80).map((p) => './' + p)]);
     for (const path of pathsIn(root, task.tests)) {
-      if (!existsSync(join(root, path)) || !statSync(join(root, path)).isFile())
-        results.push({ status: 1, output: 'Missing test: ' + path });
-      else check(['test', '--timeout', '45000', './' + path]);
+      if (!existsSync(join(root, path)) || !statSync(join(root, path)).isFile()) {
+        const output = 'Missing test: ' + path;
+        results.push({ args: ['test', '--timeout', '45000', './' + path], status: 1, elapsedMs: 0, output });
+        printResult('test --timeout 45000 ./' + path, 1, output, 0);
+      } else check(['test', '--timeout', '45000', './' + path]);
     }
   } else {
     check(['scripts/verify-agent.mjs', '--all', '--json', report.replace('.json', '.suite.json')]);

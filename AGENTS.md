@@ -9,6 +9,9 @@ Local-first basketball simulation. TypeScript, SvelteKit/Svelte 5, Zod, Dexie/In
 - Implement means complete and verify the requested change. Keep fixes focused, preserve behavior during refactors,
   and finish the whole player-facing loop for features. Make routine product decisions within that scope.
 - Preserve unfamiliar changes. Check Git status before concurrent edits.
+- When delegating, keep coupled changes together. Give workers only relevant contacts.
+  Send contract changes or blockers to the affected owner via T3 when authorized, otherwise to the lead.
+  Keep independent reviews separate. Avoid routine check-ins and unrelated thread reads.
 - Only when the user explicitly invokes the orchestration workflow may the lead use
   [checkout coordination](scripts/agent/README.md). Workers given a run/task ID use just their assignment.
   Otherwise skip coordination records and instructions.
@@ -42,7 +45,12 @@ Local-first basketball simulation. TypeScript, SvelteKit/Svelte 5, Zod, Dexie/In
 ## Verification
 
 - Batch edits and choose the smallest meaningful check. For solo work use `bun test <path>` or
-  `bun run verify` for cross-layer changes. See [script flags](scripts/README.md). Format only owned files.
+  `bun run verify` for cross-layer changes. See [script flags](scripts/README.md). Format only owned files
+  with `bun fmt --write <paths>` or check them with `bun fmt --check <paths>`.
+- Bun tests run without type-checking. For TypeScript edits, include the owning package's
+  `check` in verification unless the integration pass covers it.
+- For a fresh worktree use `bun run agent doctor` to check dependencies. To see which checks a
+  change triggers, use `bun run verify --plan`. Both are read-only and need no coordination.
 - Extend tests at the owner for real risks such as legality, accounting, save/resume and interactions.
   Inspect changed UI at desktop and narrow widths, including primary action, dialogs and playback.
 - Use `verify:ci` before pushing. For releases, imports and simulation/calibration changes run

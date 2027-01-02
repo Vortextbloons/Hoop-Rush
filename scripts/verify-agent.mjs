@@ -1,15 +1,21 @@
-// Agent verify harness flags: --all, --fast, --fresh, --fix, --type-lint/--full,
+// Agent verify harness flags: --all, --fast, --plan, --fresh, --fix, --type-lint/--full,
 // --pkg=<packages>, --base=<ref>, --json [path], and --build (opt-in apps/web
 // production build; default verify/verify:ci skip it because CI has a separate build job).
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const runStartedAt = Date.now();
 const args = process.argv.slice(2);
-if (args.some((arg) => /^--(?:task|integration)(?:=|$)/.test(arg))) {
+const plan = args.includes('--plan');
+const coordinationArgs = args.filter((arg) => /^--(?:task|integration)(?:=|$)/.test(arg));
+if (plan && coordinationArgs.length > 0) {
+  console.error('verify --plan cannot be combined with --task or --integration.');
+  process.exit(1);
+}
+if (coordinationArgs.length > 0) {
   try {
     if (args.length !== 1 || !args[0].includes('=')) throw Error('Use --task=RUN/TASK or --integration=RUN alone.');
     const { verify } = await import('./agent/verify.mjs');
@@ -31,6 +37,13 @@ const pkgFilters = args
   .map((value) => value.trim())
   .filter(Boolean);
 const jsonAt = args.indexOf('--json');
+if (plan) {
+  const conflicts = [fix && '--fix', fresh && '--fresh', args.some((arg) => /^--json(?:=|$)/.test(arg)) && '--json'].filter(Boolean);
+  if (conflicts.length > 0) {
+    console.error(`verify --plan cannot be combined with ${conflicts.join(', ')}.`);
+    process.exit(1);
+  }
+}
 const jsonPath =
   jsonAt >= 0
     ? args[jsonAt + 1] === undefined || args[jsonAt + 1].startsWith('--')
@@ -87,13 +100,15 @@ const allChanged =
   !hasPkgFilter &&
   (all || uniquePaths.some((path) => globalChanges.has(path) || path.startsWith('.github/') || path.startsWith('.husky/')));
 
-const selected = new Set(
+const direct = new Set(
   hasPkgFilter
     ? packages.filter((pkg) => pkgFilters.includes(pkg.dir) || pkgFilters.includes(pkg.name)).map((pkg) => pkg.name)
     : allChanged
       ? packages.map((pkg) => pkg.name)
       : packages.filter((pkg) => uniquePaths.some((path) => path.startsWith(`${pkg.dir}/`))).map((pkg) => pkg.name),
 );
+const selected = new Set(direct);
+const dependents = new Set();
 
 if (!hasPkgFilter) {
   let expanded = true;
@@ -106,6 +121,7 @@ if (!hasPkgFilter) {
       );
       if (deps.some((dependency) => selected.has(dependency))) {
         selected.add(pkg.name);
+        dependents.add(pkg.name);
         expanded = true;
       }
     }
@@ -118,6 +134,7 @@ if (fresh) {
 }
 
 const results = [];
+const planned = [];
 
 function compactFailureLines(text) {
   const lines = text
@@ -135,6 +152,10 @@ function compactFailureLines(text) {
 }
 
 function runAsync(label, argv, cwd, rerunHint) {
+  if (plan) {
+    planned.push({ label, argv, cwd });
+    return Promise.resolve(true);
+  }
   return new Promise((resolveTask) => {
     const started = Date.now();
     const startOffsetMs = started - runStartedAt;
@@ -182,7 +203,7 @@ function testFlagsFor(pkg) {
 }
 
 const ordered = packages.filter((pkg) => selected.has(pkg.name));
-if (ordered.length === 0 && !allChanged) {
+if (!plan && ordered.length === 0 && !allChanged) {
   process.stdout.write('verify: no affected packages\n');
 }
 
@@ -246,6 +267,51 @@ if (fix) {
   if (build && webPkg?.scripts?.build) {
     await runAsync('apps/web:build', ['bun', 'run', 'build'], join(root, webPkg.dir), 'bun run build');
   }
+}
+
+if (plan) {
+  const directPkgs = packages.filter((pkg) => direct.has(pkg.name));
+  const dependentPkgs = packages.filter((pkg) => dependents.has(pkg.name));
+  const describePkg = (pkg) => `${pkg.dir} (${pkg.name})`;
+  const describeTask = (task) => {
+    const cwd = relative(root, task.cwd).replaceAll('\\', '/');
+    return `${task.argv.join(' ')}${cwd ? ` (cwd ${cwd})` : ''}`;
+  };
+  const scope = [
+    hasPkgFilter ? `--pkg=${pkgFilters.join(',')}` : null,
+    all ? '--all' : null,
+    !hasPkgFilter && !all ? (allChanged ? 'changed (global)' : 'changed') : null,
+    fast ? '--fast' : null,
+    typeLint ? '--type-lint' : null,
+    build ? '--build' : null,
+  ]
+    .filter(Boolean)
+    .join(' ');
+  const isTest = (task) => /:test:(?:changed|run)$/.test(task.label);
+  const tests = planned.filter(isTest);
+  const checks = planned.filter((task) => !isTest(task));
+  const agentTests = planned.find((task) => task.label === 'agent:tests');
+  const lines = [
+    'verify plan (read-only; no checks run)',
+    `base: ${baseRef}${baseRef !== base ? ` (requested ${base})` : ''}`,
+    `scope: ${scope}`,
+    `affected packages (${String(ordered.length)}): ${String(directPkgs.length)} direct, ${String(dependentPkgs.length)} dependents`,
+  ];
+  if (directPkgs.length > 0) lines.push(`  direct: ${directPkgs.map(describePkg).join(', ')}`);
+  if (dependentPkgs.length > 0) lines.push(`  dependents: ${dependentPkgs.map(describePkg).join(', ')}`);
+  if (directPkgs.length === 0 && dependentPkgs.length === 0) lines.push('  none');
+  lines.push(
+    agentTests
+      ? `agent tests: run - ${agentTests.argv.join(' ')} (${all ? '--all' : 'scripts/agent/ or scripts/verify-agent.mjs changed'})`
+      : 'agent tests: skip (no changes under scripts/agent/ or scripts/verify-agent.mjs)',
+  );
+  lines.push(`checks (${String(checks.length)}):`);
+  for (const task of checks) lines.push(`  ${task.label}: ${describeTask(task)}`);
+  lines.push(`tests (${String(tests.length)}):`);
+  if (tests.length === 0) lines.push('  none');
+  for (const task of tests) lines.push(`  ${task.label}: ${describeTask(task)}`);
+  process.stdout.write(`${lines.join('\n')}\n`);
+  process.exit(0);
 }
 
 const failures = results.filter((entry) => !entry.ok);

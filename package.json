@@ -23,7 +23,7 @@
     "test:watch": "bun run --parallel --filter '*' test",
     "static": "bun run check && bun run lint",
     "agent": "bun scripts/agent/cli.mjs",
-    "test:agent": "bun test ./scripts/agent/agent.test.mjs",
+    "test:agent": "bun test ./scripts/agent",
     "verify": "bun scripts/verify-agent.mjs",
     "verify:fast": "bun scripts/verify-agent.mjs --fast",
     "verify:ci": "bun scripts/verify-agent.mjs --all --json",

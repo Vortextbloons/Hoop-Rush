@@ -1,6 +1,8 @@
 import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import { conflicts, findRun, findTask, fingerprint, pathsIn, store, update } from './state.mjs';
+import { realpathSync } from 'node:fs';
+import { isAbsolute, relative, resolve } from 'node:path';
+import { conflicts, covers, findRun, findTask, fingerprint, git, pathsIn, store, update } from './state.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const help = `bun run agent <command>
@@ -11,9 +13,65 @@ const help = `bun run agent <command>
   release RUN TASK --owner AGENT --note "why abandoned"
   note RUN --note "decision or next step"
   task RUN TASK | status [RUN] [--all] | resume RUN | handoff RUN | pending [RUN] | conflicts PATH... [--json]
+  doctor [--json]
+  staged RUN [--json]
   accept RUN --owner PARENT --note "independent review findings"
   bun run verify --task=RUN/TASK | --integration=RUN
 See scripts/agent/README.md for details.`;
+
+const dependencyChecks = [
+  { from: 'packages/engine', package: '@hoop-rush/data-contracts' },
+  { from: 'packages/engine', package: '@hoop-rush/test-fixtures' },
+  { from: 'packages/test-fixtures', package: '@hoop-rush/data-contracts' },
+  { from: 'packages/data-contracts', package: 'zod' },
+  { from: 'packages/data-contracts', package: '@noble/hashes/sha2.js' },
+  { from: 'packages/application', package: '@hoop-rush/engine' },
+  { from: 'packages/persistence', package: 'dexie' },
+  { from: 'apps/web', package: 'svelte' },
+  { from: 'apps/web', package: '@supabase/supabase-js' },
+];
+
+function doctor(rootDir) {
+  const workspace = resolve(rootDir);
+  const realRoot = realpathSync(workspace);
+  const missing = [];
+  for (const check of dependencyChecks) {
+    try {
+      const resolved = realpathSync(Bun.resolveSync(check.package, resolve(workspace, check.from)));
+      const rel = relative(realRoot, resolved);
+      if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) missing.push(check);
+    } catch {
+      missing.push(check);
+    }
+  }
+  return {
+    ok: missing.length === 0,
+    workspace,
+    bun: Bun.version,
+    checked: dependencyChecks.length,
+    missing,
+    fix: missing.length ? 'Run `bun install` in the workspace root, then retry `bun run agent doctor`.' : null,
+  };
+}
+
+function formatDoctor(report) {
+  const lines = ['Workspace: ' + report.workspace, 'Bun: ' + report.bun];
+  if (report.ok) lines.push('OK: ' + report.checked + ' representative dependencies resolved.');
+  else {
+    lines.push('Missing ' + report.missing.length + ' of ' + report.checked + ' representative dependencies:');
+    for (const item of report.missing) lines.push('  ' + item.from + ' -> ' + item.package);
+    lines.push(report.fix);
+  }
+  return lines.join('\n');
+}
+
+function claimStatus(task, now = Date.now()) {
+  return task.status === 'active' && task.expires <= now ? 'expired' : task.status;
+}
+
+function snapshot(run, now = Date.now()) {
+  return { ...run, tasks: run.tasks.map((t) => ({ ...t, status: claimStatus(t, now) })) };
+}
 
 function format(run, task) {
   const lines = task ? [run.scope] : [run.id + ' — ' + run.goal, 'Parent: ' + run.parent + ' | ' + run.scope];
@@ -22,7 +80,7 @@ function format(run, task) {
     if (check) lines.push('  ' + check.kind + ' ' + (check.ok ? 'PASS' : 'FAIL') + ' ' + check.at + ' ' + check.report);
   };
   for (const t of task ? [task] : run.tasks) {
-    const status = t.status === 'active' && t.expires <= Date.now() ? 'expired' : t.status;
+    const status = claimStatus(t);
     lines.push(t.id + ' [' + status + '] ' + t.owner + ' — ' + t.goal, '  ' + t.paths.join(', '));
     lines.push('  Tests: ' + t.tests.join(', '));
     if (t.status === 'active') lines.push('  Lease until ' + new Date(t.expires).toISOString());
@@ -58,6 +116,33 @@ function main() {
   });
   if (!cmd || cmd === 'help' || o.help) return console.log(help);
   const [id, name, ...paths] = args;
+  if (cmd === 'doctor') {
+    const report = doctor(root);
+    console.log(o.json ? JSON.stringify(report, null, 2) : formatDoctor(report));
+    if (!report.ok) process.exitCode = 1;
+    return;
+  }
+  if (cmd === 'staged') {
+    if (args.length !== 1) throw Error('Supply one run ID.');
+    const runs = store(root);
+    const completed = findRun(runs, id)
+      .tasks.filter((t) => t.status === 'done')
+      .flatMap((t) => t.paths);
+    const staged = git(root, 'diff', '--cached', '--name-only', '--no-renames', '-z', '--').toString().split('\0').filter(Boolean);
+    const outside = staged.filter((path) => !completed.some((owner) => covers(owner, path)));
+    const busy = conflicts(
+      runs.flatMap((r) => r.tasks),
+      staged,
+    ).map((t) => t.run + '/' + t.id);
+    if (o.json) console.log(JSON.stringify({ staged: staged.length, outside, busy }));
+    else {
+      console.log(staged.length + ' staged paths checked against completed work in ' + id);
+      for (const path of outside) console.log('Outside completed work: ' + JSON.stringify(path));
+      for (const task of busy) console.log('Active claim: ' + task);
+    }
+    if (outside.length || busy.length) process.exitCode = 1;
+    return;
+  }
   if (cmd === 'conflicts') {
     if (!args.length) throw Error('Supply paths to check.');
     const busy = conflicts(
@@ -75,8 +160,7 @@ function main() {
   if (cmd === 'task') {
     const run = findRun(store(root), id);
     const t = findTask(run, name);
-    const brief = { ...t, notes: t.notes.slice(-1), checks: t.checks.slice(-1) };
-    if (brief.status === 'active' && brief.expires <= Date.now()) brief.status = 'expired';
+    const brief = { ...t, notes: t.notes.slice(-1), checks: t.checks.slice(-1), status: claimStatus(t) };
     return console.log(o.json ? JSON.stringify({ ...brief, scope: run.scope }) : format(run, brief));
   }
   if (['resume', 'handoff'].includes(cmd) && !id) throw Error('Supply one run ID.');
@@ -100,8 +184,16 @@ function main() {
               'No runs.',
       );
     }
-    const records = selected;
-    return console.log(o.json ? JSON.stringify(records, null, 2) : records.map((r) => format(r)).join('\n\n') || 'No runs.');
+    const now = Date.now();
+    return console.log(
+      o.json
+        ? JSON.stringify(
+            selected.map((r) => snapshot(r, now)),
+            null,
+            2,
+          )
+        : selected.map((r) => format(r)).join('\n\n') || 'No runs.',
+    );
   }
   const options = { ...o, minutes: Number(o.minutes) };
   if (!Number.isInteger(options.minutes) || options.minutes < 1 || options.minutes > 1440) throw Error('Lease must be 1–1440 minutes.');
