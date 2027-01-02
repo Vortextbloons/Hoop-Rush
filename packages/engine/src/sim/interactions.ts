@@ -1,5 +1,5 @@
 import { playerIdSchema, type SimulationPlayer } from '@hoop-rush/data-contracts';
-import { creationScore } from '../domain/archetypes.ts';
+import { creationScore, interiorScoringScore } from '../domain/archetypes.ts';
 import { SHOT_ZONES } from '../domain/zones.ts';
 import { ENGINE_CONSTANTS } from './constants.ts';
 import { defenderPressure } from './security.ts';
@@ -1172,29 +1172,72 @@ export function shootingThreat(player: SimulationPlayer): number {
   return threat;
 }
 
+const interiorThreatCache = new WeakMap<SimulationPlayer, number>();
+
+/**
+ * Interior gravity: how much a post hub or vertical lob/roll finisher
+ * collapses help into the paint and opens perimeter looks for teammates.
+ * Built from finishing role (post-up + roll/cut tendencies), interior
+ * scoring, vertical/rim frequency, and anchored FG% efficiency; not raw
+ * overall rating, so a slow low-efficiency big does not get lob gravity.
+ */
+export function interiorGravityThreat(player: SimulationPlayer): number {
+  const cached = interiorThreatCache.get(player);
+  if (cached !== undefined) return cached;
+  const r = player.ratings;
+  const t = player.tendencies;
+  const interior = interiorScoringScore(player);
+  const post = Math.min(1.3, t.postUpRate / 26) * Math.min(1.3, r.postScoring / 80) * interior;
+  const roll = (t.pickAndRollRollManRate * 0.85 + t.cutRate * 0.5) / 38;
+  const anchorFg = player.anchors?.fieldGoalPct ?? 0.5;
+  const efficiency = 0.75 + clamp((anchorFg - 0.48) / 0.22, 0, 0.45);
+  const lob = Math.min(1.4, roll) * (0.55 + Math.min(0.75, r.vertical / 100)) * (0.5 + Math.min(0.8, t.rimFrequency / 70)) * efficiency;
+  // Lob gravity is weighted slightly above post gravity because the roll
+  // threat forces weakside help to stay attached for the entire action.
+  const threat = post * 0.9 + lob * 1.25;
+  interiorThreatCache.set(player, threat);
+  return threat;
+}
+
 const GRAVITY_WEIGHTS: readonly number[] = [1, 0.72, 0.5, 0.34];
+
+function descendingOrder(values: readonly number[]): number[] {
+  const count = values.length;
+  const order = new Array<number>(count);
+  for (let slot = 0; slot < count; slot += 1) {
+    const value = values[slot] ?? 0;
+    let position = slot - 1;
+    while (position >= 0 && (values[order[position]!] ?? 0) < value) {
+      order[position + 1] = order[position]!;
+      position -= 1;
+    }
+    order[position + 1] = slot;
+  }
+  return order;
+}
 
 /**
  * Zone-specific spacing bonus per shooter from the OTHER four players'
  * gravity, with diminishing returns. Returns [shooter][zone] make-prob
  * points. The shooter never contributes to his own gravity.
  */
-export function gravityBonuses(players: readonly SimulationPlayer[]): number[][] {
+export function gravityBonuses(players: readonly SimulationPlayer[], includeNewDifferentials = true): number[][] {
+  const tuner = ENGINE_CONSTANTS.interaction;
   const count = players.length;
   const threats = new Array<number>(count);
-  for (let index = 0; index < count; index += 1) threats[index] = shootingThreat(players[index]!);
+  const interiorThreats = new Array<number>(count);
+  const creationScores = new Array<number>(count);
+  for (let index = 0; index < count; index += 1) {
+    const player = players[index]!;
+    threats[index] = shootingThreat(player);
+    interiorThreats[index] = interiorGravityThreat(player);
+    creationScores[index] = cachedCreationScore(player);
+  }
   // Sort slot indices descending once; each shooter's "others" ranking is
   // that order with the shooter skipped (ties carry equal values).
-  const order = new Array<number>(count);
-  for (let slot = 0; slot < count; slot += 1) {
-    const value = threats[slot] ?? 0;
-    let position = slot - 1;
-    while (position >= 0 && (threats[order[position]!] ?? 0) < value) {
-      order[position + 1] = order[position]!;
-      position -= 1;
-    }
-    order[position + 1] = slot;
-  }
+  const order = descendingOrder(threats);
+  const interiorOrder = descendingOrder(interiorThreats);
+  const creationOrder = descendingOrder(creationScores);
   const bonuses = new Array<number[]>(count);
   for (let shooterSlot = 0; shooterSlot < count; shooterSlot += 1) {
     let gravity = 0;
@@ -1206,22 +1249,52 @@ export function gravityBonuses(players: readonly SimulationPlayer[]): number[][]
       rank += 1;
     }
     const rimBonus = 0.044 * Math.tanh((gravity - 1.3) / 0.8);
+    // Dominant paint/lob threats pull weakside help and open perimeter
+    // looks. Only the strongest two other interior threats count, with the
+    // second discounted, and the effect is zero below the league pivot.
+    let firstInterior = 0;
+    let secondInterior = 0;
+    let interiorRank = 0;
+    for (let index = 0; index < count; index += 1) {
+      const other = interiorOrder[index]!;
+      if (other === shooterSlot) continue;
+      if (interiorRank === 0) firstInterior = interiorThreats[other] ?? 0;
+      else if (interiorRank === 1) secondInterior = interiorThreats[other] ?? 0;
+      interiorRank += 1;
+      if (interiorRank >= 2) break;
+    }
+    const interiorGravity = firstInterior + tuner.interiorGravitySecondWeight * secondInterior;
+    const interiorBonus = includeNewDifferentials
+      ? tuner.interiorGravityMax * clamp((interiorGravity - tuner.interiorGravityPivot) / tuner.interiorGravityRange, 0, 1)
+      : 0;
     // Elite creators lift teammates' shot quality (cleaner assisted looks),
     // independently of spacing gravity. Only the positive side applies, so
     // creator-less lineups keep their existing read.
     let bestOtherCreation = 0;
+    let secondOtherCreation = 0;
     for (let index = 0; index < count; index += 1) {
-      if (index === shooterSlot) continue;
-      const created = cachedCreationScore(players[index]!);
-      if (created > bestOtherCreation) bestOtherCreation = created;
+      const other = creationOrder[index]!;
+      if (other === shooterSlot) continue;
+      if (bestOtherCreation === 0) bestOtherCreation = creationScores[other] ?? 0;
+      else {
+        secondOtherCreation = creationScores[other] ?? 0;
+        break;
+      }
     }
     const creationLift = 0.016 * Math.max(0, Math.tanh((bestOtherCreation - 0.72) / 0.16));
+    // Secondary creation is signed around the lineup-median second creator:
+    // a real connector (e.g. Draymond/Diaw) unlocks 4-on-3 threes and
+    // layups, while a pure 3&D forward leaves the primary star to create
+    // alone. Signed centering keeps average lineups' scoring mean intact.
+    const secondaryCreationLift = includeNewDifferentials
+      ? tuner.secondaryCreationScale * Math.tanh((secondOtherCreation - tuner.secondaryCreationPivot) / tuner.secondaryCreationRange)
+      : 0;
     bonuses[shooterSlot] = [
-      rimBonus + creationLift,
-      rimBonus * 0.95 + creationLift * 0.9,
-      rimBonus * 0.6 + creationLift * 0.5,
-      rimBonus * 0.4,
-      rimBonus * 0.4,
+      rimBonus + creationLift + secondaryCreationLift * 0.25,
+      rimBonus * 0.95 + creationLift * 0.9 + secondaryCreationLift * 0.35 + interiorBonus * 0.15,
+      rimBonus * 0.6 + creationLift * 0.5 + secondaryCreationLift * 0.45 + interiorBonus * 0.5,
+      rimBonus * 0.4 + secondaryCreationLift * 0.85 + interiorBonus,
+      rimBonus * 0.4 + secondaryCreationLift * 0.85 + interiorBonus,
     ];
   }
   return bonuses;

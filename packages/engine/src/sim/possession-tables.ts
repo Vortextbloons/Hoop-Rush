@@ -85,6 +85,7 @@ export function encodeTeamActionAndShotTables(
       const interior = zoneIndex === 0 || zoneIndex === 1;
       const matchBonus = interior ? ENGINE_CONSTANTS.positionMatchBonus : ENGINE_CONSTANTS.perimeterMatchBonus;
       const zoneWeights = defenderBase.weights[zoneIndex] ?? [];
+      const huntWeights = defenderBase.huntWeights?.[zoneIndex];
       const baseSlots = defenderBase.baseSlots;
       for (let shooterSlot = 0; shooterSlot < count; shooterSlot += 1) {
         const shooterBaseSlot = baseSlots[shooterSlot] ?? shooterSlot;
@@ -93,7 +94,9 @@ export function encodeTeamActionAndShotTables(
           const defenderBaseSlot = baseSlots[defenderSlot] ?? defenderSlot;
           const match = defenderBaseSlot === shooterBaseSlot ? matchBonus : 1;
           const rim = interior ? (defenderBase.rimProtection[defenderSlot] ?? 1) : 1;
-          const value = Math.max(0, (zoneWeights[defenderSlot] ?? 0) * match * rim);
+          const baseWeight = zoneWeights[defenderSlot] ?? 0;
+          const huntWeight = huntWeights?.[defenderSlot] ?? 0;
+          const value = Math.max(0, Math.max(baseWeight, huntWeight) * match * rim);
           scratchWeights[defenderSlot] = value;
           total += value;
         }

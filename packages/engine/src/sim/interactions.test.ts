@@ -8,9 +8,11 @@ import {
   gravityBonuses,
   interactionBlockOffsets,
   interactionBlockSize,
+  interiorGravityThreat,
   neutralInteractionBlock,
   shootingThreat,
 } from './interactions.ts';
+import { defenderWeightedTable } from './usage.ts';
 import { prepareTeam, roleDisciplineLineupRamp } from './prepare.ts';
 import { checkGameResult } from './invariants.ts';
 import { createEngineContext } from './kernel.ts';
@@ -117,6 +119,151 @@ describe('gravity bonuses', () => {
     expect(noShooters[0]![0]).toBeLessThan(-0.01);
     // Three-point looks suffer less than rim looks from poor spacing.
     expect(noShooters[0]![3]).toBeGreaterThan(noShooters[0]![0]!);
+  });
+});
+
+describe('interior and secondary gravity', () => {
+  const hubRatings = { ...SIMULATION_RATINGS, insideScoring: 95, closeShot: 92, postScoring: 95, vertical: 92, strength: 95 };
+  const hubTendencies = {
+    ...SIMULATION_TENDENCIES,
+    postUpRate: 30,
+    pickAndRollRollManRate: 35,
+    cutRate: 15,
+    rimFrequency: 75,
+    threePointRate: 0,
+    spotUpRate: 5,
+  };
+  const slowRatings = { ...SIMULATION_RATINGS, insideScoring: 75, closeShot: 60, postScoring: 55, vertical: 45, strength: 80 };
+  const slowTendencies = {
+    ...SIMULATION_TENDENCIES,
+    postUpRate: 12,
+    pickAndRollRollManRate: 4,
+    cutRate: 4,
+    rimFrequency: 40,
+    threePointRate: 0,
+    spotUpRate: 5,
+  };
+  const lobHub = player({ playerId: 'lob-hub', positions: ['C'], ratings: hubRatings, tendencies: hubTendencies });
+  const slowBig = player({ playerId: 'slow-big', positions: ['C'], ratings: slowRatings, tendencies: slowTendencies });
+  const wing = shooter('gravity-wing', 88, 35);
+  const mates = [
+    player({ playerId: 'g-pg', positions: ['PG'] }),
+    player({ playerId: 'g-sg', positions: ['SG'] }),
+    wing,
+    player({ playerId: 'g-pf', positions: ['PF'] }),
+  ];
+
+  it('gives elite post/lob hubs extra perimeter gravity for teammates over slow non-vertical bigs', () => {
+    expect(interiorGravityThreat(lobHub)).toBeGreaterThan(interiorGravityThreat(slowBig) * 1.5);
+    const withHub = gravityBonuses([...mates.slice(0, 3), mates[3]!, lobHub]);
+    const withSlow = gravityBonuses([...mates.slice(0, 3), mates[3]!, slowBig]);
+    expect(withHub[2]![4]!).toBeGreaterThan(withSlow[2]![4]! + 0.008);
+    expect(withHub[2]![3]!).toBeGreaterThan(withSlow[2]![3]! + 0.008);
+    // A player's own interior threat never feeds his own gravity: changing
+    // slot 0 from a lob hub to a slow big leaves slot 0's bonus identical.
+    expect(gravityBonuses([lobHub, mates[0]!, mates[1]!, wing, mates[3]!])[0]![4]!).toBeCloseTo(
+      gravityBonuses([slowBig, mates[0]!, mates[1]!, wing, mates[3]!])[0]![4]!,
+      10,
+    );
+  });
+
+  it('lets a secondary creator lift teammates beyond a single-star primary, centered so average fit cancels', () => {
+    const primary = elitePasser('primary-creator');
+    const connector = player({
+      playerId: 'connector',
+      positions: ['PF'],
+      ratings: { ...SIMULATION_RATINGS, passing: 88, ballHandling: 78, offensiveIq: 84, courtVision: 88, passAccuracy: 86 },
+      tendencies: { ...SIMULATION_TENDENCIES, passRate: 35, spotUpRate: 20 },
+    });
+    const lowPlaymaker = player({
+      playerId: 'low-playmaker',
+      positions: ['PF'],
+      ratings: { ...SIMULATION_RATINGS, passing: 45, ballHandling: 52, offensiveIq: 62, courtVision: 42, passAccuracy: 45 },
+      tendencies: { ...SIMULATION_TENDENCIES, passRate: 6, spotUpRate: 34 },
+    });
+    const withConnector = gravityBonuses([primary, connector, wing, player({ playerId: 'c1' }), player({ playerId: 'c2' })]);
+    const withLow = gravityBonuses([primary, lowPlaymaker, wing, player({ playerId: 'c1' }), player({ playerId: 'c2' })]);
+    expect(withConnector[2]![4]!).toBeGreaterThan(withLow[2]![4]! + 0.004);
+    // Opt-out (legacy/challenge paths) removes the new terms while keeping
+    // the original spacing/creation read intact.
+    const legacy = gravityBonuses([primary, connector, wing, player({ playerId: 'c1' }), player({ playerId: 'c2' })], false);
+    expect(legacy[2]![4]!).toBeLessThan(withConnector[2]![4]! - 0.005);
+  });
+});
+
+describe('weak-link hunting', () => {
+  it('boosts a glaring defender only in interaction-pass league preps, never balanced or opt-out teams', () => {
+    const weak = player({
+      playerId: 'weak',
+      positions: ['PG'],
+      ratings: { ...SIMULATION_RATINGS, perimeterDefense: 55, interiorDefense: 48, defensiveIq: 60 },
+    });
+    const elite = (id: string) =>
+      player({
+        playerId: id,
+        ratings: { ...SIMULATION_RATINGS, perimeterDefense: 94, interiorDefense: 88, defensiveIq: 92, onBallContainment: 94 },
+      });
+    const defense = [weak, elite('e1'), elite('e2'), elite('e3'), player({ playerId: 'e4', positions: ['C'] })];
+    const league = prepareTeam({ teamId: 'd', displayName: 'D', players: defense }, profile, { interactionPass: true });
+    const optOut = prepareTeam({ teamId: 'd', displayName: 'D', players: defense }, profile, { interactionPass: false });
+    expect(league.defenderBase.huntWeights).toBeDefined();
+    expect(optOut.defenderBase.huntWeights).toBeUndefined();
+    const hunted = defenderWeightedTable(league.defenderBase, 4, 0, 5);
+    const legacy = defenderWeightedTable(optOut.defenderBase, 4, 0, 5);
+    expect((hunted.weights[0] ?? 0) / hunted.total).toBeGreaterThan(0.25);
+    expect((hunted.weights[0] ?? 0) / hunted.total).toBeGreaterThan((legacy.weights[0] ?? 0) / legacy.total + 0.08);
+    const balanced = Array.from({ length: 5 }, (_, index) => player({ playerId: `b${String(index)}` }));
+    expect(
+      prepareTeam({ teamId: 'b', displayName: 'B', players: balanced }, profile, { interactionPass: true }).defenderBase.huntWeights,
+    ).toBeUndefined();
+  });
+});
+
+describe('foul-trouble ripple', () => {
+  it('softens paint contests when the opposing rim protector is in foul trouble', () => {
+    const quietProfile = { ...profile, parameters: { ...profile.parameters, foulsPerPossession: 0.000001, shootingFoulShare: 0.5 } };
+    const offense = ['PG', 'SG', 'SF', 'PF', 'C'].map((position, index) =>
+      player({ playerId: `foul-off-${String(index)}`, positions: [position as 'PG' | 'SG' | 'SF' | 'PF' | 'C'] }),
+    );
+    const rimProtector = player({
+      playerId: 'foul-rim-protector',
+      positions: ['C'],
+      ratings: { ...SIMULATION_RATINGS, block: 98, interiorDefense: 96, defensiveIq: 92 },
+    });
+    const defense = [
+      player({ playerId: 'foul-d0', positions: ['PG'] }),
+      player({ playerId: 'foul-d1', positions: ['SG'] }),
+      player({ playerId: 'foul-d2', positions: ['SF'] }),
+      player({ playerId: 'foul-d3', positions: ['PF'] }),
+      rimProtector,
+    ];
+    const teams = [
+      { teamId: 'fo', displayName: 'FO', players: offense },
+      { teamId: 'fd', displayName: 'FD', players: defense },
+    ] as const;
+    const preps = [
+      prepareTeam(teams[0], quietProfile, { interactionPass: true, talentCompression: 0.45 }),
+      prepareTeam(teams[1], quietProfile, { interactionPass: true, talentCompression: 0.45 }),
+    ] as [ReturnType<typeof prepareTeam>, ReturnType<typeof prepareTeam>];
+    const measure = (fouls: number) => {
+      const rng = createRng(seedSchema.parse(seedFromString('foul-trouble-ripple-test')));
+      const recorder = new GameRecorder([5, 5]);
+      const state = createGameState();
+      const ctx = createTripContext(rng, recorder, state, quietProfile, [teams[0], teams[1]], undefined, preps);
+      for (let index = 0; index < 1600; index += 1) {
+        state.periodIndex = 0;
+        state.periodFouls = [0, 0];
+        state.secondsRemaining = 720;
+        ctx.possessionStart = 'neutral';
+        ctx.personalFouls[0] = {};
+        ctx.personalFouls[1] = {};
+        if (fouls > 0) ctx.personalFouls[1][preps[1].keyOf(rimProtector)] = fouls;
+        resolveTrip(ctx, 0);
+      }
+      const rim = recorder.zoneSummary(0).find((zone) => zone.zone === 'rim');
+      return rim === undefined || rim.attempts === 0 ? 0 : rim.makes / rim.attempts;
+    };
+    expect(measure(4)).toBeGreaterThan(measure(0) + 0.01);
   });
 });
 

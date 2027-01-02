@@ -192,6 +192,8 @@ export function pickShot(
 }
 export interface DefenderBase {
   weights: number[][];
+  /** Per-zone weight floor for glaring weak links hunted by the offense (interaction pass only). */
+  huntWeights?: readonly (readonly number[])[];
   rimProtection: number[];
   baseSlots: readonly number[];
 }
@@ -221,11 +223,49 @@ function defenderWeightRow(player: SimulationPlayer): Float64Array {
   return row;
 }
 
+function clamp01(value: number): number {
+  return value < 0 ? 0 : value > 1 ? 1 : value;
+}
+
+/**
+ * Weak-link hunting: boost the contest share of a defender who falls far
+ * below his own team's zone-average defense, bounded to a share of the team
+ * mean. Balanced teams (and every interaction-off mode) get no weights, so
+ * league-wide defense and seeded fixed-five receipts stay untouched.
+ */
+function defenderHuntWeights(weights: readonly number[][], count: number, enabled: boolean): number[][] | undefined {
+  if (!enabled || count < 2) return undefined;
+  const tuner = ENGINE_CONSTANTS.interaction;
+  const hunt: number[][] = [];
+  let anyHunted = false;
+  for (let zoneIndex = 0; zoneIndex < weights.length; zoneIndex += 1) {
+    const row = weights[zoneIndex] ?? [];
+    let total = 0;
+    for (let defenderSlot = 0; defenderSlot < count; defenderSlot += 1) total += row[defenderSlot] ?? 0;
+    const meanWeight = total / count;
+    const huntRow = new Array<number>(count).fill(0);
+    for (let defenderSlot = 0; defenderSlot < count; defenderSlot += 1) {
+      const baseWeight = row[defenderSlot] ?? 0;
+      const gap = meanWeight - baseWeight;
+      if (gap <= tuner.weakLinkGapThreshold) continue;
+      const over = clamp01((gap - tuner.weakLinkGapThreshold) / tuner.weakLinkGapRange);
+      const target = meanWeight * (tuner.weakLinkMinShare + (tuner.weakLinkMaxShare - tuner.weakLinkMinShare) * over);
+      if (target > baseWeight) {
+        huntRow[defenderSlot] = target;
+        anyHunted = true;
+      }
+    }
+    hunt.push(huntRow);
+  }
+  return anyHunted ? hunt : undefined;
+}
+
 export function defenderBase(
   team: SimulationTeam,
   positionModifiers: ReadonlyMap<string, PositionResponsibilityModifiers>,
   keyOf: (player: SimulationPlayer) => string = (player) => player.playerId,
   baseSlotOf: (index: number) => number = (index) => index,
+  interactionPass = false,
 ): DefenderBase {
   const count = team.players.length;
   const baseSlots = new Array<number>(count);
@@ -249,13 +289,15 @@ export function defenderBase(
     rimProtection[defenderSlot] =
       positionModifiers.get(keyOf(defender))?.rimProtection ?? positionModifiers.get(defender.playerId)?.rimProtection ?? 1;
   }
-  return { weights, rimProtection, baseSlots };
+  const huntWeights = defenderHuntWeights(weights, count, interactionPass);
+  return { weights, ...(huntWeights === undefined ? {} : { huntWeights }), rimProtection, baseSlots };
 }
 
 export function defenderWeightedTable(base: DefenderBase, zoneIndex: number, shooterSlot: number, count: number): WeightedPickTable {
   const interior = zoneIndex === 0 || zoneIndex === 1;
   const matchBonus = interior ? ENGINE_CONSTANTS.positionMatchBonus : ENGINE_CONSTANTS.perimeterMatchBonus;
   const zoneWeights = base.weights[zoneIndex] ?? [];
+  const huntWeights = base.huntWeights?.[zoneIndex];
   const baseSlots = base.baseSlots;
   const shooterBaseSlot = baseSlots[shooterSlot] ?? shooterSlot;
   const slotWeights = new Array<number>(count);
@@ -264,7 +306,9 @@ export function defenderWeightedTable(base: DefenderBase, zoneIndex: number, sho
     const defenderBaseSlot = baseSlots[defenderSlot] ?? defenderSlot;
     const match = defenderBaseSlot === shooterBaseSlot ? matchBonus : 1;
     const rim = interior ? (base.rimProtection[defenderSlot] ?? 1) : 1;
-    const value = Math.max(0, (zoneWeights[defenderSlot] ?? 0) * match * rim);
+    const baseWeight = zoneWeights[defenderSlot] ?? 0;
+    const huntWeight = huntWeights?.[defenderSlot] ?? 0;
+    const value = Math.max(0, Math.max(baseWeight, huntWeight) * match * rim);
     slotWeights[defenderSlot] = value;
     total += value;
   }

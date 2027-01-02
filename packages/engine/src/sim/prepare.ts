@@ -753,7 +753,7 @@ export function prepareTeam(team: SimulationTeam, profile: EraSimulationProfile,
       (ENGINE_CONSTANTS.interaction.leagueMakeOffset - LEGACY_LEAGUE_MAKE_OFFSET) *
         eraAdaptationScale(profile.targets.threePointRate.value) *
         Math.min(1, Math.max(0, options.adaptationScale ?? 1)),
-    spacingBonusByShooter: options.interactionPass === true ? gravityBonuses(players) : null,
+    spacingBonusByShooter: options.interactionPass === true ? gravityBonuses(players, (options.adaptationScale ?? 1) > 0) : null,
     selfVolumePenalty: volumePenalty,
     assistedVolumePenalty: new Map(
       [...volumePenalty.entries()].map(([key, penalty]) => [
@@ -762,7 +762,13 @@ export function prepareTeam(team: SimulationTeam, profile: EraSimulationProfile,
       ]),
     ),
     positionModifiers: positionModifiersByPlayer,
-    defenderBase: defenderBase(effectiveTeam, positionModifiersByPlayer, keyOf, (index) => responsibilitySlots[index] ?? index),
+    defenderBase: defenderBase(
+      effectiveTeam,
+      positionModifiersByPlayer,
+      keyOf,
+      (index) => responsibilitySlots[index] ?? index,
+      options.interactionPass === true && (options.adaptationScale ?? 1) > 0,
+    ),
     freeThrowP,
     passP: passPByPlayer,
   };

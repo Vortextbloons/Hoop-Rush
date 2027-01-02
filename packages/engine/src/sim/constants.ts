@@ -204,10 +204,11 @@ export const ENGINE_CONSTANTS = {
     reboundExtraScale: 0.04,
     assistedVolumePenaltyShare: 0.7,
     // League-mean recalibration: interaction effects (deterrence selection,
-    // assisted-shot discount, risk selection) lift raw FG% several points;
-    // this uniform make-probability offset restores the league mean while
-    // preserving differential effects. League-scoped like the rest of the pass.
-    // Negative since the team-rhythm defensive response (kernel) taxes
+    // assisted-shot discount, risk selection, plus the new interior-gravity
+    // and foul-trouble differentials) lift raw FG% several points; this
+    // uniform make-probability offset restores the league mean while
+    // preserving differential effects. League-scoped like the rest of the
+    // pass. Negative since the team-rhythm defensive response (kernel) taxes
     // offenses coming off made baskets; the offset buys the mean back so
     // only the run-damping differential remains.
     leagueMakeOffset: -0.0805,
@@ -228,6 +229,32 @@ export const ENGINE_CONSTANTS = {
     // Ramps 40%->65% share, modulated by creator quality (offense.ts).
     workloadCreationPenalty: 0.16,
     workloadDeterrenceScale: 0.8,
+    // Paint/lob gravity: a dominant post/roll finisher collapses help and
+    // creates cleaner perimeter looks for teammates. Anchored to Shaq
+    // 2000-01 on/off (Lakers ORtg 112.4 on vs 98.0 off, +14.4; team eFG
+    // +9.1pp, Basketball-Reference) but bounded as a differential so it
+    // cannot become a league-wide shooting bump. Pivot 1.7 targets only
+    // genuine post/lob hubs (~top 15% of interior threats).
+    interiorGravityPivot: 1.7,
+    interiorGravityRange: 2.2,
+    interiorGravityMax: 0.035,
+    interiorGravitySecondWeight: 0.25,
+    // Secondary creation: a second high-IQ creator produces 4-on-3 layups
+    // and extra-pass threes next to a primary star. Signed around the
+    // lineup second-best creator median (~0.66) so average lineups cancel
+    // and only matchup fit moves; bounded +/-1.6pp on threes.
+    secondaryCreationPivot: 0.66,
+    secondaryCreationRange: 0.12,
+    secondaryCreationScale: 0.016,
+    // Weak-link hunting: offenses attack a defender far worse than his own
+    // team's zone mean. IT 2016-17 anchor: Boston was ~9 pts/100 worse
+    // defensively with Thomas on (99.7 off vs ~108.6 on). Only defenders
+    // >~9.8 rating points below the team mean are boosted, bounded to
+    // 0.95-1.35x mean contest weight, so balanced teams are unchanged.
+    weakLinkGapThreshold: 0.28,
+    weakLinkGapRange: 0.45,
+    weakLinkMinShare: 0.95,
+    weakLinkMaxShare: 1.35,
   },
 
   positionResponsibilityBound: 0.12,

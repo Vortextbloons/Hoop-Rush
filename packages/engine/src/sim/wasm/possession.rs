@@ -984,6 +984,50 @@ impl Trip<'_> {
         let trouble = (self.personal[side][player] - self.c.foul_trouble_start).max(0.0);
         (1.0 - self.c.foul_avoid_per * trouble * trouble).max(self.c.foul_avoid_floor)
     }
+    // Foul-trouble ripple: a rim protector in foul trouble contests less
+    // aggressively (real-game caution; anchored to the ~3-5 pts/100 swing a
+    // targeted liability creates, bounded well below full removal). Starts
+    // ramping at 3 fouls and reaches its cap at the disqualification limit;
+    // fixed-five duel/havoc paths have interaction_active = 0 and stay on
+    // their legacy seeded receipts.
+    fn rim_foul_relief(&self, offense: usize, defense: usize) -> f64 {
+        if !self.teams[offense].interaction_active || self.teams[offense].adaptation_strength <= 0.0 {
+            return 0.0;
+        }
+        let rim = self.teams[offense].defender_rim;
+        let count = self.teams[defense].count.min(rim.len());
+        if count == 0 {
+            return 0.0;
+        }
+        let limit = if self.c.disqualification_limit > 0.0 {
+            self.c.disqualification_limit
+        } else {
+            6.0
+        };
+        if limit <= 3.0 {
+            return 0.0;
+        }
+        let start = 3.0_f64;
+        let denom = (limit - (start - 1.0)).max(1.0);
+        let mut primary = 0usize;
+        let mut max_weight = 0.0_f64;
+        for slot in 0..count {
+            let weight = rim[slot].max(0.0);
+            if weight > max_weight {
+                max_weight = weight;
+                primary = slot;
+            }
+        }
+        if max_weight <= 0.0 {
+            return 0.0;
+        }
+        let fouls = self.personal[defense][primary];
+        let trouble = ((fouls - (start - 1.0)).max(0.0) / denom).min(1.0);
+        // Only genuine rim protectors pay: participation scales with their
+        // normalized rim involvement.
+        let relief = trouble * max_weight.min(1.0) * 0.30;
+        relief.min(0.30)
+    }
     fn fouler(&mut self, side: usize) -> usize {
         loop {
             let table = self.teams[side].fouler;
@@ -1770,7 +1814,8 @@ impl Trip<'_> {
         // Rim deterrence: an elite rim-protection lineup talks the offense
         // out of some rim attempts (floaters, pull-ups, kick-outs instead).
         if zone < 2 {
-            let deterrence = self.teams[offense].rim_deterrence[shooter * 7 + action];
+            let relief = self.rim_foul_relief(offense, defense);
+            let deterrence = self.teams[offense].rim_deterrence[shooter * 7 + action] * (1.0 - relief);
             if deterrence > 0.0 && self.rng.chance(deterrence) {
                 let stricter = zone + 1;
                 for _ in 0..3 {
@@ -1973,9 +2018,12 @@ impl Trip<'_> {
         let block_delta = if plan.has { plan.block_delta } else { 0.0 };
         let block_availability = self.defender_availability(offense, shooter, defender, zone);
         let upper = block_maximum + if block_delta > 0.0 { block_delta } else { 0.0 };
-        let block_probability = upper.min(
+        let mut block_probability = upper.min(
             ((block_value + block_delta).max(0.0) * block_availability).max(0.0),
         );
+        if zone < 2 {
+            block_probability *= 1.0 - self.rim_foul_relief(offense, defense);
+        }
         if self.rng.chance(block_probability) {
             self.add(defense, defender + 1, 11);
             if self.c.has_havoc {
@@ -2129,6 +2177,13 @@ impl Trip<'_> {
         let mut penalty = self.teams[defense].contests[defender * 5 + zone];
         if self.teams[offense].interaction_active {
             penalty *= self.defender_availability(offense, shooter, defender, zone);
+            if zone < 2 && penalty > 0.0 {
+                // Foul-trouble ripple: the rim protector plays softer, so
+                // paint contests are less effective while he is in trouble.
+                // Negative (poor-defender) contest penalties keep their full
+                // value so this never makes a weak defender's mistake worse.
+                penalty *= 1.0 - self.rim_foul_relief(offense, defense);
+            }
         }
         let contest_scale = if plan.has { plan.contest_scale } else { 1.0 };
         let contest_delta = if plan.has { plan.contest_delta } else { 0.0 };
