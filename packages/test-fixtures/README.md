@@ -5,15 +5,14 @@ to players.
 
 ## What it provides
 
-- League, bracket, manifest, and challenge-run builders (`buildLeagueRecord`,
-  `buildFixtureBracket`, `buildManifest`, `buildChallengeRun`), plus simulation
-  team/player builders (`buildSimulationPlayer`, `buildLegalSimulationTeam`,
+- League, bracket, and manifest builders (`buildLeagueRecord`,
+  `buildFixtureBracket`, `buildManifest`), plus simulation team/player
+  builders (`buildSimulationPlayer`, `buildLegalSimulationTeam`,
   `buildUserTeam`, `buildRolesTeam`, `buildGameSimulationInput`) and the
   committed strength fixtures (`buildEqualFixture`, `buildStrongWeakFixture`,
   `buildStrongMediumFixture`).
 - Draft-catalog builders (`buildSeasonDraftCatalog`,
-  `buildSeasonDraftCandidate`) and Cap Rush catalog fixtures
-  (`buildCapRushTestCatalog`, `capRushTestCatalogSource`).
+  `buildSeasonDraftCandidate`).
 - Havoc fixtures (`buildHavocCard`, `buildHavocDraftState`,
   `buildHavocLockedInputs`, `buildHavocRunState`, `buildHavocGameInput`,
   `buildHavocGameResult`, `buildHavocGameSummary`, `buildHavocVersionSet`, ...).
@@ -25,11 +24,11 @@ to players.
 - Fixtures mirror engine contracts; when an engine shape changes, update the
   builders in the same change (engine and persistence suites depend on them).
 - Do not move product data here; packaged NBA data lives under
-  `apps/web/static/data` and is produced by `@hoop-rush/importer`.
+  `apps/universe/assets/data` and is produced by `@hoop-rush/importer`.
 
 ## Verification
 
 ```text
 bun test <path>
-bun run --filter @hoop-rush/test-fixtures test:run
+bun run --filter @hoop-rush/test-fixtures check
 ```

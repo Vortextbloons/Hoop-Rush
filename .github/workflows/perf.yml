@@ -1,5 +1,12 @@
 name: Perf
 
+# Weekly/manual perf for the current edition. `perf report` (the old
+# combined engine + Cap Rush + latency dashboard) was retired with the
+# Legacy app, Supabase latency harness, and Cap Rush on `main`; it now
+# lives only on the frozen `legacy` branch. The Universe lifecycle
+# benchmark (`perf universe`) is the safe current-edition command.
+# Branch model: `main` = Hoop Rush Universe; `legacy` (ac2a8a8) = Legacy.
+
 on:
   workflow_dispatch:
   schedule:
@@ -15,13 +22,13 @@ concurrency:
 jobs:
   benchmark:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-repo
-      - name: Unified perf report
+      - name: Universe perf report
         run: |
-          bun run hoop-rush perf report --samples 50 --write-baseline perf-engine-baseline.json --format json > perf-report.json
+          bun run hoop-rush perf universe --samples 1 --write-baseline perf-universe-baseline.json --format json > perf-report.json
           cat perf-report.json
       - name: Upload perf results
         uses: actions/upload-artifact@v4
@@ -29,6 +36,6 @@ jobs:
           name: perf-${{ github.run_id }}
           path: |
             perf-report.json
-            perf-engine-baseline.json
+            perf-universe-baseline.json
           retention-days: 90
           if-no-files-found: ignore

@@ -17,47 +17,6 @@
   "lab": { "format": "string", "verbose": "flag" },
   "lab info": { "format": "string", "verbose": "flag" },
   "lab smoke": { "only": "string", "jobs": "string", "timeout-ms": "string", "format": "string", "verbose": "flag" },
-  "lab progression": {
-    "seed": "string",
-    "years": "string",
-    "mentorship": "string",
-    "manifest": "string",
-    "format": "string",
-    "verbose": "flag"
-  },
-  "cap-rush benchmark": {
-    "samples": "string",
-    "policy": "string",
-    "baseline": "string",
-    "write-baseline": "string",
-    "format": "string",
-    "verbose": "flag"
-  },
-  "sim game": { "input": "string", "seed": "string", "profile": "string", "format": "string", "verbose": "flag" },
-  "sim batch": {
-    "seed": "string",
-    "seed-from": "string",
-    "seed-to": "string",
-    "samples": "string",
-    "workers": "string",
-    "fixture": "string",
-    "profile": "string",
-    "format": "string",
-    "verbose": "flag"
-  },
-  "sim season": { "fixture": "string", "samples": "string", "profile": "string", "format": "string", "verbose": "flag" },
-  "sim challenge": {
-    "lineup": "string",
-    "seed": "string",
-    "era": "string",
-    "profile": "string",
-    "bracket": "string",
-    "format": "string",
-    "verbose": "flag"
-  },
-  "bracket audit": { "input": "string", "format": "string", "verbose": "flag" },
-  "classic audit": { "seed": "string", "samples": "string", "manifest": "string", "format": "string", "verbose": "flag" },
-  "sandbox audit": { "seed": "string", "samples": "string", "manifest": "string", "format": "string", "verbose": "flag" },
   "lab draft": { "class": "string", "seed": "string", "scouting-level": "string", "format": "string", "verbose": "flag" },
   "lab trade": { "season": "string", "seed": "string", "format": "string", "verbose": "flag" },
   "lab free-agency": { "season": "string", "seed": "string", "format": "string", "verbose": "flag" },
@@ -93,110 +52,20 @@
     "format": "string",
     "verbose": "flag"
   },
-  "benchmark": {
-    "fixture": "string",
-    "samples": "string",
+  "sim game": { "input": "string", "seed": "string", "profile": "string", "format": "string", "verbose": "flag" },
+  "sim batch": {
+    "seed": "string",
     "seed-from": "string",
     "seed-to": "string",
-    "workers": "string",
-    "profile": "string",
-    "baseline": "string",
-    "write-baseline": "string",
-    "device-profile": "string",
-    "cpu-load-threads": "string",
-    "memory-pressure-mb": "string",
-    "storage-latency-ms": "string",
-    "format": "string",
-    "verbose": "flag"
-  },
-  "perf report": {
     "samples": "string",
-    "baseline": "string",
-    "write-baseline": "string",
-    "cap-rush-baseline": "string",
-    "latency-path": "string",
-    "projection": "flag",
-    "harness": "flag",
-    "universe": "flag",
-    "device-profile": "string",
-    "cpu-load-threads": "string",
-    "memory-pressure-mb": "string",
-    "storage-latency-ms": "string",
-    "format": "string",
-    "verbose": "flag"
-  },
-  "perf engine": {
-    "samples": "string",
-    "baseline": "string",
-    "write-baseline": "string",
-    "device-profile": "string",
-    "cpu-load-threads": "string",
-    "memory-pressure-mb": "string",
-    "storage-latency-ms": "string",
-    "format": "string",
-    "verbose": "flag"
-  },
-  "perf cap-rush": {
-    "samples": "string",
-    "cap-rush-baseline": "string",
-    "write-baseline": "string",
-    "policy": "string",
-    "format": "string",
-    "verbose": "flag"
-  },
-  "perf projection": {
-    "samples": "string",
-    "manifest": "string",
-    "model": "string",
-    "era": "string",
-    "format": "string",
-    "verbose": "flag"
-  },
-  "perf latency": { "run": "flag", "latency-path": "string", "format": "string", "verbose": "flag" },
-  "perf harness": {
-    "run": "flag",
-    "verify-report": "string",
-    "baseline": "string",
-    "write-baseline": "string",
-    "top": "string",
-    "root": "string",
-    "format": "string",
-    "verbose": "flag"
-  },
-  "perf universe": {
-    "samples": "string",
-    "teams": "string",
-    "baseline": "string",
-    "write-baseline": "string",
-    "manifest": "string",
-    "format": "string",
-    "verbose": "flag"
-  },
-  "replay": { "input": "string", "expected": "string", "format": "string", "verbose": "flag" },
-  "calibrate run": {
-    "samples": "string",
-    "seed-from": "string",
     "workers": "string",
     "fixture": "string",
     "profile": "string",
-    "era": "string",
-    "challenge-samples": "string",
-    "opponent-games": "string",
-    "allow-skipped": "flag",
     "format": "string",
     "verbose": "flag"
   },
-  "calibrate sensitivity": { "samples": "string", "profile": "string", "era": "string", "format": "string", "verbose": "flag" },
-  "calibrate ratings": {
-    "player": "string",
-    "report": "string",
-    "samples": "string",
-    "workers": "string",
-    "output": "string",
-    "manifest": "string",
-    "format": "string",
-    "verbose": "flag"
-  },
+  "sim season": { "fixture": "string", "samples": "string", "profile": "string", "format": "string", "verbose": "flag" },
+  "replay": { "input": "string", "expected": "string", "format": "string", "verbose": "flag" },
   "calibrate league": {
     "teams": "string",
     "seeds": "string",
@@ -205,46 +74,6 @@
     "manifest": "string",
     "blowouts": "flag",
     "experiment-games": "string",
-    "format": "string",
-    "verbose": "flag"
-  },
-  "projection base": {
-    "fixture": "string",
-    "manifest": "string",
-    "model": "string",
-    "era": "string",
-    "reference": "string",
-    "format": "string",
-    "verbose": "flag"
-  },
-  "projection build": { "manifest": "string", "out": "string", "write": "flag", "format": "string", "verbose": "flag" },
-  "projection calibrate-base": {
-    "manifest": "string",
-    "model": "string",
-    "samples": "string",
-    "era": "string",
-    "out": "string",
-    "validate": "flag",
-    "write-model": "flag",
-    "format": "string",
-    "verbose": "flag"
-  },
-  "projection validate": {
-    "manifest": "string",
-    "model": "string",
-    "samples": "string",
-    "era": "string",
-    "out": "string",
-    "validate": "flag",
-    "write-model": "flag",
-    "format": "string",
-    "verbose": "flag"
-  },
-  "projection benchmark": {
-    "manifest": "string",
-    "model": "string",
-    "era": "string",
-    "samples": "string",
     "format": "string",
     "verbose": "flag"
   },
@@ -271,6 +100,25 @@
     "workers": "string",
     "skip-bbref": "flag",
     "pools": "string",
+    "format": "string",
+    "verbose": "flag"
+  },
+  "perf universe": {
+    "samples": "string",
+    "teams": "string",
+    "baseline": "string",
+    "write-baseline": "string",
+    "manifest": "string",
+    "format": "string",
+    "verbose": "flag"
+  },
+  "perf harness": {
+    "run": "flag",
+    "verify-report": "string",
+    "baseline": "string",
+    "write-baseline": "string",
+    "top": "string",
+    "root": "string",
     "format": "string",
     "verbose": "flag"
   }

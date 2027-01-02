@@ -9,18 +9,19 @@ Commands:
   calibrate overall      Freeze the Overall scale from player-seasons
                          across all supported NBA seasons.
                           --output <path>  Ratings model artifact
-  data validate          Validate the manifest, lineage, eras, pools, era
-                         simulation profiles, and opponent artifacts.
-                         --input <path>   Manifest path (default apps/web/static/data/manifest.json)
+  data validate          Validate the curated Universe asset set: manifest,
+                         lineage, eras, draft catalog, face index, era simulation
+                         profiles, and the franchise-universe catalog.
+                         --input <path>   Manifest path (default apps/universe/assets/data/manifest.json)
                          --verbose        Show per-artifact hash verification details
   data coverage          Field availability, provenance, confidence, and playable
                          status by season, era, franchise, and pool.
-                          --input <path>   Manifest path (default apps/web/static/data/manifest.json)
+                          --input <path>   Manifest path (default apps/universe/assets/data/manifest.json)
                           --franchise <id> --era <id> --status <available|unavailable>
   data lineage-audit     Prove lineage ranges map to exactly one slot, detect
                          gaps/overlaps/duplicates, verify pool ownership and
                          per-segment historical logo metadata.
-                          --input <path>   Manifest path (default apps/web/static/data/manifest.json)
+                          --input <path>   Manifest path (default apps/universe/assets/data/manifest.json)
                           --verify-logos   Fetch each segment's primary logo candidate
   data derive            Reproduce one player-season's complete derivation trace:
                          source inputs, field-method registry, priors, shrinkage,
@@ -53,56 +54,6 @@ Commands:
                          --jobs N              Parallel subprocesses (default min(4, cpus-1))
                          --timeout-ms N        Per-lab timeout (default 300000)
                          --format json         Machine-readable timings + results
-  lab progression        Simulate a seeded offseason player progression cohort from
-                         real catalog players and print year-by-year aging tables plus
-                         a league-wide sanity summary.
-                          --seed <n>            Seed (integer/string, or 16-64 char hex; required)
-                          --years N             Offseasons to simulate (default 10, max 30)
-                          --mentorship <none|standard|elite>  Veteran mentorship boost (default standard)
-                          --manifest <path>     Manifest path (default apps/web/static/data/manifest.json)
-                          --verbose             Include hidden potential ceilings and source metadata
-  cap-rush benchmark     Cap Rush phase timings. (Prefer: perf cap-rush.)
-  sim game               Simulate one game from a fixture with an explicit seed.
-                          --input <fixture-id|path.json>
-                                             equal|strong-medium|strong-weak, or a custom
-                                             fixture JSON file path (schemaVersion 2 with
-                                             home/away 5-player teams; see fixtures/equal.json)
-                          --seed <hex>           Explicit game seed (required)
-                          --profile <path>       Override the packaged 1990s era profile
-  sim batch              Run seeded games over a deterministic seed range.
-                          --fixture <id|path.json> Fixture id (default equal) or custom fixture JSON path
-                          --seed-from N --seed-to N   Inclusive seed range
-                          --samples N           Convenience for seed-to = seed-from + N - 1
-                          --workers N           Chunks; results never depend on the count
-  sim season             Simulate 82-game seasons and check per-game shooting
-                         variance against independent per-shot binomial draws.
-                          --fixture <id> (default equal) --samples N (default 1, max 10)
-  sim challenge          Run one complete 82-game challenge against the frozen bracket.
-                         --lineup <ref[,...]>  Five players in G,G,F,F,C slot order
-                                              (required). Refs are ids or names:
-                                              playerId | playerId@franchise/era |
-                                              Name | Name@Franchise | Name@Franchise/era.
-                                              Ambiguous ids/names are rejected with
-                                              qualifying forms; a franchise-qualified
-                                              name picks the best peak (highest selection score)
-                         --seed <hex>          Run seed (required)
-                         --era <eraId>         Simulation era (default 2010s; selects the
-                                               packaged era profile)
-                         --profile <path>      Override the packaged era profile
-                         --bracket <path>      Override the packaged bracket artifact
-  bracket audit          Validate the frozen 30-team bracket and 82-game schedule:
-                         schema/hash/versions, legal balanced lineups, duplicates,
-                         strength percentiles and median, schedule counts and repeats,
-                         and schedule regeneration.
-                         --input <path>   Manifest path (default apps/web/static/data/manifest.json)
-  classic audit          Validate the classic draft catalog and a seeded draft.
-                          --seed <hex>          Draft seed (default derived)
-                          --samples N         Pools to coverage-check (default all)
-                          --manifest <path>     Manifest path
-  sandbox audit          Convert every packaged pool player via the sandbox
-                          adapter and schema-validate the simulation player.
-                          --samples N         Pools to check (default all)
-                          --manifest <path>     Manifest path
   lab draft              Simulate a seeded two-round draft night from the
                          packaged draft catalog for a rookie class year.
                          --class <year>       Rookie class year (default 2024)
@@ -143,14 +94,14 @@ Commands:
                          --destiny <mode>     Real-player career anchoring: true-history|
                                               alternate-timeline|wild-card (default: legacy dice)
                          --legacy-morale      Disable shipped persisted morale for comparison
-                         --manifest <path>    Manifest path (default apps/web/static/data/manifest.json)
+                         --manifest <path>    Manifest path (default apps/universe/assets/data/manifest.json)
                          --scenario <id>      Historical run: okc-2012|bkn-2013|sas-2023|det-2023
                                               (30-team league, scenario user team/mandate/clock,
                                               era profile by season year, featured core players
                                               are never shopped by the hands-off auto GM)
                          --scenario-catalog <path>
                                               Historical catalog JSON (default
-                                              apps/web/static/data/franchise-universe/catalog.json)
+                                              apps/universe/assets/data/franchise-universe/catalog.json)
                          --verbose            Print living-AI plans and extra diagnostics
                          Output now ends with a per-player reactions section (user-team
                          mood/patience/role/promise snapshot + league disgruntled stars);
@@ -175,9 +126,9 @@ Commands:
                                               torture lineups as 8 Universe teams (wild),
                                               or every run (all)
                          --seed <n|hex>       Run seed (folder default 1)
-                         --manifest <path>    Manifest path (default apps/web/static/data/manifest.json)
+                         --manifest <path>    Manifest path (default apps/universe/assets/data/manifest.json)
                          --catalog <path>     Franchise Universe historical catalog
-                                              (default apps/web/static/data/franchise-universe/catalog.json)
+                                              (default apps/universe/assets/data/franchise-universe/catalog.json)
   lab dynamics           Controlled A/B dynamics tests (LeBron/Nash/Jokic/Curry
                          spacing/usage-cannibalization/defense-anchor/torture lineups):
                          fixed shells with one swapped slot, every variant against
@@ -190,75 +141,24 @@ Commands:
                           --only <A,B1,C...>   Subset of tests: A,B1,B2,C1,C2,D1,D2,E1,E2,F,S,T1,T2
                           --era <eraId>        Override every test's era profile
                           --seed <label>       Paired-seed base label (default lab-dynamics-1)
-                          --manifest <path>    Manifest path (default apps/web/static/data/manifest.json)
-  benchmark              Measure pool cold/cached, warm single-game, and 82-game throughput.
-                         --fixture <id> (default equal) --samples N (default 50)
-                         --seed-from N --workers N
-                         --baseline <path> Compare matched fingerprints at 125% + noise.
-                         --write-baseline <path> Write a versioned JSON baseline.
-                         (Prefer: perf engine — canonical perf namespace, same measurement.)
-  perf report            Unified perf dashboard: engine + cap-rush benchmarks
-                          (optional --projection, --harness, --universe), plus recorded latency tracks.
-                          --samples N           Engine samples (default 50; cap-rush capped at 20)
-                          --universe            Also run the Franchise Universe section (capped at 3 samples)
-                          --projection          Also run the projection benchmark section
-                          --harness             Also audit the recorded harness report (.verify-report.json)
-                          --baseline <path>     Engine baseline (default ./perf-baseline.json if present)
-                          --write-baseline <p>  Write engine baseline JSON
-                          --cap-rush-baseline <p> Cap Rush baseline (default ./perf-cap-rush-baseline.json if present)
-                          --latency-path <p>    Latency latest.json (default tools/latency-harness/results/latest.json)
-                          --device-profile desktop|low-end
-                           --cpu-load-threads N --memory-pressure-mb N --storage-latency-ms N
-                           (low-end simulates a weak device on this machine: CPU oversubscription,
-                           1 GB held RAM, added storage latency; calibration ops/s and work
-                           units (ops) in the output are device-independent for projection.) (device flags apply to the engine section)
-  perf engine            Engine timings (pool cold/cached, single game, 82-game).
-                          --samples N (default 50) --baseline <path> --write-baseline <path>
-                          --device-profile desktop|low-end
-                           --cpu-load-threads N --memory-pressure-mb N --storage-latency-ms N
-                           (low-end simulates a weak device on this machine: CPU oversubscription,
-                           1 GB held RAM, added storage latency; calibration ops/s and work
-                           units (ops) in the output are device-independent for projection.)
-                          (Canonical home of the former top-level 'benchmark'.)
-  perf cap-rush          Cap Rush draft/season/postseason phase timings.
-                          --samples N --cap-rush-baseline <path> --write-baseline <path> --policy <name>
-                          (Canonical home of the former 'cap-rush benchmark'.)
-  perf projection        Projection model lineup scoring timings.
-                          --samples N (default 500) --era <eraId> --model <path> --manifest <path>
-                          (Canonical home of the former 'projection benchmark'.)
-  perf latency           Summarize recorded multiplayer latency tracks.
-                          --run               Run the Docker latency harness first (needs local Supabase)
-                          --latency-path <p>  Results latest.json path
-  perf harness           Audit the test/verify harness itself from the last verify run:
-                          phase shares (format/check/lint/test), slowest tasks & test files
-                          (bun .bun-test-timings.json), cache warmth, and baseline regressions.
-                          --run                 Run bun verify --all --json first (takes minutes)
-                          --verify-report <p>   Verify report path (default ./.verify-report.json)
-                          --baseline <p>        Harness baseline (default ./perf-harness-baseline.json if present)
-                          --write-baseline <p>  Write current timings as the baseline JSON
-                          --top N               Slowest tasks / test files listed (default 10)
-                          Pass = audit succeeded (report readable, no baseline regression);
-                          verify pass/fail itself is in totals.failed.
-  perf universe          Franchise Universe (MyNBA / Hot Seat) lifecycle timings:
-                          create league, save serialize/deserialize + size, state clone,
-                          advance 10 slots, trade offers, report card, and a full
-                          one-season lifecycle split by phase (regular, playoffs, draft,
-                          offseason, progression, next-season setup). A 30-team season
-                          takes ~25s per sample on a desktop CPU.
-                          --samples N (default 3) --teams N (even, 6-30, default 30; smaller is much faster)
-                          --baseline <path>     Compare against a baseline (default ./perf-universe-baseline.json if present)
-                          --write-baseline <p>  Write current timings as the baseline JSON
-                          --manifest <p>        Packaged-data manifest override
+                          --manifest <path>    Manifest path (default apps/universe/assets/data/manifest.json)
+  sim game               Simulate one game from a fixture with an explicit seed.
+                          --input <fixture-id|path.json>
+                                             equal|strong-medium|strong-weak, or a custom
+                                             fixture JSON file path (schemaVersion 2 with
+                                             home/away 5-player teams; see fixtures/equal.json)
+                          --seed <hex>           Explicit game seed (required)
+                          --profile <path>       Override the packaged 1990s era profile
+  sim batch              Run seeded games over a deterministic seed range.
+                          --fixture <id|path.json> Fixture id (default equal) or custom fixture JSON path
+                          --seed-from N --seed-to N   Inclusive seed range
+                          --samples N           Convenience for seed-to = seed-from + N - 1
+                          --workers N           Chunks; results never depend on the count
+  sim season             Simulate 82-game seasons and check per-game shooting
+                         variance against independent per-shot binomial draws.
+                          --fixture <id> (default equal) --samples N (default 1, max 10)
   replay                 Reproduce a saved game input and compare with an expected result.
                          --input <game-input.json> --expected <game-result.json>
-  calibrate run          Compare seeded batches against the frozen era profile targets.
-                         --samples N (default 2000)  --seed-from N  --profile <path>
-                         --era <eraId> (default 1990s; selects the era-matched pool)
-                         Exits 1 when any required gate fails.
-  calibrate sensitivity  A/B the single-dimension sensitivity fixtures.
-                         --samples N (default 2000)  --profile <path>  --era <eraId>
-  calibrate ratings      Generate the deterministic paired-simulation Ratings v3 artifact.
-                          --samples N (default 256) --workers N --output <path>
   calibrate league       Universe league calibration sample: actual rosters, CPU rotations
                          and in-game fatigue over repeated seeds. Reports per-game rows,
                          trips vs box-estimated possessions, pace under each definition,
@@ -271,25 +171,6 @@ Commands:
                                                (fixed five, no fatigue, neutral venue,
                                                no interaction pass, equalized talent)
                           --experiment-games N Paired games per blowout experiment (default 500)
-  projection base        Score a fixture lineup through the packaged projection model
-                         and print the base-five projection plus diagnostics.
-                         --fixture <path>      Fixture JSON path
-                         --manifest <path>     Manifest path (default apps/web/static/data/manifest.json)
-                         --model <path>        Projection model artifact override
-                         --era <eraId>         Simulation era (default packaged)
-                         --reference <path>    Reference projection JSON to diff against
-  projection build       Build the projection model artifact from packaged data.
-                         --manifest <path>     Manifest path (default apps/web/static/data/manifest.json)
-                         --out <path>          Output path for the built artifact
-                         --write               Write the artifact to its manifest path
-  projection calibrate-base  Calibrate the projection base-five model against
-                         sampled lineup outcomes.
-                         --manifest <path> --model <path> --samples N --era <eraId>
-                         --out <path> --validate --write-model
-  projection validate    Validate the projection base-five model against sampled
-                         lineup outcomes (read-only validation mode).
-                         --manifest <path> --model <path> --samples N --era <eraId>
-  projection benchmark   Projection scoring timings. (Prefer: perf projection.)
   import ratings         Derive ratings/tendencies/traits/contracts from fetched
                          raw-data roster + season-stats (Python stays the fetch
                          layer only). --seasons 2024-25,2023-24 (comma-separated)
@@ -326,6 +207,26 @@ Commands:
                          --seasons 2024-25,2023-24  --workers N (default 6)
                          --include-schedule  --force-stints  --force-ratings
                          --skip-bbref  --pools lakers/1990s
+  perf universe          Franchise Universe (MyNBA / Hot Seat) lifecycle timings:
+                          create league, save serialize/deserialize + size, state clone,
+                          advance 10 slots, trade offers, report card, and a full
+                          one-season lifecycle split by phase (regular, playoffs, draft,
+                          offseason, progression, next-season setup). A 30-team season
+                          takes ~25s per sample on a desktop CPU.
+                          --samples N (default 3) --teams N (even, 6-30, default 30; smaller is much faster)
+                          --baseline <path>     Compare against a baseline (default ./perf-universe-baseline.json if present)
+                          --write-baseline <p>  Write current timings as the baseline JSON
+                          --manifest <p>        Packaged-data manifest override
+  perf harness           Audit the test/verify harness itself from the last verify run:
+                          phase shares (format/check/lint/test), slowest tasks & test files
+                          (bun .bun-test-timings.json), cache warmth, and baseline regressions.
+                          --run                 Run bun verify --all --json first (takes minutes)
+                          --verify-report <p>   Verify report path (default ./.verify-report.json)
+                          --baseline <p>        Harness baseline (default ./perf-harness-baseline.json if present)
+                          --write-baseline <p>  Write current timings as the baseline JSON
+                          --top N               Slowest tasks / test files listed (default 10)
+                          Pass = audit succeeded (report readable, no baseline regression);
+                          verify pass/fail itself is in totals.failed.
 
 Fixtures:
   equal, strong-medium, strong-weak, sens-shooting, sens-creation, sens-passing, sens-turnovers, sens-defense, sens-rebounding, sens-fouls, sens-pace, sens-shot-mix, roles

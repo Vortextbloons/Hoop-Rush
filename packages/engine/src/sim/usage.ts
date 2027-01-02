@@ -167,7 +167,7 @@ function clamp01(value: number): number {
  * Weak-link hunting: boost the contest share of a defender who falls far
  * below his own team's zone-average defense, bounded to a share of the team
  * mean. Balanced teams (and every interaction-off mode) get no weights, so
- * league-wide defense and seeded fixed-five receipts stay untouched.
+ * league-wide defense and seeded duel receipts stay untouched.
  */
 function defenderHuntWeights(weights: readonly number[][], count: number, enabled: boolean): number[][] | undefined {
   if (!enabled || count < 2) return undefined;

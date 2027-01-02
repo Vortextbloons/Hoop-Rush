@@ -1,0 +1,421 @@
+import {
+  UNIVERSE_WORKER_WIRE_SCHEMA_VERSION,
+  universeWorkerMessageSchema,
+  universeWorkerRequestSchema,
+  type UniverseState,
+  type UniverseWorkerMessage,
+} from '@hoop-rush/data-contracts';
+import type {
+  UniverseCreateUniverseRunRequest,
+  UniverseDispatchRequest,
+  UniverseWorkerOutcome,
+  UniverseWorkerPort,
+} from '@hoop-rush/application/franchise-universe';
+import {
+  UNIVERSE_CATALOG_QUERY_SPECS,
+  UNIVERSE_QUERY_SPECS,
+  type UniverseCatalogQueryResult,
+  type UniverseQueryInput,
+  type UniverseQueryKey,
+  type UniverseQueryResult,
+} from './franchise-queries.ts';
+
+export interface UniverseWorkerLike {
+  onmessage: ((event: MessageEvent<unknown>) => void) | null;
+  onerror: ((event: ErrorEvent) => void) | null;
+  postMessage(message: unknown): void;
+  terminate(): void;
+}
+
+export interface UniverseWorkerTransportOptions {
+  createWorker?: () => UniverseWorkerLike;
+  /** Absolute (base-aware) catalog URL. Defaults to the packaged hot-seat catalog. */
+  catalogUrl?: string;
+  /** Absolute (base-aware) manifest URL. Defaults to the packaged manifest. */
+  manifestUrl?: string;
+  newRequestId?: () => string;
+  /** Per-request timeout. Omit for no timeout (long simulations included). */
+  timeoutMs?: number;
+}
+
+export interface UniverseQueryOptions {
+  readonly signal?: AbortSignal;
+  /**
+   * When set, the query is refused locally if the supplied state's revision
+   * differs. UIs should pass the revision their screen was rendered from
+   * and cache results per revision: shop/counter searches can take ~1s and
+   * trade-block stacks several searches, so call queries explicitly on
+   * intent (never in a render loop), abort superseded ones via `signal`,
+   * and discard any result whose revision no longer matches the screen.
+   */
+  readonly expectedRevision?: number;
+}
+
+type AnyWorkerMessage = UniverseWorkerMessage;
+
+interface PendingRequest {
+  readonly requestId: string;
+  readonly worker: UniverseWorkerLike;
+  readonly resolve: (message: AnyWorkerMessage) => void;
+  readonly reject: (error: Error) => void;
+  onAbort: (() => void) | null;
+  readonly signal: AbortSignal | null;
+  timeout: ReturnType<typeof setTimeout> | null;
+  readonly requestType: string;
+}
+
+const DISPOSED_MESSAGE = 'the hot seat worker transport was disposed';
+const CANCELLED_MESSAGE = 'hot seat worker request cancelled';
+
+function newRequestId(prefix?: string): string {
+  const cryptoObject = (globalThis as { crypto?: Crypto }).crypto;
+  const id =
+    typeof cryptoObject?.randomUUID === 'function'
+      ? cryptoObject.randomUUID()
+      : `${String(Date.now().toString(36))}-${Math.floor(Math.random() * 0xffffffff).toString(36)}`;
+  return prefix === undefined ? id : `${prefix}-${id}`;
+}
+
+function defaultWorker(): Worker {
+  return new Worker(new URL('../../workers/franchise-worker.ts', import.meta.url), { type: 'module', name: 'franchise' });
+}
+
+function abortError(): Error {
+  return new Error(CANCELLED_MESSAGE);
+}
+
+/**
+ * Validates only the wire envelope of a worker response. The worker core
+ * already schema-validates every outgoing message before posting it, and
+ * the persistence layer re-validates the state before writing it and on
+ * every load, so re-parsing the full state payload (~1.5MB) on the UI
+ * thread for every dispatch/query is pure duplication. Small state-free
+ * error messages still get the full schema parse.
+ */
+function workerResponseEnvelope(data: unknown): UniverseWorkerMessage | null {
+  if (typeof data !== 'object' || data === null) return null;
+  const raw = data as Record<string, unknown>;
+  if (raw.schemaVersion !== UNIVERSE_WORKER_WIRE_SCHEMA_VERSION) return null;
+  if (typeof raw.requestId !== 'string' || typeof raw.type !== 'string') return null;
+  if (raw.type === 'hot-seat-error') {
+    const parsed = universeWorkerMessageSchema.safeParse(raw);
+    return parsed.success ? parsed.data : null;
+  }
+  if ((raw.type === 'hot-seat-created' || raw.type === 'hot-seat-dispatched') && (typeof raw.state !== 'object' || raw.state === null)) {
+    return null;
+  }
+  return raw as unknown as UniverseWorkerMessage;
+}
+
+/**
+ * Absolutize a root-relative asset URL against the page location before it
+ * crosses into the worker, where `new URL` needs an absolute base. Absolute
+ * URLs pass through untouched; without a location (Node tests) the URL is
+ * returned as-is.
+ */
+function absolutizeWithLocation(url: string): string {
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(url)) return url;
+  const href = (globalThis as { location?: { href?: string } }).location?.href;
+  if (href === undefined) return url;
+  try {
+    return new URL(url, href).toString();
+  } catch {
+    return url;
+  }
+}
+
+/**
+ * Typed main-thread transport for the Hot Seat worker.
+ *
+ * Implements the application's `UniverseWorkerPort` (`createUniverseRun` /
+ * `dispatchCommand`) and adds read-only heavy queries (`draftBoard`,
+ * `shopTrade`, `evaluateTrade`, `tradeCounters`, …) that run the same
+ * engine rules in the worker against a caller-supplied state snapshot, so
+ * the historical catalog never reaches the main thread. Requests are
+ * validated against the wire schemas in data-contracts before posting;
+ * responses are envelope-checked here (the worker core schema-validates
+ * every message it posts, and persistence re-validates state on save/load).
+ * Queries are explicit and lazy by design: shop searches measured up to
+ * ~900ms and `tradeBlock` stacks several searches, so the UI must call
+ * them on intent, cache per state revision, pass `expectedRevision` plus
+ * an `AbortSignal`, and drop superseded results.
+ *
+ * Cancellation: each method accepts an `AbortSignal`; aborting rejects the
+ * promise locally and posts a cancel for the worker, which discards the
+ * result if it has not run yet. A mutation already running synchronously
+ * in the worker cannot be interrupted mid-command, but its result is
+ * discarded on both sides and nothing is saved until the session adopts
+ * it, so retrying the same decision is safe. `dispose()` rejects every
+ * pending request and terminates the worker; a crashed worker rejects its
+ * pending requests and is recreated lazily on the next call.
+ */
+export class FranchiseWorkerTransport implements UniverseWorkerPort {
+  private readonly createWorker: () => UniverseWorkerLike;
+  private readonly catalogUrl: string;
+  private readonly manifestUrl: string;
+  private readonly nextRequestId: () => string;
+  private readonly timeoutMs: number | null;
+  private worker: UniverseWorkerLike | null = null;
+  private workerGeneration = 0;
+  private stateTokenCounter = 0;
+  private readonly stateTokens = new WeakMap<UniverseState, { readonly generation: number; readonly token: string }>();
+  private readonly pending = new Map<string, PendingRequest>();
+  private disposed = false;
+
+  constructor(options: UniverseWorkerTransportOptions = {}) {
+    this.createWorker = options.createWorker ?? defaultWorker;
+    // Defaults are root-absolute staged-asset paths. Subpath deployments
+    // must inject base-aware URLs (e.g. via the app's `staticAsset` helper)
+    // through `catalogUrl` / `manifestUrl`.
+    this.catalogUrl = absolutizeWithLocation(options.catalogUrl ?? '/data/franchise-universe/catalog.json');
+    this.manifestUrl = absolutizeWithLocation(options.manifestUrl ?? '/data/manifest.json');
+    this.nextRequestId = options.newRequestId ?? (() => newRequestId('hot-seat'));
+    this.timeoutMs = options.timeoutMs ?? null;
+  }
+
+  get busy(): boolean {
+    return this.pending.size > 0;
+  }
+
+  /**
+   * Optionally preloads worker assets (manifest/profile, and the historical
+   * catalog for a new run) so the first create/scenario action avoids the
+   * cold fetch/parse. Failures are safe to ignore: caches clear on failure.
+   */
+  async warm(input: { readonly seasonYear?: number; readonly loadCatalog?: boolean } = {}): Promise<void> {
+    const message = await this.call(
+      {
+        type: 'hot-seat-warm',
+        ...(input.seasonYear === undefined ? {} : { seasonYear: input.seasonYear }),
+        ...(input.loadCatalog === undefined ? {} : { loadCatalog: input.loadCatalog }),
+      },
+      {},
+    );
+    if (message.type !== 'hot-seat-warmed') {
+      throw new Error('hot seat worker returned an unexpected warm response');
+    }
+  }
+
+  async createUniverseRun(request: UniverseCreateUniverseRunRequest, options: UniverseQueryOptions = {}): Promise<UniverseState> {
+    const message = await this.call(
+      { type: 'hot-seat-create-my-nba-run', setup: request.setup, runId: request.runId, runSeed: request.runSeed, nowIso: request.nowIso },
+      options,
+    );
+    if (message.type !== 'hot-seat-created') {
+      throw new Error('hot seat worker returned an unexpected MyNBA create response');
+    }
+    this.registerState(message.state, message.stateToken);
+    return message.state;
+  }
+
+  /** Season/team picker summaries, straight from the worker's catalog. */
+  async listStartingSeasons(options: UniverseQueryOptions = {}): Promise<UniverseCatalogQueryResult<'startingSeasons'>> {
+    const spec = UNIVERSE_CATALOG_QUERY_SPECS.startingSeasons;
+    const message = await this.call({ type: spec.requestType }, options);
+    return spec.pick(message);
+  }
+
+  /** Fantasy-draft pool rows for one catalog season (same catalog as starts). */
+  async listDraftPlayers(seasonKey: string, options: UniverseQueryOptions = {}): Promise<UniverseCatalogQueryResult<'draftPlayers'>> {
+    const spec = UNIVERSE_CATALOG_QUERY_SPECS.draftPlayers;
+    const message = await this.call({ type: spec.requestType, seasonKey }, options);
+    return spec.pick(message);
+  }
+
+  async dispatchCommand(request: UniverseDispatchRequest, options: UniverseQueryOptions = {}): Promise<UniverseWorkerOutcome> {
+    const message = await this.call(
+      { type: 'hot-seat-dispatch', command: request.command, nowIso: request.nowIso },
+      options,
+      request.state,
+    );
+    if (message.type !== 'hot-seat-dispatched') {
+      throw new Error('hot seat worker returned an unexpected dispatch response');
+    }
+    this.registerState(message.state, message.stateToken);
+    return { state: message.state, result: message.result };
+  }
+
+  async query<K extends UniverseQueryKey>(
+    key: K,
+    state: UniverseState,
+    params?: UniverseQueryInput<K>,
+    options: UniverseQueryOptions = {},
+  ): Promise<UniverseQueryResult<K>> {
+    const spec = UNIVERSE_QUERY_SPECS[key];
+    const message = await this.call({ type: spec.requestType, ...(params === undefined ? {} : params) }, options, state);
+    return spec.pick(message) as UniverseQueryResult<K>;
+  }
+
+  tradeBlock(state: UniverseState, options: UniverseQueryOptions = {}) {
+    return this.query('tradeBlock', state, undefined, options);
+  }
+
+  rotation(state: UniverseState, options: UniverseQueryOptions = {}) {
+    return this.query('rotation', state, undefined, options);
+  }
+
+  /** Cancel one in-flight request by id (also rejects its promise). */
+  cancel(requestId: string): void {
+    const pending = this.pending.get(requestId);
+    if (pending === undefined) return;
+    this.postCancel(pending.worker, requestId);
+    this.settle(pending, abortError());
+  }
+
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    const error = new Error(DISPOSED_MESSAGE);
+    for (const pending of [...this.pending.values()]) {
+      this.settle(pending, error);
+    }
+    this.terminateWorker();
+  }
+
+  private call(requestFields: Record<string, unknown>, options: UniverseQueryOptions, state?: UniverseState): Promise<AnyWorkerMessage> {
+    if (this.disposed) return Promise.reject(new Error(DISPOSED_MESSAGE));
+    const signal = options.signal ?? null;
+    if (signal?.aborted) return Promise.reject(abortError());
+    if (options.expectedRevision !== undefined) {
+      const revision = state?.revision;
+      if (revision !== options.expectedRevision) {
+        return Promise.reject(
+          new Error(`stale hot seat state: query expected revision ${String(options.expectedRevision)}, got ${String(revision)}`),
+        );
+      }
+    }
+    const worker = this.ensureWorker();
+    const stateFields = state === undefined ? {} : this.stateFieldsFor(state, this.workerGeneration);
+    const requestId = this.nextRequestId();
+    const requestType = typeof requestFields.type === 'string' ? requestFields.type : 'unknown';
+    void requestType;
+    const rawRequest = {
+      schemaVersion: UNIVERSE_WORKER_WIRE_SCHEMA_VERSION,
+      requestId,
+      catalogUrl: this.catalogUrl,
+      manifestUrl: this.manifestUrl,
+      ...requestFields,
+      ...stateFields,
+    };
+    const request = universeWorkerRequestSchema.parse(rawRequest);
+    return new Promise<AnyWorkerMessage>((resolve, reject) => {
+      const pending: PendingRequest = { requestId, worker, resolve, reject, signal, onAbort: null, timeout: null, requestType };
+      if (signal !== null) {
+        pending.onAbort = () => {
+          this.postCancel(worker, requestId);
+          this.settle(pending, abortError());
+        };
+        signal.addEventListener('abort', pending.onAbort, { once: true });
+      }
+      if (this.timeoutMs !== null) {
+        pending.timeout = setTimeout(() => {
+          this.postCancel(worker, requestId);
+          this.settle(pending, new Error('the hot seat worker timed out'));
+        }, this.timeoutMs);
+      }
+      this.pending.set(requestId, pending);
+      try {
+        worker.postMessage(request);
+      } catch (error) {
+        this.settle(pending, error instanceof Error ? error : new Error('hot seat worker post failed'));
+      }
+    });
+  }
+
+  private stateFieldsFor(state: UniverseState, generation: number): { readonly state?: UniverseState; readonly stateToken: string } {
+    const entry = this.stateTokens.get(state);
+    if (entry !== undefined && entry.generation === generation) {
+      return { stateToken: entry.token };
+    }
+    this.stateTokenCounter += 1;
+    const token = `client-state-${String(this.stateTokenCounter)}`;
+    this.stateTokens.set(state, { generation, token });
+    return { state, stateToken: token };
+  }
+
+  private registerState(state: UniverseState, token: string | undefined): void {
+    if (token === undefined) return;
+    this.stateTokens.set(state, { generation: this.workerGeneration, token });
+  }
+
+  private ensureWorker(): UniverseWorkerLike {
+    if (this.worker !== null) return this.worker;
+    this.workerGeneration += 1;
+    const worker = this.createWorker();
+    this.worker = worker;
+    worker.onmessage = (event) => {
+      if (this.worker !== worker) return;
+      const message = workerResponseEnvelope(event.data);
+      if (message === null) {
+        this.failAll(worker, new Error('the hot seat worker sent an unrecognised message'));
+        return;
+      }
+      const pending = this.pending.get(message.requestId);
+      if (pending === undefined || pending.worker !== worker) return;
+      if (message.type === 'hot-seat-error') {
+        this.settle(pending, new Error(message.code === 'cancelled' ? CANCELLED_MESSAGE : `${message.code}: ${message.message}`));
+        return;
+      }
+      if (message.type === 'hot-seat-created' || message.type === 'hot-seat-dispatched') {
+        this.registerState(message.state, message.stateToken);
+      }
+      this.settle(pending, message);
+    };
+    worker.onerror = () => {
+      if (this.worker !== worker) return;
+      this.failAll(worker, new Error('the hot seat worker crashed'));
+    };
+    return worker;
+  }
+
+  private settle(pending: PendingRequest, outcome: AnyWorkerMessage | Error): void {
+    if (this.pending.get(pending.requestId) !== pending) return;
+    this.pending.delete(pending.requestId);
+    if (pending.timeout !== null) clearTimeout(pending.timeout);
+    if (pending.signal !== null && pending.onAbort !== null) {
+      pending.signal.removeEventListener('abort', pending.onAbort);
+    }
+    if (outcome instanceof Error) pending.reject(outcome);
+    else pending.resolve(outcome);
+  }
+
+  private failAll(worker: UniverseWorkerLike, error: Error): void {
+    for (const pending of [...this.pending.values()]) {
+      if (pending.worker === worker) this.settle(pending, error);
+    }
+    if (this.worker === worker) {
+      this.worker = null;
+      worker.onmessage = null;
+      worker.onerror = null;
+      worker.terminate();
+    }
+  }
+
+  private terminateWorker(): void {
+    const worker = this.worker;
+    this.worker = null;
+    if (worker === null) return;
+    worker.onmessage = null;
+    worker.onerror = null;
+    worker.terminate();
+  }
+
+  private postCancel(worker: UniverseWorkerLike, targetRequestId: string): void {
+    try {
+      worker.postMessage({
+        schemaVersion: UNIVERSE_WORKER_WIRE_SCHEMA_VERSION,
+        requestId: this.nextRequestId(),
+        type: 'hot-seat-cancel',
+        targetRequestId,
+      });
+    } catch {
+      // The worker is gone; pending promises still settle locally.
+    }
+  }
+}
+
+/** Legacy name kept for callers ported from `apps/web`. */
+export { FranchiseWorkerTransport as UniverseWorkerTransport };
+export type FranchiseWorkerTransportOptions = UniverseWorkerTransportOptions;
+export type FranchiseWorkerLike = UniverseWorkerLike;
+export type FranchiseQueryOptions = UniverseQueryOptions;

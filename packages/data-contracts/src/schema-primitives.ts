@@ -45,21 +45,6 @@ export const leagueValueTotalsShape = {
   totalTrueShooting: z.number(),
 };
 
-export const capRushParticipantCountingShape = {
-  minutes: nonnegativeIntegerSchema,
-  points: integerSchema,
-  rebounds: nonnegativeIntegerSchema,
-  offensiveRebounds: nonnegativeIntegerSchema,
-  defensiveRebounds: nonnegativeIntegerSchema,
-  assists: nonnegativeIntegerSchema,
-  steals: nonnegativeIntegerSchema,
-  blocks: nonnegativeIntegerSchema,
-  turnovers: nonnegativeIntegerSchema,
-  fouls: nonnegativeIntegerSchema,
-  fieldGoalsMade: nonnegativeIntegerSchema,
-  fieldGoalsAttempted: nonnegativeIntegerSchema,
-};
-
 export const versionLockTailShape = {
   engineVersion: boundedString64Schema,
   profileVersion: boundedString64Schema,

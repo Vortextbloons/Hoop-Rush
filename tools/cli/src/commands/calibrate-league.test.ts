@@ -73,7 +73,7 @@ describe('calibrate league tiny run', () => {
     expect(payload.invariantFailures).toBe(0);
     expect(payload.experiments.map((experiment) => experiment.id)).toEqual([
       'baseline',
-      'fixed-five',
+      'five-player',
       'no-fatigue',
       'neutral-venue',
       'no-interaction',

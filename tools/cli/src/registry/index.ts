@@ -1,12 +1,9 @@
 import { calibrateCommands } from './calibrate.ts';
-import { capRushCommands } from './cap-rush.ts';
 import { dataCommands } from './data.ts';
 import { havocCommands } from './havoc.ts';
 import { labCommands } from './lab.ts';
 import { simCommands } from './sim.ts';
-import { projectionCommands } from './projection.ts';
 import { importCommands } from './import.ts';
-import { modeAuditCommands } from './audit.ts';
 import { perfCommands } from './perf.ts';
 import { helpReport, type CommandSpec } from './core.ts';
 
@@ -14,18 +11,7 @@ export { buildHelpText, declaredOptions, helpReport, makeCommandArgs, usageError
 export type { CommandSpec } from './core.ts';
 
 const AREA_COMMANDS: Record<string, CommandSpec> = {};
-for (const commands of [
-  calibrateCommands,
-  capRushCommands,
-  dataCommands,
-  havocCommands,
-  labCommands,
-  simCommands,
-  projectionCommands,
-  importCommands,
-  modeAuditCommands,
-  perfCommands,
-]) {
+for (const commands of [calibrateCommands, dataCommands, havocCommands, labCommands, simCommands, importCommands, perfCommands]) {
   for (const command of commands) {
     if (AREA_COMMANDS[command.name] !== undefined) {
       throw new Error(`duplicate CLI command: ${command.name}`);
@@ -44,39 +30,17 @@ havoc audit
 lab
 lab info
 lab smoke
-lab progression
-cap-rush benchmark
-sim game
-sim batch
-sim season
-sim challenge
-bracket audit
-classic audit
-sandbox audit
 lab draft
 lab trade
 lab free-agency
 lab hot-seat
 lab universe-stress
 lab dynamics
-benchmark
-perf report
-perf engine
-perf cap-rush
-perf projection
-perf latency
-perf harness
-perf universe
+sim game
+sim batch
+sim season
 replay
-calibrate run
-calibrate sensitivity
-calibrate ratings
 calibrate league
-projection base
-projection build
-projection calibrate-base
-projection validate
-projection benchmark
 import ratings
 import historical-splits
 import pools
@@ -85,7 +49,9 @@ import full-court-health
 import rewrite-catalog
 import manifest
 import freeze
-import run-all`.split('\n');
+import run-all
+perf universe
+perf harness`.split('\n');
 
 export const COMMAND_ORDER: readonly string[] = ORDERED_COMMAND_NAMES;
 

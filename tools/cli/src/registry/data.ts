@@ -8,9 +8,10 @@ export const dataCommands: CommandSpec[] = [
   {
     name: 'data validate',
     options: { input: 'string' },
-    help: `  data validate          Validate the manifest, lineage, eras, pools, era
-                         simulation profiles, and opponent artifacts.
-                         --input <path>   Manifest path (default apps/web/static/data/manifest.json)
+    help: `  data validate          Validate the curated Universe asset set: manifest,
+                         lineage, eras, draft catalog, face index, era simulation
+                         profiles, and the franchise-universe catalog.
+                         --input <path>   Manifest path (default apps/universe/assets/data/manifest.json)
                          --verbose        Show per-artifact hash verification details`,
     run: async (args) => {
       const { dataValidate } = await import('../commands/data-validate.ts');
@@ -23,7 +24,7 @@ export const dataCommands: CommandSpec[] = [
     options: { input: 'string', franchise: 'string', era: 'string', status: 'string' },
     help: `  data coverage          Field availability, provenance, confidence, and playable
                          status by season, era, franchise, and pool.
-                          --input <path>   Manifest path (default apps/web/static/data/manifest.json)
+                          --input <path>   Manifest path (default apps/universe/assets/data/manifest.json)
                           --franchise <id> --era <id> --status <available|unavailable>`,
     run: async (args) => {
       const { dataCoverage } = await import('../commands/data-coverage.ts');
@@ -41,7 +42,7 @@ export const dataCommands: CommandSpec[] = [
     help: `  data lineage-audit     Prove lineage ranges map to exactly one slot, detect
                          gaps/overlaps/duplicates, verify pool ownership and
                          per-segment historical logo metadata.
-                          --input <path>   Manifest path (default apps/web/static/data/manifest.json)
+                          --input <path>   Manifest path (default apps/universe/assets/data/manifest.json)
                           --verify-logos   Fetch each segment's primary logo candidate`,
     run: async (args) => {
       const { dataLineageAudit } = await import('../commands/data-lineage-audit.ts');

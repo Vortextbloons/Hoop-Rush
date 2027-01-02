@@ -15,20 +15,16 @@ import type { Seed } from '@hoop-rush/data-contracts';
  *    (repository / worker / asset ports composed from the kit ports below),
  *    `session.ts` (a `ModeDispatchService` implementation: stamp the draft
  *    with `stampCommand`, call the worker/engine port, persist, publish).
- * 4. `packages/persistence` — `<mode>-record.ts` schema + repository using
- *    the shared save-envelope/support helpers; one new Dexie version block
- *    in `dexie.ts`.
- * 5. `apps/web` — `features/<mode>/` (controller, presenter, runner,
+ * 4. `packages/persistence` — extend the edition record schemas in
+ *    `schemas/universe-edition-record.ts` + `DexieUniverseEditionRepository`
+ *    (fresh `hoop-rush-universe-v1` database; no migrations).
+ * 5. `apps/universe` — `features/<mode>/` (controller, presenter, runner,
  *    transport), a `src/workers/<mode>-worker.ts` entry validated against
  *    the data-contracts worker schemas, a route, and one entry in
  *    `src/lib/modes/catalog.ts` (discovery + resume loader).
  * 6. Tests at the layer that owns each rule: engine audit/seeded tests,
  *    application session tests (ports faked), persistence save/reload
  *    tests. Run `bun run verify` once when the mode is wired.
- *
- * Multiplayer modes additionally implement `MultiplayerModeAdapter` in the
- * web app and register a format in the mode catalog; the session-side
- * room machinery lives in `../multiplayer/`.
  */
 
 /** Base class for per-mode service errors. Subclasses fix the name and code union. */

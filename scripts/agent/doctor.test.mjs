@@ -37,7 +37,7 @@ test('doctor fails clearly for an isolated fixture with missing dependencies and
     'packages/data-contracts',
     'packages/application',
     'packages/persistence',
-    'apps/web',
+    'apps/universe',
   ])
     mkdirSync(join(root, dir), { recursive: true });
   mkdirSync(join(root, 'scripts/agent'), { recursive: true });
@@ -57,8 +57,7 @@ test('doctor fails clearly for an isolated fixture with missing dependencies and
     ['packages/data-contracts', '@noble/hashes/sha2.js'],
     ['packages/application', '@hoop-rush/engine'],
     ['packages/persistence', 'dexie'],
-    ['apps/web', 'svelte'],
-    ['apps/web', '@supabase/supabase-js'],
+    ['apps/universe', 'svelte'],
   ])
     expect(report.missing.some((item) => item.from === from && item.package === name)).toBeTrue();
 

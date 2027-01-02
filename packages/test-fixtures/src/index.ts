@@ -3,14 +3,11 @@ import {
   LEAGUE_RECORD_VERSION,
   LEAGUE_SCHEDULE_VERSION,
   POSITION_SLOTS,
-  RUN_SCHEMA_VERSION,
-  SAVE_SCHEMA_VERSION,
   EXTENDED_RATING_KEYS,
   EXTENDED_RATING_SOURCE,
   SIMULATION_RATINGS,
   SIMULATION_TENDENCIES,
   bracketOpponentSchema,
-  challengeRunSchema,
   eraIdSchema,
   eraSimulationProfileSchema,
   franchiseIdSchema,
@@ -28,7 +25,6 @@ import {
 import type {
   BracketOpponent,
   BracketScheduleEntry,
-  ChallengeRun,
   DifficultyProfile,
   EraSimulationProfile,
   GameSimulationInput,
@@ -36,7 +32,6 @@ import type {
   LeagueRecord,
   ModernFranchiseSlot,
   OpponentBracket,
-  RunAggregates,
   SimulationPlayer,
   SimulationRatings,
   SimulationTeam,
@@ -195,52 +190,6 @@ export function buildManifest(overrides: Partial<HoopRushManifest> = {}): HoopRu
     ...overrides,
   });
 }
-export function buildChallengeRun(overrides: Partial<ChallengeRun> = {}): ChallengeRun {
-  const bracket = buildFixtureBracket();
-  const players = buildUserTeam().players;
-  return challengeRunSchema.parse({
-    schemaVersion: RUN_SCHEMA_VERSION,
-    runId: 'run-1',
-    mode: 'sandbox',
-    franchiseId: 'lakers',
-    eraId: '1990s',
-    homeDisplayName: 'Los Angeles Lakers',
-    playerIds: ['p-1', 'p-2', 'p-3', 'p-4', 'p-5'],
-    lineup: {
-      structure: LINEUP_STRUCTURE,
-      assignments: players.map((player, slotIndex) => ({
-        slotIndex: slotIndex as 0 | 1 | 2 | 3 | 4,
-        playerId: player.playerId,
-        positions: player.positions,
-      })),
-    },
-    players,
-    runSeed: seedFromString('fixture-run-1'),
-    versions: {
-      saveSchemaVersion: SAVE_SCHEMA_VERSION,
-      dataVersion: 'data-v1',
-      ratingVersion: 'ratings-v1',
-      positionNormalizationVersion: 'position-v3',
-      engineVersion: 'engine-v1',
-      bracketVersion: bracket.bracketVersion,
-      scheduleVersion: bracket.scheduleVersion,
-      seedDerivationVersion: 'seed-v1',
-    },
-    eraProfileVersion: 'm2-1990s-fixture-v1',
-    difficulty: DEFAULT_DIFFICULTY,
-    bracket: {
-      bracketVersion: bracket.bracketVersion,
-      scheduleVersion: bracket.scheduleVersion,
-      opponents: bracket.opponents,
-      schedule: bracket.schedule,
-    },
-    status: 'active',
-    firstLossGameNumber: null,
-    games: [],
-    aggregates: zeroAggregates(players),
-    ...overrides,
-  });
-}
 export function buildLeagueRecord(overrides: Partial<LeagueRecord> = {}): LeagueRecord {
   const avatarSlots = ALL_FRANCHISE_SLOTS.slice(0, 30);
   const teams = avatarSlots.map((slot, index) => {
@@ -286,42 +235,6 @@ export function buildUserTeam(): SimulationTeam {
   return simulationTeamSchema.parse(
     buildLegalSimulationTeam({ teamId: 'user', displayName: 'Los Angeles Lakers', players: legalFive('p-') }),
   );
-}
-function zeroAggregates(players: readonly SimulationPlayer[]): RunAggregates {
-  const zero = () => ({ made: 0, attempted: 0 });
-  return {
-    team: {
-      wins: 0,
-      losses: 0,
-      gamesPlayed: 0,
-      points: 0,
-      fieldGoals: zero(),
-      threes: zero(),
-      freeThrows: zero(),
-      rebounds: { total: 0, offensive: 0, defensive: 0, team: 0 },
-      assists: 0,
-      steals: 0,
-      blocks: 0,
-      turnovers: 0,
-      fouls: 0,
-      possessions: 0,
-    },
-    players: players.map((player) => ({
-      playerId: player.playerId,
-      gamesPlayed: 0,
-      minutes: 0,
-      points: 0,
-      fieldGoals: zero(),
-      threes: zero(),
-      freeThrows: zero(),
-      rebounds: { total: 0, offensive: 0, defensive: 0 },
-      assists: 0,
-      steals: 0,
-      blocks: 0,
-      turnovers: 0,
-      fouls: 0,
-    })),
-  };
 }
 function buildBracketOpponent(
   franchiseId: string,
@@ -670,5 +583,4 @@ export function buildGameSimulationInput(overrides: Partial<GameSimulationInput>
   });
 }
 export * from './season-draft.ts';
-export * from './cap-rush.ts';
 export * from './havoc.ts';

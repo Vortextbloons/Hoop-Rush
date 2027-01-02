@@ -1,0 +1,14 @@
+node_modules/
+.svelte-kit/
+build/
+dist/
+.env*
+!.env.example
+.eslintcache
+.bun-test-timings.json
+
+# Staged static assets are generated from the tracked assets/ tree by
+# `bun run stage` (also run automatically by dev/build/preview).
+# Only the .gitkeep placeholder is tracked under static/; assets/ is tracked.
+static/*
+!static/.gitkeep

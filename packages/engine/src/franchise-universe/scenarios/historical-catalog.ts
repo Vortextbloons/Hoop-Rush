@@ -1,6 +1,30 @@
-import type { RewriteCatalog, SeasonDraftCatalog, SeasonKey } from '@hoop-rush/data-contracts';
+import type { SeasonDraftCandidate, SeasonDraftCatalog, SeasonKey } from '@hoop-rush/data-contracts';
 import { franchiseAbbreviation } from '@hoop-rush/data-contracts';
 import type { UniverseHistoricalCatalog, UniverseHistoricalPlayer, UniverseHistoricalSeason } from './types.ts';
+
+/** Structural shape of a shipped league-scenario catalog adapted below. */
+export interface RewriteCatalog {
+  readonly catalogVersion: string;
+  readonly dataVersion: string;
+  readonly scenarios: readonly RewriteCatalogScenario[];
+}
+
+export interface RewriteCatalogScenario {
+  readonly seasonKey: SeasonKey;
+  readonly teams: readonly RewriteCatalogTeam[];
+}
+
+export interface RewriteCatalogTeam {
+  readonly teamId: UniverseHistoricalSeason['teams'][number]['teamId'];
+  readonly displayName: string;
+  readonly abbreviation: string;
+  readonly conference: 'east' | 'west';
+  readonly roster: readonly RewriteCatalogPlayer[];
+}
+
+export interface RewriteCatalogPlayer extends SeasonDraftCandidate {
+  readonly isRookie?: boolean;
+}
 
 const MODERN_CONFERENCE: Readonly<Record<string, 'east' | 'west'>> = {
   hawks: 'east',

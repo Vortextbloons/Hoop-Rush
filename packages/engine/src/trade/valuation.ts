@@ -8,7 +8,10 @@ import type {
   TradePlayer,
   TradeTeam,
 } from '@hoop-rush/data-contracts';
-import { CAP_RUSH_MAX_OVERALL, CAP_RUSH_MIN_OVERALL, NBA_REGULAR_SEASON_GAMES_PER_TEAM } from '@hoop-rush/data-contracts';
+import { NBA_REGULAR_SEASON_GAMES_PER_TEAM } from '@hoop-rush/data-contracts';
+
+const OVERALL_MIN = 40;
+const OVERALL_MAX = 100;
 import { createRng } from '../sim/rng.ts';
 import { clamp } from '../domain/math.ts';
 import { playerSalaryDollars, playerSalaryEraPercentForYear } from '../modes/shared/salary.ts';
@@ -195,7 +198,7 @@ export function ageTradeValueMultiplier(age: number): number {
 }
 
 export function fairSalaryDollarsFor(overall: number, seasonYear: number): number {
-  const clamped = clamp(Math.round(overall), CAP_RUSH_MIN_OVERALL, CAP_RUSH_MAX_OVERALL);
+  const clamped = clamp(Math.round(overall), OVERALL_MIN, OVERALL_MAX);
   // Universe/offseason salaries live in normalized cap units, so the raw
   // curve's pre-2010 era discount is divided back out (modern seasons are
   // unchanged at 100%). Older eras get their level from the era backtrack

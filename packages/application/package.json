@@ -4,14 +4,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./challenge": "./src/challenge/index.ts",
-    "./cap-rush": "./src/cap-rush/index.ts",
-    "./cap-rush-multiplayer": "./src/cap-rush-multiplayer/index.ts",
-    "./fixed-five": "./src/fixed-five/index.ts",
-    "./havoc": "./src/havoc/index.ts",
-    "./havoc-multiplayer": "./src/havoc-multiplayer/index.ts",
     "./franchise-universe": "./src/franchise-universe/index.ts",
-    "./multiplayer": "./src/multiplayer/index.ts"
+    "./universe": "./src/universe/index.ts"
   },
   "scripts": {
     "check": "bun check --no-script --incremental --no-pretty",

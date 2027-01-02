@@ -27,8 +27,7 @@ const dependencyChecks = [
   { from: 'packages/data-contracts', package: '@noble/hashes/sha2.js' },
   { from: 'packages/application', package: '@hoop-rush/engine' },
   { from: 'packages/persistence', package: 'dexie' },
-  { from: 'apps/web', package: 'svelte' },
-  { from: 'apps/web', package: '@supabase/supabase-js' },
+  { from: 'apps/universe', package: 'svelte' },
 ];
 
 function doctor(rootDir) {

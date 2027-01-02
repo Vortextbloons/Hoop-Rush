@@ -1,4 +1,4 @@
-import { capRushSeriesWinner, type Seed } from '@hoop-rush/data-contracts';
+import type { Seed } from '@hoop-rush/data-contracts';
 import { compareCodeUnits } from './tiebreak.ts';
 
 export const PLAYOFF_OPENING_PAIRS: readonly (readonly [number, number])[] = [
@@ -194,7 +194,7 @@ export function advancePlayoffRound<Row extends PlayoffRoundTeam, Series extends
   } else {
     for (const [teamId, row] of input.rows as ReadonlyMap<string, Row>) rowsById.set(teamId, row);
   }
-  const winnerOf = input.winnerOf ?? capRushSeriesWinner;
+  const winnerOf = input.winnerOf ?? ((series: Series) => seriesWinnerOf(series, winsNeededForBestOf(7)));
   const winners = input.previous.map((series) => {
     const winnerId = winnerOf(series);
     if (winnerId === null) {

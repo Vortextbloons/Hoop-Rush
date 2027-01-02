@@ -1,5 +1,5 @@
 // Agent verify harness flags: --all, --fast, --plan, --fresh, --fix, --type-lint/--full,
-// --pkg=<packages>, --base=<ref>, --json [path], and --build (opt-in apps/web
+// --pkg=<packages>, --base=<ref>, --json [path], and --build (opt-in apps/universe
 // production build; default verify/verify:ci skip it because CI has a separate build job).
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -233,7 +233,7 @@ if (fix) {
   for (const pkg of ordered) {
     const dir = join(root, pkg.dir);
     const scripts = pkg.scripts ?? {};
-    const skipSlowStatic = fast && pkg.dir === 'apps/web';
+    const skipSlowStatic = fast && pkg.dir === 'apps/universe';
     if (scripts.check && !skipSlowStatic) {
       staticTasks.push(runAsync(`${pkg.dir}:check`, ['bun', 'run', 'check'], dir, `bun run --filter ${pkg.name} check`));
     }
@@ -263,9 +263,9 @@ if (fix) {
   const testConcurrency = Math.min(3, testPackages.length);
   await Promise.all(Array.from({ length: testConcurrency }, () => testWorker()));
 
-  const webPkg = ordered.find((pkg) => pkg.dir === 'apps/web');
-  if (build && webPkg?.scripts?.build) {
-    await runAsync('apps/web:build', ['bun', 'run', 'build'], join(root, webPkg.dir), 'bun run build');
+  const appPkg = ordered.find((pkg) => pkg.dir === 'apps/universe');
+  if (build && appPkg?.scripts?.build) {
+    await runAsync('apps/universe:build', ['bun', 'run', 'build'], join(root, appPkg.dir), 'bun run build');
   }
 }
 

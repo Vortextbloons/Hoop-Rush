@@ -1,5 +1,4 @@
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import type { Seed } from '@hoop-rush/data-contracts';
 import {
   HOT_SEAT_SCENARIO_IDS,
@@ -13,12 +12,13 @@ import {
   type HotSeatScenarioId,
 } from '@hoop-rush/engine';
 import { UsageError } from '../args.ts';
-import { REPO_ROOT, createPackagedData, resolveEraProfile } from './data-loader.ts';
+import { FRANCHISE_UNIVERSE_CATALOG } from '../paths.ts';
+import { createPackagedData, resolveEraProfile } from './data-loader.ts';
 
 export { HOT_SEAT_SCENARIO_IDS };
 export type UniverseLabScenarioId = HotSeatScenarioId;
 
-export const DEFAULT_UNIVERSE_HISTORICAL_CATALOG_PATH = resolve(REPO_ROOT, 'apps/web/static/data/franchise-universe/catalog.json');
+export const DEFAULT_UNIVERSE_HISTORICAL_CATALOG_PATH = FRANCHISE_UNIVERSE_CATALOG;
 
 export function parseUniverseLabScenarioId(raw: string): UniverseLabScenarioId {
   const normalized = raw.trim().toLowerCase();

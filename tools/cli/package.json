@@ -12,8 +12,7 @@
     "lint:fix": "eslint --fix src eslint.config.js",
     "hoop-rush": "bun src/index.ts",
     "gen-fixtures": "bun src/gen-fixtures.ts",
-    "gen-command-surface": "bun src/gen-command-surface.ts",
-    "gen-collection-catalog": "bun src/gen-collection-catalog.ts"
+    "gen-command-surface": "bun src/gen-command-surface.ts"
   },
   "dependencies": {
     "@hoop-rush/data-contracts": "workspace:*",

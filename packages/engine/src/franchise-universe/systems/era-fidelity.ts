@@ -95,7 +95,7 @@ interface EraStyleAnchor {
 
 /**
  * Packaged era-profile anchors (1960s..2020s) used for year-level interpolation.
- * Mirrors apps/web/static/data/era-sim/*.json parameters — refresh whenever
+ * Mirrors apps/universe/assets/data/era-sim/*.json parameters — refresh whenever
  * profiles are regenerated (`bun run hoop-rush import era-profile`).
  */
 export const ERA_STYLE_ANCHORS: readonly EraStyleAnchor[] = [

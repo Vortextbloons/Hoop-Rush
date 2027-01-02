@@ -1,12 +1,14 @@
 <div align="center">
 
-<img src="branding/App_logo.png" alt="Hoop Rush" width="140" />
+<img src="branding/App_logo.png" alt="Hoop Rush: Universe" width="140" />
 
-# Hoop Rush
+# Hoop Rush: Universe
 
 ### Every dynasty has a first loss. **Make yours never.**
 
-Pick real NBA peaks, build a lineup, and chase a perfect run through a fixed 82-game gauntlet. Or lean into salary-cap drafting, mutated roguelike seasons, and online draft duels on top of the same possession sim.
+The new edition of Hoop Rush: build a five, run a franchise, chase a perfect
+82-game season — in a fresh, local-first app with its own saves and its own
+storage namespace.
 
 <br />
 
@@ -18,77 +20,64 @@ Pick real NBA peaks, build a lineup, and chase a perfect run through a fixed 82-
 
 ## What you're playing
 
-Hoop Rush is a **fantasy lineup basketball sim** built around one obsessive question: *can this five go undefeated?*
+Hoop Rush: Universe is a **local-first basketball simulation**. You draft real
+player seasons, manage rosters, and sim **possession by possession** through
+the shared engine. Box scores, fatigue, matchups, and streaks come out of the
+sim, not from scripted story beats. Progress **saves in your browser**
+(IndexedDB) under the Universe namespace (`hoop-rush-universe-v1`) — fresh
+saves, never the Legacy edition's database. No account, no network play.
 
-You draft from decades of real player seasons, then sim **possession by possession**. Box scores, fatigue, matchups, and streaks come out of the engine, not from scripted story beats. Every run has a **seed**, so you can replay, compare, and argue about the same game later.
-
-Progress **saves in your browser** (IndexedDB). No account required for solo modes.
+This edition has **no multiplayer, no Supabase, and no Cap Rush**. Those
+systems exist only in the preserved Legacy edition (below).
 
 ---
 
 ## Game modes
 
-<table>
-<tr>
-<td width="28%"><strong>Classic</strong></td>
-<td>Five draft rounds. Each round assigns a franchise and decade; you get one franchise reroll and one era reroll for the whole draft, then lock a <code>G, G, F, F, C</code> lineup. Same frozen 30-team bracket as the other challenge modes. The draft is the puzzle.</td>
-</tr>
-<tr>
-<td><strong>Sandbox</strong></td>
-<td>Skip the roulette: pick any five peak seasons you want, then take on all 30 opponents on the shared 82-game schedule. Pure "what if this lineup?" energy.</td>
-</tr>
-<tr>
-<td><strong>Hoop Havoc</strong></td>
-<td>Draft five <strong>mutated</strong> players, sim an automatic 82-game season against the shared gauntlet, then <strong>replay the same schedule without mutations</strong> to see what the powers actually changed.</td>
-</tr>
-<tr>
-<td><strong>Cap Rush</strong></td>
-<td>Salary-cap draft: five historical seasons at fixed positions, apron pressure, optional mutation spins. Then an 82-game season (and postseason) built from that payroll puzzle. Still chasing 82-0 when the build allows it.</td>
-</tr>
-<tr>
-<td><strong>Franchise Universe</strong></td>
-<td>Run a franchise season after season: roster and rotation decisions, trades, drafts, injuries, and coaching across multiple seasons. Includes the <strong>Hot Seat</strong> historical scenarios and the <strong>Fantasy Draft</strong> variant (the former Full Court draft-a-team experience); historical Rewrite scenarios now live here too.</td>
-</tr>
-</table>
+All four primary modes are playable end to end on their real routes.
 
-**Draft Duel** is **online only**: five rounds of simultaneous picks, then a best-of-seven broadcast. It's registered in the lobby, not on the solo home screen.
-
----
-
-## The 82-game gauntlet
-
-Classic, Sandbox, and Havoc share a **fixed opponent set** and **82-game road**, so everyone faces the same teams in the same order and records are comparable. Cap Rush runs its own 82-game (and playoff) arc after the cap draft, with a generated opponent field tied to your build.
-
-| | |
+| Mode | What it is |
 | --- | --- |
-| **30 teams** | Work through the full league on an authored schedule, not a random draw each night. |
-| **Game-by-game** | Step through the season or sim ahead; read box scores and trends like a real standings push. |
-| **Tier chase** | Finish with a record that shows how close you came to perfection. The home screen remembers your recent runs. |
-| **Resume anytime** | Pick up mid-season from a saved checkpoint in this browser. |
+| **Franchise Universe** (`/franchise-universe`) | Full-roster, multi-season management: roster/rotation/coaching, waive (with confirmation and buyout preview), free-agent signings with role/minutes/raise/non-taxpayer terms, trades with counters and editable incoming offers, draft-night trades, sign-and-trade, a delegation toggle, lottery/draft/scout/UDFA/summer league, options/extensions/free-agency bids, progression to the next season, history/outcome views, wire/seat/patience/draft-preview queries. Creation offers a Fantasy Draft (12 picks) or a sandbox start. Settings cover all nine effective rules plus Rebuild locks, automation, and health. |
+| **Classic** (`/classic`) | Five-round roll draft (franchise + decade per round) with one reroll per round, slot picks, and lock, flowing into the shared league: standings, stats, leaders, awards, playoffs, champion, recap, and history. After a Classic run you can start a repeatable same-seed comparison run and tune Sandbox against it. |
+| **Sandbox** (`/sandbox`) | Free-build: browse the full catalog, lock any five-player lineup, then play the same shared league and tune against the same league/seed. |
+| **Hoop Havoc** (`/havoc`) | Mutation offer draft (reroll/pick/lock), then the shared 30-team league with a mutated user battle path and unmutated CPU precompute, standings/stats/playoffs/history/awards, and an optional power-off comparison after round 82: same opponents, schedule, and seeds, with mutated vs. baseline records/deltas, 82 matched games, and per-player comparisons. The baseline is excluded from league projections/standings. Reloads preserve the run. |
+| **Rebuild Rush** (`/rebuild-rush`) | Eight handcrafted scenario disasters with locked rules enforced, a tracker with objectives and bonuses, grading/report, and personal records that survive slot deletion. |
+
+All league play shares one contract: **30 teams, an 82-game regular season,
+1,230 games (82 user rounds + 1,148 CPU precomputed games), one user team and
+29 CPU teams, 41 home / 41 away**, played as 82 rounds of 15 games. Arcade
+precompute runs during the draft off a serial queue (dedicated worker/token),
+merges safely, and supports cancel/retry/reload with an inline lock fallback.
+Full-roster Franchise/Rebuild state is live-simulated, not frozen-precomputed.
+
+Universe rules use a typed registry with presets and snapshots (stable IDs,
+metadata, validation). The nine legacy settings map into effective full-roster
+snapshots (history drift, injury frequency/severity/duration, fatigue
+accumulation, incoming offers, draft-class quality, player growth, rival trade
+standards). Snapshots are persisted and reconciled on load so later default
+changes don't alter old saves; editable-only updates commit atomically with
+state. `league.playoffTeamsPerConference` is fixed/preset-locked at 8 (the
+standard 16-team bracket) — generic bracket sizes are not supported.
 
 ---
 
-## Play with friends (optional)
+## Legacy edition
 
-**Multiplayer** lobbies use Supabase for rooms, presence, and commands; simulation still runs locally in each browser.
+The original **Hoop Rush** (Legacy) is preserved, untouched, on the
+`legacy` branch at `ac2a8a8` (`origin/legacy`). It
+contains the old `apps/web` app, Cap Rush, multiplayer/Supabase, and the
+Legacy deploy workflow. `main` — this branch — is Hoop Rush Universe only:
+the Legacy app, Supabase stack, latency harness, and Legacy workflows have
+been removed from it.
 
-| Format | Vibe |
-| --- | --- |
-| **Shared season** (Classic or Sandbox) | Everyone builds a five and plays the **same 82-game schedule**, so you can compare records and head-to-head results. |
-| **Duel** | Two lineups, **best of seven**. First to four wins the series. |
-| **Draft Duel** | Five draft rounds, eight cards per round, simultaneous reveals, then **best of seven**. |
-| **Hoop Havoc** | Mutated five-man drafts, then a **best-of-seven** broadcast. |
-| **Cap Rush** | Cap Clash / Cap Roulette: salary-cap auction drafts and shared season progression (see lobby formats). |
-
-Solo **Classic (including Sandbox free-build), Havoc, Cap Rush, and Franchise Universe** work offline in the browser. Multiplayer formats need the hosted coordination service.
-
----
-
-## Why the box scores feel real
-
-Hoop Rush cares about **credible stat lines**: shooting splits, usage, fatigue, and game flow tied to player ratings and possessions. If a box score looks wrong, the goal is to explain it from **what actually happened in the sim**, not to fudge the narrative.
-
-That discipline is why seeds, replays, and "run it again" comparisons matter here. Even if you only care about beating 82-0 once.
+This repository's existing GitHub Pages site serves the **Legacy** edition
+and remains the single live site, untouched: no Universe GitHub Pages
+deployment has been run, and `UNIVERSE_PAGES_ENABLED` remains unset/guarded.
+Deploying Universe to that site still requires explicit authorization plus
+the variable; a separate repository/origin remains preferred for
+independent live editions. See
+[edition deployment](Docs/09-testing-and-operations/edition-deployment.md).
 
 ---
 
@@ -101,65 +90,142 @@ bun install
 bun run dev
 ```
 
-Open **http://localhost:5173**, choose a mode, and draft.
+Open **http://localhost:5174**, choose a mode, and play. Root `dev`, `build`,
+and `preview` all run the Universe app (`@hoop-rush/universe`).
+
+```bash
+bun run build     # production build of Hoop Rush: Universe
+bun run preview   # preview the production build
+bun run --filter @hoop-rush/universe test:run   # Universe app tests
+bun run --filter @hoop-rush/universe check      # typecheck the app
+```
 
 ---
 
-<details>
-<summary><strong>For developers</strong>: repo layout and commands</summary>
+## For developers
 
-<br />
-
-**Stack:** SvelteKit client · TypeScript mode rules with one Rust/Wasm possession kernel · IndexedDB saves · Web Workers for long sims · Bun workspaces and test runner.
+**Stack:** SvelteKit (static adapter) · TypeScript · IndexedDB saves (Dexie)
+· Web Workers for long sims · Bun workspaces and test runner.
 
 ```
-apps/web                  → game UI (mode code under src/lib/features/<mode>)
+apps/universe             → Hoop Rush: Universe web app (routes, modes, saves, UI)
 packages/application      → mode sessions & shared command runtime (framework-free)
 packages/engine           → basketball & mode logic
 packages/data-contracts   → schemas & packaged data
-packages/persistence      → local saves (Dexie)
-packages/importer           → NBA data import pipeline
+packages/persistence      → local saves (Dexie) and Universe edition stores
+packages/importer         → NBA data import pipeline
 packages/test-fixtures    → deterministic test builders
 tools/cli                 → `hoop-rush` CLI (sim, audit, data, calibration)
 ```
 
 | Command | Purpose |
 | --- | --- |
-| `bun run dev` | Run the web app |
+| `bun run dev` / `bun run build` / `bun run preview` | Run, build, and preview Hoop Rush: Universe |
 | `bun run check` / `bun run lint` | Typecheck & lint (all workspaces) |
-| `bun run test` / `bun run test:run` | Full per-workspace test gate (one-shot; `bun run test:watch` for watch mode) |
-| `bun run test:coverage` | Full test gate with coverage report |
-| `bun run verify:ci` | Lint + typecheck + all tests (typical pre-push; what CI runs) |
-| `bun run verify` | Changed-package scoped check + lint + tests (agent gate; `--all` for everything) |
-| `bun run hoop-rush perf harness` | Audit the verify/test harness itself from the last `.verify-report.json`: phase shares (format/check/lint/test), slowest tasks & test files (Bun `--timings`), cache warmth, and harness-baseline regressions. `--run` re-measures with a full verify. CI uploads `harness-report.json` from every Verify run |
-| `bun run hoop-rush perf universe` | Franchise Universe (MyNBA / Hot Seat) speed: create league, save serialize/deserialize + payload size, state clone, advance/trade/report queries, and a full one-season lifecycle by phase. `--baseline` (default `./perf-universe-baseline.json`) reports regressions. For in-browser page/tab/command timings, open `/franchise-universe?perf=1` for the Perf panel |
-| `bun run hoop-rush` | CLI: sim, mode audits (`classic`/`sandbox`/`rewrite`/`full-court`/`havoc`/`bracket`), perf (`perf report/engine/cap-rush/projection/latency/harness/universe`), and data tools (`bun run hoop-rush help`) |
+| `bun run test` / `bun run test:run` | Full per-workspace test gate (`bun run test:watch` for watch mode) |
+| `bun run verify` | Changed-package scoped check + lint + tests (agent gate; `--plan` previews scopes) |
+| `bun run verify:ci` | Full static + test gate (what CI runs) |
+| `bun run agent doctor` | Verify representative workspace dependencies resolve |
+| `bun run hoop-rush` | CLI: sim, audits, perf (`perf universe` for this edition), and data tools (`bun run hoop-rush help`) |
 
-See the root **AGENTS.md** (agent defaults; local-only), the scoped package
-guides (`apps/web/AGENTS.md` and `packages/persistence/AGENTS.md` are checked
-in; `packages/engine/AGENTS.md` and `packages/importer/AGENTS.md` are
-local-only), and the per-package
-guides below for contribution expectations. The mode-registration checklist lives in the header of
-[`packages/application/src/runtime/mode-kit.ts`](packages/application/src/runtime/mode-kit.ts)
-(adding a mode end to end, plus shared multiplayer composition); [multiplayer operations](supabase/README.md)
-covers compatible migration and release checks. Per-package architecture guides:
+**Guides:** root [AGENTS.md](AGENTS.md) (agent defaults) ·
+[apps/universe/AGENTS.md](apps/universe/AGENTS.md) (app structure, namespaces,
+routes) · [Universe edition architecture](Docs/02-architecture/universe-edition.md) ·
+[edition deployment](Docs/09-testing-and-operations/edition-deployment.md) ·
+[scripts/README.md](scripts/README.md) (verify harness and root tooling).
 
-```
-apps/web/AGENTS.md                 web client mode layout, workers, high-risk files
-packages/engine/AGENTS.md          determinism, seeded RNG, Wasm kernel rules
-packages/importer/AGENTS.md        data pipeline boundaries
-packages/persistence/AGENTS.md     Dexie namespace, record envelopes, storage rules
-packages/application/README.md     application sessions and submission runtime
-packages/engine/README.md          basketball and mode rules, boundary rules
-packages/data-contracts/README.md  schemas, versions, protocols
-packages/persistence/README.md     IndexedDB adapters and storage rules
-packages/importer/README.md        data pipeline stages
-packages/test-fixtures/README.md     deterministic test builders
-apps/web/README.md                 SvelteKit client layout and composition
-tools/cli/README.md                command registry and calibration tooling
-```
+Storage namespaces are centralized in `apps/universe/src/lib/edition.ts`:
+IndexedDB `hoop-rush-universe-v1`, localStorage prefix `hoop-rush-universe:`,
+image cache `hr-universe-images-v1`. Universe code never reads, clears, or
+upgrades Legacy stores (`hoop-rush-saves-v3`, pool cache `hoop-rush`, image
+cache `hr-images-v1`), and there is no migration between editions. Saves use
+named slots/summaries with an active pointer and CAS revision; digests for
+rules, each game result, and CPU precompute are verified on load/create/save;
+duplicate storage IDs are rejected, corrupt/unsupported saves are isolated,
+and selecting a slot validates before moving the active pointer. The run
+header is stripped (~655 KB) and game rows are normalized into `leagueGames`
+(CPU ~5.4 MB / 1,148 rows, user 82, playoff 82; Havoc baseline rows use the
+`hb-` prefix with scope `havoc-baseline`). Scenario records are captured
+atomically inside save transactions and survive slot deletion.
 
-</details>
+Playback is shared via `GamePlayback.svelte` with pure adapters: a recorded
+period-score timeline for Classic/Sandbox (stored on results) and recorded
+full-court tape trip frames for Franchise single-game replays right after
+simming (transient — cleared on reload/next sim/non-record dispatch, never
+resimulated or invented). Havoc's battle path honestly shows an unavailable
+note (box/comparison remain); older games without playback show a static box
+plus note. Franchise History boxes persist.
+
+## Performance
+
+Measured with `bun scripts/bench-universe.mjs --samples 1` (Bun 1.4.4,
+Windows x64, Ryzen 5 9600X, real catalog/profile, 1 cold + 1 warm sample;
+the script prints full numbers on each run, and with a single warm sample
+after playback capture these are illustrative of this checkout): league
+creation ~94.0 ms warm (schedule ~2.1 ms + CPU teams ~92.0 ms); create
+sandbox run ~75.8 ms; draft five ~383.1 ms (first pick ~75.1 ms, remaining
+~308.0 ms); CPU precompute (1,148 games) ~798.6 ms; lock with precompute
+~433.1 ms; time to first result wall ~1.88 s (components sum ~1.79 s); full
+82 user rounds ~148.4 ms; playoffs (4 rounds) ~166.8 ms; summary projection
+~157.0 ms (`projectUniverseLeague` ~5.36 ms); sequential full 1,230-game
+league ~611.8 ms (n=1). Locked state JSON is ~6.06 MB (CPU games ~5.40 MB,
+stripped header ~654 KB); complete state ~7.72 MB (user results ~1.11 MB /
+82 including recorded playback; playoff results ~549 KB / 82; CPU games
+~5.40 MB). With fake-indexeddb: create 10.25 ms, precompute attach commit
+316.6 ms, lock commit 211.1 ms, one-user-round delta commit 312.4 ms,
+loadRun 190.3 ms, listSummaries 0.61 ms; runs row ~655 KB, `leagueGames`
+1,149 rows ~5.67 MB (CPU 1,148 rows ~5.66 MB + 1 user row ~14 KB at that
+checkpoint). An earlier in-browser check (before playback capture) observed
+two completed saves at ~10.1 MB total with complete-run load ~123–139 ms.
+The worker structuredClone proxy is ~31.6 ms full state vs. ~0.017 ms token
+(25 samples), not a real browser worker measurement. Committed Legacy
+baselines for context: challenge82 20.56 ms, full Universe season ~24.2 s,
+save ~822 KB. No broad speedup beyond these matched workloads is claimed;
+fake-indexeddb and browser numbers are reported separately.
+
+## Verification (actually run)
+
+- `bun run verify:ci` — 21/21 PASS.
+- `bun run build` — PASS (build ~113 MB including precompressed assets).
+- `bun run hoop-rush data validate` — PASS (8,064 draft candidates, 67
+  seasons / 23,234 players, 7 era profiles).
+- `bun run agent doctor` — PASS; `bun run test:agent` — 13 pass.
+- App tests: 193 pass; engine universe: 29 pass (both included in
+  `verify:ci`).
+- Browser smoke (lead): home/mobile, Classic full
+  draft → lock → 82 games → playoffs → champion → recap/save/reload, Havoc
+  draft → lock → 82 → playoffs → comparison → reload, Franchise create →
+  single sim replay (5-slot batch + 1-game recorded playback), Rebuild shelf,
+  saves/history/settings with lite persistence, mobile 390 px home/Havoc
+  layout. Visual checks for the newest Franchise dialogs may be partial;
+  tests and build pass.
+
+## Known limitations
+
+- Havoc battle playback is unavailable (no compatible raw `GameResult`/tape);
+  box scores and the power-off comparison remain available.
+- Franchise tape replay is transient until reload/next sim; History boxes
+  persist. Recorded playback is fact playback (period timeline / tape trips),
+  not full 3D or interactive controls.
+- Branch/duplicate saves are not supported (the adapter throws a clear
+  unsupported error; the UI hides the action).
+- Generic playoff team counts beyond 8 per conference are not implemented;
+  the rule is fixed/preset-locked at 8.
+- Full-roster modes reuse the full-court simulation kernel and franchise
+  engine; legacy-named technical kernel schemas are preserved as
+  infrastructure, not as an old mode surface.
+- CPU game rows make completed arcade saves ~5–7 MB despite the stripped run
+  header and monotonic delta commits — a possible future compaction target.
+- No online multiplayer or Supabase in this edition. The Legacy public Pages
+  site remains the single live site and untouched; no Universe GitHub Pages
+  deployment has been run and `UNIVERSE_PAGES_ENABLED` remains unset/guarded
+  — deploying Universe to that site still requires explicit authorization
+  plus the variable. A separate repository/origin remains preferred for
+  independent live editions. `origin/legacy` is frozen/pushed at `ac2a8a8`;
+  `main` is the New-edition line replacing `main` on GitHub (this final
+  cutover commit). Root `dev`/`build`/`preview` target
+  Universe; CI `verify.yml` no longer runs `test:slow`, and the perf workflow
+  runs perf universe.
 
 ---
 

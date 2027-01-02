@@ -37,8 +37,6 @@ build/
 .env
 .env.*
 !.env.example
-supabase/.temp/
-supabase/.branches/
 
 .perf-cap-rush/
 sim-wasm-results.json
@@ -95,8 +93,12 @@ agent-transcripts/*
 
 /Docs/*
 !/Docs/02-architecture/
+!/Docs/09-testing-and-operations/
 /Docs/02-architecture/*
 !/Docs/02-architecture/module-map.md
+!/Docs/02-architecture/universe-edition.md
+/Docs/09-testing-and-operations/*
+!/Docs/09-testing-and-operations/edition-deployment.md
 strip-comments.mjs
 Guide/
 

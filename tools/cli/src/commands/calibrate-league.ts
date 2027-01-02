@@ -698,7 +698,7 @@ function cloneTeamInput(
   };
 }
 
-function fixedFiveInput(base: FullCourtTeamGameInput): FullCourtTeamGameInput {
+function fivePlayerInput(base: FullCourtTeamGameInput): FullCourtTeamGameInput {
   const requested = base.rotation?.startingFive ?? [];
   const starterIds = new Set(requested);
   let five = base.roster.filter((player) => starterIds.has(player.playerId)).slice(0, 5);
@@ -758,7 +758,7 @@ function runBlowoutSuite(args: CalibrateLeagueArgs, seedBase: string): CliReport
   const baseTeam = state.teams[0];
   if (baseTeam === undefined) throw new Error('calibrate league: Universe state has no teams');
   const baseInput = teamCalibrationInput(state, baseTeam);
-  const fixedFive = fixedFiveInput(baseInput);
+  const fivePlayer = fivePlayerInput(baseInput);
   const teamInputs = new Map<string, FullCourtTeamGameInput>();
   for (const team of state.teams) {
     teamInputs.set(team.teamId, teamCalibrationInput(state, team));
@@ -779,7 +779,7 @@ function runBlowoutSuite(args: CalibrateLeagueArgs, seedBase: string): CliReport
   }
   const controlledVariants: readonly Variant[] = [
     { id: 'baseline', label: 'Identical teams, mirrored rotations', pairedControlId: 'baseline', template: baseInput },
-    { id: 'fixed-five', label: 'Fixed five (no substitutions)', pairedControlId: 'baseline', template: fixedFive },
+    { id: 'five-player', label: 'Fixed five (no substitutions)', pairedControlId: 'baseline', template: fivePlayer },
     {
       id: 'no-fatigue',
       label: 'Fatigue disabled (fatigueScale 0)',

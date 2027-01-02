@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-PUBLIC_DATA = REPO_ROOT / "apps" / "web" / "static" / "data"
+PUBLIC_DATA = REPO_ROOT / "apps" / "universe" / "assets" / "data"
 NBA_ROOT = REPO_ROOT / "raw-data" / "nba"
 SHARED_ROOT = PUBLIC_DATA / "shared"
 RAW_CACHE = REPO_ROOT / ".raw_nba_cache"

@@ -1,4 +1,8 @@
-import type { CommandOutcome } from '@hoop-rush/data-contracts';
+/** State + receipt pair produced by a command application. */
+export interface CommandOutcome<TState, TReceipt> {
+  readonly state: TState;
+  readonly result: TReceipt;
+}
 
 interface CommandRef {
   readonly commandId: string;

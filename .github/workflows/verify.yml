@@ -1,5 +1,10 @@
 name: Verify
 
+# Branch model: `main` is Hoop Rush Universe (the New edition,
+# `apps/universe`); the frozen Legacy edition lives on the `legacy`
+# branch at ac2a8a8 with its own workflows there. This workflow runs on
+# `main` only (push/pull_request).
+
 on:
   pull_request:
   push:
@@ -23,19 +28,19 @@ jobs:
         with:
           path: |
             .eslintcache
-            apps/web/.eslintcache
+            apps/universe/.eslintcache
             packages/*/.eslintcache
             tools/*/.eslintcache
-            apps/web/.bun-test-timings.json
+            apps/universe/.bun-test-timings.json
             packages/*/.bun-test-timings.json
             tools/*/.bun-test-timings.json
-            apps/web/*.tsbuildinfo
-            apps/web/.svelte-kit/.svelte-check
+            apps/universe/*.tsbuildinfo
+            apps/universe/.svelte-kit/.svelte-check
             packages/*/*.tsbuildinfo
             tools/*/*.tsbuildinfo
-          key: verify-cache-${{ runner.os }}-${{ hashFiles('bun.lock', 'eslint.base.config.js', 'apps/web/eslint.config.js', 'tsconfig.base.json') }}-${{ github.sha }}
+          key: verify-cache-${{ runner.os }}-${{ hashFiles('bun.lock', 'eslint.base.config.js', 'apps/universe/eslint.config.js', 'tsconfig.base.json') }}-${{ github.sha }}
           restore-keys: |
-            verify-cache-${{ runner.os }}-${{ hashFiles('bun.lock', 'eslint.base.config.js', 'apps/web/eslint.config.js', 'tsconfig.base.json') }}-
+            verify-cache-${{ runner.os }}-${{ hashFiles('bun.lock', 'eslint.base.config.js', 'apps/universe/eslint.config.js', 'tsconfig.base.json') }}-
             verify-cache-${{ runner.os }}-
       - run: bun run verify:ci
       - name: Upload verify report
@@ -69,15 +74,14 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: |
-            apps/web/.eslintcache.typecheck
+            apps/universe/.eslintcache.typecheck
             packages/*/.eslintcache.typecheck
             tools/*/.eslintcache.typecheck
-          key: type-lint-cache-${{ runner.os }}-${{ hashFiles('bun.lock', 'eslint.base.config.js', 'apps/web/eslint.config.js', 'tsconfig.base.json') }}-${{ github.sha }}
+          key: type-lint-cache-${{ runner.os }}-${{ hashFiles('bun.lock', 'eslint.base.config.js', 'apps/universe/eslint.config.js', 'tsconfig.base.json') }}-${{ github.sha }}
           restore-keys: |
-            type-lint-cache-${{ runner.os }}-${{ hashFiles('bun.lock', 'eslint.base.config.js', 'apps/web/eslint.config.js', 'tsconfig.base.json') }}-
+            type-lint-cache-${{ runner.os }}-${{ hashFiles('bun.lock', 'eslint.base.config.js', 'apps/universe/eslint.config.js', 'tsconfig.base.json') }}-
             type-lint-cache-${{ runner.os }}-
       - run: bun run lint:type
-      - run: bun run test:slow
 
   build:
     runs-on: ubuntu-latest

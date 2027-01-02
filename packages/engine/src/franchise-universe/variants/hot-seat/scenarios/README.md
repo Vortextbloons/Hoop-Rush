@@ -92,7 +92,7 @@ import {
 ## Data sources and approximations (disclosed)
 
 - Ratings/tendencies/ages/draft years: generated
-  `apps/web/static/data/franchise-universe/catalog.json` via
+  `apps/universe/assets/data/franchise-universe/catalog.json` via
   `packages/importer/src/franchise-universe/catalog.ts` from local raw NBA data
   (`raw-data/nba/<season>`), mirroring the Rewrite candidate derivation.
   Seasons: 1960-61..2026-27 (every packaged raw season). Never hand-edited.
@@ -141,7 +141,7 @@ import {
 ### Regenerating and verifying the packaged catalog
 
 Regenerate from the repo root (writes only
-`apps/web/static/data/franchise-universe/catalog.json`; identical bytes are left
+`apps/universe/assets/data/franchise-universe/catalog.json`; identical bytes are left
 untouched, and the summary prints seasons, players, byte length, sha256,
 and the source provenance):
 
@@ -157,7 +157,7 @@ requires every source and aborts listing all missing files instead of
 emitting a partial catalog:
 
 - packaged `manifest.json` and `draft-catalog.json` under
-  `apps/web/static/data` (override with `HOOP_RUSH_PUBLIC_DATA`);
+  `apps/universe/assets/data` (override with `HOOP_RUSH_PUBLIC_DATA`);
 - `raw-data/nba/<season>/{roster,teams}.json` for each catalog season
   plus the prior season's `roster.json` where it exists (rookie detection
   compares against it; the earliest season has no prior file; override
@@ -229,3 +229,4 @@ modern aprons by design.
    mandate alignment in data-contracts derives the runtime
    `header.ownerMandate` from `header.scenarioId`; the overview renders
    that mandate. Both describe the same mandatory objective.
+

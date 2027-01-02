@@ -3,36 +3,35 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "bun run --filter @hoop-rush/web dev",
-    "build": "bun run --filter @hoop-rush/web build",
-    "preview": "bun run --filter @hoop-rush/web preview",
+    "dev": "bun run --filter @hoop-rush/universe dev",
+    "build": "bun run --filter @hoop-rush/universe build",
+    "preview": "bun run --filter @hoop-rush/universe preview",
     "hoop-rush": "bun run --filter @hoop-rush/cli hoop-rush",
-    "check": "bun run --parallel --filter '*' check",
-    "lint": "bun run format:check && bun run --parallel --filter '*' lint",
-    "lint:type": "bun run --parallel --filter '*' lint:type",
+    "check": "bun run --parallel --filter \u0027*\u0027 check",
+    "lint": "bun run format:check \u0026\u0026 bun run --parallel --filter \u0027*\u0027 lint",
+    "lint:type": "bun run --parallel --filter \u0027*\u0027 lint:type",
     "format": "bun fmt --write .",
     "format:check": "bun fmt --check .",
-    "fix": "bun fmt --write . && bun run --parallel --filter '*' lint:fix",
+    "fix": "bun fmt --write . \u0026\u0026 bun run --parallel --filter \u0027*\u0027 lint:fix",
     "clean": "bun scripts/clean.mjs",
     "barrels": "bun scripts/generate-barrels.mjs",
     "barrels:check": "bun scripts/generate-barrels.mjs --check",
     "test": "bun run test:run",
-    "test:run": "bun run --parallel --filter '*' test:run",
-    "test:slow": "bun run --parallel --filter '*' test:slow",
-    "test:coverage": "bun run --filter '*' test:coverage",
-    "test:watch": "bun run --parallel --filter '*' test",
-    "static": "bun run check && bun run lint",
+    "test:run": "bun run --parallel --filter \u0027*\u0027 test:run",
+    "test:coverage": "bun run --filter \u0027*\u0027 test:coverage",
+    "test:watch": "bun run --parallel --filter \u0027*\u0027 test",
+    "static": "bun run check \u0026\u0026 bun run lint",
     "agent": "bun scripts/agent/cli.mjs",
     "test:agent": "bun test ./scripts/agent",
     "verify": "bun scripts/verify-agent.mjs",
     "verify:fast": "bun scripts/verify-agent.mjs --fast",
     "verify:ci": "bun scripts/verify-agent.mjs --all --json",
-    "check:watch:web": "bun run --filter @hoop-rush/web check:watch",
+    "check:watch:universe": "bun run --filter @hoop-rush/universe check:watch",
     "test:watch:engine": "bun run --filter @hoop-rush/engine test",
     "prepare": "husky"
   },
   "engines": {
-    "bun": ">=1.5.0"
+    "bun": "\u003e=1.5.0"
   },
   "packageManager": "bun@1.5.0",
   "trustedDependencies": [
@@ -70,7 +69,7 @@
   "overrides": {
     "cross-spawn": "^7.1.1",
     "js-yaml": "^4.3.2",
-    "minimatch@3.1.5>brace-expansion": "^1.1.21",
+    "minimatch@3.1.5\u003ebrace-expansion": "^1.1.21",
     "@typescript-eslint/parser": {
       "typescript": "npm:@typescript/typescript6@^6.0.2"
     },

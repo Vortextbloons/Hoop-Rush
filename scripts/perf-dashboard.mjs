@@ -5,10 +5,11 @@ const root = resolve(import.meta.dir, '..');
 const engine = JSON.parse(readFileSync(resolve(root, 'perf-baseline.json'), 'utf8'));
 const lowendPath = resolve(root, 'perf-baseline-lowend.json');
 const lowend = existsSync(lowendPath) ? JSON.parse(readFileSync(lowendPath, 'utf8')) : null;
-const cap = JSON.parse(readFileSync(resolve(root, 'perf-cap-rush-baseline.json'), 'utf8'));
 const universePath = resolve(root, 'perf-universe-baseline.json');
 const universe = existsSync(universePath) ? JSON.parse(readFileSync(universePath, 'utf8')) : null;
-const lat = JSON.parse(readFileSync(resolve(root, 'tools/latency-harness/results/latest.json'), 'utf8'));
+// Legacy-only baselines/harness (Cap Rush totals, multiplayer latency) are
+// retired in the Universe edition; this dashboard renders only the engine,
+// low-end, Universe-lifecycle, and verify-harness measurements above.
 
 const f2 = (n) => n.toFixed(2);
 const esc = (s) => String(s).replaceAll('&', '&amp;').replaceAll('<', '&lt;');
@@ -53,34 +54,6 @@ const engineRows = [
   ],
 }));
 
-const capPolicies = cap.policies ?? [];
-const capRows = capPolicies.map((p) => ({
-  label: `${p.policy} total`,
-  values: [
-    { value: p.phases.total.medianMs, text: `${f2(p.phases.total.medianMs)} ms med` },
-    { value: p.phases.total.p95Ms, text: `${f2(p.phases.total.p95Ms)} ms p95` },
-  ],
-}));
-const balanced = capPolicies.find((p) => p.policy === 'balanced') ?? capPolicies[0];
-const phaseNames = [
-  'seasonSimulate',
-  'seasonAccept',
-  'leagueSimulate',
-  'leagueAccept',
-  'seasonFinalize',
-  'standings',
-  'postseasonStep',
-  'postseasonSimulate',
-  'postseasonAccept',
-  'postseasonFinalize',
-];
-const phaseRows = balanced
-  ? phaseNames.map((name) => ({
-      label: name,
-      values: [{ value: balanced.phases[name].medianMs, text: `${f2(balanced.phases[name].medianMs)} ms` }],
-    }))
-  : [];
-
 const universePhaseKeys = [
   'createLeague',
   'serializeSave',
@@ -109,14 +82,6 @@ const universeRows = universe
     }))
   : [];
 
-const latRows = (lat.stages ?? []).map((s) => ({
-  label: `${s.transport} · ${s.roomPairs} pair${s.roomPairs === 1 ? '' : 's'}`,
-  values: [
-    { value: s.clientToClientMs.p50Ms, text: `${f2(s.clientToClientMs.p50Ms)} ms med` },
-    { value: s.clientToClientMs.p95Ms, text: `${f2(s.clientToClientMs.p95Ms)} ms p95` },
-  ],
-}));
-
 const harnessPath = resolve(root, '.verify-report.json');
 const harness = existsSync(harnessPath) ? JSON.parse(readFileSync(harnessPath, 'utf8')) : null;
 const harnessPhases = new Map();
@@ -137,12 +102,10 @@ const harnessRows = [...harnessPhases.entries()]
   }));
 const harnessSlowest = [...(harness?.results ?? [])].sort((a, b) => b.ms - a.ms).slice(0, 8);
 
-const broadcast8 = (lat.stages ?? []).find((s) => s.transport === 'broadcast' && s.roomPairs === 8);
 const kpis = [
   ['Single game (median)', `${f2(engine.singleGame.medianMs)} ms`],
   ['82-game run (median)', `${f2(engine.challenge82.medianMs)} ms`],
-  ['Cap Rush total · balanced', balanced ? `${f2(balanced.phases.total.medianMs)} ms` : '—'],
-  ['Latency broadcast · 8 pairs', broadcast8 ? `${f2(broadcast8.clientToClientMs.p50Ms)} ms` : '—'],
+  ['Universe season (median)', universe?.phases?.seasonTotal ? `${f2(universe.phases.seasonTotal.medianMs)} ms` : '—'],
 ];
 
 const html = `<!doctype html>
@@ -174,7 +137,7 @@ const html = `<!doctype html>
   <div>
     <h1>Hoop Rush — performance snapshot</h1>
     <p class="sub">Engine ${esc(engine.engineVersion)} · data ${esc(engine.dataVersion)} · fingerprint ${esc(engine.environment?.fingerprint ?? '')}<br>
-    Sources: perf-baseline.json (engine, ${engine.singleGame?.sampleCount ?? '?'} samples) · perf-cap-rush-baseline.json (${cap.samples ?? '?'} samples) · latency harness ${esc(lat.generatedAt ?? '')}</p>
+    Sources: perf-baseline.json (engine, ${engine.singleGame?.sampleCount ?? '?'} samples)${universe ? ` · perf-universe-baseline.json (${universe.samples ?? '?'} samples)` : ''}</p>
   </div>
 
   <div class="kpis">
@@ -210,13 +173,6 @@ const html = `<!doctype html>
       : ''
   }
 
-  <section class="card">
-    <h2>Cap Rush phase timings</h2>
-    <p class="sub">Total per policy, then the balanced-policy phase breakdown (medians, ms).</p>
-    ${hbars(capRows)}
-    ${hbars(phaseRows, { colors: ['var(--chart-3)'] })}
-  </section>
-
   ${
     universe
       ? `<section class="card">
@@ -226,16 +182,6 @@ const html = `<!doctype html>
   </section>`
       : ''
   }
-
-  <section class="card">
-    <h2>Multiplayer latency (recorded)</h2>
-    <p class="sub">Client-to-client delivery, recorded ${esc(lat.generatedAt ?? 'unknown')} by tools/latency-harness. Re-run: <code>hoop-rush perf latency --run</code></p>
-    ${hbars(latRows)}
-    <div class="tblwrap"><table>
-      <tr><th>transport</th><th>pairs</th><th>n</th><th>median</th><th>p95</th><th>p99</th></tr>
-      ${(lat.stages ?? []).map((s) => `<tr><td>${esc(s.transport)}</td><td>${s.roomPairs}</td><td>${s.samples}</td><td>${f2(s.clientToClientMs.p50Ms)}</td><td>${f2(s.clientToClientMs.p95Ms)}</td><td>${f2(s.clientToClientMs.p99Ms)}</td></tr>`).join('')}
-    </table></div>
-  </section>
 
   ${
     harness
@@ -260,5 +206,4 @@ const out = resolve(root, 'perf-dashboard.html');
 writeFileSync(out, html, 'utf8');
 console.log('wrote', out, html.length, 'bytes');
 console.log('singleGame median', engine.singleGame.medianMs, 'challenge82', engine.challenge82.medianMs);
-console.log('cap balanced total', balanced?.phases?.total?.medianMs, 'premium total', capPolicies[1]?.phases?.total?.medianMs);
-console.log('latency stages', (lat.stages ?? []).length, 'generatedAt', lat.generatedAt);
+console.log('universe season median', universe?.phases?.seasonTotal?.medianMs ?? null);

@@ -49,28 +49,6 @@ export const labCommands: CommandSpec[] = [
     },
   },
   {
-    name: 'lab progression',
-    options: { seed: 'string', years: 'string', mentorship: 'string', manifest: 'string' },
-    help: `  lab progression        Simulate a seeded offseason player progression cohort from
-                         real catalog players and print year-by-year aging tables plus
-                         a league-wide sanity summary.
-                          --seed <n>            Seed (integer/string, or 16-64 char hex; required)
-                          --years N             Offseasons to simulate (default 10, max 30)
-                          --mentorship <none|standard|elite>  Veteran mentorship boost (default standard)
-                          --manifest <path>     Manifest path (default apps/web/static/data/manifest.json)
-                          --verbose             Include hidden potential ceilings and source metadata`,
-    run: async (args) => {
-      const { labProgression } = await import('../commands/lab-progression.ts');
-      return labProgression({
-        seed: s(args, 'seed') ?? null,
-        years: s(args, 'years') ?? null,
-        mentorship: s(args, 'mentorship') ?? null,
-        manifest: s(args, 'manifest') ?? null,
-        verbose: hasOption(args, 'verbose'),
-      });
-    },
-  },
-  {
     name: 'lab draft',
     options: { class: 'string', seed: 'string', 'scouting-level': 'string' },
     help: `  lab draft              Simulate a seeded two-round draft night from the
@@ -135,14 +113,14 @@ export const labCommands: CommandSpec[] = [
                          --destiny <mode>     Real-player career anchoring: true-history|
                                               alternate-timeline|wild-card (default: legacy dice)
                          --legacy-morale      Disable shipped persisted morale for comparison
-                         --manifest <path>    Manifest path (default apps/web/static/data/manifest.json)
+                         --manifest <path>    Manifest path (default apps/universe/assets/data/manifest.json)
                          --scenario <id>      Historical run: okc-2012|bkn-2013|sas-2023|det-2023
                                               (30-team league, scenario user team/mandate/clock,
                                               era profile by season year, featured core players
                                               are never shopped by the hands-off auto GM)
                          --scenario-catalog <path>
                                               Historical catalog JSON (default
-                                              apps/web/static/data/franchise-universe/catalog.json)
+                                              apps/universe/assets/data/franchise-universe/catalog.json)
                          --verbose            Print living-AI plans and extra diagnostics
                          Output now ends with a per-player reactions section (user-team
                          mood/patience/role/promise snapshot + league disgruntled stars);
@@ -188,9 +166,9 @@ export const labCommands: CommandSpec[] = [
                                               torture lineups as 8 Universe teams (wild),
                                               or every run (all)
                          --seed <n|hex>       Run seed (folder default 1)
-                         --manifest <path>    Manifest path (default apps/web/static/data/manifest.json)
+                         --manifest <path>    Manifest path (default apps/universe/assets/data/manifest.json)
                          --catalog <path>     Franchise Universe historical catalog
-                                              (default apps/web/static/data/franchise-universe/catalog.json)`,
+                                              (default apps/universe/assets/data/franchise-universe/catalog.json)`,
     run: async (args) => {
       const { labUniverseStress } = await import('../commands/lab-universe-stress.ts');
       return labUniverseStress({
@@ -216,7 +194,7 @@ export const labCommands: CommandSpec[] = [
                           --only <A,B1,C...>   Subset of tests: ${'A,B1,B2,C1,C2,D1,D2,E1,E2,F,S,T1,T2'}
                           --era <eraId>        Override every test's era profile
                           --seed <label>       Paired-seed base label (default lab-dynamics-1)
-                          --manifest <path>    Manifest path (default apps/web/static/data/manifest.json)`,
+                          --manifest <path>    Manifest path (default apps/universe/assets/data/manifest.json)`,
     run: async (args) => {
       const { labDynamics } = await import('../commands/lab-dynamics.ts');
       return labDynamics({

@@ -6,6 +6,7 @@ import type {
   ClassicPick,
   ClassicRollContext,
   ClassicVariant,
+  EraId,
   EraSimulationProfile,
   OpponentBracket,
   PlayerId,
@@ -19,7 +20,28 @@ import { canPlay } from '../../domain/positions.ts';
 import { slotRequirement, validateLineup } from '../../domain/lineup.ts';
 import { planLineupReposition } from '../../domain/lineup-reposition.ts';
 import type { EngineContext } from '../../sim/kernel.ts';
-import type { ClassicChallengeCreation } from '../../challenge/commands.ts';
+import type { FranchiseId, Lineup } from '@hoop-rush/data-contracts';
+
+/** Creation payload for a classic five-player run, produced by {@link createClassicChallenge}. */
+export interface ClassicChallengeCreation {
+  mode: 'classic';
+  runId: string;
+  franchiseId: string | null;
+  eraId: string;
+  homeDisplayName: string;
+  lineup: Lineup;
+  players: SimulationPlayer[];
+  selections: readonly { playerId: PlayerId; franchiseId: FranchiseId; eraId: EraId }[];
+  runSeed: Seed;
+  dataVersion: string;
+  ratingVersion: string;
+  positionNormalizationVersion: string;
+  engineVersion: string;
+  profile: EraSimulationProfile;
+  bracket: OpponentBracket;
+  variant: ClassicVariant;
+  classicDraft: ClassicCompletedDraft;
+}
 export type ClassicRollKind = 'initial' | 'franchise-reroll' | 'era-reroll';
 export function classicRollSeed(seed: Seed, version: string, kind: ClassicRollKind, round: number): string {
   return `${seed}:classic-roll:${version}:${kind}:${String(round)}`;

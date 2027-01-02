@@ -321,13 +321,9 @@ export class UniverseSession {
       const requestedId = slotRunId(runId);
       const current = this.state;
       if (current !== null && current.runId === requestedId) return current;
-      const selectStart = this.startTiming();
-      try {
-        await this.repository.selectSlot(requestedId);
-      } catch (error) {
-        throw slotStorageError(error, 'that save slot could not be opened');
-      }
-      this.recordTiming('session-select-slot', selectStart);
+      // Load and validate BEFORE moving the active pointer: a damaged
+      // target slot must leave the pointer (and snapshot) on the current
+      // healthy slot, never stranded on the broken one.
       let loaded: UniverseState | null;
       const loadStart = this.startTiming();
       try {
@@ -346,6 +342,13 @@ export class UniverseSession {
       if (normalized === null) {
         throw new UniverseServiceError('storage', 'that save slot could not be opened');
       }
+      const selectStart = this.startTiming();
+      try {
+        await this.repository.selectSlot(requestedId);
+      } catch (error) {
+        throw slotStorageError(error, 'that save slot could not be opened');
+      }
+      this.recordTiming('session-select-slot', selectStart);
       this.state = normalized;
       return normalized;
     });

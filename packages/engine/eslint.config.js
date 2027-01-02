@@ -8,10 +8,6 @@ const domainImports = [
   { group: ['*supabase*'], message: 'Engine domain must not import network services' },
   { group: ['*fetch*', '*browser*'], message: 'Engine domain must not import network/browser APIs' },
 ];
-const leagueBoundary = {
-  group: ['../cap-rush/**', '**/cap-rush/**'],
-  message: 'Use shared league logic instead of importing Cap Rush internals.',
-};
 const restrictImports = (...patterns) => ({ 'no-restricted-imports': ['error', { patterns }] });
 
 const testSupport = {
@@ -57,9 +53,6 @@ export default tseslint.config(
     ],
     rules: restrictImports(...domainImports),
   },
-  { files: ['src/modes/{full-court,shared}/**'], rules: restrictImports(...domainImports, leagueBoundary, testSupport) },
-  {
-    files: ['src/modes/{full-court,shared}/**/*.test.ts', 'src/modes/{full-court,shared}/**/*.slow-test.ts'],
-    rules: restrictImports(...domainImports, leagueBoundary),
-  },
+  { files: ['src/modes/shared/**'], rules: restrictImports(...domainImports, testSupport) },
+  { files: ['src/modes/shared/**/*.test.ts', 'src/modes/shared/**/*.slow-test.ts'], rules: restrictImports(...domainImports) },
 );

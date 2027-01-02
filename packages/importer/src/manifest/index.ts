@@ -411,11 +411,7 @@ export function run(dataDir = PUBLIC_DATA): void {
   }
   manifest.eraSimulationProfiles = profiles;
   const opponentsDir = join(dataDir, 'opponents');
-  for (const [key, filename] of [
-    ['bracket', 'bracket.json'],
-    ['capRushBracket', 'cap-rush-field.json'],
-    ['capRushRosterMetadata', 'cap-rush-roster-metadata.json'],
-  ] as const) {
+  for (const [key, filename] of [['bracket', 'bracket.json']] as const) {
     if (fileExists(join(opponentsDir, filename))) {
       manifest[key] = { url: `opponents/${filename}`, contentHash: sha256File(join(opponentsDir, filename)) };
     }

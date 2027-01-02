@@ -1,10 +1,3 @@
-import {
-  NBA_CONFERENCE_PLAYOFF_TEAMS,
-  NBA_CONFERENCE_SIZE,
-  capRushAlignmentOf,
-  type CapRushConference,
-  type CapRushDivision,
-} from '@hoop-rush/data-contracts';
 import { compareCodeUnits, resolveConferenceTieGroup } from './tiebreak.ts';
 import type { LeagueAlignment, LeagueFieldTeam } from './types.ts';
 
@@ -169,74 +162,4 @@ export function compareSimpleStandings(left: SimpleStandingLine, right: SimpleSt
     right.pointsFor - left.pointsFor ||
     compareCodeUnits(left.teamId, right.teamId)
   );
-}
-
-type StandingTeamTotals = TeamTotals<CapRushConference, CapRushDivision>;
-type StandingRow = LeagueStanding<CapRushConference, CapRushDivision>;
-
-export interface LeagueStandingGame {
-  readonly id: string;
-  readonly homeTeamId: string;
-  readonly awayTeamId: string;
-  readonly outcome:
-    | { readonly kind: 'played'; readonly homePoints: number; readonly awayPoints: number }
-    | { readonly kind: 'forfeit'; readonly losingSides: readonly ('home' | 'away')[] };
-}
-
-export function buildNbaConferenceStandings<Raw>(input: {
-  readonly field: readonly LeagueFieldTeam[];
-  readonly label: string;
-  readonly rawGames: readonly Raw[];
-  readonly parseGame: (raw: Raw) => LeagueStandingGame;
-  readonly tiebreak: 'pairwise' | 'tied-group';
-  readonly duplicateGameMessage?: (id: string) => string;
-  readonly unknownTeamMessage?: (id: string) => string;
-  readonly conferenceSizeMessage?: (conference: CapRushConference, size: number) => string;
-  readonly validateTotals?: (totals: ReadonlyMap<string, StandingTeamTotals>) => void;
-}): {
-  readonly west: StandingRow[];
-  readonly east: StandingRow[];
-  readonly qualifiedTeamIds: string[];
-  readonly totals: ReadonlyMap<string, StandingTeamTotals>;
-} {
-  const totals = new Map<string, StandingTeamTotals>();
-  for (const team of input.field) {
-    totals.set(team.teamId, createTeamTotals(team, capRushAlignmentOf(team.teamId)));
-  }
-  const seen = new Set<string>();
-  for (const raw of input.rawGames) {
-    const game = input.parseGame(raw);
-    if (seen.has(game.id)) {
-      throw new Error(input.duplicateGameMessage?.(game.id) ?? `${input.label} standings: duplicate game ${game.id}`);
-    }
-    seen.add(game.id);
-    const home = totals.get(game.homeTeamId);
-    const away = totals.get(game.awayTeamId);
-    if (home === undefined || away === undefined) {
-      throw new Error(input.unknownTeamMessage?.(game.id) ?? `${input.label} standings: ${game.id} references an unknown team`);
-    }
-    if (game.outcome.kind === 'played') {
-      recordPlayed(home, away, game.outcome.homePoints, game.outcome.awayPoints);
-    } else {
-      recordForfeit(home, away, game.outcome.losingSides);
-    }
-  }
-  input.validateTotals?.(totals);
-  const byConference: Record<CapRushConference, StandingRow[]> = { west: [], east: [] };
-  const qualifiedTeamIds: string[] = [];
-  for (const conference of ['west', 'east'] as const) {
-    const teams = [...totals.values()].filter((team) => team.conference === conference);
-    if (teams.length !== NBA_CONFERENCE_SIZE) {
-      throw new Error(
-        input.conferenceSizeMessage?.(conference, teams.length) ??
-          `${input.label} standings: ${conference} holds ${String(teams.length)} teams`,
-      );
-    }
-    const ordered = rankConferenceTeams(teams, input.tiebreak);
-    byConference[conference] = ordered.map((team, index) => conferenceStandingOf(team, index + 1, NBA_CONFERENCE_PLAYOFF_TEAMS));
-    for (const team of ordered.slice(0, NBA_CONFERENCE_PLAYOFF_TEAMS)) {
-      qualifiedTeamIds.push(team.teamId);
-    }
-  }
-  return { ...byConference, qualifiedTeamIds, totals };
 }

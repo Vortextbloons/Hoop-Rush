@@ -1,5 +1,7 @@
 import type { TradeLeagueSnapshot, TradePlayer, TradeProposal } from '@hoop-rush/data-contracts';
-import { CAP_RUSH_CAP_LINE_DOLLARS, CAP_RUSH_FIRST_APRON_DOLLARS, CAP_RUSH_HARD_LIMIT_DOLLARS } from '@hoop-rush/data-contracts';
+const TRADE_CAP_LINE_DOLLARS = 125_000_000;
+const TRADE_FIRST_APRON_DOLLARS = TRADE_CAP_LINE_DOLLARS * 1.2;
+const TRADE_HARD_LIMIT_DOLLARS = TRADE_CAP_LINE_DOLLARS * 1.4;
 
 export interface TradeApronThresholds {
   readonly salaryCapDollars: number;
@@ -8,9 +10,9 @@ export interface TradeApronThresholds {
 }
 
 export const DEFAULT_TRADE_APRON_THRESHOLDS: TradeApronThresholds = {
-  salaryCapDollars: CAP_RUSH_CAP_LINE_DOLLARS,
-  firstApronDollars: CAP_RUSH_FIRST_APRON_DOLLARS,
-  secondApronDollars: CAP_RUSH_HARD_LIMIT_DOLLARS,
+  salaryCapDollars: TRADE_CAP_LINE_DOLLARS,
+  firstApronDollars: TRADE_FIRST_APRON_DOLLARS,
+  secondApronDollars: TRADE_HARD_LIMIT_DOLLARS,
 };
 
 export const TRADE_EXPANDED_MATCHING_ROUNDING_DOLLARS = 250_000;

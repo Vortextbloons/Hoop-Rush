@@ -50,13 +50,12 @@ bun tools/cli/src/index.ts <command> ...    # direct entrypoint, see JSON note b
 
 | Family | Commands | Use it to |
 | --- | --- | --- |
-| `lab` | `lab`, `lab info`, `lab smoke`, `lab progression`, `lab wire`, `lab draft`, `lab trade`, `lab free-agency`, `lab hot-seat`, `lab prospect-gen`, `lab portrait-deck` | Headless engine experiments (below) |
-| `sim` | `sim game`, `sim batch`, `sim season`, `sim challenge` | Single games, seed-range distributions, shooting-variance gates, full 82-game bracket runs |
+| `lab` | `lab`, `lab info`, `lab smoke`, `lab draft`, `lab trade`, `lab free-agency`, `lab hot-seat`, `lab universe-stress`, `lab dynamics` | Headless engine experiments (below) |
+| `sim` | `sim game`, `sim batch`, `sim season` | Single games, seed-range distributions, shooting-variance gates |
 | `replay` | `replay --input <game-input.json> --expected <game-result.json>` | Reproduce a saved game and diff the result |
 | audits | `bracket audit`, `classic audit`, `sandbox audit`, `rewrite audit` | Integrity/accounting checks over packaged data and modes |
-| `calibrate` | `calibrate run`, `calibrate sensitivity`, `calibrate ratings`, `calibrate league`, `calibrate overall` | Era-profile target gates, single-dimension sensitivity A/Bs, ratings artifacts, full-court Universe league calibration samples (rotations/fatigue, possession conventions, shooting zones, venue-adjusted margin variance), and controlled blowout-isolation experiments (`calibrate league --blowouts`) |
-| `perf` | `perf report`, `perf engine`, `perf cap-rush`, `perf projection`, `perf latency`, `perf harness`, `perf universe` | Phase timings and baselines (prefer these over the older `benchmark` / `cap-rush benchmark`) |
-| `projection` | `projection base`, `projection build`, `projection calibrate-base`, `projection validate`, `projection benchmark` | The projection model's scoring, artifact build, and validation |
+| `calibrate` | `calibrate league`, `calibrate overall` | Full-court Universe league calibration samples (rotations/fatigue, possession conventions, shooting zones, venue-adjusted margin variance), controlled blowout-isolation experiments (`calibrate league --blowouts`), and the Overall scale freeze |
+| `perf` | `perf universe`, `perf harness` | Franchise Universe lifecycle timings and harness self-audits |
 | `data` | `data validate`, `data coverage`, `data lineage-audit`, `data derive` | Packaged-data integrity, coverage, lineage, per-player derivation traces |
 | `import` | `import ratings`, `import pools`, `import era-profile`, `import full-court-health`, `import rewrite-catalog`, `import manifest`, `import freeze`, `import run-all` | Rebuilding packaged artifacts from fetched source data |
 | `havoc` | `havoc simulate`, `havoc audit` | Havoc draft + battle simulation and report auditing |
@@ -75,13 +74,9 @@ runs a quick parallel pass over all labs (`--only hot-seat,trade`,
 | --- | --- | --- |
 | `lab hot-seat` | Full Franchise Universe lifecycle: regular season, playoffs, lottery/draft, offseason, progression, next season; Hot Seat / Franchise / Fantasy Draft variants; persisted morale; living AI | `--seed`, `--years`, `--teams`, `--team`, `--roster`, `--scenario`, `--variant`, `--destiny`, `--legacy-morale`, `--manifest` |
 | `lab dynamics` | Controlled lineup A/Bs (floor-raiser, playmaker elevation, spacing gravity, usage cannibalization, defensive anchors, slot-swap, archetype ecosystems, historical anchors, torture lineups) vs a mirror league-average opponent over identical paired seeds, with standard errors on every delta | `--games` (default 1000), `--only A,B1,...`, `--era`, `--seed` |
-| `lab progression` | Offseason aging over seeded 19/25/33-year-old cohorts (up to 30 offseasons): trajectories, breakouts, retirements, OVR-inflation flags | `--seed` (required), `--years`, `--mentorship none\|standard\|elite` |
 | `lab trade` | Trade engine on a real 30-team snapshot: GM personalities, Shop Player/Pick offers, cheese stress tests (bench-for-star, contract dump, second-apron aggregation) | `--season 2002-<latest>`, `--seed` |
 | `lab free-agency` | Offseason engine: options, extensions, aprons/exceptions, 3-wave motivation-tagged market, star-patience stress test (28-win collapse vs 58-win stability) | `--season`, `--seed` |
 | `lab draft` | Seeded two-round draft night: lottery, pick board, grades | `--class`, `--seed`, `--scouting-level` |
-| `lab wire` | Short Rewrite blocks → Story Sparks → Hoop Wire drama feed (template or model-generated) | `--season`/`--scenario`, `--seed`, `--slots`, `--offline`, `--no-chaos` |
-| `lab prospect-gen` | Consecutive generated draft classes: names/bios/arcs, anti-clone portrait scorecard | `--classes`, `--class-size`, `--start-year`, `--cooldown`, `--seed` |
-| `lab portrait-deck` | Portrait-deck audit across generated classes (variety, anti-clone, offline blueprint) | same shape as `lab prospect-gen` |
 
 ### `lab hot-seat` in detail
 
@@ -248,8 +243,8 @@ paired Δmargin, ΔORtg, ΔNet, Δteammate-eFG (percentage points), swapped-slot
 ΔPPG, and common-player ΔPPG — each with SE (text shows ±1.96·SE). Caveats:
 absolute ORtg/DRtg levels are inflated against mirror defenses (compare
 deltas and Net, not raw levels vs NBA benchmarks); pace tracks the era
-profile strongly; fixed-five games play every player ~48 MPG by design.
-- **Long-horizon drift**: `lab progression --years 30` plus multi-season
+profile strongly; five-player no-substitution games play every player ~48 MPG by design.
+- **Long-horizon drift**: `multi-season
   hot-seat runs; watch league OVR mean drift, payroll-tier clustering, and
   contract anomalies in diagnostics.
 
@@ -267,9 +262,6 @@ profile strongly; fixed-five games play every player ~48 MPG by design.
   any realism claim about a matchup or rating change; one game proves
   nothing.
 - `sim season` — 82-game shooting-variance gate against binomial draws.
-- `sim challenge --lineup <ref,...> --seed <hex>` — a full 82-game run
-  against the frozen bracket with five player refs
-  (`playerId`, `Name`, `Name@Franchise`, `Name@Franchise/era` forms).
 - `replay --input <game-input.json> --expected <game-result.json>` —
   reproduce a saved game bit-for-bit and diff.
 
@@ -281,8 +273,8 @@ profile strongly; fixed-five games play every player ~48 MPG by design.
 - `src/registry/`: the typed command registry. `core.ts` owns option kinds,
   common options (`--format`, `--verbose`), arg accessors, usage errors, and
   help rendering. One module per area (`data.ts`, `sim.ts`, `calibrate.ts`,
-  `havoc.ts`, `cap-rush.ts`, `projection.ts`, `import.ts`, `lab.ts`,
-  `perf.ts`, `audit.ts`) declares each command's name, options, help text, and
+  `havoc.ts`, `import.ts`, `lab.ts`,
+  `perf.ts`) declares each command's name, options, help text, and
   lazy handler loader. `index.ts` fixes the help order. Handlers are imported
   only when their command runs, so `help` and lightweight commands avoid
   loading the engine and unrelated command modules.
@@ -329,3 +321,4 @@ bun run hoop-rush lab
 bun run hoop-rush lab smoke
 bun run hoop-rush data validate
 ```
+

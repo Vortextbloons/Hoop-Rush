@@ -30,9 +30,9 @@ const dirs = [
   '.eslintcache.typecheck',
   '.bun-test-timings.json',
   '.prettiercache',
-  'apps/web/.vite',
-  'apps/web/node_modules/.vite',
-  'apps/web/.svelte-kit/cache',
+  'apps/universe/.vite',
+  'apps/universe/node_modules/.vite',
+  'apps/universe/.svelte-kit/cache',
 ];
 
 let removed = 0;

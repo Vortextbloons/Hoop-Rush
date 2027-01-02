@@ -1,5 +1,23 @@
-import type { CapRushPayrollStatus, SimulationRatings } from '@hoop-rush/data-contracts';
-import { CAP_RUSH_MAX_OVERALL, CAP_RUSH_MIN_OVERALL, CAP_RUSH_SALARY_ANCHORS } from '@hoop-rush/data-contracts';
+import type { SimulationRatings } from '@hoop-rush/data-contracts';
+
+/** Payroll standing against cap/apron thresholds. */
+export type PayrollStatus = 'under-cap' | 'first-apron' | 'second-apron' | 'illegal';
+
+const SALARY_MIN_OVERALL = 40;
+const SALARY_MAX_OVERALL = 100;
+const SALARY_ANCHORS: readonly { overall: number; thousands: number }[] = [
+  { overall: 40, thousands: 1_100 },
+  { overall: 60, thousands: 3_100 },
+  { overall: 65, thousands: 4_100 },
+  { overall: 70, thousands: 5_200 },
+  { overall: 75, thousands: 8_200 },
+  { overall: 80, thousands: 13_200 },
+  { overall: 85, thousands: 20_200 },
+  { overall: 90, thousands: 29_000 },
+  { overall: 95, thousands: 42_000 },
+  { overall: 98, thousands: 56_500 },
+  { overall: 99, thousands: 60_870 },
+];
 
 type RatingField = keyof SimulationRatings;
 
@@ -36,14 +54,14 @@ function roundHalfUp(numerator: number, denominator: number): number {
 }
 
 export function playerSalaryThousands(overall: number): number {
-  if (!Number.isInteger(overall) || overall < CAP_RUSH_MIN_OVERALL || overall > CAP_RUSH_MAX_OVERALL) {
+  if (!Number.isInteger(overall) || overall < SALARY_MIN_OVERALL || overall > SALARY_MAX_OVERALL) {
     throw new Error(
-      `salary requires an integer overall in ${String(CAP_RUSH_MIN_OVERALL)}..${String(CAP_RUSH_MAX_OVERALL)} (got ${String(overall)})`,
+      `salary requires an integer overall in ${String(SALARY_MIN_OVERALL)}..${String(SALARY_MAX_OVERALL)} (got ${String(overall)})`,
     );
   }
-  for (let index = 1; index < CAP_RUSH_SALARY_ANCHORS.length; index += 1) {
-    const low = CAP_RUSH_SALARY_ANCHORS[index - 1];
-    const high = CAP_RUSH_SALARY_ANCHORS[index];
+  for (let index = 1; index < SALARY_ANCHORS.length; index += 1) {
+    const low = SALARY_ANCHORS[index - 1];
+    const high = SALARY_ANCHORS[index];
     if (low === undefined || high === undefined) break;
     if (overall > high.overall) continue;
     const steps = overall - low.overall;
@@ -51,7 +69,7 @@ export function playerSalaryThousands(overall: number): number {
     const rise = high.thousands - low.thousands;
     return low.thousands + roundHalfUp(steps * rise, span);
   }
-  const last = CAP_RUSH_SALARY_ANCHORS[CAP_RUSH_SALARY_ANCHORS.length - 1];
+  const last = SALARY_ANCHORS[SALARY_ANCHORS.length - 1];
   if (last === undefined) throw new Error('salary curve has no anchors');
   return last.thousands;
 }
@@ -77,7 +95,7 @@ export function playerSalaryDollars(overall: number, seasonKey: string): number 
   return roundHalfUp(playerSalaryThousands(overall) * 115 * eraPercent, 10_000) * 1_000;
 }
 
-export function payrollStatusFor(payrollDollars: number, thresholds: PayrollThresholds): CapRushPayrollStatus {
+export function payrollStatusFor(payrollDollars: number, thresholds: PayrollThresholds): PayrollStatus {
   if (!Number.isInteger(payrollDollars) || payrollDollars < 0) {
     throw new Error(`payroll must be a nonnegative integer dollar amount (got ${String(payrollDollars)})`);
   }

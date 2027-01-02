@@ -2,7 +2,8 @@ import { z } from 'zod';
 import { addIssue } from './validation-issue.ts';
 import { franchiseIdSchema, playerIdSchema } from './ids.ts';
 import { positionSchema } from './positions.ts';
-import { CAP_RUSH_CAP_LINE_DOLLARS } from './cap-rush-versions.ts';
+/** Base cap line the offseason apron/tax lines scale from (2026 dollars). */
+const CAP_LINE_DOLLARS = 125_000_000;
 export const OFFSEASON_CAP_BASE_SEASON_YEAR = 2026;
 /**
  * Scaling cap: the offseason cap line (and every line derived from it)
@@ -23,13 +24,13 @@ export const OFFSEASON_TAX_LINE_RATIO = 1.22;
 export const OFFSEASON_FIRST_APRON_RATIO = 1.267;
 export const OFFSEASON_SECOND_APRON_RATIO = 1.344;
 
-export const OFFSEASON_CAP_LINE_DOLLARS = CAP_RUSH_CAP_LINE_DOLLARS;
+export const OFFSEASON_CAP_LINE_DOLLARS = CAP_LINE_DOLLARS;
 /** Cap lines are rounded to $100k, matching `offseasonCapRulesFor`. */
 const roundCapLineDollars = (amount: number): number => Math.round(amount / 100_000) * 100_000;
-export const OFFSEASON_TAX_LINE_DOLLARS = roundCapLineDollars(CAP_RUSH_CAP_LINE_DOLLARS * OFFSEASON_TAX_LINE_RATIO);
+export const OFFSEASON_TAX_LINE_DOLLARS = roundCapLineDollars(CAP_LINE_DOLLARS * OFFSEASON_TAX_LINE_RATIO);
 /** Offseason aprons are decoupled from Cap Rush's tighter 1.2x/1.4x lines. */
-export const OFFSEASON_FIRST_APRON_DOLLARS = roundCapLineDollars(CAP_RUSH_CAP_LINE_DOLLARS * OFFSEASON_FIRST_APRON_RATIO);
-export const OFFSEASON_SECOND_APRON_DOLLARS = roundCapLineDollars(CAP_RUSH_CAP_LINE_DOLLARS * OFFSEASON_SECOND_APRON_RATIO);
+export const OFFSEASON_FIRST_APRON_DOLLARS = roundCapLineDollars(CAP_LINE_DOLLARS * OFFSEASON_FIRST_APRON_RATIO);
+export const OFFSEASON_SECOND_APRON_DOLLARS = roundCapLineDollars(CAP_LINE_DOLLARS * OFFSEASON_SECOND_APRON_RATIO);
 
 /** Real exception sizes as cap shares (2024-25: full MLE 9.1% of cap). */
 export const OFFSEASON_FULL_MLE_DOLLARS = 11_400_000;
@@ -48,7 +49,7 @@ export const OFFSEASON_BIRD_MAX_CONTRACT_YEARS = 5;
 export const OFFSEASON_MAX_OFFER_YEARS = 5;
 export const OFFSEASON_NON_BIRD_MAX_RAISE_PERCENT = 5;
 export const OFFSEASON_BIRD_MAX_RAISE_PERCENT = 8;
-export const OFFSEASON_MAX_SALARY_DOLLARS = Math.round(CAP_RUSH_CAP_LINE_DOLLARS * 0.35);
+export const OFFSEASON_MAX_SALARY_DOLLARS = Math.round(CAP_LINE_DOLLARS * 0.35);
 export const OFFSEASON_ROOKIE_SCALE_MAX_DOLLARS = 15_000_000;
 export const OFFSEASON_ROOKIE_SCALE_MAX_AGE = 23;
 export const OFFSEASON_ROOKIE_SCALE_MAX_YEARS = 4;

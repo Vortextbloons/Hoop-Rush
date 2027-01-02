@@ -65,9 +65,9 @@ function fixture() {
   write(root, 'packages/contracts/package.json', pkg('@hoop-rush/contracts', {}));
   write(
     root,
-    'apps/web/package.json',
+    'apps/universe/package.json',
     pkg(
-      '@hoop-rush/web',
+      '@hoop-rush/universe',
       { build: marker('ran-build'), 'lint:type': marker('ran-lint-type') },
       { dependencies: { '@hoop-rush/application': 'workspace:*' } },
     ),
@@ -131,17 +131,17 @@ test('plan shows affected direct and dependent packages, agent tests, and exact 
   expect(directLine).toContain('packages/engine (@hoop-rush/engine)');
   const dependentsLine = out.split('\n').find((line) => line.startsWith('  dependents: '));
   expect(dependentsLine).toContain('packages/application (@hoop-rush/application)');
-  expect(dependentsLine).toContain('apps/web (@hoop-rush/web)');
+  expect(dependentsLine).toContain('apps/universe (@hoop-rush/universe)');
   expect(out).not.toContain('@hoop-rush/contracts');
   expect(out).toContain('agent tests: run - bun run test:agent');
   expect(out).toContain('format: bun fmt --check --changed=HEAD');
   expect(out).toContain('barrels: bun scripts/generate-barrels.mjs --check');
   expect(out).toContain('packages/engine:check: bun run check (cwd packages/engine)');
   expect(out).toContain('packages/engine:lint: bun run lint (cwd packages/engine)');
-  expect(out).toContain('apps/web:check: bun run check (cwd apps/web)');
+  expect(out).toContain('apps/universe:check: bun run check (cwd apps/universe)');
   expect(out).toContain('packages/engine:test:changed: bun test --changed=HEAD --only-failures --dots (cwd packages/engine)');
-  expect(out).toContain('apps/web:test:changed: bun test --changed=HEAD --only-failures --dots (cwd apps/web)');
-  expect(out).not.toContain('apps/web:build');
+  expect(out).toContain('apps/universe:test:changed: bun test --changed=HEAD --only-failures --dots (cwd apps/universe)');
+  expect(out).not.toContain('apps/universe:build');
   expect(snapshot(root)).toEqual(before);
 });
 
@@ -166,7 +166,7 @@ test('plan honors --fast, --all, --pkg, --build, and no-change workspaces', () =
   expect(fast.stdout).toContain('agent tests: skip');
   expect(fast.stdout).toContain('packages/engine:check: bun run check (cwd packages/engine)');
   expect(fast.stdout).not.toMatch(/:lint(?::type)?:/);
-  expect(fast.stdout).not.toContain('apps/web:check:');
+  expect(fast.stdout).not.toContain('apps/universe:check:');
   expect(fast.stdout).toContain(
     'packages/engine:test:changed: bun test --changed=HEAD --only-failures --dots --bail=1 (cwd packages/engine)',
   );
@@ -180,7 +180,7 @@ test('plan honors --fast, --all, --pkg, --build, and no-change workspaces', () =
     'packages/engine (@hoop-rush/engine)',
     'packages/application (@hoop-rush/application)',
     'packages/contracts (@hoop-rush/contracts)',
-    'apps/web (@hoop-rush/web)',
+    'apps/universe (@hoop-rush/universe)',
   ])
     expect(allDirectLine).toContain(entry);
   expect(all.stdout).toContain('agent tests: run - bun run test:agent (--all)');
@@ -197,16 +197,16 @@ test('plan honors --fast, --all, --pkg, --build, and no-change workspaces', () =
   expect(filtered.stdout).toContain('direct: packages/application (@hoop-rush/application)');
   expect(filtered.stdout).toContain('format: bun fmt --check .');
   expect(filtered.stdout).not.toContain('packages/engine');
-  expect(filtered.stdout).not.toContain('apps/web');
+  expect(filtered.stdout).not.toContain('apps/universe');
   expect(filtered.stdout).toContain(
     'packages/application:test:changed: bun test --changed=HEAD --only-failures --dots (cwd packages/application)',
   );
 
-  const named = plan(root, ['--plan', '--pkg=@hoop-rush/web', '--build']);
+  const named = plan(root, ['--plan', '--pkg=@hoop-rush/universe', '--build']);
   expect(named.status).toBe(0);
-  expect(named.stdout).toContain('scope: --pkg=@hoop-rush/web --build');
+  expect(named.stdout).toContain('scope: --pkg=@hoop-rush/universe --build');
   expect(named.stdout).toContain('affected packages (1): 1 direct, 0 dependents');
-  expect(named.stdout).toContain('apps/web:build: bun run build (cwd apps/web)');
+  expect(named.stdout).toContain('apps/universe:build: bun run build (cwd apps/universe)');
   expect(snapshot(root)).toEqual(before);
 });
 

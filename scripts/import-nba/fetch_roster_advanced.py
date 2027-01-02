@@ -116,7 +116,7 @@ if __name__ == '__main__':
     if args.seasons:
         seasons = args.seasons
     else:
-        details = json.loads((ROOT / 'apps/web/static/data/roster-details.json').read_text(encoding='utf-8-sig'))
+        details = json.loads((ROOT / 'apps/universe/assets/data/roster-details.json').read_text(encoding='utf-8-sig'))
         seasons = {p['seasonKey'] for p in details['players']
                    if any(p['stats'][k] is None for k in ('per', 'boxPlusMinus', 'usageRate'))}
     run(seasons)

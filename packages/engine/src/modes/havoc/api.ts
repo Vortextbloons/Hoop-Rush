@@ -1,5 +1,6 @@
 import type {
   HavocCatalog,
+  HavocCommandResult,
   HavocComparison,
   HavocDraftOffer,
   HavocGameResult,
@@ -50,7 +51,9 @@ export interface HavocLockSources {
   readonly profile: EraSimulationProfile;
 }
 
-export type { HavocCommandOutcome } from '@hoop-rush/data-contracts';
+import type { CommandOutcome } from '../command-result.ts';
+
+export type HavocCommandOutcome = CommandOutcome<HavocRunState, HavocCommandResult>;
 
 export interface BuildHavocGameInputInput {
   readonly locked: HavocLockedInputs;

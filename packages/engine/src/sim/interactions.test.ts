@@ -19,8 +19,12 @@ import { createEngineContext } from './kernel.ts';
 import { createGameBatchSimulator, simulateGame } from './game.ts';
 import { simulateRecordedGame } from './tape.ts';
 import { buildLegalSimulationTeam } from '@hoop-rush/test-fixtures';
-import { fixedFiveDuelGameResultDigest, fixedFiveDuelGameTapeDigest } from '../modes/fixed-five/digest.ts';
-import { seedSchema } from '@hoop-rush/data-contracts';
+import { canonicalJsonData, seedSchema, type GameResult, type GameTapeEvent } from '@hoop-rush/data-contracts';
+import { gameDigest64 } from './digests.ts';
+
+// Digest domains pinned by the regression expectations below.
+const duelGameResultDigest = (result: GameResult) => gameDigest64('fixed-five-duel-result', canonicalJsonData(result));
+const duelGameTapeDigest = (tape: readonly GameTapeEvent[]) => gameDigest64('fixed-five-duel-tape', canonicalJsonData(tape));
 import { seedFromString } from '@hoop-rush/test-fixtures';
 import { createRng, type Rng } from './rng.ts';
 import { createGameState, createTripContext, resolveTrip } from './possession.ts';
@@ -722,7 +726,7 @@ describe('interaction-pass accounting', () => {
   // FGAs — so result/tape digests stay reproducible. This pin fails if
   // duel-path accounting drifts. (Historical v31 receipts additionally
   // differ by the embedded engineVersion string, intentionally bumped.)
-  it('keeps opt-out fixed-five receipts stable with injected RNG across seeds', () => {
+  it('keeps opt-out duel receipts stable with injected RNG across seeds', () => {
     const context = createEngineContext();
     const externalContext = createEngineContext({ rngFactory: injectedRng });
     for (const seedLabel of ['fixed-five-duel-early-stop-v26-0', 'injected-rng-seed-a', 'injected-rng-seed-b']) {
@@ -737,7 +741,7 @@ describe('interaction-pass accounting', () => {
       };
       const internal = simulateGame(input, context, undefined, { interactionPass: false });
       const external = simulateGame(input, externalContext, undefined, { interactionPass: false });
-      expect(fixedFiveDuelGameResultDigest(external)).toBe(fixedFiveDuelGameResultDigest(internal));
+      expect(duelGameResultDigest(external)).toBe(duelGameResultDigest(internal));
     }
   });
 
@@ -753,12 +757,10 @@ describe('interaction-pass accounting', () => {
       away: buildLegalSimulationTeam({ teamId: 'p2', displayName: 'P2' }),
     };
     const bulk = createGameBatchSimulator(context, { interactionPass: false })(input);
-    expect(fixedFiveDuelGameResultDigest(bulk)).toBe(
-      contentHashSchema.parse('fbddf1d9ccae140da90a0f0fd4bc678984181c9af7aecbae633691ace560c70a'),
-    );
+    expect(duelGameResultDigest(bulk)).toBe(contentHashSchema.parse('fbddf1d9ccae140da90a0f0fd4bc678984181c9af7aecbae633691ace560c70a'));
     const recorded = simulateRecordedGame(input, context, { interactionPass: false });
-    expect(fixedFiveDuelGameResultDigest(recorded.result)).toBe(fixedFiveDuelGameResultDigest(bulk));
-    expect(fixedFiveDuelGameTapeDigest(recorded.tape)).toBe(
+    expect(duelGameResultDigest(recorded.result)).toBe(duelGameResultDigest(bulk));
+    expect(duelGameTapeDigest(recorded.tape)).toBe(
       contentHashSchema.parse('dee56b965f52cd6ab2f875a8adac9b46afb1602de58798b1dc42d1031fe35d9d'),
     );
   });

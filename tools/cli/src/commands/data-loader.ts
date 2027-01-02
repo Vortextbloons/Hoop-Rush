@@ -7,12 +7,10 @@ import {
   franchiseEraPoolSchema,
   hoopRushManifestSchema,
   opponentBracketSchema,
-  parsePlayerCatalog,
   parseProjectionModelArtifact,
   parseSeasonDraftCatalog,
   parseSeasonPlayoffProfiles,
   playersIndexSchema,
-  type CollectionCatalog,
   type EraSimulationProfile,
   type FranchiseEraPool,
   type HoopRushManifest,
@@ -72,7 +70,6 @@ export class PackagedData {
   private bracketCache: OpponentBracket | null = null;
   private indexCache: PlayersIndex | null = null;
   private draftCatalogCache: SeasonDraftCatalog | null = null;
-  private collectionCatalogCache: CollectionCatalog | null = null;
   private readonly poolEntries: Map<string, HoopRushManifest['pools'][number]>;
   constructor(manifest: HoopRushManifest, dir: string) {
     this.manifest = manifest;
@@ -157,16 +154,6 @@ export class PackagedData {
     const { path, bytes } = this.artifact(entry.url);
     verifyHash(path, bytes, entry.contentHash);
     return applySeasonPlayoffProfiles(catalog, parseSeasonPlayoffProfiles(parseJson(path, bytes)));
-  }
-  collectionCatalog(): CollectionCatalog {
-    if (this.collectionCatalogCache) return this.collectionCatalogCache;
-    const entry = this.manifest.collection?.catalog;
-    if (!entry) throw new Error('no collection catalog packaged in the manifest');
-    const { path, bytes } = this.artifact(entry.url);
-    verifyHash(path, bytes, entry.contentHash);
-    const parsed = parsePlayerCatalog(parseJson(path, bytes));
-    this.collectionCatalogCache = parsed;
-    return parsed;
   }
 }
 export function eraIdForSeasonYear(packaged: PackagedData, seasonYear: number): string {

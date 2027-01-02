@@ -138,7 +138,7 @@ function simulatePreparedGame(
 }
 
 export interface GameSimulationOptions {
-  /** Basketball interaction pass; fixed-five duel modes opt out to keep seeded series/receipts stable. */
+  /** Basketball interaction pass; duel-style runs opt out to keep seeded series/receipts stable. */
   interactionPass?: boolean;
 }
 export function simulateGame(

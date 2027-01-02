@@ -1,0 +1,44 @@
+{
+  "name": "@hoop-rush/universe",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "stage": "node scripts/stage-assets.mjs",
+    "dev": "node scripts/stage-assets.mjs && vite dev --host --port 5174",
+    "build": "node scripts/stage-assets.mjs && vite build",
+    "preview": "node scripts/stage-assets.mjs && vite preview --port 5174",
+    "check": "svelte-kit sync && svelte-check --incremental --output machine --threshold error --tsconfig ./tsconfig.json",
+    "check:watch": "svelte-kit sync && svelte-check --incremental --watch --output machine --threshold error --tsconfig ./tsconfig.json",
+    "lint": "eslint --quiet --cache .",
+    "lint:fix": "eslint --fix .",
+    "test": "bun test --watch",
+    "test:run": "bun test --only-failures"
+  },
+  "dependencies": {
+    "@hoop-rush/application": "workspace:*",
+    "@hoop-rush/data-contracts": "workspace:*",
+    "@hoop-rush/engine": "workspace:*",
+    "@hoop-rush/persistence": "workspace:*",
+    "@lucide/svelte": "^1.96.0"
+  },
+  "devDependencies": {
+    "@hoop-rush/test-fixtures": "workspace:*",
+    "@sveltejs/adapter-static": "^4.0.2",
+    "@sveltejs/kit": "^3.7.0",
+    "@sveltejs/ts-content-mapper": "^0.2.2",
+    "@sveltejs/vite-plugin-svelte": "^7.4.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "catalog:",
+    "eslint": "catalog:",
+    "eslint-plugin-svelte": "^3.24.1",
+    "svelte": "^5.63.1",
+    "svelte-check": "^4.8.2",
+    "tailwindcss": "^4.3.5",
+    "typescript": "catalog:",
+    "typescript-eslint": "catalog:",
+    "vite": "^8.4.6"
+  },
+  "imports": {
+    "#lib/*": "./src/lib/*"
+  }
+}

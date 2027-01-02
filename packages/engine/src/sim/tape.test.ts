@@ -18,7 +18,7 @@ function fixtureInput(seed: string): GameSimulationInput {
     away: buildLegalSimulationTeam({ teamId: 'away', displayName: 'Away' }),
   };
 }
-describe('recorded fixed-five game tape', () => {
+describe('recorded duel game tape', () => {
   it('produces the same GameResult as ordinary simulation', () => {
     const input = fixtureInput('tape-parity');
     const plain = simulateGame(input, context);

@@ -1,0 +1,85 @@
+name: Deploy Hoop Rush Universe (New edition) to GitHub Pages
+
+# PREPARED / MANUAL ONLY — deliberately guarded (see below). Do not add a
+# push trigger until deployment is explicitly authorized
+# (see Docs/09-testing-and-operations/edition-deployment.md).
+#
+# Branch model: this workflow lives on `main`, the New-edition line
+# (Hoop Rush Universe, `apps/universe`); it checks out `main` explicitly.
+# The frozen Legacy edition ("Hoop Rush") is preserved on the separate
+# `legacy` branch at ac2a8a8. Its Legacy deploy workflow
+# (.github/workflows/deploy-pages.yml) exists only on that branch and is
+# untouched by anything here.
+#
+# SAFETY GUARD — this repository already has ONE GitHub Pages site, and
+# that existing site/artifact serves the Legacy edition. A successful
+# run of this workflow in this repository would REPLACE that Legacy site
+# wholesale (one Pages site per repository; one deployment replaces the
+# whole site). To make an accidental manual dispatch harmless, the build
+# job is gated on the repository variable UNIVERSE_PAGES_ENABLED:
+#
+#   if: github.event_name == 'workflow_dispatch' && vars.UNIVERSE_PAGES_ENABLED == 'true'
+#
+# Without that variable set to exactly 'true' (Settings → Secrets and
+# variables → Actions → Variables), dispatching this workflow skips every
+# job and publishes nothing. Only set it as part of an explicitly
+# authorized cutover. The preferred deployment target remains a separate
+# repository/origin for this edition; same-repo dispatch is a last resort.
+#
+# Hosting note: independent public editions require a separate
+# origin/repository for one edition. Same-origin hosting is only safe
+# because the New edition uses its own namespaced storage (see
+# edition-deployment.md); it must never use the Legacy database, caches,
+# or localStorage keys. No push trigger; no Supabase env/secrets.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: universe-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # Hard guard: manual dispatch only, and only when a maintainer has
+    # explicitly enabled Universe Pages via the repository variable.
+    # Skipping `build` also skips `deploy` (it `needs` this job), so a
+    # stray dispatch cannot overwrite the existing Legacy Pages site.
+    if: github.event_name == 'workflow_dispatch' && vars.UNIVERSE_PAGES_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: ./.github/actions/setup-repo
+
+      # No Supabase env/secrets: the New edition is local-first and
+      # excludes multiplayer, Cap Rush, and legacy saves.
+      - name: Build Hoop Rush Universe (New edition)
+        env:
+          BASE_PATH: /${{ github.event.repository.name }}
+        run: bun run --filter @hoop-rush/universe build
+
+      - name: Add GitHub Pages SPA fallback
+        run: cp apps/universe/build/index.html apps/universe/build/404.html
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: apps/universe/build
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

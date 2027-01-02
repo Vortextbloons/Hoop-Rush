@@ -2,7 +2,7 @@
 
 Pure TypeScript rules for Franchise Universe: the multi-season franchise mode and its variants — **Franchise** (MyNBA-style), **Hot Seat** (historical scenarios), and **Fantasy Draft** (the draft-a-team flow that absorbed the retired standalone Full Court mode; historical Rewrite scenarios also live here as Hot Seat challenges).
 
-No I/O, no browser APIs: seeds/RNG and clocks are injected like everywhere else in the engine (see `packages/engine/AGENTS.md`). Application owns session/progression wiring (`packages/application/src/franchise-universe/`), web owns screens (`apps/web/src/lib/features/franchise-universe/`, worker `apps/web/src/workers/universe-worker.ts`), and persistence stores each `UniverseState` slot in Dexie `universeRuns` (v37).
+No I/O, no browser APIs: seeds/RNG and clocks are injected like everywhere else in the engine (see `packages/engine/AGENTS.md`). Application owns session/progression wiring (`packages/application/src/franchise-universe/`), web owns screens (`apps/universe/src/lib/features/franchise/`, worker `apps/universe/src/workers/franchise-worker.ts`), and persistence stores each `UniverseState` slot in the edition repository (`hoop-rush-universe-v1`).
 
 ## Layout
 
@@ -16,7 +16,7 @@ No I/O, no browser APIs: seeds/RNG and clocks are injected like everywhere else 
 
 ## Rules
 
-- Rules here are deterministic given the injected seed: same state + commands + seed must replay identically (save/reload, worker, and multiplayer verification all depend on it).
+- Rules here are deterministic given the injected seed: same state + commands + seed must replay identically (save/reload and the franchise worker all depend on it).
 - Saves are validated `UniverseState` (data-contracts `franchise-universe-*` / `universe-*` schemas, `universe-versions.ts`). Changing a saved shape means a version bump and a persistence decision — see `packages/persistence/AGENTS.md` first.
 - Scenario definitions stay data-only; rulings/scoring belong to the schema/rules layer documented in the scenarios README.
 
@@ -26,3 +26,5 @@ No I/O, no browser APIs: seeds/RNG and clocks are injected like everywhere else 
 bun test <path>                                  # co-located *.test.ts beside the owner
 bun run --filter @hoop-rush/engine test:run
 ```
+
+

@@ -1,4 +1,34 @@
-﻿import { z } from 'zod';
+import { z } from 'zod';
+
+const benchmarkRegressionSchema = z.object({
+  metric: z.enum(['medianMs', 'p95Ms']),
+  measurement: z.string().min(1).max(64),
+  baselineMs: z.number().nonnegative(),
+  currentMs: z.number().nonnegative(),
+  noiseAllowanceMs: z.number().nonnegative(),
+});
+const benchmarkDeltaSchema = z.object({
+  metric: z.enum(['medianMs', 'p95Ms']),
+  measurement: z.string().min(1).max(64),
+  label: z.string().min(1).max(64),
+  baselineMs: z.number().nonnegative(),
+  currentMs: z.number().nonnegative(),
+  deltaPct: z.number(),
+});
+const benchmarkBaselineComparisonSchema = z.object({
+  status: z.enum(['not-requested', 'matched', 'skipped-fingerprint', 'regressed']),
+  fingerprintMatched: z.boolean(),
+  baselineFingerprint: z.string().nullable(),
+  regressions: z.array(benchmarkRegressionSchema),
+  deltas: z.array(benchmarkDeltaSchema).default([]),
+});
+const timingStatsSchema = z.object({
+  sampleCount: z.number().int().nonnegative(),
+  medianMs: z.number().nonnegative(),
+  p95Ms: z.number().nonnegative(),
+  minMs: z.number().nonnegative(),
+  maxMs: z.number().nonnegative(),
+});
 export const simGameReportSchema = z.object({
   schemaVersion: z.literal(1),
   command: z.literal('sim game'),
@@ -68,329 +98,6 @@ export const replayReportSchema = z.object({
   firstDifference: z.string().nullable(),
   expectedValue: z.unknown().nullable(),
   actualValue: z.unknown().nullable(),
-});
-const calibrationMetricStatusSchema = z.enum(['pass', 'fail', 'skippedInsufficientSample']);
-export const calibrationMetricSchema = z.object({
-  key: z.string().min(1).max(64),
-  target: z.number(),
-  tolerance: z.number(),
-  observed: z.number(),
-  status: calibrationMetricStatusSchema,
-  pass: z.boolean(),
-  sample: z.number().int().nonnegative(),
-  minimumSample: z.number().int().nonnegative(),
-});
-export const calibrateRunReportSchema = z.object({
-  schemaVersion: z.literal(2),
-  command: z.literal('calibrate run'),
-  profileVersion: z.string().min(1).max(64),
-  eraId: z.string().min(1).max(24),
-  samples: z.number().int().nonnegative(),
-  engineVersion: z.string().min(1).max(64),
-  pass: z.boolean(),
-  metrics: z.array(calibrationMetricSchema),
-  openingOpponentWinRateVsStrongUser: z.number().nullable(),
-  bracketDistribution: z
-    .array(
-      z.object({
-        opponentId: z.string().min(1).max(64),
-        recordedWinRate: z.number().min(0).max(1),
-        observedWinRate: z.number().min(0).max(1),
-        recordedPercentile: z.number().min(0).max(1),
-      }),
-    )
-    .nullable(),
-  bracketMedianObservedWinRate: z.number().nullable(),
-  perfectRunRate: z.number().nullable(),
-  challengeRuns: z.number().int().nonnegative(),
-  invariantFailures: z.number().int().nonnegative(),
-});
-const sensitivityMetricSchema = z.object({
-  family: z.string().min(1).max(64),
-  direction: z.string().min(1).max(64),
-  baseValue: z.number(),
-  changedValue: z.number(),
-  relativeShift: z.number(),
-  pass: z.boolean(),
-});
-export const calibrateSensitivityReportSchema = z.object({
-  schemaVersion: z.literal(1),
-  command: z.literal('calibrate sensitivity'),
-  samples: z.number().int().nonnegative(),
-  engineVersion: z.string().min(1).max(64),
-  pass: z.boolean(),
-  metrics: z.array(sensitivityMetricSchema),
-});
-export const simChallengeReportSchema = z.object({
-  schemaVersion: z.literal(1),
-  command: z.literal('sim challenge'),
-  lineup: z.string().min(1).max(320),
-  seed: z.string().min(1).max(64),
-  eraId: z.string().min(1).max(64),
-  chosenSeed: z.string().min(1).max(64),
-  attempts: z.number().int().positive(),
-  engineVersion: z.string().min(1).max(64),
-  dataVersion: z.string().min(1).max(64),
-  profileVersion: z.string().min(1).max(64),
-  bracketVersion: z.string().min(1).max(64),
-  scheduleVersion: z.string().min(1).max(64),
-  record: z.object({
-    wins: z.number().int().nonnegative(),
-    losses: z.number().int().nonnegative(),
-    gamesPlayed: z.number().int().nonnegative(),
-  }),
-  outcome: z.enum(['perfect', 'eliminated']),
-  firstLossGameNumber: z.number().int().min(1).max(82).nullable(),
-  playerTotals: z.array(
-    z.object({
-      playerId: z.string().min(1).max(64),
-      gamesPlayed: z.number().int().nonnegative(),
-      minutes: z.number().int().nonnegative(),
-      points: z.number().int().nonnegative(),
-      rebounds: z.number().int().nonnegative(),
-      assists: z.number().int().nonnegative(),
-      steals: z.number().int().nonnegative(),
-      blocks: z.number().int().nonnegative(),
-      turnovers: z.number().int().nonnegative(),
-      fouls: z.number().int().nonnegative(),
-      fieldGoals: z.object({ made: z.number().int().nonnegative(), attempted: z.number().int().nonnegative() }),
-      threes: z.object({ made: z.number().int().nonnegative(), attempted: z.number().int().nonnegative() }),
-      freeThrows: z.object({ made: z.number().int().nonnegative(), attempted: z.number().int().nonnegative() }),
-    }),
-  ),
-  teamPossessions: z.number().int().nonnegative(),
-  timingMs: z.number().nonnegative(),
-  invariantFailures: z.number().int().nonnegative(),
-});
-export const bracketAuditReportSchema = z.object({
-  schemaVersion: z.literal(1),
-  command: z.literal('bracket audit'),
-  dataVersion: z.string().min(1).max(64),
-  bracketVersion: z.string().min(1).max(64),
-  scheduleVersion: z.string().min(1).max(64),
-  generationSeed: z.string().min(1).max(64),
-  generationVersion: z.string().min(1).max(64),
-  difficultyProfileVersion: z.string().min(1).max(64),
-  opponents: z.array(
-    z.object({
-      opponentId: z.string().min(1).max(64),
-      teamId: z.string().min(1).max(64),
-      winRate: z.number().min(0).max(1),
-      percentile: z.number().min(0).max(1),
-      sampleCount: z.number().int().positive(),
-    }),
-  ),
-  schedulePreview: z.array(z.string().min(1)).nullable(),
-  leagueMedianPercentile: z.number().min(0).max(1),
-  minPercentile: z.number().min(0).max(1),
-  maxPercentile: z.number().min(0).max(1),
-  teamPercentileBand: z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)]),
-  leagueMedianPercentileBand: z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)]),
-  pass: z.boolean(),
-});
-const benchmarkRegressionSchema = z.object({
-  metric: z.enum(['medianMs', 'p95Ms']),
-  measurement: z.string().min(1).max(64),
-  baselineMs: z.number().nonnegative(),
-  currentMs: z.number().nonnegative(),
-  noiseAllowanceMs: z.number().nonnegative(),
-});
-const benchmarkDeltaSchema = z.object({
-  metric: z.enum(['medianMs', 'p95Ms']),
-  measurement: z.string().min(1).max(64),
-  label: z.string().min(1).max(64),
-  baselineMs: z.number().nonnegative(),
-  currentMs: z.number().nonnegative(),
-  deltaPct: z.number(),
-});
-const benchmarkBaselineComparisonSchema = z.object({
-  status: z.enum(['not-requested', 'matched', 'skipped-fingerprint', 'regressed']),
-  fingerprintMatched: z.boolean(),
-  baselineFingerprint: z.string().nullable(),
-  regressions: z.array(benchmarkRegressionSchema),
-  deltas: z.array(benchmarkDeltaSchema).default([]),
-});
-const timingStatsSchema = z.object({
-  sampleCount: z.number().int().nonnegative(),
-  medianMs: z.number().nonnegative(),
-  p95Ms: z.number().nonnegative(),
-  minMs: z.number().nonnegative(),
-  maxMs: z.number().nonnegative(),
-});
-export const benchmarkReportSchema = z.object({
-  schemaVersion: z.literal(2),
-  command: z.literal('benchmark'),
-  environment: z.object({
-    node: z.string().min(1).max(64),
-    platform: z.string().min(1).max(64),
-    arch: z.string().min(1).max(64),
-    cpus: z.number().int().positive(),
-    fingerprint: z.string().min(1).max(256),
-  }),
-  engineVersion: z.string().min(1).max(64),
-  dataVersion: z.string().min(1).max(64),
-  profileVersion: z.string().min(1).max(64),
-  bracketVersion: z.string().min(1).max(64),
-  scheduleVersion: z.string().min(1).max(64),
-  fixture: z.string().min(1).max(64),
-  samples: z.number().int().nonnegative(),
-  workers: z.number().int().min(1),
-  poolCold: timingStatsSchema,
-  poolCached: timingStatsSchema,
-  singleGame: timingStatsSchema,
-  challenge82: timingStatsSchema,
-  calibrationOpsPerSec: z.number().nonnegative().default(0),
-  deviceProfile: z.string().min(1).max(64).default('desktop'),
-  constraints: z
-    .object({
-      cpuLoadThreads: z.number().int().nonnegative(),
-      memoryPressureMb: z.number().int().nonnegative(),
-      storageLatencyMs: z.number().nonnegative(),
-    })
-    .default({ cpuLoadThreads: 0, memoryPressureMb: 0, storageLatencyMs: 0 }),
-  singleGameOps: z.number().nonnegative().default(0),
-  challenge82Ops: z.number().nonnegative().default(0),
-  rssMb: z.number().nonnegative().default(0),
-  heapUsedMb: z.number().nonnegative(),
-  heap: z.object({ beforeMb: z.number().nonnegative(), afterMb: z.number().nonnegative(), deltaMb: z.number() }),
-  baselineComparison: benchmarkBaselineComparisonSchema,
-});
-
-const capRushBenchmarkPhasesSchema = z.object({
-  seasonSimulate: timingStatsSchema,
-  seasonAccept: timingStatsSchema,
-  leagueSimulate: timingStatsSchema,
-  leagueAccept: timingStatsSchema,
-  seasonFinalize: timingStatsSchema,
-  standings: timingStatsSchema,
-  postseasonStep: timingStatsSchema,
-  postseasonSimulate: timingStatsSchema,
-  postseasonAccept: timingStatsSchema,
-  postseasonFinalize: timingStatsSchema,
-  seasonTotal: timingStatsSchema,
-  postseasonTotal: timingStatsSchema,
-  total: timingStatsSchema,
-});
-
-export const capRushBenchmarkReportSchema = z.object({
-  schemaVersion: z.literal(1),
-  command: z.literal('cap-rush benchmark'),
-  environment: z.object({
-    node: z.string().min(1).max(64),
-    platform: z.string().min(1).max(64),
-    arch: z.string().min(1).max(64),
-    cpus: z.number().int().positive(),
-    fingerprint: z.string().min(1).max(256),
-  }),
-  engineVersion: z.string().min(1).max(64),
-  dataVersion: z.string().min(1).max(64),
-  profileVersion: z.string().min(1).max(64),
-  bracketHash: z.string().min(1).max(128),
-  fixture: z.string().min(1).max(64),
-  samples: z.number().int().positive(),
-  policies: z.array(
-    z.object({
-      policy: z.enum(['balanced', 'premium']),
-      payrollDollars: z.number().int().nonnegative(),
-      payrollStatus: z.enum(['under-cap', 'first-apron', 'second-apron']),
-      counts: z.object({
-        userSeasonGames: z.number().int().nonnegative(),
-        leagueGames: z.number().int().nonnegative(),
-        standingsGames: z.number().int().nonnegative(),
-        postseasonUserGames: z.number().int().nonnegative(),
-        postseasonAiGames: z.number().int().nonnegative(),
-        postseasonSteps: z.number().int().nonnegative(),
-        postseasonRounds: z.number().int().nonnegative(),
-      }),
-      phases: capRushBenchmarkPhasesSchema,
-      markers: z.object({
-        championTeamId: z.string().nullable(),
-        userOutcome: z.string(),
-        seasonLastResultDigest: z.string(),
-        isolations: z.number().int().nonnegative(),
-        strikes: z.number().int().nonnegative(),
-        consistentAcrossSamples: z.boolean(),
-      }),
-      auditFailures: z.number().int().nonnegative(),
-    }),
-  ),
-  baselineComparison: benchmarkBaselineComparisonSchema,
-});
-export type CapRushBenchmarkReport = z.infer<typeof capRushBenchmarkReportSchema>;
-
-const modeAuditPickSchema = z.object({
-  round: z.number().int().min(1).max(5),
-  playerId: z.string().min(1).max(64),
-  slotIndex: z.number().int().min(0).max(4),
-});
-export const classicAuditReportSchema = z.object({
-  schemaVersion: z.literal(1),
-  command: z.literal('classic audit'),
-  dataVersion: z.string().min(1).max(64),
-  catalogEntries: z.number().int().nonnegative(),
-  poolsChecked: z.number().int().nonnegative(),
-  minSlotCoverage: z.number().int().nonnegative(),
-  rolls: z.array(
-    z.object({ round: z.number().int().min(1).max(5), franchiseId: z.string().min(1).max(64), eraId: z.string().min(1).max(64) }),
-  ),
-  picks: z.array(modeAuditPickSchema),
-  deterministic: z.boolean(),
-  pass: z.boolean(),
-});
-export const sandboxAuditReportSchema = z.object({
-  schemaVersion: z.literal(1),
-  command: z.literal('sandbox audit'),
-  dataVersion: z.string().min(1).max(64),
-  poolsChecked: z.number().int().nonnegative(),
-  playersChecked: z.number().int().nonnegative(),
-  failures: z.number().int().nonnegative(),
-  worstPools: z.array(z.object({ pool: z.string().min(1).max(128), failures: z.number().int().nonnegative() })),
-  pass: z.boolean(),
-});
-const perfSectionSchema = z.object({
-  id: z.string().min(1).max(64),
-  ok: z.boolean(),
-  headline: z.string().min(1).max(256),
-  baselineStatus: z.enum(['not-requested', 'matched', 'skipped-fingerprint', 'regressed', 'unavailable']).nullable(),
-});
-export const perfReportSchema = z.object({
-  schemaVersion: z.literal(1),
-  command: z.literal('perf report'),
-  engineVersion: z.string().min(1).max(64),
-  dataVersion: z.string().min(1).max(64),
-  samples: z.number().int().nonnegative(),
-  sections: z.array(perfSectionSchema),
-  latency: z.object({
-    available: z.boolean(),
-    generatedAt: z.string().nullable(),
-    detail: z.string().min(1).max(256),
-    tracks: z.array(
-      z.object({
-        transport: z.string().min(1).max(64),
-        roomPairs: z.number().int().nonnegative(),
-        clientToClientMedianMs: z.number().nonnegative(),
-        clientToClientP95Ms: z.number().nonnegative(),
-      }),
-    ),
-  }),
-  pass: z.boolean(),
-});
-export type PerfReport = z.infer<typeof perfReportSchema>;
-
-export const perfLatencyReportSchema = z.object({
-  schemaVersion: z.literal(1),
-  command: z.literal('perf latency'),
-  generatedAt: z.string().nullable(),
-  detail: z.string().min(1).max(256),
-  tracks: z.array(
-    z.object({
-      transport: z.string().min(1).max(64),
-      roomPairs: z.number().int().nonnegative(),
-      clientToClientMedianMs: z.number().nonnegative(),
-      clientToClientP95Ms: z.number().nonnegative(),
-    }),
-  ),
-  pass: z.boolean(),
 });
 const byteStatsSchema = z.object({
   sampleCount: z.number().int().nonnegative(),

@@ -194,7 +194,7 @@ describe('legacy rating-model migration', () => {
   });
 
   test('packaged catalog records are classified historical and pass through migration untouched', () => {
-    const catalogUrl = new URL('../../../../apps/web/static/data/franchise-universe/catalog.json', import.meta.url);
+    const catalogUrl = new URL('../../../../apps/universe/assets/data/franchise-universe/catalog.json', import.meta.url);
     const catalog = JSON.parse(readFileSync(catalogUrl, 'utf8')) as {
       seasons: Record<string, { teams: { roster: Record<string, unknown>[] }[] }>;
     };

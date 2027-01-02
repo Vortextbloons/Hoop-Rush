@@ -6,8 +6,8 @@ Dependency rules: `eslint.config.js`. Public exports: `src/index.ts`.
 - Inject RNG, clocks, and IDs. Use named seeds for games, drafts, injuries,
   trades, and AI decisions. Never call `Math.random()` or `Date.now()` in
   simulation code.
-- Determinism must survive replay, retry, calibration, and multiplayer
-  verification, and optimization must not change seeded results.
+- Determinism must survive replay, retry, and calibration, and optimization
+  must not change seeded results.
 - Check seeded distributions, rating sensitivity, and exact accounting. A
   believable box score alone is not enough. Explanations must follow recorded
   game facts. Never script outcomes, rubber-band, invent precision, or add
@@ -21,11 +21,10 @@ relevant section of `Docs/02-architecture/module-map.md` or this
 package's `README.md` to find mode and projection code.
 
 All trip resolution runs in the single shared `src/sim/wasm/possession.rs`
-kernel. Standard fixed-five games enter `src/sim/game.ts` (TypeScript period
-loop) and drive `resolveTrip` over that kernel; Havoc and Cap Rush enter
-`src/modes/havoc/core/battle-wasm.ts` and run the same kernel's battle path,
-which owns possessions, participant state, mutations, apron rules, scoring,
-and tapes. TypeScript validates inputs, prepares tables, orchestrates games,
+kernel. Standard games enter `src/sim/game.ts` (TypeScript period loop) and
+drive `resolveTrip` over that kernel; Havoc battles enter
+`src/modes/havoc/game.ts` and run the same kernel's battle path, which owns
+possessions, participant state, mutations, scoring, and tapes. TypeScript validates inputs, prepares tables, orchestrates games,
 decodes results, and audits their outputs. After Rust edits, run
 `bun scripts/sim-wasm/build.ts` from the repo root and commit the generated
 `src/sim/wasm/*-wasm.gen.ts` files. You need Rust with the

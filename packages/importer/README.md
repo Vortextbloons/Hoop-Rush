@@ -1,7 +1,7 @@
 # @hoop-rush/importer
 
 The offline data pipeline that turns raw NBA sources into the packaged
-artifacts under `apps/web/static/data/`. Python stays the fetch layer; every
+artifacts under `apps/universe/assets/data/`. Python stays the fetch layer; every
 derivation, validation, and manifest write happens here.
 
 ## Stage shape
@@ -72,7 +72,7 @@ artifacts and running `bun run hoop-rush data validate`.
 
 Use the cached game and player tables with `scripts/import-nba/derive_full_court_health_evidence.py`.
 The command's `--help` lists the required paths. Package the cached profiles into
-`apps/web/static/data/full-court-health-profiles.json`, then refresh the manifest:
+`apps/universe/assets/data/full-court-health-profiles.json`, then refresh the manifest:
 
 ```text
 bun run hoop-rush import full-court-health
@@ -89,7 +89,7 @@ Fit profiles from the evidence JSON and the packaged draft catalog with the
 offline importer when the cached profiles need regenerating:
 
 ```text
-bun packages/importer/src/full-court-health/index.ts apps/web/static/data/draft-catalog.json .raw_nba_cache/full-court-health-evidence.json .raw_nba_cache/full-court-health-profiles.json
+bun packages/importer/src/full-court-health/index.ts apps/universe/assets/data/draft-catalog.json .raw_nba_cache/full-court-health-evidence.json .raw_nba_cache/full-court-health-profiles.json
 ```
 
 The first-pass profiles estimate documented time-loss episodes per 10,000
@@ -103,3 +103,4 @@ sources of evidence, and the rollup can split episodes at gaps in coverage.
 The offline output records both input hashes and separates player-season
 estimates from population-only estimates. Validate frequency and duration on
 held-out seasons before you use the profiles to generate injuries in games.
+
