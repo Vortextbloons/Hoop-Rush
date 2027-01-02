@@ -137,6 +137,7 @@ function compressedPlayerFor(player: SimulationPlayer, keep: number, profile: Er
   return compressed;
 }
 export interface TeamPrep {
+  profile: EraSimulationProfile;
   offense: { version: string; demands: FinishingDemand[]; creatorShares: number[]; shotShares: number[] };
   slotByPlayerId: Map<string, number>;
   responsibilitySlots: readonly number[];
@@ -744,7 +745,7 @@ export function prepareTeam(team: SimulationTeam, profile: EraSimulationProfile,
     interactionPass: options.interactionPass === true,
     adaptationScale: Math.min(1, Math.max(0, options.adaptationScale ?? 1)),
     // The league-mean offset compensates the mean adaptation tax; scale
-    // the rhythm component (-0.105 vs the legacy +0.03 offset) by the same
+    // the rhythm component (vs the legacy +0.03 offset) by the same
     // era/challenge factor that scales adaptation strength, so opted-out
     // or low-3PAr-era games keep their legacy scoring mean.
     makeOffset:

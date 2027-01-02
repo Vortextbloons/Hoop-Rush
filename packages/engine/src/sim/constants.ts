@@ -210,16 +210,17 @@ export const ENGINE_CONSTANTS = {
     // Negative since the team-rhythm defensive response (kernel) taxes
     // offenses coming off made baskets; the offset buys the mean back so
     // only the run-damping differential remains.
-    leagueMakeOffset: -0.075,
+    leagueMakeOffset: -0.0805,
     // Extra rim-only offset: deterrence selection + baseline-block division
     // lift rim% more than other zones.
     leagueRimMakeOffsetExtra: 0.024,
     paceFactorMin: 0.93,
     paceFactorMax: 1.09,
-    // Scales defensive adaptation in the kernel: per-shooter heat/run-off
-    // is capped at 2x there, while the team rhythm response (recent team
-    // makes raise coverage for everyone) uses the full strength.
-    adaptationStrength: 5,
+    // Scales defensive adaptation in the kernel: per-shooter run-off is
+    // capped at 2.25x and per-shooter contest heat at 3.25x, while the team
+    // rhythm response (recent team makes raise coverage for everyone) uses
+    // the full strength.
+    adaptationStrength: 5.35,
     // Workload response: projected share above 40% of team FGA degrades the
     // shooter's diet through the interaction tables themselves — creation
     // advantage falls (more contested self-creation) and rim deterrence

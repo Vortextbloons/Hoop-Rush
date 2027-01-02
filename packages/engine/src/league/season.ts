@@ -142,6 +142,8 @@ export interface SimulateLeagueGameInput {
   readonly playoffFoulTolerance?: boolean;
   /** Runtime ironman cap in regulation seconds (OT extends per period). */
   readonly maxPlayerSeconds?: number;
+  /** Defensive-adaptation scale (default 1; authored challenge states pass 0). */
+  readonly adaptationScale?: number;
 }
 
 function makeTeamBox(sideResult: FullCourtGameResult['home']): LeagueTeamGameBox {
@@ -199,6 +201,7 @@ export function simulateLeagueGame(input: SimulateLeagueGameInput): {
     ...(input.homeCourtBonusScale === undefined ? {} : { homeCourtBonusScale: input.homeCourtBonusScale }),
     ...(input.playoffFoulTolerance === undefined ? {} : { playoffFoulTolerance: input.playoffFoulTolerance }),
     ...(input.maxPlayerSeconds === undefined ? {} : { maxPlayerSeconds: input.maxPlayerSeconds }),
+    ...(input.adaptationScale === undefined ? {} : { adaptationScale: input.adaptationScale }),
   });
   const failures = checkFullCourtGameResult(run.result);
   if (failures.length > 0) {

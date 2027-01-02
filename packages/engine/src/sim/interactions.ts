@@ -23,11 +23,11 @@ const MODERN_3P_RATE = 0.4036;
 /**
  * Era scaling for defensive adaptation strength: low-3PAr eras already
  * produce smaller margins (fewer possessions, lower-variance twos), so the
- * kernel's adaptation response scales down with 3PAr^0.75 instead of
+ * kernel's adaptation response scales down with 3PAr^2.6 instead of
  * compressing those eras' blowout rates below their real band.
  */
 export function eraAdaptationScale(threePointRate: number): number {
-  return clamp(Math.pow(Math.max(0, threePointRate) / MODERN_3P_RATE, 0.75), 0.5, 1);
+  return clamp(Math.pow(Math.max(0, threePointRate) / MODERN_3P_RATE, 2.6), 0.08, 1);
 }
 const mean = (values: readonly number[]): number => values.reduce((sum, value) => sum + value, 0) / Math.max(1, values.length);
 

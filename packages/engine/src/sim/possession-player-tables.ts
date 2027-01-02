@@ -512,8 +512,7 @@ export function buildShotVariants(
                 ? (prep.spacingBonusByShooter?.[playerIndex]?.[SHOT_ZONES.indexOf(zone)] ?? values[component] ?? 0)
                 : (values[component] ?? 0) -
                   (component === 5 && prep.interactionPass
-                    ? (prep.makeOffset ?? C.interaction.leagueMakeOffset) +
-                      (zone === 'rim' ? C.interaction.leagueRimMakeOffsetExtra : 0)
+                    ? (prep.makeOffset ?? C.interaction.leagueMakeOffset) + (zone === 'rim' ? C.interaction.leagueRimMakeOffsetExtra : 0)
                     : 0);
           }
         }

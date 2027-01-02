@@ -1286,7 +1286,9 @@ impl Trip<'_> {
                 1.0
             }
         } else if midgame {
-            if self.teams[self.offense].interaction_active {
+            if self.teams[self.offense].interaction_active
+                && self.teams[self.offense].adaptation_strength > 0.0
+            {
                 // Broadened score-state pace for interaction-active league
                 // trips: leaders at 15+ milk the clock from Q2 on, big
                 // trailers hurry. Legacy trips keep the narrower table
@@ -1751,7 +1753,7 @@ impl Trip<'_> {
         // The tuner's adaptation strength also scales the team rhythm
         // response below; the per-shooter run-off keeps its own gentler
         // cap so star shot diet stays near the calibrated shape.
-        let adaptation_strength = self.teams[offense].adaptation_strength.min(2.0);
+        let adaptation_strength = self.teams[offense].adaptation_strength.min(2.25);
         if zone >= 3 && adaptation_strength > 0.0 {
             let heat = self.shooter_heat[offense * 10 + shooter];
             let run_off = (heat * 0.04).min(0.28) * adaptation_strength;
@@ -2148,18 +2150,18 @@ impl Trip<'_> {
         } else {
             self.teams[offense].self_volume_penalty[shooter]
         };
-        // Defensive adaptation (coverage model): repeated dangerous
-        // perimeter opportunities raise a shooter's heat; the defense
-        // responds with closer coverage (contest scaled by this defender's
-        // actual perimeter contest level) and the spillover opens cleaner
+        // Defensive adaptation (coverage model): repeated opportunities
+        // raise a shooter's heat in every zone; the defense schemes for
+        // the hot individual (contest scaled by this defender's actual
+        // contest level in the zone) and the spillover opens cleaner
         // looks for teammates catching the rotation.
         let strength = self.teams[offense].adaptation_strength;
-        let shooter_strength = strength.min(2.0);
+        let shooter_strength = strength.min(3.25);
         let mut adaptation = 0.0;
-        if strength > 0.0 && zone >= 3 {
+        if strength > 0.0 {
             let heat = self.shooter_heat[offense * 10 + shooter];
             let defender_scale = (penalty / 0.07).min(1.4).max(0.6);
-            adaptation -= (heat * 0.005).min(0.035) * shooter_strength * defender_scale;
+            adaptation -= (heat * 0.009).min(0.055) * shooter_strength * defender_scale;
             if passed {
                 let mut max_heat = 0.0_f64;
                 for mate in 0..self.teams[offense].count {
@@ -2170,7 +2172,7 @@ impl Trip<'_> {
                         }
                     }
                 }
-                adaptation += (max_heat * 0.005).min(0.035) * 0.3 * shooter_strength;
+                adaptation += (max_heat * 0.009).min(0.055) * 0.3 * shooter_strength;
             }
         }
         // Team rhythm adaptation: an offense that has been making shots
@@ -2206,13 +2208,13 @@ impl Trip<'_> {
         variant: usize,
         made: bool,
     ) -> f64 {
-        if zone < 3 {
-            return 0.0;
-        }
         let index = self.teams[offense].shot_index(shooter, action, zone);
         let skill = self.teams[offense].shot[variant][1][index];
         let threat_norm = (skill / 0.08 * 0.5 + 0.5).min(1.0).max(0.0);
-        (if made { 1.0 } else { 0.35 }) * (0.7 + 0.6 * threat_norm)
+        // Perimeter makes heat a shooter most (closeouts fly at them);
+        // interior/midrange repetition still raises coverage, less so.
+        let (made_delta, miss_delta) = if zone >= 3 { (1.0, 0.35) } else { (0.55, 0.2) };
+        (if made { made_delta } else { miss_delta }) * (0.7 + 0.6 * threat_norm)
     }
     fn field_goal_attempt(
         &mut self,
@@ -2225,7 +2227,7 @@ impl Trip<'_> {
         record_stats: bool,
         heat_delta: f64,
     ) {
-        if three && side * 10 + player < 20 {
+        if side * 10 + player < 20 {
             let slot = &mut self.shooter_heat[side * 10 + player];
             *slot = (*slot + heat_delta).min(8.0);
         }
