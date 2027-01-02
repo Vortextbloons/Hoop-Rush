@@ -31,7 +31,7 @@ const CATEGORY_FIELDS: Readonly<Record<CareerLeaderCategory, keyof UniverseCaree
   games: 'gamesPlayed',
 };
 
-export const CAREER_LEADER_CATEGORIES = Object.keys(CATEGORY_FIELDS) as CareerLeaderCategory[];
+const CAREER_LEADER_CATEGORIES = Object.keys(CATEGORY_FIELDS) as CareerLeaderCategory[];
 
 interface CareerPoolEntry {
   readonly playerId: string;

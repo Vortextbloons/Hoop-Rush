@@ -22,11 +22,11 @@ export interface PromiseTrackerRow {
   readonly expiresSeasonYear: number | null;
 }
 
-export function promisedMinutesOf(promise: UniverseRolePromise): number {
+function promisedMinutesOf(promise: UniverseRolePromise): number {
   return promise.minutes ?? ROLE_PROMISE_TEMPLATES[promise.role].projectedMinutes;
 }
 
-export function isPromiseLapsed(run: UniverseState, promise: UniverseRolePromise): boolean {
+function isPromiseLapsed(run: UniverseState, promise: UniverseRolePromise): boolean {
   return promise.expiresSeasonYear !== undefined && run.seasonYear > promise.expiresSeasonYear;
 }
 

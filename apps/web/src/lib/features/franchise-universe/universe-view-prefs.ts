@@ -7,7 +7,7 @@ import { readStorageText, safeLocalStorage, writeStorageJson, type KeyValueStora
 
 export type ViewPrefStorage = KeyValueStorage;
 
-export function viewPrefStorage(): ViewPrefStorage | null {
+function viewPrefStorage(): ViewPrefStorage | null {
   return safeLocalStorage();
 }
 

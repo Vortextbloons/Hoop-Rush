@@ -23,7 +23,7 @@ export interface TradeVerdictInput {
   readonly busy: boolean;
 }
 
-export function buildTradeSideLines(
+function buildTradeSideLines(
   side: TradeSide,
   playerById: ReadonlyMap<PlayerId, UniversePlayer>,
   assetById: ReadonlyMap<string, UniverseDraftAsset>,
@@ -100,7 +100,7 @@ export function tradeProposalLines(
   };
 }
 
-export function offerValueDelta(offer: { readonly returnValueToShopTeam: number; readonly outgoingValueFromShopTeam: number }): number {
+function offerValueDelta(offer: { readonly returnValueToShopTeam: number; readonly outgoingValueFromShopTeam: number }): number {
   return offer.returnValueToShopTeam - offer.outgoingValueFromShopTeam;
 }
 

@@ -203,7 +203,7 @@ export function draftNightPiecesForTeam(input: {
   return [...live, ...future, ...swaps, ...players];
 }
 
-export function tradePieceLineOf(piece: TradePieceOptionView): TradeAssetLine {
+function tradePieceLineOf(piece: TradePieceOptionView): TradeAssetLine {
   if (piece.kind === 'player') {
     return {
       kind: 'player',

@@ -88,12 +88,12 @@ export interface UniverseGameDayModel {
   readonly selectedCrossesDeadline: boolean;
 }
 
-export function universeOtTag(periods: number): string | null {
+function universeOtTag(periods: number): string | null {
   if (periods <= 0) return null;
   return periods === 1 ? 'OT' : `${String(periods)}OT`;
 }
 
-export function universeUserWinOf(game: UniverseGameSummary, userTeamId: UniverseState['userTeamId']): boolean {
+function universeUserWinOf(game: UniverseGameSummary, userTeamId: UniverseState['userTeamId']): boolean {
   const home = game.homeTeamId === userTeamId;
   return home ? game.homePoints > game.awayPoints : game.awayPoints > game.homePoints;
 }

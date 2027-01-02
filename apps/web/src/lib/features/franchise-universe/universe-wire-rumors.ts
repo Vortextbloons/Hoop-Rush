@@ -470,7 +470,7 @@ export function wireRumorsForState(state: UniverseState, limit = 6): WireRumor[]
  * line, a streak, a return from a long absence. Facts only, slotted at
  * the game/event they came from.
  */
-export function wireGameReactionsForState(state: UniverseState, limit = 3): WireRumor[] {
+function wireGameReactionsForState(state: UniverseState, limit = 3): WireRumor[] {
   const safeLimit = Math.max(1, Math.min(5, Math.floor(limit)));
   const drafts: RumorDraft[] = [];
   const teamById = teamMapOf(state.teams);

@@ -52,7 +52,7 @@ export interface UniverseCategorizedAwards {
   readonly userHighlights: readonly UniverseUserHighlight[];
 }
 
-export const AWARDS_NIGHT_STORAGE_PREFIX = 'hoop-rush:hot-seat:awards-night:v1:';
+const AWARDS_NIGHT_STORAGE_PREFIX = 'hoop-rush:hot-seat:awards-night:v1:';
 
 const FINALS_MVP_ID = 'finals-mvp';
 
@@ -130,7 +130,7 @@ export function shortBadgeForAward(awardId: string): string | null {
   }
 }
 
-export function sortMajorRaces(races: readonly UniverseAwardRaceView[]): readonly UniverseAwardRaceView[] {
+function sortMajorRaces(races: readonly UniverseAwardRaceView[]): readonly UniverseAwardRaceView[] {
   return [...races].sort((left, right) => {
     const lp = RACE_ORDER.get(left.awardId) ?? 99;
     const rp = RACE_ORDER.get(right.awardId) ?? 99;
@@ -289,21 +289,17 @@ export function teamLookupOf(run: Pick<UniverseState, 'teams'>): Map<string, Fra
   return teamMapOf(run.teams);
 }
 
-export function playoffGamesPlayedCount(run: UniverseState): number {
+function playoffGamesPlayedCount(run: UniverseState): number {
   const fromSeries = (run.playoffs?.series ?? []).reduce((sum, series) => sum + series.games.length, 0);
   const fromSeasonGames = run.season.games.filter((game) => game.phase === 'playoff').length;
   return Math.max(fromSeries, fromSeasonGames);
 }
 
-export function awardsNightStorageKey(runId: string, seasonKey: string): string {
+function awardsNightStorageKey(runId: string, seasonKey: string): string {
   return `${AWARDS_NIGHT_STORAGE_PREFIX}${runId}:${seasonKey}`;
 }
 
-export function isAwardsNightSeen(
-  runId: string,
-  seasonKey: string,
-  storage: Pick<Storage, 'getItem'> | null = safeLocalStorage(),
-): boolean {
+function isAwardsNightSeen(runId: string, seasonKey: string, storage: Pick<Storage, 'getItem'> | null = safeLocalStorage()): boolean {
   if (!storage || !runId || !seasonKey) return false;
   return readStorageText(awardsNightStorageKey(runId, seasonKey), storage) === '1';
 }

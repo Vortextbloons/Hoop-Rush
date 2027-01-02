@@ -29,7 +29,7 @@ export interface UniverseRotationValidation {
   readonly remainingMinutes: number;
 }
 
-export function clampUniverseMinuteInput(minutes: number): number {
+function clampUniverseMinuteInput(minutes: number): number {
   if (!Number.isFinite(minutes)) return 0;
   return Math.max(0, Math.min(UNIVERSE_MAX_PLAYER_MINUTES, Math.round(minutes)));
 }
@@ -52,7 +52,7 @@ export function createUniverseRotationDraft(
   };
 }
 
-export function createAutoRotationDraft(
+function createAutoRotationDraft(
   roster: readonly UniversePlayer[],
   coaching: { readonly developmentPlayerId?: string | null } = {},
   options?: UniverseRotationOptions,

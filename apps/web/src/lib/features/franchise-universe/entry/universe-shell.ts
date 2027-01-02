@@ -163,7 +163,7 @@ const DARK_INK = '#090b0f';
  * dark theme colors, near-black on light ones (e.g. a pale rim). Falls back
  * to the light ink for unparseable colors so CSS defaults still apply.
  */
-export function inkForBackground(background: string): string {
+function inkForBackground(background: string): string {
   const rgb = parseHexColor(background);
   if (rgb === null) return LIGHT_INK;
   const bg = relativeLuminance(rgb);

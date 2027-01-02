@@ -24,7 +24,7 @@ export function parseUniverseVariant(value: string | null | undefined): Universe
 }
 
 /** Sensible default save name for a setup the player has not named yet. */
-export function defaultSaveName(setup: UniverseSetup, teamName?: string): string {
+function defaultSaveName(setup: UniverseSetup, teamName?: string): string {
   switch (setup.kind) {
     case 'franchise':
     case 'fantasy-draft': {

@@ -30,7 +30,7 @@ function fallbackAbbr(teamId: string, fallbackName = ''): string {
 }
 
 /** Canonical team presentation metadata with the neutral fallback for unknown ids. */
-export function teamMetaOf(teamId: string, team?: TeamLike | null, fallbackName = '') {
+function teamMetaOf(teamId: string, team?: TeamLike | null, fallbackName = '') {
   if (team !== undefined && team !== null) {
     return { identity: teamIdentityOf(team), abbr: team.abbreviation, name: team.displayName, colors: teamColorsOf(team.teamId) };
   }

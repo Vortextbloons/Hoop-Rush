@@ -40,7 +40,7 @@ type ArchiveEntry = UniverseState['history'][number];
 
 const GRADE_ORDER: readonly string[] = ['A+', 'A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'C-', 'D', 'F'];
 
-export function gradeRank(grade: string): number {
+function gradeRank(grade: string): number {
   const index = GRADE_ORDER.indexOf(grade);
   return index === -1 ? GRADE_ORDER.length : index;
 }
@@ -62,13 +62,13 @@ export function archiveResultOf(archive: ArchiveEntry, wonTitle: boolean): strin
   return 'playoffs';
 }
 
-export function seasonRowOf(seasonKey: string, wins: number, losses: number, isCurrent: boolean): SeasonRecordRow | null {
+function seasonRowOf(seasonKey: string, wins: number, losses: number, isCurrent: boolean): SeasonRecordRow | null {
   const games = wins + losses;
   if (games <= 0) return null;
   return { seasonKey, wins, losses, pct: wins / games, isCurrent };
 }
 
-export function seasonRowsOf(
+function seasonRowsOf(
   run: Pick<UniverseState, 'history' | 'seasonKey'>,
   currentRecord: { readonly wins: number; readonly losses: number },
   currentSeasonArchived: boolean,
@@ -83,7 +83,7 @@ export function seasonRowsOf(
   return rows;
 }
 
-export function bestSeasonOf(rows: readonly SeasonRecordRow[]): SeasonRecordRow | null {
+function bestSeasonOf(rows: readonly SeasonRecordRow[]): SeasonRecordRow | null {
   if (rows.length === 0) return null;
   return (
     [...rows].sort(
@@ -93,7 +93,7 @@ export function bestSeasonOf(rows: readonly SeasonRecordRow[]): SeasonRecordRow 
   );
 }
 
-export function worstSeasonOf(rows: readonly SeasonRecordRow[]): SeasonRecordRow | null {
+function worstSeasonOf(rows: readonly SeasonRecordRow[]): SeasonRecordRow | null {
   if (rows.length === 0) return null;
   return (
     [...rows].sort(
@@ -103,7 +103,7 @@ export function worstSeasonOf(rows: readonly SeasonRecordRow[]): SeasonRecordRow
   );
 }
 
-export function titleSeasonsOf(
+function titleSeasonsOf(
   run: Pick<UniverseState, 'history' | 'seasonKey' | 'userTeamId'>,
   currentRecord: { readonly wins: number; readonly losses: number },
   liveChampion: boolean,
@@ -119,7 +119,7 @@ export function titleSeasonsOf(
   return rows;
 }
 
-export function finalsSeasonsOf(run: RunRecord, liveChampion: boolean, liveFinalsTrip: boolean): readonly FinalsTripRow[] {
+function finalsSeasonsOf(run: RunRecord, liveChampion: boolean, liveFinalsTrip: boolean): readonly FinalsTripRow[] {
   const rows: FinalsTripRow[] = [];
   for (const archive of run.history) {
     if (archive.userPlayoffFinish !== 'finals' && archive.userPlayoffFinish !== 'champion') {
@@ -137,13 +137,13 @@ export function finalsSeasonsOf(run: RunRecord, liveChampion: boolean, liveFinal
   return rows;
 }
 
-export function allTimeRecordOf(careerMetrics: { readonly totalWins: number; readonly totalLosses: number }): AllTimeRecord {
+function allTimeRecordOf(careerMetrics: { readonly totalWins: number; readonly totalLosses: number }): AllTimeRecord {
   const { totalWins: wins, totalLosses: losses } = careerMetrics;
   const games = wins + losses;
   return { wins, losses, pct: games > 0 ? wins / games : null };
 }
 
-export function allTimeNoteOf(input: {
+function allTimeNoteOf(input: {
   readonly run: Pick<UniverseState, 'history' | 'seasonKey'>;
   readonly careerMetrics: { readonly seasonsAssessed: number };
   readonly currentRecord: { readonly wins: number; readonly losses: number };
@@ -171,16 +171,16 @@ export function allTimeNoteOf(input: {
   return parts.length > 0 ? `${pct} · ${parts.join(' + ')}` : `${pct} · Current season ${run.seasonKey}`;
 }
 
-export function stretchBadgesOf(run: Pick<UniverseState, 'header'>) {
+function stretchBadgesOf(run: Pick<UniverseState, 'header'>) {
   return run.header.stretchBadges.length > 0 ? run.header.stretchBadges : run.header.stretchBadge !== null ? [run.header.stretchBadge] : [];
 }
 
-export function bestReviewOf(seatAssessments: UniverseState['seatAssessments']) {
+function bestReviewOf(seatAssessments: UniverseState['seatAssessments']) {
   if (seatAssessments.length === 0) return null;
   return [...seatAssessments].sort((left, right) => right.score - left.score || gradeRank(left.grade) - gradeRank(right.grade))[0] ?? null;
 }
 
-export function draftPicksOf(gmLedger: UniverseState['gmLedger']): readonly UniverseDraftLedgerEntry[] {
+function draftPicksOf(gmLedger: UniverseState['gmLedger']): readonly UniverseDraftLedgerEntry[] {
   const picks: UniverseDraftLedgerEntry[] = [];
   for (const entry of gmLedger) {
     if (entry.kind === 'draft-pick') picks.push(entry);
@@ -189,7 +189,7 @@ export function draftPicksOf(gmLedger: UniverseState['gmLedger']): readonly Univ
   return picks;
 }
 
-export function userAwardWinnersOf(reversedHistory: readonly ArchiveEntry[], userTeamId: string): readonly UserAwardWinnerRow[] {
+function userAwardWinnersOf(reversedHistory: readonly ArchiveEntry[], userTeamId: string): readonly UserAwardWinnerRow[] {
   const rows: UserAwardWinnerRow[] = [];
   for (const archive of reversedHistory) {
     for (const award of archive.awards) {

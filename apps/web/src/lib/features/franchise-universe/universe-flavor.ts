@@ -79,7 +79,7 @@ export interface UniversePlayerFlavor {
   readonly identity: PlayerIdentityFlavor | null;
 }
 
-export const PROSPECT_TRAIT_LABELS: Readonly<Record<string, string>> = {
+const PROSPECT_TRAIT_LABELS: Readonly<Record<string, string>> = {
   'gym-rat': 'Gym rat',
   'film-junkie': 'Film junkie',
   'late-bloomer': 'Late bloomer',
@@ -106,7 +106,7 @@ function capitalize(value: string): string {
   return value.length === 0 ? value : `${value[0]?.toUpperCase()}${value.slice(1)}`;
 }
 
-export function leagueSamplesOf(state: Pick<UniverseState, 'players' | 'freeAgentPlayers'>): ProfileSample[] {
+function leagueSamplesOf(state: Pick<UniverseState, 'players' | 'freeAgentPlayers'>): ProfileSample[] {
   return [...state.players, ...(state.freeAgentPlayers ?? [])].map((player) => ({
     positions: player.positions.playable,
     playerId: player.playerId,
@@ -117,7 +117,7 @@ export function leagueSamplesOf(state: Pick<UniverseState, 'players' | 'freeAgen
 }
 
 /** Slot-group percentile references over the live league (same builder the source catalogs use). */
-export function leagueReferencesOf(state: Pick<UniverseState, 'players' | 'freeAgentPlayers'>): PlayerProfileReferences {
+function leagueReferencesOf(state: Pick<UniverseState, 'players' | 'freeAgentPlayers'>): PlayerProfileReferences {
   return buildPlayerProfileReferences(leagueSamplesOf(state));
 }
 
@@ -402,7 +402,7 @@ function volumeTellsOf(
   return { ironMan, freeThrow, deepBall };
 }
 
-export function playerFlavorOf(player: UniversePlayer, context: FlavorContext): UniversePlayerFlavor {
+function playerFlavorOf(player: UniversePlayer, context: FlavorContext): UniversePlayerFlavor {
   const slot = defaultSlotForPositions(player.positions.playable, player.heightInches);
   const reference: PlayerProfileReference | null = context.references.forSlot(slot);
   const traitContext: TraitContext = {

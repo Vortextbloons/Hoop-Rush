@@ -17,7 +17,7 @@ export interface SimResumeState {
   readonly targetSlot: number | null;
 }
 
-export const EMPTY_RESUME_STATE: SimResumeState = { targetSlot: null };
+const EMPTY_RESUME_STATE: SimResumeState = { targetSlot: null };
 
 /** A batch paused early remembers where it was headed; reaching the target needs no resume. */
 export function resumeStateWhenPaused(targetSlot: number, completedRegularSlots: number): SimResumeState {

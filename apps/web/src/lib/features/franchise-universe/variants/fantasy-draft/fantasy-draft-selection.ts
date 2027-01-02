@@ -43,7 +43,7 @@ function byOverallDesc(a: UniverseSeasonPlayer, b: UniverseSeasonPlayer): number
  * Pass the picked list sorted by overall desc for a deterministic,
  * best-first assignment.
  */
-export function fantasyDraftStartingFive(picked: readonly UniverseSeasonPlayer[]): readonly UniverseSeasonPlayer[] {
+function fantasyDraftStartingFive(picked: readonly UniverseSeasonPlayer[]): readonly UniverseSeasonPlayer[] {
   const assigned = new Array<boolean>(picked.length).fill(false);
   const bySlot = new Array<UniverseSeasonPlayer | undefined>(FANTASY_DRAFT_SLOTS.length);
   const place = (slotIndex: number): boolean => {

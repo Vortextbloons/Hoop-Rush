@@ -176,7 +176,7 @@ export function scoreLabel(score: number | null | undefined): string {
   return String(score);
 }
 
-export function summerInviteCountOf(draftBoard: Pick<UniverseDraftBoardView, 'summerLeagueInviteIds'>) {
+function summerInviteCountOf(draftBoard: Pick<UniverseDraftBoardView, 'summerLeagueInviteIds'>) {
   return draftBoard.summerLeagueInviteIds?.length ?? 0;
 }
 

@@ -45,7 +45,7 @@ const PERSONA_RANGES: Record<
 };
 
 /** FNV-1a hash — tiny, stable seed for a post's social numbers. */
-export function wirePostHash(post: Pick<WireFeedPost, 'persona' | 'sparkId' | 'headline'>): number {
+function wirePostHash(post: Pick<WireFeedPost, 'persona' | 'sparkId' | 'headline'>): number {
   const seed = `${post.persona}|${post.sparkId ?? ''}|${post.headline}`;
   let hash = 0x811c9dc5;
   for (let index = 0; index < seed.length; index += 1) {
@@ -180,7 +180,7 @@ export function wirePostAgeLabelFor(post: WireFeedPost, run: UniverseState | nul
 
 const HASHTAG_PATTERN = /#[\p{L}\p{N}_]{2,}/gu;
 
-export function hashtagsInText(text: string): string[] {
+function hashtagsInText(text: string): string[] {
   return text.match(HASHTAG_PATTERN) ?? [];
 }
 
