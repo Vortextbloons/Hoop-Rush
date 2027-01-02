@@ -11,7 +11,7 @@
   import { lineupPlayersFromRun, loadRunPlayersById } from './sandbox-lineup';
   import { startSandboxRun } from './start-challenge-run.js';
   import { leaguePrecompute } from './league-precompute.js';
-  import ChallengeReport from '#lib/components/ChallengeReport.svelte';
+  import ChallengeReport from './ChallengeReport.svelte';
   import ActionLink from '#lib/components/ui/ActionLink.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';

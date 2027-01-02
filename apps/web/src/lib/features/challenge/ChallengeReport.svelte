@@ -18,7 +18,7 @@
   import type { QuickPlayHref } from '#lib/quick-play-url.js';
   import { explainSeason, leagueMvp, perGamePlayer, selectMemorableGames } from '@hoop-rush/engine';
   import { resolve } from '$app/paths';
-  import GameStrip from '#lib/components/GameStrip.svelte';
+  import GameStrip from './GameStrip.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import TierBadge from '#lib/components/TierBadge.svelte';
   import AchievementReveal from '#lib/features/profile/AchievementReveal.svelte';
