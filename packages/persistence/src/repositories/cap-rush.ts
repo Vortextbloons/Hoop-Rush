@@ -62,6 +62,7 @@ import {
   assertOutcomeIdentity,
   assertOutcomeRevisions,
   classifyAdvance,
+  createStoredParser,
   readStoredCommand,
   SaveConflictError,
   SaveLoadError,
@@ -83,7 +84,6 @@ import {
   runIdOfRow,
   saveSchemaVersionOf,
   scopedNumericRows,
-  type ParseableSchema,
 } from './support.ts';
 
 export type { CapRushApplyOutcomeInput } from '@hoop-rush/data-contracts';
@@ -164,9 +164,7 @@ function isReadableSaveSchemaVersion(row: unknown): boolean {
   return saveSchemaVersionOf(row) === CAP_RUSH_SAVE_SCHEMA_VERSION;
 }
 
-function parseStored<T>(schema: ParseableSchema<T>, row: unknown, label: string): T {
-  return parseVersionedRecord({ schema, row, label, expectedVersion: CAP_RUSH_SAVE_SCHEMA_VERSION, unsupported, corrupt: malformed });
-}
+const parseStored = createStoredParser({ expectedVersion: CAP_RUSH_SAVE_SCHEMA_VERSION, unsupported, corrupt: malformed });
 
 const invariant: InvariantFunction = makeInvariant(malformed);
 

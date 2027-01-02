@@ -27,6 +27,17 @@ export type ProfileCommand = {
   featuredAchievement: PlayerProfile['featuredAchievement'];
 };
 
+export type ProfileRecordOperation =
+  | { readonly kind: 'game'; readonly gameId: string; readonly facts: ProfileGameFacts }
+  | { readonly kind: 'match'; readonly won: boolean }
+  | { readonly kind: 'achievements'; readonly eventId: string; readonly candidates: readonly AchievementUnlock[] };
+
+function operationKey(operation: ProfileRecordOperation): string {
+  if (operation.kind === 'game') return operation.gameId;
+  if (operation.kind === 'match') return 'match';
+  return `achievement:${operation.eventId}`;
+}
+
 function assertTitleUnlocked(profile: PlayerProfile, title: PlayerProfile['title']): void {
   const achievementId = profileTitles[title].achievementId;
   if (achievementId && !profile.achievements.includes(achievementId)) throw new Error('Title is locked');
@@ -158,37 +169,8 @@ export class DexieProfileRepository {
     });
   }
 
-  async recordGame(bindingId: string, gameId: string, facts: ProfileGameFacts) {
-    return this.recordOnce(bindingId, gameId, (profile) => applyProfileGame(profile, facts));
-  }
-
-  async recordGames(bindingId: string, games: readonly { gameId: string; facts: ProfileGameFacts }[]): Promise<void> {
-    if (games.length === 0) return;
-    await this.db.transaction('rw', this.db.profileBindings, this.db.profileGames, this.db.profiles, this.db.archivedProfiles, async () => {
-      const binding = profileBindingSchema.parse(await this.db.profileBindings.get(bindingId));
-      let profile = await this.loadBoundProfile(binding);
-      if (!profile) return;
-      const receipts: ProfileGame[] = [];
-      const seen = new Set<string>();
-      for (const game of games) {
-        const id = `${bindingId}:${game.gameId}`;
-        if (seen.has(id)) continue;
-        seen.add(id);
-        const prior = await this.db.profileGames.get(id);
-        if (prior !== undefined) {
-          profileGameSchema.parse(prior);
-          continue;
-        }
-        const result = applyProfileGame(profile, game.facts);
-        profile = playerProfileSchema.parse(result.profile);
-        receipts.push(
-          profileGameSchema.parse({ saveSchemaVersion: PROFILE_SAVE_SCHEMA_VERSION, id, profileId: profile.id, unlocked: result.unlocked }),
-        );
-      }
-      if (receipts.length === 0) return;
-      await this.db.profiles.put(profile);
-      await this.db.profileGames.bulkAdd(receipts);
-    });
+  async recordGame(bindingId: string, gameId: string, facts: ProfileGameFacts): Promise<AchievementId[]> {
+    return (await this.applyRecordOperations(bindingId, [{ kind: 'game', gameId, facts }]))[0] ?? [];
   }
 
   async rememberRematchAfterLoss(
@@ -220,17 +202,33 @@ export class DexieProfileRepository {
     return row ? profileBindingSchema.parse(row).rematchAfterLoss : undefined;
   }
 
-  async recordMatch(bindingId: string, won: boolean) {
-    return this.recordOnce(bindingId, 'match', (profile) => applyProfileMatch(profile, { won }));
+  async recordMatch(bindingId: string, won: boolean): Promise<AchievementId[]> {
+    return (await this.applyRecordOperations(bindingId, [{ kind: 'match', won }]))[0] ?? [];
   }
 
-  async awardAchievements(bindingId: string, eventId: string, candidates: readonly AchievementUnlock[]) {
+  async awardAchievements(bindingId: string, eventId: string, candidates: readonly AchievementUnlock[]): Promise<AchievementId[]> {
     if (candidates.length === 0) return [];
-    const awards = candidates.map((candidate) => achievementUnlockSchema.parse(candidate));
-    return this.recordOnce(bindingId, `achievement:${eventId}`, (profile) => applyAchievementUnlocks(profile, awards));
+    return (await this.applyRecordOperations(bindingId, [{ kind: 'achievements', eventId, candidates }]))[0] ?? [];
   }
 
-  private async recordOnce(bindingId: string, gameId: string, apply: (profile: PlayerProfile) => ReturnType<typeof applyProfileGame>) {
+  async recordSequence(bindingId: string, operations: readonly ProfileRecordOperation[]): Promise<void> {
+    await this.applyRecordOperations(bindingId, operations);
+  }
+
+  async recordCompletedMatch(
+    bindingId: string,
+    games: readonly { gameId: string; facts: ProfileGameFacts }[],
+    won: boolean,
+  ): Promise<void> {
+    await this.recordSequence(bindingId, [
+      ...games.map((game): ProfileRecordOperation => ({ kind: 'game', gameId: game.gameId, facts: game.facts })),
+      { kind: 'match', won },
+    ]);
+  }
+
+  private async applyRecordOperations(bindingId: string, operations: readonly ProfileRecordOperation[]): Promise<AchievementId[][]> {
+    const active = operations.filter((operation) => operation.kind !== 'achievements' || operation.candidates.length > 0);
+    if (active.length === 0) return [];
     return this.db.transaction(
       'rw',
       this.db.profileBindings,
@@ -239,30 +237,51 @@ export class DexieProfileRepository {
       this.db.archivedProfiles,
       async () => {
         const binding = profileBindingSchema.parse(await this.db.profileBindings.get(bindingId));
-        const profile = await this.loadBoundProfile(binding);
-        if (!profile) return [];
-        const id = `${bindingId}:${gameId}`;
-        const prior = await this.db.profileGames.get(id);
-        if (prior) return profileGameSchema.parse(prior).unlocked;
-        const result = apply(profile);
-        await this.db.profiles.put(playerProfileSchema.parse(result.profile));
-        await this.db.profileGames.add(
-          profileGameSchema.parse({ saveSchemaVersion: PROFILE_SAVE_SCHEMA_VERSION, id, profileId: profile.id, unlocked: result.unlocked }),
-        );
-        return result.unlocked;
+        let profile = await this.loadBoundProfile(binding);
+        if (!profile) return active.map(() => []);
+        const ids = [...new Set(active.map((operation) => `${bindingId}:${operationKey(operation)}`))];
+        const rows = await this.db.profileGames.bulkGet(ids);
+        const existing = new Map<string, unknown>();
+        rows.forEach((row, index) => {
+          const id = ids[index];
+          if (row !== undefined && id !== undefined) existing.set(id, row);
+        });
+        const receipts: ProfileGame[] = [];
+        const unlocked: AchievementId[][] = [];
+        for (const operation of active) {
+          const id = `${bindingId}:${operationKey(operation)}`;
+          const priorRow = existing.get(id);
+          if (priorRow !== undefined) {
+            unlocked.push(profileGameSchema.parse(priorRow).unlocked);
+            continue;
+          }
+          const result =
+            operation.kind === 'game'
+              ? applyProfileGame(profile, operation.facts)
+              : operation.kind === 'match'
+                ? applyProfileMatch(profile, { won: operation.won })
+                : applyAchievementUnlocks(
+                    profile,
+                    operation.candidates.map((candidate) => achievementUnlockSchema.parse(candidate)),
+                  );
+          profile = playerProfileSchema.parse(result.profile);
+          const receipt = profileGameSchema.parse({
+            saveSchemaVersion: PROFILE_SAVE_SCHEMA_VERSION,
+            id,
+            profileId: profile.id,
+            unlocked: result.unlocked,
+          });
+          receipts.push(receipt);
+          existing.set(id, receipt);
+          unlocked.push(result.unlocked);
+        }
+        if (receipts.length > 0) {
+          await this.db.profiles.put(profile);
+          await this.db.profileGames.bulkAdd(receipts);
+        }
+        return unlocked;
       },
     );
-  }
-
-  async recordCompletedMatch(
-    bindingId: string,
-    games: readonly { gameId: string; facts: ProfileGameFacts }[],
-    won: boolean,
-  ): Promise<void> {
-    await this.db.transaction('rw', this.db.profileBindings, this.db.profileGames, this.db.profiles, this.db.archivedProfiles, async () => {
-      await this.recordGames(bindingId, games);
-      await this.recordMatch(bindingId, won);
-    });
   }
 
   private newProfile(id: string, name: string): PlayerProfile {

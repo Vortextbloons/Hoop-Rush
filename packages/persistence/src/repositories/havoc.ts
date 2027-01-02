@@ -56,6 +56,7 @@ import {
   assertOutcomeIdentity,
   assertOutcomeRevisions,
   classifyAdvance,
+  createStoredParser,
   readStoredCommand,
   SaveConflictError,
   SaveStaleError,
@@ -70,7 +71,6 @@ import {
   type InvariantFunction,
   parseOptionalRecord,
   parseRecord,
-  parseVersionedRecord,
   readParsedHistory,
   runIdOfRow,
 } from './support.ts';
@@ -192,18 +192,13 @@ function HAVOC_SCOPED_TABLES(db: HoopRushDatabase): Table<unknown>[] {
   ] as Table<unknown>[];
 }
 
-function parseStored<T>(schema: z.ZodType<T>, row: unknown, label: string): T {
-  return parseVersionedRecord({
-    schema,
-    row,
-    label,
-    expectedVersion: HAVOC_SAVE_SCHEMA_VERSION,
-    unsupported: (message) => new HavocPersistenceLoadError('unsupported', [message]),
-    corrupt: (message) => new HavocPersistenceLoadError('corrupt', [message]),
-    staleVersionMessage: (label, stale, errorMessage) =>
-      `${label}: stored version ${stale.join('; ')}; a balance patch changed scoring so older runs cannot be replayed. Discard the stale active run to start fresh (${errorMessage})`,
-  });
-}
+const parseStored = createStoredParser({
+  expectedVersion: HAVOC_SAVE_SCHEMA_VERSION,
+  unsupported: (message) => new HavocPersistenceLoadError('unsupported', [message]),
+  corrupt: (message) => new HavocPersistenceLoadError('corrupt', [message]),
+  staleVersionMessage: (label, stale, errorMessage) =>
+    `${label}: stored version ${stale.join('; ')}; a balance patch changed scoring so older runs cannot be replayed. Discard the stale active run to start fresh (${errorMessage})`,
+});
 
 function parseInput<T>(schema: z.ZodType<T>, value: unknown, label: string): T {
   return parseRecord(schema, value, label, (diagnostic) => new HavocOutcomeIntegrityError([diagnostic]));
@@ -930,9 +925,6 @@ export class DexieHavocRepository {
         completionState: state.completionState,
       },
       `history ${state.runId}`,
-    );
-    await getParsedRecord(this.db.havocHistory, state.runId, (stored) =>
-      parseStored(storedHavocHistoryRowSchema, stored, `history ${state.runId}`),
     );
     await this.db.havocHistory.put(row);
   }

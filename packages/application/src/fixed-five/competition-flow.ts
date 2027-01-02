@@ -9,8 +9,6 @@ import type {
 import {
   assembleCompetitionRun,
   computeCompetitionDigest,
-  findWeakestOpponent,
-  h2hGameNumbersFor,
   summarizeWorkerEntries,
   type DraftReplay,
   type FixedFivePickRef,
@@ -18,6 +16,7 @@ import {
 import { FixedFiveFlowBase } from './flow-base.ts';
 import { FixedFiveSimulationGate, type FixedFiveSimulationReason } from './simulation-gate.ts';
 import { refsForParticipant } from './pick-refs.ts';
+import { h2hGameNumbersForAssets } from './session-projection.ts';
 import type {
   FixedFiveFlowContext,
   FixedFiveLocalResult,
@@ -46,10 +45,6 @@ interface SimulationContext {
   p2Refs: FixedFivePickRef[];
   p1Team: FixedFiveWorkerTeam;
   p2Team: FixedFiveWorkerTeam;
-}
-
-function h2hNumbers(assets: NonNullable<FixedFiveFlowContext['assets']>): number[] {
-  return h2hGameNumbersFor(assets.bracket, findWeakestOpponent(assets.bracket).opponentId);
 }
 
 function localResultOf(
@@ -191,7 +186,7 @@ export class FixedFiveSimulationFlow extends FixedFiveFlowBase<
     const room = this.room;
     const assets = this.assets;
     if (!room || room.settings.mode === 'duel' || !assets) return null;
-    const gameNumbers = h2hNumbers(assets);
+    const gameNumbers = h2hGameNumbersForAssets(assets);
     const lastCompleted = room.seasonBroadcast?.lastCompletedGameNumber ?? 0;
     const activeGameNumber = room.broadcast?.gameNumber ?? null;
     const before = this.revealedThroughGameNumber;
@@ -223,7 +218,7 @@ export class FixedFiveSimulationFlow extends FixedFiveFlowBase<
     const room = this.room;
     const assets = this.assets;
     if (!room || room.settings.mode === 'duel' || !assets) return;
-    const gameNumbers = h2hNumbers(assets);
+    const gameNumbers = h2hGameNumbersForAssets(assets);
     this.advanceRevealThrough(gameNumber, gameNumbers);
     this.finishShared82IfReady();
     this.host.publish();
@@ -341,7 +336,7 @@ export class FixedFiveSimulationFlow extends FixedFiveFlowBase<
           pending.run.resultDigest,
           pending.run.authorityFacts.weakestReplacedOpponentId,
         );
-        const h2hGameNumbers = room.settings.mode === 'duel' ? [] : h2hNumbers(assets);
+        const h2hGameNumbers = room.settings.mode === 'duel' ? [] : h2hGameNumbersForAssets(assets);
         const broadcastsComplete =
           h2hGameNumbers.length > 0 &&
           h2hGameNumbers.every((gameNumber) => gameNumber <= (room.seasonBroadcast?.lastCompletedGameNumber ?? 0));
@@ -456,7 +451,7 @@ export class FixedFiveSimulationFlow extends FixedFiveFlowBase<
     const assets = this.assets;
     if (!room || !assets) return;
     const lastCompleted = room.seasonBroadcast?.lastCompletedGameNumber ?? 0;
-    if (h2hNumbers(assets).some((gameNumber) => gameNumber > lastCompleted)) return;
+    if (h2hGameNumbersForAssets(assets).some((gameNumber) => gameNumber > lastCompleted)) return;
     this.localResult = this.seasonResult;
     this.simDone = true;
     this.host.recomputePhase();

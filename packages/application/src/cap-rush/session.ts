@@ -41,6 +41,7 @@ import {
   capRushRerollOfferCommandSchema,
   capRushSignCardCommandSchema,
   capRushSkipSpinCommandSchema,
+  seasonCatalogSourceOf,
   seasonDraftCatalogIdentityHash,
 } from '@hoop-rush/data-contracts';
 import {
@@ -633,14 +634,8 @@ export class CapRushSession implements CapRushService {
     if (catalogEntry === undefined || profileEntry === undefined || bracketEntry === undefined) {
       throw new CapRushServiceError('catalog', 'the cap rush data assets are unavailable');
     }
-    const catalogSource: CapRushCatalogSource = {
-      catalogVersion: catalog.catalogVersion,
-      catalogHash: seasonDraftCatalogIdentityHash(catalogEntry),
-      dataVersion: catalog.dataVersion,
-      ratingsVersion: catalog.ratingsVersion,
-      playerVersionIdVersion: catalog.playerVersionIdVersion,
-      positionNormalizationVersion: catalog.positionNormalizationVersion,
-    };
+    const catalogHash = seasonDraftCatalogIdentityHash(catalogEntry);
+    const catalogSource: CapRushCatalogSource = seasonCatalogSourceOf(catalog, catalogHash);
     const versionSet: CapRushVersionSet = {
       schemaVersion: CAP_RUSH_SCHEMA_VERSION,
       rulesVersion: CAP_RUSH_RULES_VERSION,
@@ -650,7 +645,7 @@ export class CapRushSession implements CapRushService {
       profileVersion: preamble.profile.profileVersion,
       dataVersion: catalog.dataVersion,
       catalogVersion: catalog.catalogVersion,
-      catalogHash: seasonDraftCatalogIdentityHash(catalogEntry),
+      catalogHash,
       bracketHash: bracketEntry.contentHash,
       profileHash: profileEntry.contentHash,
     };

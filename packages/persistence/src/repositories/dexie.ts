@@ -67,7 +67,7 @@ import type {
 } from '../schemas/universe-record.ts';
 import { getParsedRecord, listCompletedHistory } from './support.ts';
 import { DexieProfileRepository } from './profile.ts';
-import { awardChallengeGameAchievements, awardChallengeSeasonAchievements } from './profile-awards.ts';
+import { awardChallengeGamesAchievements, awardChallengeSeasonAchievements } from './profile-awards.ts';
 import {
   clearStores,
   FULL_COURT_SAVE_TABLES,
@@ -247,17 +247,17 @@ export class DexieChallengeRepository {
         if (await this.db.profileBindings.get(bindingId)) {
           const profiles = new DexieProfileRepository(this.db);
           const displayNames = new Map(players.map((player) => [player.playerId, player.displayName]));
-          for (const row of rows) {
-            await awardChallengeGameAchievements({
-              profiles,
-              bindingId,
-              mode,
+          await awardChallengeGamesAchievements({
+            profiles,
+            bindingId,
+            mode,
+            displayNames,
+            games: rows.map((row) => ({
               gameNumber: row.gameNumber,
               homePlayers: row.result.home.players,
-              displayNames,
               won: row.result.winner === 'home',
-            });
-          }
+            })),
+          });
         }
       },
     );

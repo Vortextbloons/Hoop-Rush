@@ -22,11 +22,31 @@ export class SaveLoadError extends Error {
   }
 }
 
+export interface StoredParserConfig {
+  expectedVersion?: number;
+  unsupported?: (message: string) => Error;
+  corrupt?: (message: string) => Error;
+  staleVersionMessage?: (label: string, stale: readonly string[], errorMessage: string) => string;
+}
+
+export function createStoredParser(config: StoredParserConfig = {}) {
+  const unsupported = config.unsupported ?? ((message: string) => new SaveLoadError('unsupported', [message]));
+  const corrupt = config.corrupt ?? ((message: string) => new SaveLoadError('corrupt', [message]));
+  return <T>(schema: ParseableSchema<T>, row: unknown, label: string): T =>
+    parseVersionedRecord({
+      schema,
+      row,
+      label,
+      expectedVersion: config.expectedVersion,
+      unsupported,
+      corrupt,
+      staleVersionMessage: config.staleVersionMessage,
+    });
+}
+
 export function makeStoredParser(label: string, expectedVersion?: number) {
-  const unsupported = (message: string) => new SaveLoadError('unsupported', [message]);
-  const corrupt = (message: string) => new SaveLoadError('corrupt', [message]);
-  return <T>(schema: ParseableSchema<T>, row: unknown): T =>
-    parseVersionedRecord({ schema, row, label, expectedVersion, unsupported, corrupt });
+  const parse = createStoredParser({ expectedVersion });
+  return <T>(schema: ParseableSchema<T>, row: unknown): T => parse(schema, row, label);
 }
 
 export class SaveConflictError extends Error {

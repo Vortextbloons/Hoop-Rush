@@ -79,12 +79,12 @@ function isSaveConflict(error: unknown): boolean {
   return error instanceof Error && error.name === 'SaveConflictError';
 }
 
-function storageError(error: unknown, fallback: string): UniverseServiceError {
+function storageError(error: unknown, fallback: string, conflictIsActiveExists = true): UniverseServiceError {
   if (error instanceof UniverseServiceError) return error;
   const kind = saveLoadKind(error);
   if (kind === 'unsupported') return new UniverseServiceError('unsupported-version', OUTDATED_SAVE_MESSAGE);
   if (kind === 'corrupt') return new UniverseServiceError('corrupt-save', CORRUPT_SAVE_MESSAGE);
-  if (isSaveConflict(error)) {
+  if (conflictIsActiveExists && isSaveConflict(error)) {
     return new UniverseServiceError('active-exists', errorMessage(error, fallback));
   }
   return new UniverseServiceError('storage', errorMessage(error, fallback));
@@ -97,11 +97,7 @@ function workerError(error: unknown, fallback: string): UniverseServiceError {
 
 /** Slot-operation storage failures stay `storage` (never `active-exists`). */
 function slotStorageError(error: unknown, fallback: string): UniverseServiceError {
-  if (error instanceof UniverseServiceError) return error;
-  const kind = saveLoadKind(error);
-  if (kind === 'unsupported') return new UniverseServiceError('unsupported-version', OUTDATED_SAVE_MESSAGE);
-  if (kind === 'corrupt') return new UniverseServiceError('corrupt-save', CORRUPT_SAVE_MESSAGE);
-  return new UniverseServiceError('storage', errorMessage(error, fallback));
+  return storageError(error, fallback, false);
 }
 
 /** Trims/collapses a save name; rejects empty or over-long names locally. */

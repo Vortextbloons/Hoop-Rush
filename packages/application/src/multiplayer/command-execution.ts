@@ -32,6 +32,12 @@ export const MULTIPLAYER_SINGLE_ATTEMPT_POLICY = {
   maxAttempts: 1,
 } as const satisfies SubmissionPolicy;
 
+export const MULTIPLAYER_RESYNC_RETRY_POLICY = {
+  intent: 'multiplayer-command',
+  conflict: 'resync-retry',
+  maxAttempts: 3,
+} as const satisfies SubmissionPolicy;
+
 export async function executeMultiplayerCommand<const TCommand extends { commandId: string }, TReceipt>(
   command: TCommand,
   attempt: SubmissionAttempt<TCommand, TReceipt>,

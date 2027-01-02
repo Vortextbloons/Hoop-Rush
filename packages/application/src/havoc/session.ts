@@ -20,6 +20,7 @@ import {
   havocWorkerSimulateRequestSchema,
   havocWorkerTapeRequestSchema,
   seasonDigestHex,
+  seasonCatalogSourceOf,
   seasonDraftCatalogIdentityHash,
   type EraSimulationProfile,
   type HavocCatalogSource,
@@ -670,14 +671,8 @@ export class HavocSession implements HavocService {
       throw new HavocServiceError('storage', 'the havoc data assets are unavailable');
     }
     const [seasonCatalog, preamble] = await Promise.all([this.assets.loadCatalog(), this.assets.loadPreamble()]);
-    const catalogSource: HavocCatalogSource = {
-      catalogVersion: seasonCatalog.catalogVersion,
-      catalogHash: seasonDraftCatalogIdentityHash(catalogEntry),
-      dataVersion: seasonCatalog.dataVersion,
-      ratingsVersion: seasonCatalog.ratingsVersion,
-      playerVersionIdVersion: seasonCatalog.playerVersionIdVersion,
-      positionNormalizationVersion: seasonCatalog.positionNormalizationVersion,
-    };
+    const catalogHash = seasonDraftCatalogIdentityHash(catalogEntry);
+    const catalogSource: HavocCatalogSource = seasonCatalogSourceOf(seasonCatalog, catalogHash);
     const versionSet: HavocVersionSet = {
       schemaVersion: HAVOC_SCHEMA_VERSION,
       rulesVersion: HAVOC_RULES_VERSION,
@@ -687,7 +682,7 @@ export class HavocSession implements HavocService {
       profileVersion: preamble.profile.profileVersion,
       dataVersion: seasonCatalog.dataVersion,
       catalogVersion: seasonCatalog.catalogVersion,
-      catalogHash: seasonDraftCatalogIdentityHash(catalogEntry),
+      catalogHash,
       bracketHash: bracketEntry.contentHash,
       profileHash: profileEntry.contentHash,
     };

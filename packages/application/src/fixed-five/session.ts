@@ -14,14 +14,7 @@ import {
   type PlayersIndexEntry,
   type SlotIndex,
 } from '@hoop-rush/data-contracts';
-import {
-  findWeakestOpponent,
-  h2hGameNumbersFor,
-  restoreFixedFiveCommandSyncState,
-  roomLogFacts,
-  type DraftReplay,
-  type RoomLogFacts,
-} from '@hoop-rush/engine';
+import { restoreFixedFiveCommandSyncState, roomLogFacts, type DraftReplay, type RoomLogFacts } from '@hoop-rush/engine';
 import { otherSeriesParticipant } from '../multiplayer/series-coordinator.ts';
 import { CommandRecovery } from '../multiplayer/command-execution.ts';
 import { DeadlineRecovery } from '../multiplayer/deadline-recovery.ts';
@@ -53,6 +46,7 @@ import {
   deriveSessionPhase,
   duelGameNumberFor,
   elapsedBroadcastGame,
+  h2hGameNumbersForAssets,
   shared82RevealAction,
   type FixedFiveReplayCache,
 } from './session-projection.ts';
@@ -558,7 +552,7 @@ export class FixedFiveRoomSession extends RoomSession<
       this.simulation.startShared82Game(gameNumber);
       return;
     }
-    const eligibleGameNumbers = this.shared82H2HGameNumbers();
+    const eligibleGameNumbers = h2hGameNumbersForAssets(this.assets);
     if (eligibleGameNumbers.length === 0 || this.shared82H2HConfirmedGame !== gameNumber) return;
     this.broadcastStartPending = gameNumber;
     try {
@@ -789,12 +783,6 @@ export class FixedFiveRoomSession extends RoomSession<
 
   private isGamecastBroadcast(): boolean {
     return this.isDuelBroadcast() || this.isShared82Broadcast();
-  }
-
-  private shared82H2HGameNumbers(): number[] {
-    if (!this.assets) return [];
-    const weakest = findWeakestOpponent(this.assets.bracket);
-    return h2hGameNumbersFor(this.assets.bracket, weakest.opponentId);
   }
 
   private tickShared82Reveal(): void {

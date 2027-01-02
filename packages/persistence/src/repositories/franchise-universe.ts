@@ -1,7 +1,6 @@
 import {
   LINEUP_ENCODING_TUPLES_V1,
   UNIVERSE_STATE_SCHEMA_VERSION,
-  UNIVERSE_RUN_VARIANTS,
   compactUniverseLineups,
   expandUniverseLineups,
   validateLineupPlayerDictionary,
@@ -44,7 +43,6 @@ export interface HotSeatScenarioRecordView {
   readonly updatedAtIso: string;
 }
 
-export const UNIVERSE_RUN_KINDS = UNIVERSE_RUN_VARIANTS;
 export type UniverseRunKind = UniverseRunVariant;
 
 /**
@@ -714,8 +712,4 @@ export class DexieUniverseRepository {
     const rows = await this.db.hotSeatScenarioRecords.orderBy('scenarioId').toArray();
     return rows.map((row) => viewOf(this.parseScenarioRecord(row)));
   }
-}
-
-export function createUniverseRepository(db: HoopRushDatabase): DexieUniverseRepository {
-  return new DexieUniverseRepository(db);
 }

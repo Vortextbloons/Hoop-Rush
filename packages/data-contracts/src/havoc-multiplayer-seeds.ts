@@ -1,6 +1,5 @@
-import { z } from 'zod';
-import { seedSchema } from './ids.ts';
-import { seasonDigestHex } from './season-hash.ts';
+import type { Seed } from './ids.ts';
+import { createSeedDerivation } from './season-hash.ts';
 import type { HavocMultiplayerParticipantId } from './havoc-multiplayer.ts';
 import {
   HAVOC_MULTIPLAYER_SEED_DERIVATION_VERSION,
@@ -9,15 +8,7 @@ import {
   HAVOC_MULTIPLAYER_TURNS,
 } from './havoc-multiplayer-versions.ts';
 
-type Seed = z.infer<typeof seedSchema>;
-
-function havocMultiplayerSeed(...parts: readonly (string | number)[]): Seed {
-  return seedSchema.parse(
-    seasonDigestHex(
-      [HAVOC_MULTIPLAYER_SEED_DERIVATION_VERSION, HAVOC_MULTIPLAYER_SEED_ROOT, ...parts.map((part) => String(part))].join('\u0000'),
-    ),
-  );
-}
+const havocMultiplayerSeed = createSeedDerivation(HAVOC_MULTIPLAYER_SEED_DERIVATION_VERSION, HAVOC_MULTIPLAYER_SEED_ROOT);
 
 function assertParticipantId(participantId: string): void {
   if (participantId !== 'p1' && participantId !== 'p2') {

@@ -11,15 +11,8 @@ import {
   type CapRushMultiplayerState,
 } from '@hoop-rush/data-contracts';
 import type { HoopRushDatabase } from './dexie.ts';
-import {
-  assertSaveSchemaVersion,
-  commandRowsToAppend,
-  deleteWhereEquals,
-  listCompletedHistory,
-  parseVersionedRecord,
-  rowsWhereEqualsSorted,
-  type ParseableSchema,
-} from './support.ts';
+import { assertSaveSchemaVersion, commandRowsToAppend, deleteWhereEquals, listCompletedHistory, rowsWhereEqualsSorted } from './support.ts';
+import { createStoredParser } from './save-envelope.ts';
 import {
   storedCapRushMultiplayerActiveRowSchema,
   storedCapRushMultiplayerCommandRowSchema,
@@ -49,16 +42,11 @@ export interface CapRushMultiplayerCheckpointInput {
   readonly updatedAtIso: string;
 }
 
-function parseStored<T>(schema: ParseableSchema<T>, row: unknown): T {
-  return parseVersionedRecord({
-    schema,
-    row,
-    label: 'stored cap rush multiplayer row',
-    expectedVersion: CAP_RUSH_MULTIPLAYER_SAVE_SCHEMA_VERSION,
-    unsupported: (message) => new CapRushMultiplayerLoadError('unsupported', message),
-    corrupt: (message) => new CapRushMultiplayerLoadError('malformed', message),
-  });
-}
+const parseStored = createStoredParser({
+  expectedVersion: CAP_RUSH_MULTIPLAYER_SAVE_SCHEMA_VERSION,
+  unsupported: (message) => new CapRushMultiplayerLoadError('unsupported', message),
+  corrupt: (message) => new CapRushMultiplayerLoadError('malformed', message),
+});
 export class DexieCapRushMultiplayerRepository {
   private readonly db: HoopRushDatabase;
 
@@ -81,7 +69,7 @@ export class DexieCapRushMultiplayerRepository {
         'unsupported',
         'This room uses the old Cap Rush multiplayer protocol. Leave the lobby and create a new Cap Rush match.',
       );
-    return parseStored(storedCapRushMultiplayerActiveRowSchema, row);
+    return parseStored(storedCapRushMultiplayerActiveRowSchema, row, 'stored cap rush multiplayer row');
   }
 
   async saveCheckpoint(input: CapRushMultiplayerCheckpointInput): Promise<void> {
@@ -155,7 +143,7 @@ export class DexieCapRushMultiplayerRepository {
     const rows = await rowsWhereEqualsSorted(this.db.capRushMultiplayerCommands, 'roomId', roomId, 'ordinal');
     return rows
       .filter((row) => row.ordinal > afterOrdinal)
-      .map((row) => parseStored(storedCapRushMultiplayerCommandRowSchema, row))
+      .map((row) => parseStored(storedCapRushMultiplayerCommandRowSchema, row, 'stored cap rush multiplayer row'))
       .map((row) => ({
         schemaVersion: 1 as const,
         roomId: row.roomId,
@@ -205,6 +193,6 @@ export class DexieCapRushMultiplayerRepository {
 
   async listHistory(): Promise<StoredCapRushMultiplayerHistoryRow[]> {
     const rows = await listCompletedHistory(this.db.capRushMultiplayerHistory);
-    return rows.map((row) => parseStored(storedCapRushMultiplayerHistoryRowSchema, row));
+    return rows.map((row) => parseStored(storedCapRushMultiplayerHistoryRowSchema, row, 'stored cap rush multiplayer row'));
   }
 }

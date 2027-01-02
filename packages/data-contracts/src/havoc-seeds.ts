@@ -1,15 +1,8 @@
-import { z } from 'zod';
-import { seedSchema } from './ids.ts';
-import { seasonDigestHex } from './season-hash.ts';
+import type { Seed } from './ids.ts';
+import { createSeedDerivation } from './season-hash.ts';
 import { HAVOC_SEED_ROOT, HAVOC_SEED_DERIVATION_VERSION } from './havoc-versions.ts';
 
-type Seed = z.infer<typeof seedSchema>;
-
-function havocSeed(...parts: readonly (string | number)[]): Seed {
-  return seedSchema.parse(
-    seasonDigestHex([HAVOC_SEED_DERIVATION_VERSION, HAVOC_SEED_ROOT, ...parts.map((part) => String(part))].join('\u0000')),
-  );
-}
+const havocSeed = createSeedDerivation(HAVOC_SEED_DERIVATION_VERSION, HAVOC_SEED_ROOT);
 
 function assertRound(round: number): void {
   if (!Number.isInteger(round) || round < 1 || round > 5) {

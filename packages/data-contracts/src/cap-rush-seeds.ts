@@ -1,17 +1,10 @@
-import { z } from 'zod';
 import type { CapRushBucket } from './cap-rush-versions.ts';
 import { CAP_RUSH_DRAFT_ROUNDS, CAP_RUSH_SEED_DERIVATION_VERSION, CAP_RUSH_SEED_ROOT } from './cap-rush-versions.ts';
 import { positionSchema, type Position } from './positions.ts';
-import { seedSchema } from './ids.ts';
-import { seasonDigestHex } from './season-hash.ts';
+import type { Seed } from './ids.ts';
+import { createSeedDerivation } from './season-hash.ts';
 
-type Seed = z.infer<typeof seedSchema>;
-
-function capRushSeed(...parts: readonly (string | number)[]): Seed {
-  return seedSchema.parse(
-    seasonDigestHex([CAP_RUSH_SEED_DERIVATION_VERSION, CAP_RUSH_SEED_ROOT, ...parts.map((part) => String(part))].join('\u0000')),
-  );
-}
+const capRushSeed = createSeedDerivation(CAP_RUSH_SEED_DERIVATION_VERSION, CAP_RUSH_SEED_ROOT);
 
 function assertRound(round: number): void {
   if (!Number.isInteger(round) || round < 1 || round > CAP_RUSH_DRAFT_ROUNDS) {

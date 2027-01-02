@@ -1,6 +1,19 @@
 import type { FixedFiveCommand, FixedFiveRoomPhase, FixedFiveRoomSnapshot, Seed } from '@hoop-rush/data-contracts';
-import { deriveEffectivePhase, replayFixedFiveLog, replayFixedFiveLogTail, type DraftReplay, type RoomLogFacts } from '@hoop-rush/engine';
+import {
+  deriveEffectivePhase,
+  findWeakestOpponent,
+  h2hGameNumbersFor,
+  replayFixedFiveLog,
+  replayFixedFiveLogTail,
+  type DraftReplay,
+  type RoomLogFacts,
+} from '@hoop-rush/engine';
 import type { DuelGameVerification, FixedFiveSessionAssets } from './session-types.ts';
+
+export function h2hGameNumbersForAssets(assets: FixedFiveSessionAssets | null): number[] {
+  if (!assets) return [];
+  return h2hGameNumbersFor(assets.bracket, findWeakestOpponent(assets.bracket).opponentId);
+}
 
 export interface FixedFiveReplayCache {
   replay: DraftReplay;

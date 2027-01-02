@@ -45,6 +45,25 @@ export function seasonDraftCatalogIdentityHash<T extends string>(entry: {
 }): T {
   return entry.identityHash ?? entry.contentHash;
 }
+export function seasonCatalogSourceOf<THash extends string>(
+  catalog: {
+    readonly catalogVersion: string;
+    readonly dataVersion: string;
+    readonly ratingsVersion: string;
+    readonly playerVersionIdVersion: string;
+    readonly positionNormalizationVersion: string;
+  },
+  catalogHash: THash,
+) {
+  return {
+    catalogVersion: catalog.catalogVersion,
+    catalogHash,
+    dataVersion: catalog.dataVersion,
+    ratingsVersion: catalog.ratingsVersion,
+    playerVersionIdVersion: catalog.playerVersionIdVersion,
+    positionNormalizationVersion: catalog.positionNormalizationVersion,
+  };
+}
 export const hoopRushManifestSchema = z.object({
   schemaVersion: z.union([z.literal(3), z.literal(MANIFEST_SCHEMA_VERSION)]),
   dataVersion: z.string().min(1).max(64),

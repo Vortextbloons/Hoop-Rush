@@ -1,6 +1,6 @@
 import type { CapRushBucket } from './cap-rush-versions.ts';
-import { seedSchema } from './ids.ts';
-import { seasonDigestHex } from './season-hash.ts';
+import type { Seed } from './ids.ts';
+import { createSeedDerivation } from './season-hash.ts';
 import { positionSchema, type Position } from './positions.ts';
 import {
   CAP_RUSH_MULTIPLAYER_SEED_DERIVATION_VERSION,
@@ -9,15 +9,7 @@ import {
   type CapRushMultiplayerSeatId,
 } from './cap-rush-multiplayer-versions.ts';
 
-type Seed = ReturnType<typeof seedSchema.parse>;
-
-function multiplayerSeed(...parts: readonly (string | number)[]): Seed {
-  return seedSchema.parse(
-    seasonDigestHex(
-      [CAP_RUSH_MULTIPLAYER_SEED_DERIVATION_VERSION, CAP_RUSH_MULTIPLAYER_SEED_ROOT, ...parts.map((part) => String(part))].join('\u0000'),
-    ),
-  );
-}
+const multiplayerSeed = createSeedDerivation(CAP_RUSH_MULTIPLAYER_SEED_DERIVATION_VERSION, CAP_RUSH_MULTIPLAYER_SEED_ROOT);
 
 function assertAttempt(attempt: number): void {
   if (!Number.isInteger(attempt) || attempt < 0) {

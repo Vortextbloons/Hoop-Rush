@@ -1,8 +1,10 @@
 import { commandIdSchema, type CommandId } from '@hoop-rush/data-contracts';
-import { CommandRecovery, executeMultiplayerCommand, type RecoveredCommandReceipt } from './command-execution.ts';
-import type { SubmissionPolicy } from '../submission.ts';
-
-const STALE_RETRY_POLICY: SubmissionPolicy = { intent: 'multiplayer-command', conflict: 'resync-retry', maxAttempts: 3 };
+import {
+  CommandRecovery,
+  executeMultiplayerCommand,
+  MULTIPLAYER_RESYNC_RETRY_POLICY,
+  type RecoveredCommandReceipt,
+} from './command-execution.ts';
 
 export type RoomActionOutcome<T> = { kind: 'succeeded'; value: T } | { kind: 'failed'; error: unknown } | { kind: 'abandoned' | 'busy' };
 
@@ -53,7 +55,7 @@ export class RoomActions {
           classify: (receipt) => (receipt.accepted ? 'accepted' : receipt.rejectionCode === 'stale-revision' ? 'stale' : 'rejected'),
           ...(retryStale ? { resync: () => input.sync(), revise: () => (input.current() ? input.build(id) : null) } : {}),
         },
-        retryStale ? STALE_RETRY_POLICY : undefined,
+        retryStale ? MULTIPLAYER_RESYNC_RETRY_POLICY : undefined,
       );
       if (!input.current() || this.state !== state) return 'abandoned';
       if (report.receipt) state.recovery.settled(input.payload);

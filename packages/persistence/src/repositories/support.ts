@@ -6,7 +6,7 @@ import {
   type ProfileGameFacts,
   type SeriesAchievementFacts,
 } from '@hoop-rush/engine';
-import type { DexieProfileRepository } from './profile.ts';
+import type { DexieProfileRepository, ProfileRecordOperation } from './profile.ts';
 
 export interface ParseableSchema<T> {
   safeParse(value: unknown): { success: true; data: T } | { success: false; error: { message: string } };
@@ -299,10 +299,15 @@ export async function recordSeriesCompletionProfile<TGame extends SeriesGameIden
   const { profiles, bindingId, participant, champion, seriesId, averageOriginalOverall } = input;
   const achievementGames: SeriesAchievementFacts['games'][number][] = [];
   const individualCandidates: IndividualAchievement[] = [];
+  const operations: ProfileRecordOperation[] = [];
   for (const game of input.games) {
     if (game.winner === null) continue;
     const { players, scores, individualAchievements } = await input.loadGame(game);
-    await profiles.recordGame(bindingId, String(game.gameNumber), { won: game.winner === participant, multiplayer: true, players });
+    operations.push({
+      kind: 'game',
+      gameId: String(game.gameNumber),
+      facts: { won: game.winner === participant, multiplayer: true, players },
+    });
     if (individualAchievements) individualCandidates.push(...individualAchievements);
     achievementGames.push({
       gameNumber: game.gameNumber,
@@ -311,9 +316,9 @@ export async function recordSeriesCompletionProfile<TGame extends SeriesGameIden
       awayScore: scores?.awayScore ?? Number.NaN,
     });
   }
-  await profiles.recordMatch(bindingId, champion === participant);
-  if (input.individualEventId !== undefined) {
-    await profiles.awardAchievements(bindingId, input.individualEventId, individualCandidates);
+  operations.push({ kind: 'match', won: champion === participant });
+  if (input.individualEventId !== undefined && individualCandidates.length > 0) {
+    operations.push({ kind: 'achievements', eventId: input.individualEventId, candidates: individualCandidates });
   }
   const seriesAchievements = evaluateSeriesAchievements({
     seriesId,
@@ -321,7 +326,8 @@ export async function recordSeriesCompletionProfile<TGame extends SeriesGameIden
     games: achievementGames,
     averageOriginalOverall,
   });
-  await profiles.awardAchievements(bindingId, 'series', seriesAchievements);
+  if (seriesAchievements.length > 0) operations.push({ kind: 'achievements', eventId: 'series', candidates: seriesAchievements });
+  await profiles.recordSequence(bindingId, operations);
 }
 
 export async function rowsWhereEqualsSorted<T, TKey, TInsertType>(
@@ -352,15 +358,6 @@ export async function readParsedHistory<Row, Parsed, TKey, TInsertType>(
 ): Promise<Parsed[]> {
   const rows = await listCompletedHistory(table, options.index, options.limit);
   return rows.filter((row) => options.include?.(row) ?? true).map((row) => parse(row));
-}
-
-export async function loadActiveRunId<T extends { readonly runId: string }, TKey>(
-  table: Pick<Table<T, TKey>, 'get'>,
-  recordId: TKey,
-  parse: (row: unknown) => T,
-): Promise<string | null> {
-  const record = await getParsedRecord(table, recordId, parse);
-  return record?.runId ?? null;
 }
 
 export async function putResultVerifiedFlagIfChanged<TRow extends { verified: boolean }, TKey>(

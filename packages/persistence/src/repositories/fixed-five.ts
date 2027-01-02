@@ -19,7 +19,7 @@ import {
   type StoredFixedFivePendingResult,
 } from '../schemas/fixed-five-record.ts';
 import type { HoopRushDatabase } from './dexie.ts';
-import { DexieProfileRepository } from './profile.ts';
+import { DexieProfileRepository, type ProfileRecordOperation } from './profile.ts';
 import { makeStoredParser } from './save-envelope.ts';
 import { deleteWhereEquals, getParsedRecord, listCompletedHistory, rowsWhereEqualsSorted } from './support.ts';
 
@@ -93,11 +93,12 @@ export class DexieFixedFiveRepository {
     eventId: string,
     candidates: readonly AchievementUnlock[],
   ): Promise<void> {
-    await this.db.transaction('rw', this.db.profileBindings, this.db.profileGames, this.db.profiles, this.db.archivedProfiles, async () => {
-      const profiles = new DexieProfileRepository(this.db);
-      await profiles.recordCompletedMatch(bindingId, games, won);
-      await profiles.awardAchievements(bindingId, eventId, candidates);
-    });
+    const operations: ProfileRecordOperation[] = [
+      ...games.map((game): ProfileRecordOperation => ({ kind: 'game', gameId: game.gameId, facts: game.facts })),
+      { kind: 'match', won },
+    ];
+    if (candidates.length > 0) operations.push({ kind: 'achievements', eventId, candidates });
+    await new DexieProfileRepository(this.db).recordSequence(bindingId, operations);
   }
   async promoteToCompleted(roomId: string, run: FixedFiveCompetitionRun): Promise<void> {
     const completedAtIso = new Date().toISOString();

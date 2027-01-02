@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { seedSchema, type Seed } from './ids.ts';
 
 export type JsonData = null | boolean | number | string | readonly JsonData[] | { readonly [key: string]: JsonData | undefined };
 
@@ -54,6 +55,11 @@ export function seasonDigestState(material: string, offsets: SeasonDigestState =
 export function seasonDigestHex(material: string, offsets?: SeasonDigestState): string {
   const [h0, h1, h2, h3] = seasonDigestState(material, offsets);
   return hex32(h0 >>> 0) + hex32(h1 >>> 0) + hex32(h2 >>> 0) + hex32(h3 >>> 0);
+}
+
+export function createSeedDerivation(derivationVersion: string, seedRoot: string): (...parts: readonly (string | number)[]) => Seed {
+  return (...parts) =>
+    seedSchema.parse(seasonDigestHex([derivationVersion, seedRoot, ...parts.map((part) => String(part))].join('\u0000')));
 }
 const immutableJson = new WeakMap<object, string>();
 

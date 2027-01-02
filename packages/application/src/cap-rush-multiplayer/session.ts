@@ -14,7 +14,7 @@ import type {
 } from '@hoop-rush/data-contracts';
 import { canonicalJson, playerIdSchema } from '@hoop-rush/data-contracts';
 import { CoalescedTask, SessionEvents } from '../runtime/index.ts';
-import { CommandRecovery, executeMultiplayerCommand } from '../multiplayer/command-execution.ts';
+import { CommandRecovery, executeMultiplayerCommand, MULTIPLAYER_RESYNC_RETRY_POLICY } from '../multiplayer/command-execution.ts';
 import {
   capRushMultiplayerLockDigest,
   capRushMultiplayerStateDigest,
@@ -34,8 +34,6 @@ const STALE_RETRY_SAFE: ReadonlySet<CapRushMultiplayerCommandPayload['kind']> = 
   'simulate-range',
   'simulate-playoff-step',
 ]);
-const MAX_STALE_ATTEMPTS = 3;
-const STALE_RETRY_POLICY = { intent: 'multiplayer-command', conflict: 'resync-retry', maxAttempts: MAX_STALE_ATTEMPTS } as const;
 
 export interface CapRushMultiplayerSessionDeps {
   readonly transport: CapRushMultiplayerTransport;
@@ -405,7 +403,7 @@ export class CapRushMultiplayerSession {
           await this.refresh(false);
         },
       },
-      STALE_RETRY_POLICY,
+      MULTIPLAYER_RESYNC_RETRY_POLICY,
     );
     if (report.receipt === null) throw report.error;
     const receipt = report.receipt;
