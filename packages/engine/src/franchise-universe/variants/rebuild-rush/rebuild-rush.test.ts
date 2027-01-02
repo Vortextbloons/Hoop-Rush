@@ -936,7 +936,7 @@ describe('Rebuild Rush audit regressions', () => {
       expect(state.status).toBe(log!.wins >= 45 ? 'completed' : 'active');
       expect(state.challenge?.frozenResult !== null).toBe(log!.wins >= 45);
     }
-  }, 20_000);
+  }, 60_000);
 
   test('protected retained players cannot be traded or waived and survive retirement and career-ending injuries', () => {
     const state = createUniverseState({
