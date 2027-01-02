@@ -1,9 +1,6 @@
 <script lang="ts">
   import type { HavocComparison } from '@hoop-rush/data-contracts';
-  import { faceEntryFor } from '#lib/assets/shared-art.js';
-  import { useSharedArt } from '#lib/assets/use-shared-art.svelte.js';
-  import { initialsOf } from '#lib/branding.js';
-  import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
+  import PlayerFace from '#lib/components/basketball/PlayerFace.svelte';
   import { havocMvpFormulaLabel } from './havoc-presentation';
   import MvpCard from '#lib/components/screens/MvpCard.svelte';
   import Disclosure from '#lib/components/ui/Disclosure.svelte';
@@ -13,22 +10,15 @@
   let { comparison }: { comparison: HavocComparison } = $props();
   const mvp = $derived(comparison.mvp);
   const formula = $derived(havocMvpFormulaLabel(comparison.mvpIndexWeights));
-  const sharedArtLoader = useSharedArt();
-  const sharedArt = $derived(sharedArtLoader.current);
-  const face = $derived(
-    sharedArt === null
-      ? null
-      : faceEntryFor(sharedArt, { playerId: mvp.playerId, playerVersionId: mvp.playerVersionId, displayName: mvp.displayName }),
-  );
 </script>
 
 <MvpCard label="Your Havoc MVP" name={mvp.displayName} position={mvp.slot} data-havoc-mvp>
   {#snippet portrait()}
-    {#if sharedArt !== null && face !== null}
-      <PlayerPortrait player={face} manifest={sharedArt.manifest} size="fill" fallbackInitials={initialsOf(mvp.displayName)} />
-    {:else}
-      <span class="havoc-mvp-initials" aria-hidden="true">{initialsOf(mvp.displayName)}</span>
-    {/if}
+    <PlayerFace
+      query={{ playerId: mvp.playerId, playerVersionId: mvp.playerVersionId, displayName: mvp.displayName }}
+      size="fill"
+      fallbackClass="havoc-mvp-initials"
+    />
   {/snippet}
 </MvpCard>
 <Disclosure class="mt-4" summary="How the MVP earned the award">
@@ -63,7 +53,7 @@
 </Disclosure>
 
 <style>
-  .havoc-mvp-initials {
+  :global(.havoc-mvp-initials) {
     display: grid;
     place-items: center;
     width: 100%;

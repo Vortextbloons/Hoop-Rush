@@ -3,10 +3,7 @@
   import type { HavocMultiplayerDraftPick, HavocMultiplayerParticipantId, HavocMultiplayerSeriesSnapshot } from '@hoop-rush/data-contracts';
   import type { HavocMultiplayerGameOutput, HavocMultiplayerSeriesMvp } from '@hoop-rush/persistence';
   import MutationList from '#lib/components/basketball/MutationList.svelte';
-  import { faceEntryFor } from '#lib/assets/shared-art.js';
-  import { useSharedArt } from '#lib/assets/use-shared-art.svelte.js';
-  import { initialsOf } from '#lib/branding.js';
-  import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
+  import PlayerFace from '#lib/components/basketball/PlayerFace.svelte';
   import PlayerStatsControls from '#lib/components/basketball/PlayerStatsControls.svelte';
   import RarityTierBadge from '#lib/components/RarityTierBadge.svelte';
   import { formatSignedPoints, perGameText, ratioPct, trueShootingPct } from '#lib/format.js';
@@ -61,8 +58,6 @@
   const rows = $derived(havocMultiplayerSeriesRows(series, outputs, localParticipantId));
   const stats = $derived(havocMultiplayerSeriesStats(series, outputs, localParticipantId));
   let statsSide = $state<'home' | 'away'>('home');
-  const sharedArtLoader = useSharedArt();
-  const sharedArt = $derived(sharedArtLoader.current);
   const selectedBoxes = $derived(stats.boxes.filter((box) => box.side === statsSide));
   const mvpStats = $derived(
     stats.boxes
@@ -153,23 +148,17 @@
           {#snippet portrait()}
             {#if mvpPick}
               {@const source = mvpPick.card.source}
-              {@const face =
-                sharedArt === null
-                  ? null
-                  : faceEntryFor(sharedArt, {
-                      playerId: source.playerId,
-                      playerVersionId: source.playerVersionId,
-                      displayName: source.displayName,
-                      franchiseId: source.franchiseId,
-                      seasonKey: source.seasonKey,
-                    })}
-              {#if sharedArt !== null && face !== null}
-                <PlayerPortrait player={face} manifest={sharedArt.manifest} size="fill" fallbackInitials={initialsOf(source.displayName)} />
-              {:else}
-                <span class="hm-mvp-initials" aria-hidden="true">
-                  {initialsOf(source.displayName)}
-                </span>
-              {/if}
+              <PlayerFace
+                query={{
+                  playerId: source.playerId,
+                  playerVersionId: source.playerVersionId,
+                  displayName: source.displayName,
+                  franchiseId: source.franchiseId,
+                  seasonKey: source.seasonKey,
+                }}
+                size="fill"
+                fallbackClass="hm-mvp-initials"
+              />
             {/if}
           {/snippet}
         </MvpCard>
@@ -345,7 +334,7 @@
     font-size: 13px;
     color: var(--h-muted, var(--color-muted-foreground));
   }
-  .hm-mvp-initials {
+  :global(.hm-mvp-initials) {
     display: grid;
     place-items: center;
     width: 100%;

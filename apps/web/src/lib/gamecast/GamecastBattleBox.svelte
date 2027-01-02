@@ -1,9 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { faceEntryFor } from '#lib/assets/shared-art.js';
-  import { useSharedArt } from '#lib/assets/use-shared-art.svelte.js';
-  import { initialsOf } from '#lib/branding.js';
-  import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
+  import PlayerFace from '#lib/components/basketball/PlayerFace.svelte';
   import PlayerStatsTable from '#lib/components/PlayerStatsTable.svelte';
   import type { PlayerStatColumn } from '#lib/components/player-stats-table.js';
   import { ratioPct, perGameText, trueShootingPct, usagePct, usagePossessions } from '#lib/format.js';
@@ -26,14 +23,7 @@
     teamIdentity?: Snippet<['home' | 'away']>;
   } = $props();
 
-  const sharedArtLoader = useSharedArt();
-  const sharedArt = $derived(sharedArtLoader.current);
-
   const orderedBoxes = $derived([...boxes.filter((box) => box.side === localSide), ...boxes.filter((box) => box.side !== localSide)]);
-
-  function faceOf(line: GamecastBattleParticipantLine) {
-    return sharedArt === null ? null : faceEntryFor(sharedArt, { playerId: line.sourcePlayerId, displayName: line.displayName });
-  }
 
   function statOf(value: number): string {
     return perGame ? perGameText(value, games) : String(value);
@@ -96,17 +86,14 @@
         </header>
         <ul class="hm-box-cards" aria-label={`${labelOf(box.side)} player card stats`}>
           {#each box.lines as line (line.instanceId)}
-            {@const face = faceOf(line)}
             <li data-kind={line.kind} data-top-scorer={topPoints > 0 && line.points === topPoints} data-negative={line.points < 0}>
               <div class="hm-box-card-head">
                 <span class="hm-box-art">
-                  {#if sharedArt !== null && face !== null}
-                    <PlayerPortrait player={face} manifest={sharedArt.manifest} size="sm" fallbackInitials={initialsOf(line.displayName)} />
-                  {:else}
-                    <span class="hm-box-art-initials" aria-hidden="true">
-                      {initialsOf(line.displayName)}
-                    </span>
-                  {/if}
+                  <PlayerFace
+                    query={{ playerId: line.sourcePlayerId, displayName: line.displayName }}
+                    size="sm"
+                    fallbackClass="hm-box-art-initials"
+                  />
                 </span>
                 <span class="min-w-0 flex-1">
                   <span class="hm-box-card-name">{line.displayName}</span>
@@ -145,16 +132,13 @@
             })}
           >
             {#snippet identity(line)}
-              {@const face = faceOf(line)}
               <span class="ui-stats-player">
                 <span class="hm-box-art">
-                  {#if sharedArt !== null && face !== null}
-                    <PlayerPortrait player={face} manifest={sharedArt.manifest} size="sm" fallbackInitials={initialsOf(line.displayName)} />
-                  {:else}
-                    <span class="hm-box-art-initials" aria-hidden="true">
-                      {initialsOf(line.displayName)}
-                    </span>
-                  {/if}
+                  <PlayerFace
+                    query={{ playerId: line.sourcePlayerId, displayName: line.displayName }}
+                    size="sm"
+                    fallbackClass="hm-box-art-initials"
+                  />
                 </span>
                 <span class="ui-stats-player-text">
                   <span class="ui-stats-player-name">{line.displayName}</span>
@@ -299,7 +283,7 @@
     background: transparent;
     border-radius: 0;
   }
-  .hm-box-art-initials {
+  :global(.hm-box-art-initials) {
     font-family: var(--font-display);
     font-size: 0.875rem;
     font-weight: 900;

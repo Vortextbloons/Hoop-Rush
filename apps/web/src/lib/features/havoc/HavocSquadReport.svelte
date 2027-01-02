@@ -18,10 +18,7 @@
     mutationTierOf,
   } from '#lib/components/basketball/mutation-presentation.js';
   import { formatSignedPoints, trueShootingRate } from '#lib/format.js';
-  import { faceEntryFor } from '#lib/assets/shared-art.js';
-  import { useSharedArt } from '#lib/assets/use-shared-art.svelte.js';
-  import { initialsOf } from '#lib/branding.js';
-  import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
+  import PlayerFace from '#lib/components/basketball/PlayerFace.svelte';
   import PlayerStatsTable from '#lib/components/PlayerStatsTable.svelte';
   import type { PlayerStatColumn } from '#lib/components/player-stats-table.js';
   import Panel from '#lib/components/ui/Panel.svelte';
@@ -30,18 +27,6 @@
   import Disclosure from '#lib/components/ui/Disclosure.svelte';
   let { comparison, lineup }: { comparison: HavocComparison; lineup: readonly HavocLineupSlotView[] } = $props();
   type SquadRow = HavocComparison['slots'][number];
-  const sharedArtLoader = useSharedArt();
-  const sharedArt = $derived(sharedArtLoader.current);
-  function faceFor(player: SquadRow, source: HavocLineupSlotView | undefined) {
-    return sharedArt === null
-      ? null
-      : faceEntryFor(sharedArt, {
-          playerId: player.playerId,
-          displayName: player.displayName,
-          franchiseId: source?.franchiseId,
-          seasonKey: source?.seasonKey,
-        });
-  }
   const stats = [
     { key: 'points', label: 'PTS' },
     { key: 'rebounds', label: 'REB' },
@@ -161,7 +146,6 @@
     >
       {#snippet identity(player)}
         {@const source = lineup.find((slot) => slot.slot === player.slot)}
-        {@const face = faceFor(player, source)}
         <Button
           variant="surface"
           class="h-player-button"
@@ -172,13 +156,16 @@
           aria-label="View {player.displayName} stats and powers"
         >
           <span class="h-squad-art">
-            {#if sharedArt !== null && face !== null}
-              <PlayerPortrait player={face} manifest={sharedArt.manifest} size="xl" fallbackInitials={initialsOf(player.displayName)} />
-            {:else}
-              <span class="h-squad-initials" aria-hidden="true">
-                {initialsOf(player.displayName)}
-              </span>
-            {/if}
+            <PlayerFace
+              query={{
+                playerId: player.playerId,
+                displayName: player.displayName,
+                franchiseId: source?.franchiseId,
+                seasonKey: source?.seasonKey,
+              }}
+              size="xl"
+              fallbackClass="h-squad-initials"
+            />
           </span>
           <span>
             <span class="h-player-name">{player.displayName}</span><span class="h-player-caption">
@@ -345,7 +332,7 @@
     background: transparent;
     border-radius: 0;
   }
-  .h-squad-initials {
+  :global(.h-squad-initials) {
     font-family: var(--font-display);
     font-size: 1.25rem;
     font-weight: 900;

@@ -1,9 +1,6 @@
 <script lang="ts">
   import type { HavocLineupSlotView } from '@hoop-rush/application/havoc';
-  import { faceEntryFor } from '#lib/assets/shared-art.js';
-  import { useSharedArt } from '#lib/assets/use-shared-art.svelte.js';
-  import { initialsOf } from '#lib/branding.js';
-  import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
+  import PlayerFace from '#lib/components/basketball/PlayerFace.svelte';
   import RarityTierBadge from '#lib/components/RarityTierBadge.svelte';
   import MutationList from '#lib/components/basketball/MutationList.svelte';
   import Disclosure from '#lib/components/ui/Disclosure.svelte';
@@ -14,8 +11,6 @@
     title = 'Your starting five',
     compact = false,
   }: { slots: readonly HavocLineupSlotView[]; title?: string; compact?: boolean } = $props();
-  const sharedArtLoader = useSharedArt();
-  const sharedArt = $derived(sharedArtLoader.current);
 </script>
 
 <Panel as="section" padding="md" class={compact ? 'compact' : ''} aria-label={title} data-havoc-lineup>
@@ -25,23 +20,19 @@
   </header>
   <ul class="lineup-list">
     {#each slots as slot (slot.slot)}
-      {@const face =
-        sharedArt === null
-          ? null
-          : faceEntryFor(sharedArt, {
+      <li class="lineup-card">
+        <div class="lineup-portrait">
+          <PlayerFace
+            query={{
               playerId: slot.playerId,
               franchiseId: slot.franchiseId,
               seasonKey: slot.seasonKey,
               playerVersionId: slot.playerVersionId,
               displayName: slot.displayName,
-            })}
-      <li class="lineup-card">
-        <div class="lineup-portrait">
-          {#if sharedArt !== null && face !== null}
-            <PlayerPortrait player={face} manifest={sharedArt.manifest} size="sm" fallbackInitials={initialsOf(slot.displayName)} />
-          {:else}
-            <span class="lineup-initials" aria-hidden="true">{initialsOf(slot.displayName)}</span>
-          {/if}
+            }}
+            size="sm"
+            fallbackClass="lineup-initials"
+          />
         </div>
         <div class="lineup-identity">
           <div class="lineup-meta">
@@ -119,7 +110,7 @@
     background: transparent;
     border-radius: 0;
   }
-  .lineup-initials {
+  :global(.lineup-initials) {
     font-family: var(--font-display);
     font-size: 0.875rem;
     font-weight: 900;

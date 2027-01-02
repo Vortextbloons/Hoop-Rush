@@ -1,9 +1,6 @@
 <script lang="ts">
   import type { HavocMultiplayerDraftPick } from '@hoop-rush/data-contracts';
-  import { faceEntryFor } from '#lib/assets/shared-art.js';
-  import { useSharedArt } from '#lib/assets/use-shared-art.svelte.js';
-  import { initialsOf } from '#lib/branding.js';
-  import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
+  import PlayerFace from '#lib/components/basketball/PlayerFace.svelte';
   import RarityTierBadge from '#lib/components/RarityTierBadge.svelte';
   import { havocLineupSlotsFromPicks } from '@hoop-rush/application/havoc';
   import { mutationEntriesSummary } from '#lib/components/basketball/mutation-presentation.js';
@@ -28,8 +25,6 @@
   } = $props();
 
   const slots = $derived(havocLineupSlotsFromPicks(picks));
-  const sharedArtLoader = useSharedArt();
-  const sharedArt = $derived(sharedArtLoader.current);
 </script>
 
 {#snippet body()}
@@ -38,25 +33,19 @@
   {:else}
     <ul class="hm-rail-list">
       {#each slots as slot (slot.slot)}
-        {@const face =
-          sharedArt === null
-            ? null
-            : faceEntryFor(sharedArt, {
+        <li data-havoc-lineup-slot={slot.slot} data-havoc-lineup-side={side}>
+          <span class="hm-rail-art">
+            <PlayerFace
+              query={{
                 playerId: slot.playerId,
                 playerVersionId: slot.playerVersionId,
                 displayName: slot.displayName,
                 franchiseId: slot.franchiseId,
                 seasonKey: slot.seasonKey,
-              })}
-        <li data-havoc-lineup-slot={slot.slot} data-havoc-lineup-side={side}>
-          <span class="hm-rail-art">
-            {#if sharedArt !== null && face !== null}
-              <PlayerPortrait player={face} manifest={sharedArt.manifest} size="sm" fallbackInitials={initialsOf(slot.displayName)} />
-            {:else}
-              <span class="hm-rail-initials" aria-hidden="true">
-                {initialsOf(slot.displayName)}
-              </span>
-            {/if}
+              }}
+              size="sm"
+              fallbackClass="hm-rail-initials"
+            />
           </span>
           <div class="hm-rail-body">
             <div class="hm-rail-meta">
@@ -167,7 +156,7 @@
     background: transparent;
     border-radius: 0;
   }
-  .hm-rail-initials {
+  :global(.hm-rail-initials) {
     font-family: var(--font-display);
     font-size: 0.875rem;
     font-weight: 900;
