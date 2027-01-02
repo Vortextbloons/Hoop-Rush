@@ -4,8 +4,8 @@
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import type { CapRushArt } from '../cap-rush/cap-rush-art.js';
-  import { bucketClass, bucketLabel, initialsOf } from '../cap-rush/cap-rush-presentation.js';
-  import { auctionClock, exactMoney, lotState, positionLabel, seatLabelFor } from './cap-rush-multiplayer-presentation.js';
+  import { bucketClass, bucketLabel } from '../cap-rush/cap-rush-presentation.js';
+  import { capRushLotView, exactMoney, positionLabel, seatLabelFor } from './cap-rush-multiplayer-presentation.js';
 
   let {
     player,
@@ -25,9 +25,7 @@
     extended?: boolean;
   } = $props();
 
-  const state = $derived(auction === null ? 'upcoming' : lotState(auction, localSeat));
-  const offerDollars = $derived(auction?.leaderBidDollars ?? player.minimumBidDollars);
-  const clock = $derived(auctionClock(auction, nowMs));
+  const { state, offerDollars, clock, face, team, initials } = $derived(capRushLotView(player, auction, localSeat, nowMs, art));
   const ownershipLabel = $derived(auction === null ? 'Status' : auction.status === 'closed' ? 'Result' : 'Leader');
   const leaderText = $derived.by(() => {
     if (auction === null) return 'Not opened';
@@ -37,9 +35,6 @@
     }
     return auction.leaderSeat === null ? 'No bids' : seatLabelFor(auction.leaderSeat, localSeat);
   });
-  const face = $derived(art === null ? null : art.faceFor(player.source));
-  const team = $derived(art === null ? null : art.teamFor(player.franchiseId));
-  const initials = $derived(initialsOf(player.displayName));
 </script>
 
 <section

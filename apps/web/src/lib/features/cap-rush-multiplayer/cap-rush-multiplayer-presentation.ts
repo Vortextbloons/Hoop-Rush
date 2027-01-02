@@ -11,12 +11,13 @@ import type {
   CapRushMultiplayerState,
   CapRushPayrollStatus,
   CapRushPostseasonUserOutcome,
+  FaceIndexEntry,
   Position,
 } from '@hoop-rush/data-contracts';
 import { CAP_RUSH_MULTIPLAYER_BID_INCREMENT_DOLLARS, CAP_RUSH_MULTIPLAYER_HARD_LIMIT_DOLLARS, POSITIONS } from '@hoop-rush/data-contracts';
 import { capRushPayrollStatus } from '@hoop-rush/engine';
 import { formatMillions } from '#lib/format.js';
-import type { FranchiseIdentity } from '#lib/branding.js';
+import { initialsOf, type FranchiseIdentity } from '#lib/branding.js';
 import type { CapRushArt } from '../cap-rush/cap-rush-art.js';
 
 export function seatLabel(seat: CapRushMultiplayerSeatId): string {
@@ -44,6 +45,33 @@ export function positionLabel(position: Position): string {
 
 export function money(dollars: number): string {
   return formatMillions(dollars);
+}
+
+export interface CapRushLotView {
+  readonly state: LotState | 'upcoming';
+  readonly offerDollars: number;
+  readonly clock: AuctionClock;
+  readonly face: FaceIndexEntry | null;
+  readonly team: FranchiseIdentity | null;
+  readonly initials: string;
+}
+
+/** Derived lot state shared by the auction lot tile and the recruitment card. Wording stays in the views. */
+export function capRushLotView(
+  player: CapRushMultiplayerMarketPlayer,
+  auction: CapRushMultiplayerAuction | null,
+  localSeat: CapRushMultiplayerSeatId,
+  nowMs: number,
+  art: CapRushArt | null,
+): CapRushLotView {
+  return {
+    state: auction === null ? 'upcoming' : lotState(auction, localSeat),
+    offerDollars: auction?.leaderBidDollars ?? player.minimumBidDollars,
+    clock: auctionClock(auction, nowMs),
+    face: art === null ? null : art.faceFor(player.source),
+    team: art === null ? null : art.teamFor(player.franchiseId),
+    initials: initialsOf(player.displayName),
+  };
 }
 
 export function capRushMultiplayerAcceptedAt(clockValue: unknown, now: Date = new Date()): string {

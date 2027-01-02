@@ -1,6 +1,7 @@
 import type { HavocComparison, HavocReport } from '@hoop-rush/data-contracts';
 import type { HavocHistoryView, HavocRunView, HavocService } from '@hoop-rush/application/havoc';
 import { errorMessageOf } from '#lib/errors.js';
+import { RunHistoryState } from '#lib/run-history-state.svelte.js';
 
 export interface HavocHistoryDetail {
   run: HavocRunView;
@@ -8,36 +9,15 @@ export interface HavocHistoryDetail {
   comparison: HavocComparison | null;
 }
 
-export class HavocHistoryState {
-  entries = $state.raw<HavocHistoryView[]>([]);
+export class HavocHistoryState extends RunHistoryState<HavocHistoryView> {
   detail = $state.raw<HavocHistoryDetail | null>(null);
-  loading = $state(true);
   detailLoading = $state(false);
-  error = $state<string | null>(null);
 
   private readonly service: HavocService;
-  private destroyed = false;
-
-  private isDestroyed(): boolean {
-    return this.destroyed;
-  }
 
   constructor(service: HavocService) {
+    super(() => service.listHistory());
     this.service = service;
-  }
-
-  async load(): Promise<void> {
-    this.loading = true;
-    this.error = null;
-    try {
-      const entries = await this.service.listHistory();
-      if (this.isDestroyed()) return;
-      this.entries = entries;
-    } catch (error) {
-      if (!this.isDestroyed()) this.error = errorMessageOf(error);
-    } finally {
-      if (!this.isDestroyed()) this.loading = false;
-    }
   }
 
   async loadRun(runId: string): Promise<void> {
@@ -53,9 +33,5 @@ export class HavocHistoryState {
     } finally {
       if (!this.isDestroyed()) this.detailLoading = false;
     }
-  }
-
-  destroy(): void {
-    this.destroyed = true;
   }
 }

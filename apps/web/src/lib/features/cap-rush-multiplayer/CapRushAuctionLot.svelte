@@ -5,8 +5,8 @@
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import type { CapRushArt } from '../cap-rush/cap-rush-art.js';
-  import { bucketClass, bucketLabel, initialsOf } from '../cap-rush/cap-rush-presentation.js';
-  import { auctionClock, exactMoney, lotState, lotStateLabel, money, seatLabelFor } from './cap-rush-multiplayer-presentation.js';
+  import { bucketClass, bucketLabel } from '../cap-rush/cap-rush-presentation.js';
+  import { capRushLotView, exactMoney, lotStateLabel, money, seatLabelFor } from './cap-rush-multiplayer-presentation.js';
 
   let {
     player,
@@ -30,13 +30,11 @@
     onselect: (playerId: string) => void;
   } = $props();
 
-  const state = $derived(auction === null ? 'upcoming' : lotState(auction, localSeat));
-  const stateLabel = $derived(auction === null ? 'Upcoming' : lotStateLabel(lotState(auction, localSeat)));
-  const offerDollars = $derived(auction?.leaderBidDollars ?? player.minimumBidDollars);
+  const { state, offerDollars, clock, face, team, initials } = $derived(capRushLotView(player, auction, localSeat, nowMs, art));
+  const stateLabel = $derived(state === 'upcoming' ? 'Upcoming' : lotStateLabel(state));
   const offerLabel = $derived(
     state === 'outbid' ? 'Opponent bid' : auction?.leaderBidDollars === null || auction === null ? 'Min' : 'Offer',
   );
-  const clock = $derived(auctionClock(auction, nowMs));
   const leaderText = $derived.by(() => {
     if (auction === null) return 'Not opened';
     if (auction.status === 'closed') {
@@ -44,9 +42,6 @@
     }
     return auction.leaderSeat === null ? 'No bids yet' : `${seatLabelFor(auction.leaderSeat, localSeat)} leads`;
   });
-  const face = $derived(art === null ? null : art.faceFor(player.source));
-  const team = $derived(art === null ? null : art.teamFor(player.franchiseId));
-  const initials = $derived(initialsOf(player.displayName));
   const tone = $derived(
     state === 'you-lead'
       ? 'border-accent/60'
