@@ -39,6 +39,28 @@ export interface PlayerProfileSeriesTrend {
 
 export type PlayerProfilePatienceTone = 'default' | 'positive' | 'warning' | 'negative';
 
+/** Hero labels the portrait badge / contract strip already carry. */
+const PROFILE_HERO_SUPPRESSED_LABELS: ReadonlySet<string> = new Set(['Bird rights', 'Team option', 'Player option']);
+
+/**
+ * Hero tags minus the suppressed contract labels and, when a tier badge is
+ * shown, the Starter/Reserve tag it already states.
+ */
+export function playerProfileHeroTagsOf<T extends { readonly label: string }>(tags: readonly T[], tierLabel: string | null): T[] {
+  return tags.filter(
+    (tag) =>
+      !PROFILE_HERO_SUPPRESSED_LABELS.has(tag.label) && !(tierLabel !== null && (tag.label === 'Starter' || tag.label === 'Reserve')),
+  );
+}
+
+/** Flavor chips that do not repeat a kept hero tag or a suppressed contract label. */
+export function playerProfileHeroChipsOf<T extends { readonly label: string }>(
+  chips: readonly T[],
+  heroTags: readonly { readonly label: string }[],
+): T[] {
+  return chips.filter((chip) => !heroTags.some((tag) => tag.label === chip.label) && !PROFILE_HERO_SUPPRESSED_LABELS.has(chip.label));
+}
+
 export function playerProfileDemandStageLine(demandStage: UniversePlayer['demandStage']): string | null {
   switch (demandStage) {
     case 'formal-demand':
@@ -113,10 +135,7 @@ export function playerProfileDetailChartOf(
   return charts.find((chart) => chart.key === view) ?? null;
 }
 
-export function playerProfileSeriesTrendOf(
-  chart: PlayerProfileCareerChart | undefined,
-  seriesKey: string,
-): PlayerProfileSeriesTrend | null {
+function playerProfileSeriesTrendOf(chart: PlayerProfileCareerChart | undefined, seriesKey: string): PlayerProfileSeriesTrend | null {
   if (chart === undefined) return null;
   const series = chart.series.find((entry) => entry.key === seriesKey) ?? chart.series[0];
   if (series === undefined) return null;
@@ -128,11 +147,11 @@ export function playerProfileSeriesTrendOf(
   return { latest, delta, first };
 }
 
-export function playerProfileSignedDeltaText(value: number, decimals: number, suffix = ''): string {
+function playerProfileSignedDeltaText(value: number, decimals: number, suffix = ''): string {
   return `${formatSigned(value, decimals, { zeroSign: '±' })}${suffix}`;
 }
 
-export function playerProfileTrendTone(delta: number | null, neutralBand = 0.05): 'positive' | 'negative' | 'neutral' {
+function playerProfileTrendTone(delta: number | null, neutralBand = 0.05): 'positive' | 'negative' | 'neutral' {
   if (delta === null) return 'neutral';
   if (delta > neutralBand) return 'positive';
   if (delta < -neutralBand) return 'negative';
@@ -326,7 +345,7 @@ function addCareerLine(target: UniverseCareerStatLine, source: UniverseCareerSta
 }
 
 /** Current-season split: regular snapshot vs playoff remainder (exact once the snapshot freezes). */
-export function playerProfileCurrentSplitOf(
+function playerProfileCurrentSplitOf(
   run: UniverseState,
   playerId: UniversePlayer['playerId'],
 ): { readonly regular: UniverseCareerStatLine | null; readonly playoffs: UniverseCareerStatLine | null } {

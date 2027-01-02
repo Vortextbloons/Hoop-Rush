@@ -49,6 +49,7 @@ import { ReactiveQueryCache } from '#lib/workers/reactive-query-cache.svelte.js'
 import { createBrowserUniverseSession } from './universe-session.js';
 import type { BrowserUniverseSession } from './universe-session.js';
 import { assetShortLabel, canOpenFrozenReport, deadlineStatusOf, friendlyErrorMessage } from './universe-presentation.js';
+import { shopPackageLabelOf } from './universe-trade-pieces.ts';
 import type { UniverseFrontOfficeSection, UniverseHubTab, UniverseTeamSection } from './universe-presentation.js';
 import {
   _initialViewModeFor,
@@ -864,9 +865,8 @@ export class UniverseController {
     } else if (target.kind === 'draft-asset') {
       this.shoppedLabel = assetLabelOf(target.assetId);
     } else {
-      // Package label: name the first pieces, summarize the rest.
       const pieces = [...target.playerIds.map(playerLabelOf), ...target.assetIds.map(assetLabelOf)];
-      this.shoppedLabel = pieces.length <= 3 ? pieces.join(' + ') : `${pieces.slice(0, 2).join(' + ')} + ${String(pieces.length - 2)} more`;
+      this.shoppedLabel = shopPackageLabelOf(pieces);
     }
     this.shopDialogOpen = true;
     try {

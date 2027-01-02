@@ -81,13 +81,13 @@ export function severityOfInjuryEvent(event: {
   return universeInjurySeverityFromGames(event.gamesOut);
 }
 
-export function healthReferenceDayOf(run: UniverseState): number {
+function healthReferenceDayOf(run: UniverseState): number {
   let latest = 0;
   for (const game of run.season.games) latest = Math.max(latest, game.dayOffset);
   return latest + 3;
 }
 
-export function buildHealthBoardRows(
+function buildHealthBoardRows(
   roster: readonly UniversePlayer[],
   healthPlayers: Readonly<Record<string, UniversePlayerHealth>>,
   referenceDay: number,
@@ -120,7 +120,7 @@ export function buildHealthBoardRows(
   );
 }
 
-export function summarizeHealthBoard(rows: readonly HealthBoardRow[]): HealthSummaryEntry[] {
+function summarizeHealthBoard(rows: readonly HealthBoardRow[]): HealthSummaryEntry[] {
   const counts: Record<HealthStatus, number> = { out: 0, resting: 0, returning: 0, 'load-watch': 0, available: 0 };
   for (const row of rows) counts[row.status] += 1;
   const order: readonly HealthStatus[] = ['out', 'resting', 'returning', 'load-watch', 'available'];
@@ -186,7 +186,7 @@ export function restDecisionForRun(run: UniverseState): RestDecision | null {
   };
 }
 
-export function recentUserInjuriesOf(run: UniverseState, limit = 5) {
+function recentUserInjuriesOf(run: UniverseState, limit = 5) {
   return [...run.injuryEvents]
     .filter((event) => event.teamId === run.userTeamId)
     .reverse()
@@ -207,6 +207,16 @@ export function buildUniverseHealthBoardModel(run: UniverseState) {
   const rows = buildHealthBoardRows(roster, healthPlayers, referenceDay);
   const statusSummary = summarizeHealthBoard(rows);
   const recentInjuries = recentUserInjuriesOf(run);
+  // Triage partition for the Training Room header, in the same single pass
+  // the summary counts use: out, limited (resting/returning/load-watch), available.
+  const outRows: HealthBoardRow[] = [];
+  const limitedRows: HealthBoardRow[] = [];
+  let availableCount = 0;
+  for (const row of rows) {
+    if (row.status === 'out') outRows.push(row);
+    else if (row.status === 'available') availableCount += 1;
+    else limitedRows.push(row);
+  }
 
   return {
     team,
@@ -222,5 +232,8 @@ export function buildUniverseHealthBoardModel(run: UniverseState) {
     rows,
     statusSummary,
     recentInjuries,
+    outRows,
+    limitedRows,
+    availableCount,
   };
 }

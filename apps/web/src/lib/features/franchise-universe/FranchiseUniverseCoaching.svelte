@@ -63,6 +63,8 @@
     UNIVERSE_ROTATION_PRESET_OPTIONS,
     buildUniverseCoachingModel,
     buildUniverseDevelopmentRows,
+    featuredSkillsOf,
+    recommendedDevelopmentPlayerOf,
     universeTwoWayGamesPlayedOf,
   } from './universe-coaching-model.js';
   import { promiseBadgeForRow, promiseTrackerForRun } from './universe-promise-tracker.js';
@@ -165,24 +167,9 @@
   });
   // Featured growth target: the saved focus player, or — with none picked —
   // the young player with the most realistic headroom left.
-  const recommendedDevPlayer = $derived.by(() => {
-    const candidates = roster
-      .filter((player) => player.age <= 24)
-      .sort(
-        (left, right) =>
-          right.potentialOverall - right.summaryRatings.overallRating - (left.potentialOverall - left.summaryRatings.overallRating),
-      );
-    return candidates[0] ?? null;
-  });
+  const recommendedDevPlayer = $derived(recommendedDevelopmentPlayerOf(roster));
   const featuredDevPlayer = $derived(devPlayer ?? recommendedDevPlayer);
-  const featuredDevSkills = $derived.by(() => {
-    if (featuredDevPlayer === null) return [];
-    return Object.entries(featuredDevPlayer.detailedRatings)
-      .filter((entry): entry is [string, number] => typeof entry[1] === 'number')
-      .sort((left, right) => right[1] - left[1])
-      .slice(0, 3)
-      .map(([key, value]) => ({ label: key.replace(/([a-z])([A-Z])/g, '$1 $2'), value: Math.round(value) }));
-  });
+  const featuredDevSkills = $derived(featuredSkillsOf(featuredDevPlayer));
   // If the focus player is traded or waived, fall back to balanced instead
   // of pointing the plan at a player who is no longer here.
   $effect(() => {

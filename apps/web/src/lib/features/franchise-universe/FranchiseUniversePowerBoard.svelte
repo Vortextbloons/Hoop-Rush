@@ -2,7 +2,16 @@
   import Button from '#lib/components/ui/Button.svelte';
   import type { UniverseState, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
   import { ChevronRight } from '@lucide/svelte';
-  import { powerBoardOf } from './universe-power-board.ts';
+  import {
+    powerBoardOf,
+    powerConferenceLabel,
+    powerOddsLabel,
+    powerOddsTone,
+    powerStreakLabel,
+    powerTierRangesOf,
+    powerTierTone,
+    powerWinPctLabel,
+  } from './universe-power-board.ts';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Meter from '#lib/components/ui/Meter.svelte';
@@ -20,57 +29,20 @@
   const oddsByTeam = $derived(new Map<string, OddsRow>(board.odds.map((o) => [o.teamId, o])));
 
   // Dual-sided board: both conferences always visible, every team ranked —
-  // no conference or count toggling.
-  const eastRows = $derived(board.rows.filter((row) => row.conference === 'east'));
-  const westRows = $derived(board.rows.filter((row) => row.conference === 'west'));
+  // no conference or count toggling. One pass partitions both sides.
+  const { eastRows, westRows } = $derived.by(() => {
+    const east: PowerRow[] = [];
+    const west: PowerRow[] = [];
+    for (const row of board.rows) (row.conference === 'east' ? east : west).push(row);
+    return { eastRows: east, westRows: west };
+  });
+  const tierRangeByTier = $derived(powerTierRangesOf(board.rows));
 
   const userRow = $derived(board.rows.find((row) => row.teamId === run.userTeamId) ?? null);
   const userOdds = $derived(oddsByTeam.get(run.userTeamId) ?? null);
 
-  function winPctLabel(winPct: number): string {
-    if (winPct >= 1) return '1.000';
-    return `.${String(Math.round(winPct * 1000)).padStart(3, '0')}`;
-  }
-
   function signed(value: number, digits = 1): string {
     return value === 0 ? '0' : formatSigned(value, digits);
-  }
-
-  function streakLabel(streak: number): string | null {
-    if (streak > 0) return `W${String(streak)} streak`;
-    if (streak < 0) return `L${String(Math.abs(streak))} streak`;
-    return null;
-  }
-
-  function conferenceLabel(conference: PowerRow['conference']): string {
-    return conference === 'east' ? 'East' : 'West';
-  }
-
-  function oddsLabel(odds: number): string {
-    return `${String(Math.round(odds * 100))}%`;
-  }
-
-  function oddsTone(odds: number): 'positive' | 'primary' | 'accent' | 'negative' | 'neutral' {
-    if (odds >= 0.9) return 'positive';
-    if (odds >= 0.5) return 'primary';
-    if (odds >= 0.15) return 'accent';
-    if (odds <= 0.01) return 'neutral';
-    return 'negative';
-  }
-
-  function tierTone(tier: string): 'accent' | 'primary' | 'positive' | 'neutral' {
-    if (tier === 'contender') return 'accent';
-    if (tier === 'playoff') return 'primary';
-    if (tier === 'bubble') return 'positive';
-    return 'neutral';
-  }
-
-  function tierRangeLabel(tier: string): string {
-    const inTier = board.rows.filter((row) => row.tier === tier);
-    const first = inTier[0];
-    const last = inTier[inTier.length - 1];
-    if (first === undefined || last === undefined) return '';
-    return `#${String(first.rank)}–${String(last.rank)}`;
   }
 
   function rowAriaLabel(row: PowerRow, odds: OddsRow | undefined): string {
@@ -82,7 +54,7 @@
       `${row.tierLabel}`,
     ];
     if (odds !== undefined) {
-      parts.push(`playoff odds ${oddsLabel(odds.playoffOdds)}`);
+      parts.push(`playoff odds ${powerOddsLabel(odds.playoffOdds)}`);
       parts.push(`projected ${recordLabel(odds.projectedWins, odds.projectedLosses)}`);
     }
     return parts.join(', ');
@@ -91,7 +63,7 @@
 
 {#snippet powerRow(row: PowerRow, pinned = false)}
   {@const odds = oddsByTeam.get(row.teamId)}
-  {@const streak = streakLabel(row.streak)}
+  {@const streak = powerStreakLabel(row.streak)}
   <li>
     <Button
       variant="surface"
@@ -123,7 +95,7 @@
             {/if}
           </span>
           <span class="hs-meta-wide">
-            {conferenceLabel(row.conference)} #{row.currentSeed} seed · {row.tierLabel}{#if streak !== null}
+            {powerConferenceLabel(row.conference)} #{row.currentSeed} seed · {row.tierLabel}{#if streak !== null}
               · <span data-streak={row.streak > 0 ? 'win' : 'loss'}>{streak}</span>
             {/if}
           </span>
@@ -135,11 +107,11 @@
             {#if odds !== undefined}
               Proj {recordLabel(odds.projectedWins, odds.projectedLosses)} ·
             {/if}
-            {conferenceLabel(row.conference)} #{row.currentSeed} · {row.currentQualified ? 'In' : 'Out'} · {row.tierLabel}
+            {powerConferenceLabel(row.conference)} #{row.currentSeed} · {row.currentQualified ? 'In' : 'Out'} · {row.tierLabel}
           </span>
         </span>
         <span class="hs-col-tier">
-          <Badge tone={tierTone(row.tier)}>{row.tierLabel}</Badge>
+          <Badge tone={powerTierTone(row.tier)}>{row.tierLabel}</Badge>
         </span>
         <ChevronRight size={18} class="hs-row-chevron" aria-hidden="true" />
       </span>
@@ -147,7 +119,7 @@
       <span class="hs-card-mid">
         <span class="hs-col-record">
           <strong>{recordLabel(row.wins, row.losses)}</strong>
-          <span>{winPctLabel(row.winPct)} win pct</span>
+          <span>{powerWinPctLabel(row.winPct)} win pct</span>
         </span>
 
         <span class="hs-col-form">
@@ -158,7 +130,7 @@
         </span>
 
         <span class="hs-odds-seed-label hs-card-mid-end">
-          {conferenceLabel(row.conference)} #{row.currentSeed} · {row.currentQualified ? 'In the picture' : 'Outside'}
+          {powerConferenceLabel(row.conference)} #{row.currentSeed} · {row.currentQualified ? 'In the picture' : 'Outside'}
         </span>
       </span>
 
@@ -171,11 +143,11 @@
           <Meter class="hs-power-meter" value={row.powerScore} size="sm" tone="primary" />
         </span>
 
-        <span class="hs-readout hs-readout-odds" data-tone={odds === undefined ? 'neutral' : oddsTone(odds.playoffOdds)}>
+        <span class="hs-readout hs-readout-odds" data-tone={odds === undefined ? 'neutral' : powerOddsTone(odds.playoffOdds)}>
           <span class="hs-readout-top">
             <span class="hs-readout-label flex-none text-[var(--hs-dim)] font-extrabold">PO</span>
             <strong class="hs-odds-value font-display font-extrabold tabular-nums">
-              {odds === undefined ? '—' : oddsLabel(odds.playoffOdds)}
+              {odds === undefined ? '—' : powerOddsLabel(odds.playoffOdds)}
             </strong>
             {#if odds !== undefined}
               <span class="hs-odds-proj text-[var(--hs-muted)] font-mono hs-type-label tabular-nums whitespace-nowrap">
@@ -189,13 +161,13 @@
             size="sm"
             tone={odds === undefined
               ? 'muted'
-              : oddsTone(odds.playoffOdds) === 'positive'
+              : powerOddsTone(odds.playoffOdds) === 'positive'
                 ? 'positive'
-                : oddsTone(odds.playoffOdds) === 'accent'
+                : powerOddsTone(odds.playoffOdds) === 'accent'
                   ? 'warning'
-                  : oddsTone(odds.playoffOdds) === 'neutral'
+                  : powerOddsTone(odds.playoffOdds) === 'neutral'
                     ? 'muted'
-                    : oddsTone(odds.playoffOdds) === 'negative'
+                    : powerOddsTone(odds.playoffOdds) === 'negative'
                       ? 'negative'
                       : 'primary'}
           />
@@ -221,7 +193,7 @@
         variant="surface"
         class="hs-you-strip"
         style={`--team-primary:${teamColorsOf(userRow.teamId).primary}`}
-        aria-label={`Open your team sheet, ${userRow.displayName}, power rank ${String(userRow.rank)}, playoff odds ${oddsLabel(userOdds.playoffOdds)}`}
+        aria-label={`Open your team sheet, ${userRow.displayName}, power rank ${String(userRow.rank)}, playoff odds ${powerOddsLabel(userOdds.playoffOdds)}`}
         aria-haspopup="dialog"
         onclick={() => onTeamSelect(userRow.teamId)}
       >
@@ -241,7 +213,7 @@
           </strong>
           <span class="hs-you-meta text-[var(--hs-muted)] hs-type-ui tabular-nums">
             {recordLabel(userRow.wins, userRow.losses)} · L10 {userRow.last10Wins}–{userRow.last10Losses}
-            · {signed(userRow.pointDifferentialPerGame)}/game · {conferenceLabel(userRow.conference)} #{userRow.currentSeed} seed · {userRow.currentQualified
+            · {signed(userRow.pointDifferentialPerGame)}/game · {powerConferenceLabel(userRow.conference)} #{userRow.currentSeed} seed · {userRow.currentQualified
               ? 'In the playoff picture'
               : 'Outside the playoff picture'}
           </span>
@@ -253,9 +225,9 @@
             <span class="text-[var(--hs-muted)] hs-type-label tabular-nums">{userRow.tierLabel}</span>
           </span>
           <span class="hs-you-divider" aria-hidden="true"></span>
-          <span class="hs-you-readout" data-tone={oddsTone(userOdds.playoffOdds)}>
+          <span class="hs-you-readout" data-tone={powerOddsTone(userOdds.playoffOdds)}>
             <span class="hs-you-readout-label text-[var(--hs-dim)] hs-type-micro font-extrabold uppercase">Playoff odds</span>
-            <strong>{oddsLabel(userOdds.playoffOdds)}</strong>
+            <strong>{powerOddsLabel(userOdds.playoffOdds)}</strong>
             <span class="text-[var(--hs-muted)] hs-type-label tabular-nums">
               proj {recordLabel(userOdds.projectedWins, userOdds.projectedLosses)}
             </span>
@@ -279,7 +251,7 @@
               {#if index === 0 || conf.rows[index - 1]?.tier !== row.tier}
                 <li class="hs-tier-band" data-tier={row.tier}>
                   <span>{row.tierLabel}</span>
-                  <span class="text-[var(--hs-dim)] font-mono hs-type-label font-bold">{tierRangeLabel(row.tier)}</span>
+                  <span class="text-[var(--hs-dim)] font-mono hs-type-label font-bold">{tierRangeByTier.get(row.tier) ?? ''}</span>
                 </li>
               {/if}
               {@render powerRow(row)}

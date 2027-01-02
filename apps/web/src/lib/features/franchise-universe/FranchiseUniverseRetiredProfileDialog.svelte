@@ -7,6 +7,7 @@
   import RatingRing from '#lib/components/basketball/RatingRing.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import { teamColorsOf, teamIdentityOf } from './universe-presentation.js';
+  import { formatShootingPct } from './universe-league.js';
 
   /**
    * Read-only career retrospective for a retired player: identity hero,
@@ -30,9 +31,6 @@
   function perGame(line: UniverseCareerStatLine, field: keyof UniverseCareerStatLine): string {
     return line.gamesPlayed > 0 ? (line[field] / line.gamesPlayed).toFixed(1) : '—';
   }
-  function pct(made: number, attempted: number): string {
-    return attempted > 0 ? `${Math.round((made / attempted) * 100)}%` : '—';
-  }
   const totalsRow = (label: string, line: UniverseCareerStatLine) => [
     { label: 'Games', value: line.gamesPlayed.toLocaleString() },
     { label: 'Minutes', value: Math.round(line.seconds / 60).toLocaleString() },
@@ -41,8 +39,8 @@
     { label: 'Assists', value: `${line.assists.toLocaleString()} · ${perGame(line, 'assists')}/g` },
     { label: 'Steals', value: line.steals.toLocaleString() },
     { label: 'Blocks', value: line.blocks.toLocaleString() },
-    { label: '3-pointers', value: `${line.tpm.toLocaleString()} · ${pct(line.tpm, line.tpa)} 3P%` },
-    { label: 'Free throws', value: `${line.ftm.toLocaleString()} · ${pct(line.ftm, line.fta)} FT%` },
+    { label: '3-pointers', value: `${line.tpm.toLocaleString()} · ${formatShootingPct(line.tpm, line.tpa)} 3P%` },
+    { label: 'Free throws', value: `${line.ftm.toLocaleString()} · ${formatShootingPct(line.ftm, line.fta)} FT%` },
   ];
 
   const careerSpan = $derived.by(() => {

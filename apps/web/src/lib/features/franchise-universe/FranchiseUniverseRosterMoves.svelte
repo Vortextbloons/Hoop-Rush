@@ -17,7 +17,7 @@
   import TextField from '#lib/components/ui/TextField.svelte';
   import { formatPositions } from '#lib/player-positions.js';
   import { useUniverseController } from './universe-context.js';
-  import { deadMoneyDollarsOf, formatMoneyForScenario, userRosterOf, appearanceWithTeamJersey } from './universe-presentation.js';
+  import { deadMoneyDollarsOf, moneyFormatterForScenario, userRosterOf, appearanceWithTeamJersey } from './universe-presentation.js';
   import { rosterSlotLabelOf, tenDayGamesRemainingOf } from './universe-roster-presenter.js';
   import RatingRing from '#lib/components/basketball/RatingRing.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
@@ -148,9 +148,7 @@
     return twoWayEligibilityReason(player);
   }
 
-  function money(dollars: number): string {
-    return formatMoneyForScenario(dollars, scenarioId);
-  }
+  const money = $derived(moneyFormatterForScenario(scenarioId));
 
   async function signPlayer(player: UniversePlayer, contractKind: 'standard-minimum' | 'ten-day' | 'two-way'): Promise<void> {
     await controller.dispatch({

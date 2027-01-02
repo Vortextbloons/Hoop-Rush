@@ -62,13 +62,37 @@ export interface UniverseCoachingTabOption {
   readonly badge: string | null;
 }
 
+/**
+ * Featured growth target when no focus player is picked: the young player
+ * with the most realistic headroom left (potential minus current overall).
+ */
+export function recommendedDevelopmentPlayerOf(roster: readonly UniversePlayer[]): UniversePlayer | null {
+  const headroom = (player: UniversePlayer): number => player.potentialOverall - player.summaryRatings.overallRating;
+  return roster.filter((player) => player.age <= 24).sort((left, right) => headroom(right) - headroom(left))[0] ?? null;
+}
+
+export interface FeaturedSkillSpotlight {
+  readonly label: string;
+  readonly value: number;
+}
+
+/** Top-three rated skills for the featured development player, labels spaced out. */
+export function featuredSkillsOf(player: UniversePlayer | null): FeaturedSkillSpotlight[] {
+  if (player === null) return [];
+  return Object.entries(player.detailedRatings)
+    .filter((entry): entry is [string, number] => typeof entry[1] === 'number')
+    .sort((left, right) => right[1] - left[1])
+    .slice(0, 3)
+    .map(([key, value]) => ({ label: key.replace(/([a-z])([A-Z])/g, '$1 $2'), value: Math.round(value) }));
+}
+
 export function universeTwoWayGamesPlayedOf(run: UniverseState): Map<string, number> {
   return new Map(
     Object.entries(run.season.health[run.userTeamId]?.players ?? {}).map(([playerId, entry]) => [playerId, entry.gamesPlayed]),
   );
 }
 
-export function universeInjuredIdsOf(
+function universeInjuredIdsOf(
   roster: readonly UniversePlayer[],
   health: UniverseTeamHealth | undefined,
   phase: UniverseState['phase'],
@@ -86,7 +110,7 @@ export function universeInjuredIdsOf(
   );
 }
 
-export function universeCoachingDirtyOf(
+function universeCoachingDirtyOf(
   run: UniverseState,
   plan: Omit<UniverseCoachingPlanValues, 'devPlayerId'> & { readonly devPlayerId: string },
 ): boolean {
@@ -98,7 +122,7 @@ export function universeCoachingDirtyOf(
   );
 }
 
-export function universeCoachingPreviewOf(
+function universeCoachingPreviewOf(
   run: UniverseState,
   roster: readonly UniversePlayer[],
   health: UniverseTeamHealth | undefined,
@@ -121,7 +145,7 @@ export function universeCoachingPreviewOf(
   );
 }
 
-export function universePlanSummaryOf(
+function universePlanSummaryOf(
   run: UniverseState,
   plan: UniverseCoachingPlanValues,
   devPlayer: UniversePlayer | null,
@@ -150,7 +174,7 @@ export function universePlanSummaryOf(
   ];
 }
 
-export function universeCoachingTabOptionsOf(input: {
+function universeCoachingTabOptionsOf(input: {
   readonly rotationDirty: boolean;
   readonly coachingDirty: boolean;
   readonly schemeId: UniverseState['coaching']['schemeId'];

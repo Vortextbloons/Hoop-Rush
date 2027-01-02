@@ -26,7 +26,7 @@
     deadlineStatusOf,
     displayDollarYearLabelForRun,
     displayDollarsOf,
-    formatMoneyForScenario,
+    moneyFormatterForScenario,
     frozenAssetIdsOf,
     optionTypeLabel,
     userRosterOf,
@@ -104,9 +104,7 @@
     controller.openShopTarget({ kind: 'player', playerId: topExpiringRow.player.playerId });
   }
 
-  function moneyOf(simulationDollars: number | null | undefined): string {
-    return simulationDollars === null || simulationDollars === undefined ? '\u2014' : formatMoneyForScenario(simulationDollars, scenarioId);
-  }
+  const moneyOf = $derived(moneyFormatterForScenario(scenarioId));
 
   function originTeamOf(asset: (typeof userAssets)[number]) {
     const clubId = asset.kind === 'swap' ? asset.counterpartyTeamId : asset.originalTeamId;

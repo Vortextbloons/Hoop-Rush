@@ -21,7 +21,7 @@
     displayDollarYearLabelForRun,
     displayDollarsOf,
     displayMillionsInputOf,
-    formatMoneyForScenario,
+    moneyFormatterForScenario,
     moodDotColor,
     optionTypeLabel,
     patienceBandLabel,
@@ -45,9 +45,7 @@
   const rosterById = $derived(new Map(roster.map((player) => [player.playerId as string, player])));
   const capPresentation = $derived(capPresentationForState(run, controller.capSummary));
 
-  function money(simulationDollars: number): string {
-    return formatMoneyForScenario(simulationDollars, scenarioId);
-  }
+  const money = $derived(moneyFormatterForScenario(scenarioId));
 
   function rosterPlayerOf(playerId: string) {
     return rosterById.get(playerId);

@@ -45,9 +45,18 @@
 
   const controller = useUniverseController();
 
-  const { team, savedSettings, staffControlled, performanceStaff, rows, statusSummary, recentInjuries } = $derived(
-    buildUniverseHealthBoardModel(run),
-  );
+  const {
+    team,
+    savedSettings,
+    staffControlled,
+    performanceStaff,
+    rows,
+    statusSummary,
+    recentInjuries,
+    outRows,
+    limitedRows,
+    availableCount,
+  } = $derived(buildUniverseHealthBoardModel(run));
 
   let frequency = $state<number>(untrack(() => universeHealthSettingsOf(run).injuryFrequency));
   // The dial is a shortcut onto the saved Universe Settings value: when that
@@ -180,11 +189,6 @@
   const restDecisionPlayer = $derived(
     restDecision === null ? null : (rows.find((row) => row.player.playerId === restDecision.playerId)?.player ?? null),
   );
-
-  // Training Room triage groups: who is out, who is limited, who is cleared.
-  const outRows = $derived(rows.filter((row) => row.status === 'out'));
-  const limitedRows = $derived(rows.filter((row) => row.status === 'returning' || row.status === 'resting' || row.status === 'load-watch'));
-  const healthyCount = $derived(rows.filter((row) => row.status === 'available').length);
 </script>
 
 <div class="hs-grid-safe grid w-full min-w-0 gap-4">
@@ -195,7 +199,7 @@
     <SectionHeading level={3} size="lg" title="Training Room" headingId="hs-training-room-heading">
       {#snippet actions()}
         <div class="hs-training-counts" aria-label="Roster availability">
-          <span class="hs-training-count" data-tone="positive"><strong>{healthyCount}</strong> Available</span>
+          <span class="hs-training-count" data-tone="positive"><strong>{availableCount}</strong> Available</span>
           <span class="hs-training-count" data-tone="warning"><strong>{limitedRows.length}</strong> Limited</span>
           <span class="hs-training-count" data-tone="negative"><strong>{outRows.length}</strong> Out</span>
         </div>
@@ -285,9 +289,9 @@
       </div>
     {/if}
 
-    {#if healthyCount > 0}
+    {#if availableCount > 0}
       <p class="m-0 text-xs text-[var(--hs-muted)]">
-        {healthyCount} healthy — see the full medical chart below for fatigue, durability, and rest plans.
+        {availableCount} healthy — see the full medical chart below for fatigue, durability, and rest plans.
       </p>
     {/if}
   </Panel>

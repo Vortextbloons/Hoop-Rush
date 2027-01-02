@@ -64,6 +64,11 @@ function pctOf(made: number, attempts: number): number | null {
   return attempts > 0 ? made / attempts : null;
 }
 
+/** Whole-percent shooting label (`45%`), or an em dash with no attempts. */
+export function formatShootingPct(made: number, attempted: number): string {
+  return attempted > 0 ? `${Math.round((made / attempted) * 100)}%` : '—';
+}
+
 /** Per-game line for one player, or null when they have not played yet. */
 export function perGameOf(line: UniversePlayerSeasonStats | null | undefined): PlayerPerGame | null {
   if (line === undefined || line === null || line.gamesPlayed <= 0) return null;
@@ -86,7 +91,7 @@ export function perGameOf(line: UniversePlayerSeasonStats | null | undefined): P
 }
 
 /** True shooting percentage from season totals, or null with no scoring attempts. */
-export function trueShootingPctOf(line: UniversePlayerSeasonStats | null | undefined): number | null {
+function trueShootingPctOf(line: UniversePlayerSeasonStats | null | undefined): number | null {
   if (line === undefined || line === null || line.gamesPlayed <= 0) return null;
   return trueShootingRate(line.points, line.fga, line.fta);
 }

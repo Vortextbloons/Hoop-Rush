@@ -9,7 +9,6 @@
     UniverseTeamTradeEvaluationView,
     UniverseTradeEvaluationView,
     UniverseTradeShopTarget,
-    PlayerId,
     TradeProposal,
   } from '@hoop-rush/data-contracts';
   import {
@@ -51,7 +50,7 @@
   import { capTierLabel, capTierTone, formatMoneyForScenario, teamColorsOf, teamIdentityOf } from './universe-presentation.js';
   import { abbrLookupOf, assetLabelLookupOf, playerNameLookupOf } from './universe-presentation-teams.ts';
   import { rivalIntelByTeamId } from './universe-rival-intel.ts';
-  import { toggleTradePieceId, type UniverseTradeRoomView } from './universe-trade-pieces.ts';
+  import { shopTargetForPieces, toggleTradePieceId, type UniverseTradeRoomView } from './universe-trade-pieces.ts';
   import { type TradeBlockerView } from './universe-trade-verdict.ts';
   import { confirmPendingTrade, type PendingTradeConfirmation } from './universe-trade-confirm.js';
 
@@ -258,21 +257,6 @@
 
   function openShopDialog(target: UniverseTradeShopTarget): void {
     void controller.openShopOffersFor(target);
-  }
-
-  /**
-   * One piece keeps the classic single-piece shop; several pieces shop as
-   * one exact package so the Trade Finder bids on the whole bundle.
-   */
-  function shopTargetForPieces(playerIds: readonly string[], assetIds: readonly string[]): UniverseTradeShopTarget | null {
-    if (playerIds.length + assetIds.length === 0) return null;
-    if (playerIds.length === 1 && assetIds.length === 0) {
-      return { kind: 'player', playerId: playerIds[0] as PlayerId };
-    }
-    if (assetIds.length === 1 && playerIds.length === 0) {
-      return { kind: 'draft-asset', assetId: assetIds[0] as string };
-    }
-    return { kind: 'package', playerIds: [...playerIds] as PlayerId[], assetIds: [...assetIds] };
   }
 
   /** Trade Finder from the Builder: rival offers for the pieces you're sending. */

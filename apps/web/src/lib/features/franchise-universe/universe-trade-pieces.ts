@@ -4,8 +4,10 @@ import type {
   UniverseState,
   FranchiseUniverseTeam,
   UniverseTradeRumor,
+  UniverseTradeShopTarget,
   Position,
   PlayerAppearanceConfig,
+  PlayerId,
 } from '@hoop-rush/data-contracts';
 import { universePendingIncomingOffers } from '@hoop-rush/engine';
 import type { TradePieceOptionView } from '#lib/components/basketball/trade/trade-view.ts';
@@ -103,7 +105,7 @@ export function liveUniverseIncomingOffers(run: UniverseState): readonly Univers
   return universePendingIncomingOffers(run);
 }
 
-export const TRADE_BLOCK_TAG_LABELS: Readonly<Record<string, string>> = {
+const TRADE_BLOCK_TAG_LABELS: Readonly<Record<string, string>> = {
   untouchable: 'Untouchable',
   'franchise-core': 'Franchise core',
   available: 'Available',
@@ -142,6 +144,28 @@ export function packageCountLabel(playerCount: number, assetCount: number): stri
 
 export function toggleTradePieceId(ids: readonly string[], id: string): string[] {
   return ids.includes(id) ? ids.filter((entry) => entry !== id) : [...ids, id];
+}
+
+/**
+ * One piece keeps the classic single-piece shop; several pieces shop as
+ * one exact package so the Trade Finder bids on the whole bundle.
+ */
+export function shopTargetForPieces(playerIds: readonly string[], assetIds: readonly string[]): UniverseTradeShopTarget | null {
+  if (playerIds.length + assetIds.length === 0) return null;
+  if (playerIds.length === 1 && assetIds.length === 0) {
+    return { kind: 'player', playerId: playerIds[0] as PlayerId };
+  }
+  if (assetIds.length === 1 && playerIds.length === 0) {
+    return { kind: 'draft-asset', assetId: assetIds[0] as string };
+  }
+  return { kind: 'package', playerIds: [...playerIds] as PlayerId[], assetIds: [...assetIds] };
+}
+
+/** Package label for the shop deck: name the first pieces, summarize the rest. */
+export function shopPackageLabelOf(pieceLabels: readonly string[]): string {
+  return pieceLabels.length <= 3
+    ? pieceLabels.join(' + ')
+    : `${pieceLabels.slice(0, 2).join(' + ')} + ${String(pieceLabels.length - 2)} more`;
 }
 
 export function sumTradeSalaries(ids: readonly string[], salaryOf: (id: string) => number | undefined): number {

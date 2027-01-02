@@ -49,6 +49,16 @@ export function formatMoneyForScenario(simulationDollars: number, scenarioId: st
   return formatMillions(displayDollarsOf(simulationDollars, scenarioId));
 }
 
+/** Nullish dollar amounts render as an em dash; finite ones format as money. */
+export function formatNullableMoneyForScenario(simulationDollars: number | null | undefined, scenarioId: string | undefined): string {
+  return simulationDollars === null || simulationDollars === undefined ? '—' : formatMoneyForScenario(simulationDollars, scenarioId);
+}
+
+/** Scenario-bound money formatter for components that thread `scenarioId` through every call. */
+export function moneyFormatterForScenario(scenarioId: string | undefined): (simulationDollars: number | null | undefined) => string {
+  return (simulationDollars) => formatNullableMoneyForScenario(simulationDollars, scenarioId);
+}
+
 /** Nullish/absent dollar amounts render as an em dash for compact rows. */
 export function formatSignedMoneyForScenario(signedSimulationDollars: number, scenarioId: string | undefined): string {
   if (!Number.isFinite(signedSimulationDollars)) return '—';

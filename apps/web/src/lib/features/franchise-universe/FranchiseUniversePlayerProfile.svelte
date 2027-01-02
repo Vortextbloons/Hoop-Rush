@@ -13,7 +13,7 @@
   import { formatPositions } from '#lib/player-positions.js';
   import RatingRing from '#lib/components/basketball/RatingRing.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
-  import { perGameOf, seasonLineOf } from './universe-league.ts';
+  import { formatShootingPct, perGameOf, seasonLineOf } from './universe-league.ts';
   import {
     playerProfileContractOf,
     playerProfileDeltaLabel,
@@ -35,6 +35,8 @@
     playerProfileCareerMemoryOf,
     playerProfileCurrentDevelopmentStatsOf,
     playerProfileDemandStageLine,
+    playerProfileHeroChipsOf,
+    playerProfileHeroTagsOf,
     playerProfileDetailChartOf,
     playerProfileMentorNameOf,
     playerProfileOverviewTilesOf,
@@ -86,7 +88,8 @@
   } = $props();
 
   const scenarioId = $derived(run.header.scenarioId);
-  const team = $derived(run.teams.find((entry) => entry.teamId === player.teamId) ?? null);
+  const teamById = $derived(teamMapOf(run.teams));
+  const team = $derived(teamById.get(player.teamId) ?? null);
   const teamAbbreviation = $derived(team?.abbreviation ?? player.teamId.slice(0, 3).toUpperCase());
   const teamName = $derived(team?.displayName ?? player.teamId);
   const teamIdentity = $derived(team !== null ? teamIdentityOf(team) : null);
@@ -155,23 +158,12 @@
   // The portrait tier badge already says Starter/Reserve and the contract
   // strip below carries Bird rights / option type — don't repeat them as
   // hero tags and chips.
-  const heroTags = $derived(
-    tags.filter(
-      (tag) =>
-        !['Bird rights', 'Team option', 'Player option'].includes(tag.label) &&
-        !(resolvedTierLabel !== null && (tag.label === 'Starter' || tag.label === 'Reserve')),
-    ),
-  );
-  const heroChips = $derived(
-    flavor.chips.filter(
-      (chip) => !heroTags.some((tag) => tag.label === chip.label) && !['Bird rights', 'Team option', 'Player option'].includes(chip.label),
-    ),
-  );
+  const heroTags = $derived(playerProfileHeroTagsOf(tags, resolvedTierLabel));
+  const heroChips = $derived(playerProfileHeroChipsOf(flavor.chips, heroTags));
   type ProfileTab = 'overview' | 'stats' | 'career' | 'development' | 'attributes';
   let statScope = $state<'regular' | 'playoffs'>('regular');
   const statLineOf = (line: { readonly regular: UniverseCareerStatLine | null; readonly playoffs: UniverseCareerStatLine | null }) =>
     statScope === 'regular' ? line.regular : line.playoffs;
-  const formatPct = (made: number, attempted: number): string => (attempted > 0 ? `${Math.round((made / attempted) * 100)}%` : '—');
   const DEVELOPMENT_VIEW_OPTIONS: readonly { readonly value: PlayerProfileDevelopmentView; readonly label: string }[] = [
     { value: 'overview', label: 'Overview' },
     { value: 'impact', label: 'Impact' },
@@ -202,7 +194,6 @@
 
   const recentGames = $derived(playerProfileRecentGamesOf(run.season.games, run.teams, player.playerId));
   const mentorName = $derived(playerProfileMentorNameOf(run.players, player));
-  const teamById = $derived(teamMapOf(run.teams));
 
   let boxGame = $state<{ readonly game: UniverseGameSummary; readonly label: string } | null>(null);
 
@@ -820,9 +811,9 @@
                       <td>{gp > 0 ? (totals.assists / gp).toFixed(1) : '—'}</td>
                       <td>{gp > 0 ? (totals.steals / gp).toFixed(1) : '—'}</td>
                       <td>{gp > 0 ? (totals.blocks / gp).toFixed(1) : '—'}</td>
-                      <td>{formatPct(totals.fgm, totals.fga)}</td>
-                      <td>{formatPct(totals.tpm, totals.tpa)}</td>
-                      <td>{formatPct(totals.ftm, totals.fta)}</td>
+                      <td>{formatShootingPct(totals.fgm, totals.fga)}</td>
+                      <td>{formatShootingPct(totals.tpm, totals.tpa)}</td>
+                      <td>{formatShootingPct(totals.ftm, totals.fta)}</td>
                     {/if}
                   </tr>
                 {/each}

@@ -34,7 +34,7 @@
     contractTypeLabel,
     displayDollarYearLabelForRun,
     displayMillionsInputOf,
-    formatMoneyForScenario,
+    moneyFormatterForScenario,
     motivationLabel,
     negotiationStatusLabel,
     optionTypeLabel,
@@ -81,13 +81,7 @@
       ? null
       : bidFormForFreeAgent(initialFreeAgent, offseason.capSheet.tools, run.userTeamId, run.header.scenarioId);
 
-  function moneyOf(simulationDollars: number | null | undefined): string {
-    return simulationDollars === null || simulationDollars === undefined ? '—' : formatMoneyForScenario(simulationDollars, scenarioId);
-  }
-
-  function money(simulationDollars: number): string {
-    return formatMoneyForScenario(simulationDollars, scenarioId);
-  }
+  const moneyOf = $derived(moneyFormatterForScenario(scenarioId));
 
   function originTeamOf(asset: (typeof userAssets)[number]) {
     const clubId = asset.kind === 'swap' ? asset.counterpartyTeamId : asset.originalTeamId;
@@ -207,28 +201,28 @@
     const bidSim = salaryFromMillions(bidSalaryM, scenarioId);
     if (bidSim === null) return { tone: 'bad', text: 'Enter a salary of at least $0.1M/yr.' };
     if (selectedTool.tool === 'veteran-minimum') {
-      return { tone: 'muted', text: `Veteran Minimum pays exactly ${money(selectedTool.maxSalaryDollars)}/yr.` };
+      return { tone: 'muted', text: `Veteran Minimum pays exactly ${moneyOf(selectedTool.maxSalaryDollars)}/yr.` };
     }
     if (bidSim > selectedTool.maxSalaryDollars) {
       return {
         tone: 'bad',
-        text: `Above the ${toolLabel} max of ${money(selectedTool.maxSalaryDollars)} — lower the salary or pick a bigger tool.`,
+        text: `Above the ${toolLabel} max of ${moneyOf(selectedTool.maxSalaryDollars)} — lower the salary or pick a bigger tool.`,
       };
     }
     if (bidSalaryM === askBidInput && activeFa.expectedSalaryDollars > selectedTool.maxSalaryDollars) {
-      return { tone: 'good', text: `Filled to the ${toolLabel} max — his ask is ${money(activeFa.expectedSalaryDollars)}/yr.` };
+      return { tone: 'good', text: `Filled to the ${toolLabel} max — his ask is ${moneyOf(activeFa.expectedSalaryDollars)}/yr.` };
     }
     if (bidSalaryM === askBidInput) {
-      return { tone: 'good', text: `At his ask of ${money(activeFa.expectedSalaryDollars)}/yr — adjust the number freely.` };
+      return { tone: 'good', text: `At his ask of ${moneyOf(activeFa.expectedSalaryDollars)}/yr — adjust the number freely.` };
     }
     if (bidSalaryM === maxedBidInput) {
-      return { tone: 'good', text: `Maxed the ${toolLabel} at ${money(selectedTool.maxSalaryDollars)}/yr.` };
+      return { tone: 'good', text: `Maxed the ${toolLabel} at ${moneyOf(selectedTool.maxSalaryDollars)}/yr.` };
     }
     const askSim = salaryFromMillions(displayMillionsInputOf(activeFa.expectedSalaryDollars, scenarioId), scenarioId);
     if (askSim !== null && bidSim > askSim) {
-      return { tone: 'muted', text: `Above his ask of ${money(activeFa.expectedSalaryDollars)}/yr — that should sharpen his interest.` };
+      return { tone: 'muted', text: `Above his ask of ${moneyOf(activeFa.expectedSalaryDollars)}/yr — that should sharpen his interest.` };
     }
-    return { tone: 'muted', text: `Below his ask of ${money(activeFa.expectedSalaryDollars)}/yr.` };
+    return { tone: 'muted', text: `Below his ask of ${moneyOf(activeFa.expectedSalaryDollars)}/yr.` };
   });
   const bidYearOptions = $derived.by(() => {
     // Reads the tool's own max length so a future Bird-rights extension
@@ -487,7 +481,7 @@
           <i aria-hidden="true"></i>
           <strong>{signing.displayName}</strong>
           <span>
-            → {ownerAbbrOf(signing.teamId, teamById.get(signing.teamId as FranchiseId))} · {money(signing.salaryDollars)} · {signing.years}yr{#if signing.kind === 'sign-and-trade'}
+            → {ownerAbbrOf(signing.teamId, teamById.get(signing.teamId as FranchiseId))} · {moneyOf(signing.salaryDollars)} · {signing.years}yr{#if signing.kind === 'sign-and-trade'}
               · S&amp;T
             {:else if signing.kind === 'rfa-match'}
               · matched
@@ -573,7 +567,7 @@
                 {/if}
               </span>
               <span class="hs-od-fa-meta">
-                Age {fa.age} · {motivationLabel(fa.motivation)} · Ask <strong>{money(fa.expectedSalaryDollars)}</strong>
+                Age {fa.age} · {motivationLabel(fa.motivation)} · Ask <strong>{moneyOf(fa.expectedSalaryDollars)}</strong>
               </span>
               <span class="hs-od-fa-fit" data-tone={focusTone}>
                 <span class="hs-od-fa-fit-label">{focus.label}</span>
@@ -628,7 +622,7 @@
                 <h4 class="hs-od-dos-name">{activeFa.displayName}</h4>
                 <p class="hs-od-dos-meta">
                   Age {activeFa.age} · {formatPositions(activeFa.positions)} · Ask
-                  <strong>{money(activeFa.expectedSalaryDollars)}</strong>/yr
+                  <strong>{moneyOf(activeFa.expectedSalaryDollars)}</strong>/yr
                 </p>
                 <p class="hs-od-dos-team">
                   {#if incumbentTeam !== null}
@@ -707,7 +701,7 @@
                 <div class="hs-od-mini-head">
                   <p class="hs-od-label">Your offer</p>
                   <p class="hs-od-offer-ask">
-                    Ask <strong>{money(activeFa.expectedSalaryDollars)}</strong>/yr
+                    Ask <strong>{moneyOf(activeFa.expectedSalaryDollars)}</strong>/yr
                   </p>
                 </div>
                 <p class="hs-od-offer-big" aria-live="polite">
@@ -726,7 +720,7 @@
                       onclick={() => selectTool(tool)}
                     >
                       <strong>{contractTypeLabel(tool.tool)}</strong>
-                      <span>{tool.available ? `Max ${money(tool.maxSalaryDollars)}` : 'Unavailable'}</span>
+                      <span>{tool.available ? `Max ${moneyOf(tool.maxSalaryDollars)}` : 'Unavailable'}</span>
                     </Button>
                   {/each}
                 </div>
@@ -867,7 +861,7 @@
                   <section class="hs-od-counter" aria-label="Camp counter offer">
                     <div class="hs-od-counter-top">
                       <strong>Camp counter</strong>
-                      <span>{money(counter.salaryDollars)}/yr · {counter.years}yr</span>
+                      <span>{moneyOf(counter.salaryDollars)}/yr · {counter.years}yr</span>
                     </div>
                     <p class="hs-od-counter-detail">
                       {optionTypeLabel(counter.option)}
@@ -981,16 +975,16 @@
             </div>
 
             <StatGrid class="hs-od-facts" columns={5} mobile={2} gap="sm" aria-label="Cap context">
-              <StatTile label="Payroll" value={money(offseason.capSheet.payrollDollars)} />
-              <StatTile label="Cap space" value={money(offseason.capSheet.capSpaceDollars)} />
+              <StatTile label="Payroll" value={moneyOf(offseason.capSheet.payrollDollars)} />
+              <StatTile label="Cap space" value={moneyOf(offseason.capSheet.capSpaceDollars)} />
               <StatTile
                 label={`${contractTypeLabel(bidTool)} max`}
-                value={selectedTool !== null ? money(selectedTool.maxSalaryDollars) : '—'}
+                value={selectedTool !== null ? moneyOf(selectedTool.maxSalaryDollars) : '—'}
               />
               <StatTile
                 label="Your bid"
                 value={activeFa.userOffer !== null
-                  ? `${money(activeFa.userOffer.firstYearSalaryDollars)}/yr · ${String(activeFa.userOffer.years)}yr`
+                  ? `${moneyOf(activeFa.userOffer.firstYearSalaryDollars)}/yr · ${String(activeFa.userOffer.years)}yr`
                   : 'None yet'}
               />
               <StatTile label="First apron" value={moneyOf(capPresentation.lines.firstApronDollars)} />
@@ -1045,7 +1039,7 @@
           {activeFa.incumbentTeamName} signs {activeFa.displayName} first ({activeFa.birdRights
             ? 'Bird rights'
             : 'cap space if they are under the cap'}), fully guaranteed for 1–4 years, then trades him to you. His ask is
-          {money(activeFa.expectedSalaryDollars)}/yr and the deal box opens on it — adjust it to fit. You are hard-capped at the first
+          {moneyOf(activeFa.expectedSalaryDollars)}/yr and the deal box opens on it — adjust it to fit. You are hard-capped at the first
           apron, the package must clear league trade review, and the player must want the move.
         </Dialog.Description>
       </div>
@@ -1084,7 +1078,7 @@
               <span class="hs-od-snt-row-copy">
                 <strong>{player.displayName}</strong>
                 <span>
-                  {formatPositions(player.positions.playable)} · {money(player.contract.salaryDollars)}
+                  {formatPositions(player.positions.playable)} · {moneyOf(player.contract.salaryDollars)}
                 </span>
               </span>
             </label>
@@ -1115,8 +1109,8 @@
       </div>
 
       <p class="hs-od-snt-projection">
-        Sending <strong>{money(sntOutgoingSalarySim)}</strong> · payroll after <strong>{money(sntProjectedPayrollSim())}</strong> · first
-        apron
+        Sending <strong>{moneyOf(sntOutgoingSalarySim)}</strong> · payroll after <strong>{moneyOf(sntProjectedPayrollSim())}</strong> ·
+        first apron
         <strong>{moneyOf(capPresentation.lines.firstApronDollars)}</strong>
       </p>
       {#if sntOutPlayerIds.length === 0 && sntOutAssetIds.length === 0}
