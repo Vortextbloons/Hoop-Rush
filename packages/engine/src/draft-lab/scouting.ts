@@ -273,14 +273,6 @@ export function defensiveRoleFor(primaryPosition: Position, skills: ProspectSkil
 }
 
 /** "Movement Shooter · Switchable Wing" — the paired read front offices actually use. */
-export function pairedRoleLabelFor(
-  primaryPosition: Position,
-  skills: ProspectSkillRatings,
-  tendencies?: Partial<SimulationTendencies>,
-): string {
-  return `${offensiveRoleFor(primaryPosition, skills, tendencies)} · ${defensiveRoleFor(primaryPosition, skills)}`;
-}
-
 const STRENGTH_CLAUSES: Record<SkillKey, string> = {
   shooting: 'strokes it from range with gravity that warps a defense',
   creation: 'bends defenses off the bounce and finds the open man',

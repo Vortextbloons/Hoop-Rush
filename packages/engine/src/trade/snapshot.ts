@@ -2,7 +2,7 @@ import type { PickProtection, Position, SeasonDraftCatalog, Seed, TradeLeagueSna
 import { NBA_REGULAR_SEASON_GAMES_PER_TEAM, tradeLeagueSnapshotSchema } from '@hoop-rush/data-contracts';
 import { createRng } from '../sim/rng.ts';
 import { clamp, compareIds } from '../domain/math.ts';
-import { fairSalaryDollarsFor, tradeSeasonKey } from './valuation.ts';
+import { fairSalaryDollarsFor } from './valuation.ts';
 
 export interface TradeSnapshotProspect {
   readonly playerId: string;
@@ -461,8 +461,4 @@ export function buildTradeLeagueSnapshot(input: BuildTradeLeagueSnapshotInput): 
   });
 
   return tradeLeagueSnapshotSchema.parse({ schemaVersion: 1, seasonYear: input.seasonYear, teams: rawTeams, players: rawPlayers });
-}
-
-export function tradeSnapshotSeasonKey(seasonYear: number): string {
-  return tradeSeasonKey(seasonYear);
 }

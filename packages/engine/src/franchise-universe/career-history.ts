@@ -53,25 +53,6 @@ export function teamDisplayName(state: UniverseState, teamId: string | null): st
   return state.teams.find((team) => team.teamId === teamId)?.displayName ?? teamId;
 }
 
-/** Record a trade move for every player changing teams in a proposal side. */
-export function recordUniverseTradeCareerEvents(
-  state: UniverseState,
-  moves: readonly { readonly playerId: string; readonly fromTeamId: string; readonly toTeamId: string }[],
-): void {
-  for (const move of moves) {
-    if (move.fromTeamId === move.toTeamId) continue;
-    const player = state.players.find((entry) => entry.playerId === move.playerId);
-    if (player === undefined) continue;
-    recordUniverseCareerEvent(
-      state,
-      player,
-      'traded',
-      move.toTeamId as FranchiseId,
-      `Traded from ${teamDisplayName(state, move.fromTeamId)} to ${teamDisplayName(state, move.toTeamId)}`,
-    );
-  }
-}
-
 const CAREER_STAT_FIELDS = [
   'gamesPlayed',
   'starts',

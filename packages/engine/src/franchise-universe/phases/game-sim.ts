@@ -135,17 +135,24 @@ function ensureTeamHealthRecord(state: UniverseState, teamId: string, roster: re
 }
 
 export function ensureHealthForRoster(state: UniverseState): void {
-  const rosters = rostersByTeamOf(state);
+  ensureHealthForRosters(state, rostersByTeamOf(state));
+}
+
+function ensureHealthForRosters(state: UniverseState, rosters: ReadonlyMap<string, UniversePlayer[]>): void {
   for (const team of state.teams) {
     ensureTeamHealthRecord(state, team.teamId, rosters.get(team.teamId) ?? []);
   }
 }
 
-function ensureTeamHealthEntry(state: UniverseState, teamId: string): UniverseTeamHealth | undefined {
+function ensureTeamHealthEntry(
+  state: UniverseState,
+  teamId: string,
+  rosters?: ReadonlyMap<string, UniversePlayer[]>,
+): UniverseTeamHealth | undefined {
   if (!state.teams.some((team) => team.teamId === teamId)) {
     return state.season.health[teamId];
   }
-  return ensureTeamHealthRecord(state, teamId, teamRosterOf(state, teamId));
+  return ensureTeamHealthRecord(state, teamId, rosters?.get(teamId) ?? teamRosterOf(state, teamId));
 }
 
 interface SelectedSide {
@@ -158,8 +165,8 @@ interface SelectedSide {
   readonly restingAtStart: Set<string>;
 }
 
-function ensureTeamHealth(state: UniverseState, teamId: string): UniverseTeamHealth {
-  const health = ensureTeamHealthEntry(state, teamId);
+function ensureTeamHealth(state: UniverseState, teamId: string, rosters?: ReadonlyMap<string, UniversePlayer[]>): UniverseTeamHealth {
+  const health = ensureTeamHealthEntry(state, teamId, rosters);
   if (health === undefined) throw new Error(`hot seat: missing team health ${teamId}`);
   return health;
 }
@@ -208,11 +215,12 @@ function selectSide(
   descriptor: LeagueGameDescriptor,
   profile: EraSimulationProfile,
   labGame: UniverseRuntimeGameExperiment | null,
+  rosters: ReadonlyMap<string, UniversePlayer[]>,
 ): SelectedSide {
   const team = state.teams.find((entry) => entry.teamId === teamId);
   if (team === undefined) throw new Error(`hot seat: unknown team ${teamId}`);
-  const teamHealth = ensureTeamHealth(state, teamId);
-  const roster = teamRosterOf(state, teamId);
+  const teamHealth = ensureTeamHealth(state, teamId, rosters);
+  const roster = rosters.get(teamId) ?? teamRosterOf(state, teamId);
   const clearUnavailableForForced = (health: UniversePlayerHealth | undefined): void => {
     if (health === undefined) return;
     normalizeUniversePlayerHealth(health);
@@ -617,7 +625,13 @@ function teamInput(state: UniverseState, side: SelectedSide): FullCourtTeamGameI
   };
 }
 
-function recoverBeforeTipoff(state: UniverseState, teamId: string, dayOffset: number, experiment?: UniverseRuntimeHooks): number {
+function recoverBeforeTipoff(
+  state: UniverseState,
+  teamId: string,
+  dayOffset: number,
+  rosters: ReadonlyMap<string, UniversePlayer[]>,
+  experiment?: UniverseRuntimeHooks,
+): number {
   const previous = state.season.games.findLast((game) => game.homeTeamId === teamId || game.awayTeamId === teamId);
   const gapDays = previous === undefined ? 0 : Math.max(0, dayOffset - previous.dayOffset);
   const teamHealth = state.season.health[teamId];
@@ -630,9 +644,7 @@ function recoverBeforeTipoff(state: UniverseState, teamId: string, dayOffset: nu
   }
   // Two-way-motor players bounce back faster between games.
   const motorIds = new Set(
-    state.players
-      .filter((p) => p.teamId === teamId && p.identity?.traits.includes('two-way-motor') === true)
-      .map((p) => p.playerId as string),
+    (rosters.get(teamId) ?? []).filter((p) => p.identity?.traits.includes('two-way-motor') === true).map((p) => p.playerId as string),
   );
   if (motorIds.size > 0 && teamHealth !== undefined) {
     for (const [playerId, health] of Object.entries(teamHealth.players)) {
@@ -725,9 +737,10 @@ function inGameHazardsFor(
   side: SelectedSide,
   descriptor: LeagueGameDescriptor,
   gapDays: number,
-  experiment?: UniverseRuntimeHooks,
+  experiment: UniverseRuntimeHooks | undefined,
+  rosters: ReadonlyMap<string, UniversePlayer[]>,
 ): Record<string, number> {
-  const teamHealth = ensureTeamHealth(state, side.teamId);
+  const teamHealth = ensureTeamHealth(state, side.teamId, rosters);
   const teamControlled = experiment?.allTeamsAi === true ? false : side.teamId === state.userTeamId;
   const trainingIntensity = experiment?.trainingIntensityFor?.(side.teamId) ?? undefined;
   const injuryRiskScale = experiment?.injuryRiskScaleFor?.(side.teamId) ?? undefined;
@@ -760,13 +773,14 @@ function applyInGameInjuries(
   inGameInjuries: readonly FullCourtInGameInjury[],
   sidesByTeam: ReadonlyMap<string, SelectedSide>,
   injuryRng: ReturnType<typeof createRng>,
-  experiment?: UniverseRuntimeHooks,
+  experiment: UniverseRuntimeHooks | undefined,
+  rosters: ReadonlyMap<string, UniversePlayer[]>,
 ): Map<string, Set<string>> {
   const injuredByTeam = new Map<string, Set<string>>();
   for (const injury of inGameInjuries) {
     const side = sidesByTeam.get(injury.teamId);
     if (side === undefined) continue;
-    const teamHealth = ensureTeamHealth(state, injury.teamId);
+    const teamHealth = ensureTeamHealth(state, injury.teamId, rosters);
     const health = teamHealth.players[injury.playerId];
     if (health === undefined) continue;
     normalizeUniversePlayerHealth(health);
@@ -819,7 +833,8 @@ function applyPostGameHealth(
   sides: ReadonlyArray<{ side: SelectedSide; gapDays: number }>,
   inGameInjuredByTeam: ReadonlyMap<string, ReadonlySet<string>>,
   injuryRng: ReturnType<typeof createRng>,
-  experiment?: UniverseRuntimeHooks,
+  experiment: UniverseRuntimeHooks | undefined,
+  rosters: ReadonlyMap<string, UniversePlayer[]>,
 ): void {
   const minutesByTeamPlayer = new Map<string, Map<string, number>>();
   for (const box of [result.home, result.away]) {
@@ -828,10 +843,10 @@ function applyPostGameHealth(
     minutesByTeamPlayer.set(box.teamId, map);
   }
   for (const { side, gapDays } of sides) {
-    const teamHealth = ensureTeamHealth(state, side.teamId);
+    const teamHealth = ensureTeamHealth(state, side.teamId, rosters);
     const teamHealthPlayers = teamHealth.players;
     const minutesByPlayer = minutesByTeamPlayer.get(side.teamId) ?? new Map<string, number>();
-    const roster = teamRosterOf(state, side.teamId);
+    const roster = rosters.get(side.teamId) ?? teamRosterOf(state, side.teamId);
     const teamControlled = experiment?.allTeamsAi === true ? false : side.teamId === state.userTeamId;
     const trainingIntensity = experiment?.trainingIntensityFor?.(side.teamId) ?? undefined;
     const injuryRiskScale = experiment?.injuryRiskScaleFor?.(side.teamId) ?? undefined;
@@ -1150,7 +1165,8 @@ export function simulateUniverseGame(
   context: EngineContext,
   options?: { readonly record?: boolean; readonly experiment?: UniverseRuntimeHooks },
 ): UniverseGameSimulation {
-  ensureHealthForRoster(state);
+  const rosters = rostersByTeamOf(state);
+  ensureHealthForRosters(state, rosters);
   const experiment = options?.experiment;
   const seed = universeGameSeed(state.runSeed, state.seasonYear, descriptor.gameId);
   const gameNumber = descriptor.phase === 'regular' ? descriptor.slot : 100 + (descriptor.round ?? 1) * 10 + (descriptor.gameOrdinal ?? 1);
@@ -1164,6 +1180,7 @@ export function simulateUniverseGame(
     descriptor,
     profile,
     labGame,
+    rosters,
   );
   const awaySide = selectSide(
     state,
@@ -1173,9 +1190,10 @@ export function simulateUniverseGame(
     descriptor,
     profile,
     labGame,
+    rosters,
   );
-  const homeGap = recoverBeforeTipoff(state, descriptor.homeTeamId, descriptor.dayOffset, experiment);
-  const awayGap = recoverBeforeTipoff(state, descriptor.awayTeamId, descriptor.dayOffset, experiment);
+  const homeGap = recoverBeforeTipoff(state, descriptor.homeTeamId, descriptor.dayOffset, rosters, experiment);
+  const awayGap = recoverBeforeTipoff(state, descriptor.awayTeamId, descriptor.dayOffset, rosters, experiment);
   const applyTeamPlan = (input: FullCourtTeamGameInput, side: 'home' | 'away', selectedSide: SelectedSide): FullCourtTeamGameInput => {
     const plan =
       labGame?.teamPlan?.({
@@ -1205,8 +1223,8 @@ export function simulateUniverseGame(
   };
   const homeInput = applyTeamPlan(teamInput(state, homeSide), 'home', homeSide);
   const awayInput = applyTeamPlan(teamInput(state, awaySide), 'away', awaySide);
-  const homeHazards = inGameHazardsFor(state, homeSide, descriptor, homeGap, experiment);
-  const awayHazards = inGameHazardsFor(state, awaySide, descriptor, awayGap, experiment);
+  const homeHazards = inGameHazardsFor(state, homeSide, descriptor, homeGap, experiment, rosters);
+  const awayHazards = inGameHazardsFor(state, awaySide, descriptor, awayGap, experiment, rosters);
   const userSide = descriptor.homeTeamId === state.userTeamId ? 'home' : descriptor.awayTeamId === state.userTeamId ? 'away' : null;
   const isUserGame = userSide !== null;
   const record = options?.record === true && isUserGame;
@@ -1246,7 +1264,7 @@ export function simulateUniverseGame(
     [homeSide.teamId, homeSide],
     [awaySide.teamId, awaySide],
   ]);
-  const inGameInjuredByTeam = applyInGameInjuries(state, descriptor, inGameInjuries, sidesByTeam, injuryRng, experiment);
+  const inGameInjuredByTeam = applyInGameInjuries(state, descriptor, inGameInjuries, sidesByTeam, injuryRng, experiment, rosters);
   applyPostGameHealth(
     state,
     descriptor,
@@ -1258,6 +1276,7 @@ export function simulateUniverseGame(
     inGameInjuredByTeam,
     injuryRng,
     experiment,
+    rosters,
   );
   if (descriptor.phase === 'playoff' && state.season.regularPlayerStats === undefined && state.season.completedRegularSlots >= 82) {
     state.season.regularPlayerStats = state.season.playerStats.map((row) => ({ ...row }));

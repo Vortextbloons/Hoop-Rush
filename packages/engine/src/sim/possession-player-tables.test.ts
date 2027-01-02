@@ -2,7 +2,12 @@ import { describe, expect, test } from 'bun:test';
 import { playerIdSchema } from '@hoop-rush/data-contracts';
 import { buildLegalSimulationTeam, buildSimulationPlayer, DEFAULT_ERA_SIM_PROFILE } from '@hoop-rush/test-fixtures';
 import { prepareTeam } from './prepare.ts';
-import { eraProfileContentId, markTeamPrepContentStable, simulationPlayerContentId } from './possession-player-tables.ts';
+import {
+  _teamTablesContentKey,
+  eraProfileContentId,
+  markTeamPrepContentStable,
+  simulationPlayerContentId,
+} from './possession-player-tables.ts';
 import { _buildCachedTeamTables } from './possession-wasm.ts';
 
 describe('semantic content ids', () => {
@@ -64,5 +69,19 @@ describe('team tables content cache', () => {
     expect(second.restData).toBe(first.restData);
     expect(second.pickData).toBe(first.pickData);
     expect(second.assistData).toBe(first.assistData);
+  });
+
+  test('precomputed roster content matches the walked table key', () => {
+    const fallbackPrep = prepareTeam(team, profile, { interactionPass: true, adaptationScale: 1 });
+    markTeamPrepContentStable(fallbackPrep, 'parts');
+    const fallback = _teamTablesContentKey(team, fallbackPrep, profile, 1, 'parts|m1');
+    const cachedPrep = prepareTeam(team, profile, { interactionPass: true, adaptationScale: 1 });
+    const ids = team.players.map((player) => String(simulationPlayerContentId(player))).join(',');
+    const slots = team.players.map((_, index) => String(cachedPrep.responsibilitySlots[index] ?? index)).join(',');
+    markTeamPrepContentStable(cachedPrep, 'parts', {
+      profileId: eraProfileContentId(profile),
+      rosterKey: `${String(team.players.length)}|${slots}|${ids}`,
+    });
+    expect(_teamTablesContentKey(team, cachedPrep, profile, 1, 'parts|m1')).toBe(fallback);
   });
 });

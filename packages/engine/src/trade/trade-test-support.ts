@@ -90,30 +90,6 @@ export function makePickAsset(input: {
   };
 }
 
-export function makeSwapAsset(input: {
-  assetId: string;
-  counterpartyTeamId: string;
-  year: number;
-  round?: 1 | 2;
-  protection?: 'unprotected' | 'top-3' | 'lottery';
-}): {
-  assetId: string;
-  kind: 'swap';
-  counterpartyTeamId: string;
-  round: 1 | 2;
-  year: number;
-  protection: 'unprotected' | 'top-3' | 'lottery';
-} {
-  return {
-    assetId: input.assetId,
-    kind: 'swap',
-    counterpartyTeamId: input.counterpartyTeamId,
-    round: input.round ?? 1,
-    year: input.year,
-    protection: input.protection ?? 'unprotected',
-  };
-}
-
 export function makeTradeIndex(args: {
   snapshot: TradeLeagueSnapshot;
   personalities: Readonly<Record<string, TradeGmPersonality>>;
@@ -147,11 +123,3 @@ export function makeProposal(input: {
     ],
   });
 }
-
-export const ALL_PERSONALITIES: readonly TradeGmPersonality[] = [
-  'tank-commander',
-  'win-now-desperate',
-  'analytics-lab',
-  'chaos-gm',
-  'balanced',
-];

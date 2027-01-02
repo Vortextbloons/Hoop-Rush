@@ -3,6 +3,7 @@ import { expireUniverseIncomingOffers } from './trade-tools.ts';
 import { syncUniverseCoaching } from './state.ts';
 import { universeShopTradePlayer } from './trade-tools.ts';
 import { compareIds } from './util.ts';
+import { cloneUniverseState } from './clone-state.ts';
 import { acceptedResult, rejectionResult, type UniverseCommandEnvironment, type UniverseCommandOutcome } from './command-results.ts';
 import {
   handleAdvancePlayoffs,
@@ -149,7 +150,7 @@ export function applyUniverseCommand(
       }),
     };
   }
-  const next = structuredClone(state);
+  const next = cloneUniverseState(state);
   const phaseBefore = next.phase;
   let outcome: CommandHandlerResult;
   try {

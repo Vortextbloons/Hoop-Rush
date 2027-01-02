@@ -3,7 +3,7 @@ import type { Rng, WeightedPickTable } from './rng.ts';
 import { buildTrustedWeightedPickTable } from './rng.ts';
 import type { HavocEvidence } from './havoc-runtime.ts';
 import { ENGINE_CONSTANTS, type PositionResponsibilityModifiers } from './constants.ts';
-import { creationScore, effectiveThreeSkill, interiorScoringScore, spacingScore } from '../domain/archetypes.ts';
+import { creationScore, effectiveThreeSkill, spacingScore } from '../domain/archetypes.ts';
 import { ratingSplit } from '../domain/rating-splits.ts';
 import { SHOT_ZONES } from '../domain/zones.ts';
 import { creationResponsibility } from './offense.ts';
@@ -19,11 +19,6 @@ const ACTION_INDEX: Record<ActionType, number> = {
   cut: 5,
   transition: 6,
 };
-export interface ShotSelection {
-  shooter: SimulationPlayer;
-  initiator: SimulationPlayer;
-  passed: boolean;
-}
 export function initiatorWeight(player: SimulationPlayer, modifiers: PositionResponsibilityModifiers): number {
   return creationResponsibility(player) * modifiers.initiation;
 }
@@ -88,16 +83,6 @@ const ACTION_START_TYPES: readonly PossessionStartType[] = [
   'defensiveRebound',
   'offensiveRebound',
 ];
-export function scaledActionWeights(weights: readonly number[], start: PossessionStartType): number[] {
-  const transitionIndex = ACTION_INDEX.transition;
-  const scale = ENGINE_CONSTANTS.transitionStartMultiplier[start];
-  const scaled = new Array<number>(ACTION_TYPES.length);
-  for (let i = 0; i < ACTION_TYPES.length; i += 1) {
-    const raw = weights[i] ?? 0;
-    scaled[i] = Math.max(0, i === transitionIndex ? raw * scale : raw);
-  }
-  return scaled;
-}
 export function buildActionStartTables(weights: readonly number[]): ActionStartTables {
   const byStart = {} as Record<PossessionStartType, WeightedPickTable>;
   const transitionIndex = ACTION_INDEX.transition;
@@ -118,14 +103,6 @@ export function buildActionStartTables(weights: readonly number[]): ActionStartT
 }
 export function pickPreparedAction(tables: ActionStartTables, rng: Rng, start: PossessionStartType): ActionType {
   return rng.weightedPickTable(ACTION_TYPES, tables.byStart[start]);
-}
-export function pickAction(
-  _initiator: SimulationPlayer,
-  weights: readonly number[],
-  rng: Rng,
-  start: PossessionStartType = 'neutral',
-): ActionType {
-  return pickPreparedAction(buildActionStartTables(weights), rng, start);
 }
 export function passProbability(initiator: SimulationPlayer, action: ActionType): number {
   const actionBase =
@@ -148,47 +125,6 @@ export interface TeammateShotWeights {
 }
 export interface TeammateShots {
   byAction: TeammateShotWeights[];
-}
-export function teammateShotWeightsFor(
-  teammates: SimulationPlayer[],
-  action: ActionType,
-  positionModifiers: ReadonlyMap<string, PositionResponsibilityModifiers>,
-  keyOf: (player: SimulationPlayer) => string,
-  demandOf: (player: SimulationPlayer) => number,
-  actionFitOf?: (player: SimulationPlayer, action: ActionType) => number,
-): TeammateShotWeights {
-  const weights = teammates.map(
-    (p) =>
-      demandOf(p) *
-      (actionFitOf !== undefined
-        ? actionFitOf(p, action) *
-          (action === 'pickAndRollRoll' ? (positionModifiers.get(keyOf(p))?.rollMan ?? positionModifiers.get(p.playerId)?.rollMan ?? 1) : 1)
-        : action === 'pickAndRollRoll'
-          ? (0.5 + p.tendencies.pickAndRollRollManRate / 50) *
-            (0.6 + 0.4 * interiorScoringScore(p)) *
-            (positionModifiers.get(keyOf(p))?.rollMan ?? positionModifiers.get(p.playerId)?.rollMan ?? 1)
-          : action === 'postUp'
-            ? 0.6 + 0.4 * interiorScoringScore(p)
-            : spacingWeight(p)),
-  );
-  return { teammates, weights, pickTable: buildTrustedWeightedPickTable(weights) };
-}
-export function pickShot(
-  shots: TeammateShots,
-  initiator: SimulationPlayer,
-  action: ActionType,
-  rng: Rng,
-  passP?: readonly number[],
-): ShotSelection {
-  const pass =
-    passP === undefined ? passProbability(initiator, action) : (passP[ACTION_INDEX[action]] ?? passProbability(initiator, action));
-  if (!rng.chance(pass)) {
-    return { shooter: initiator, initiator, passed: false };
-  }
-  const selected = shots.byAction[ACTION_INDEX[action]];
-  if (selected === undefined) throw new Error(`missing finishing distribution for ${action}`);
-  if (selected.teammates.length === 0) return { shooter: initiator, initiator, passed: false };
-  return { shooter: rng.weightedPickTable(selected.teammates, selected.pickTable), initiator, passed: true };
 }
 export interface DefenderBase {
   weights: number[][];

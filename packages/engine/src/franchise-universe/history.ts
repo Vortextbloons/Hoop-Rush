@@ -27,6 +27,7 @@ import { championshipPlayerIdsOf, recordUniverseCareerEvent } from './career-his
 import { buildUniverseSeasonRecordBook, mergeUniverseLeagueGameHighs } from './records.ts';
 import { getHotSeatScenarioRule } from './variants/hot-seat/scenario-rules.ts';
 import { compareIds, round1 } from './util.ts';
+import { cloneUniverseState } from './clone-state.ts';
 
 function leadersForState(state: UniverseState): UniversePlayerLeader[] {
   const teamsById = new Map(state.teams.map((team) => [team.teamId, team]));
@@ -86,7 +87,7 @@ export function buildUniverseSeasonArchive(state: UniverseState): UniverseSeason
     userRegularLosses: userRow?.losses ?? 0,
     userPlayoffFinish,
     standings: standingRows,
-    playoffs: state.playoffs === null ? null : structuredClone(state.playoffs),
+    playoffs: state.playoffs === null ? null : cloneUniverseState(state.playoffs),
     awards: awardsView.winners,
     honorTeams: awardsView.teams,
     leaders: leadersForState(state),
@@ -157,7 +158,7 @@ function tradeSidesDetail(entry: {
 }
 
 export function buildUniverseReportCard(state: UniverseState): UniverseReportCard {
-  if (state.frozenOutcome !== null) return structuredClone(state.frozenOutcome.reportCard);
+  if (state.frozenOutcome !== null) return cloneUniverseState(state.frozenOutcome.reportCard);
   const rule = getHotSeatScenarioRule(state.header.scenarioId);
   const metrics = collectUniverseRunMetrics(state);
   const mandate = evaluateHotSeatMandate(state, metrics);

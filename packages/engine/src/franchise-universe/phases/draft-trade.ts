@@ -8,6 +8,7 @@ import { rosterCountsForTeam, rosterSlotOf } from '../roster.ts';
 import { ensureUniverseDraftStarted } from './draft.ts';
 import { rebuildRushProtectedPlayerRejection } from '../variants/rebuild-rush/protection.ts';
 import { rebuildRushTradeRestrictionRejection } from '../variants/rebuild-rush/restrictions.ts';
+import { cloneUniverseState } from '../clone-state.ts';
 
 export interface UniverseDraftTradeRosterCount {
   readonly teamId: FranchiseId;
@@ -189,7 +190,7 @@ function prepareDraftTrade(
   const roster = draftTradeRosterCounts(state, initiatorSide, partnerSide);
 
   // Virtual snapshot: live slots become pick assets owned by their holder.
-  const virtual = structuredClone(state);
+  const virtual = cloneUniverseState(state);
   const virtualDraft = virtual.draft as NonNullable<typeof virtual.draft>;
   const assetByPickId = new Map(virtual.draftAssets.map((asset) => [asset.pickId, asset]));
   for (const slot of liveSlots) {

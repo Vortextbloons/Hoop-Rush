@@ -91,11 +91,6 @@ export function tradeIncomingRefs(
   return predecessor === undefined ? { playerIds: [], assetIds: [] } : { playerIds: predecessor.playerIds, assetIds: predecessor.assetIds };
 }
 
-export function tradeDestinationTeamId(proposal: TradeProposal, sideIndex: number): string | null {
-  const destination = proposal.sides[tradeDestinationIndex(proposal.sides.length, sideIndex)];
-  return destination?.teamId ?? null;
-}
-
 export function formatTradeDollars(dollars: number): string {
   const rounded = Math.round(dollars);
   const digits = String(Math.abs(rounded)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');

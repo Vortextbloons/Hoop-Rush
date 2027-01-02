@@ -29,7 +29,6 @@ const MODERN_3P_RATE = 0.4036;
 export function eraAdaptationScale(threePointRate: number): number {
   return clamp(Math.pow(Math.max(0, threePointRate) / MODERN_3P_RATE, 2.6), 0.08, 1);
 }
-const mean = (values: readonly number[]): number => values.reduce((sum, value) => sum + value, 0) / Math.max(1, values.length);
 
 export const INTERACTION_ZONE_COUNT = SHOT_ZONES.length;
 export const INTERACTION_ACTION_COUNT = ACTION_TYPES.length;
@@ -194,7 +193,6 @@ const ACTION_PRESSURE_SENSITIVITY: Record<ActionType, number> = {
   cut: 0.6,
   transition: 0.8,
 };
-const REBOUND_AVAILABILITY_ZONE_WEIGHTS: readonly number[] = [1, 1, 0.6, 0.4, 0.4];
 const ACTION_DIFFICULTY: Record<ActionType, number> = {
   isolation: 0.5,
   pickAndRoll: 0.8,
@@ -414,301 +412,18 @@ export function buildInteractionBlock(input: {
   /** Precomputed creationBurdenExtrPressure(offense, creatorShares) when the caller already computed it. */
   readonly burden?: readonly number[];
 }): { readonly block: number[]; readonly tables: InteractionTables } {
-  const tuner = ENGINE_CONSTANTS.interaction;
-  const { offense, offensePrep, defense, defensePrep } = input;
-  const count = offense.length;
-  const defenseCount = defense.length;
-  const cells = INTERACTION_ACTION_COUNT * INTERACTION_ZONE_COUNT;
-  const pressure = input.pressureVsSlot !== undefined ? [...input.pressureVsSlot] : pressureVsSlots(offense, defense, defensePrep);
-  const burden = input.burden !== undefined ? [...input.burden] : creationBurdenExtrPressure(offense, offensePrep.offense.creatorShares);
-
-  const creationPassed = new Array<number>(count * cells);
-  const creationSelf = new Array<number>(count * cells);
-  for (let i = 0; i < count; i += 1) {
-    const player = offense[i];
-    if (player === undefined) continue;
-    const advantage =
-      creatorAdvantage(player, pressure[i] ?? tuner.pressureNeutral) -
-      tuner.workloadCreationPenalty * workloadExcessOf(offensePrep, i, player);
-    const playerBase = i * cells;
-    for (let actionIndex = 0; actionIndex < INTERACTION_ACTION_COUNT; actionIndex += 1) {
-      const actionScale = ACTION_CREATION_VALUES[actionIndex] ?? 1;
-      const selfScale = ACTION_SELF_CREATION_VALUES[actionIndex] ?? 1;
-      const zoneBenefits = CREATION_ZONE_BENEFITS[actionIndex];
-      const cellBase = playerBase + actionIndex * INTERACTION_ZONE_COUNT;
-      for (let zoneIndex = 0; zoneIndex < INTERACTION_ZONE_COUNT; zoneIndex += 1) {
-        const zoneBenefit = zoneBenefits?.[zoneIndex] ?? 1;
-        const cell = cellBase + zoneIndex;
-        const passed = advantage * actionScale * zoneBenefit * tuner.passedCreationScale;
-        const self = advantage * selfScale * zoneBenefit * tuner.selfCreationScale;
-        creationPassed[cell] =
-          passed < tuner.creationFloor ? tuner.creationFloor : passed > tuner.passedCreationMax ? tuner.passedCreationMax : passed;
-        const floor = tuner.creationFloor * 0.8;
-        creationSelf[cell] = self < floor ? floor : self > tuner.selfCreationMax ? tuner.selfCreationMax : self;
-      }
-    }
-  }
-
-  // Action-specific turnover risk. The kernel checks security first, then
-  // action risk only for survivors, so the two stages are conditional:
-  //   P(turnover) = s + (1 - s) * reach * E[a | reached]
-  // Let A = reach * E[a | reached] be the unconditional action allocation
-  // (a share of the handler budget). Solving s = (T - A) / (1 - A) makes the
-  // combined probability equal the budget T exactly, including the share of
-  // trips that never reach the action check.
-  // Defensive pressure sensitivity is action-specific (pick-and-roll
-  // deliveries suffer most from pressure; spot-ups least) so pressure
-  // discriminates between actions instead of normalizing away.
-  const ACTION_REACH_SHARE = 0.95;
-  const actionRisk = new Array<number>(count * INTERACTION_ACTION_COUNT).fill(0);
-  const securityScale = new Array<number>(count).fill(1);
-  const rawRisks = new Array<number>(INTERACTION_ACTION_COUNT);
-  for (let i = 0; i < count; i += 1) {
-    const player = offense[i];
-    if (player === undefined) continue;
-    const totalBudget = input.turnoverBase[i] ?? 0;
-    if (totalBudget <= 0) continue;
-    const passingWeakness = clamp((82 - player.ratings.passing) / 42, 0.35, 1.9);
-    const handlingWeakness = clamp((80 - player.ratings.ballHandling) / 45, 0.4, 1.8);
-    const pressureExcess = Math.max(0, (pressure[i] ?? 0.68) - 0.6);
-    const playerKey = offensePrep.keyOf(player);
-    const actionWeights = offensePrep.actionWeights.get(playerKey) ?? [];
-    const passP = offensePrep.passP.get(playerKey) ?? [];
-    for (let actionIndex = 0; actionIndex < INTERACTION_ACTION_COUNT; actionIndex += 1) {
-      const passShare = passP[actionIndex] ?? 0;
-      const difficulty = ACTION_DIFFICULTY_VALUES[actionIndex] ?? 1;
-      const pressureFactor = 0.65 + pressureExcess * 1.3 * (ACTION_PRESSURE_SENSITIVITY_VALUES[actionIndex] ?? 1);
-      rawRisks[actionIndex] = difficulty * pressureFactor * (passShare * passingWeakness + (1 - passShare) * 0.5 * handlingWeakness);
-    }
-    let weightTotal = 0;
-    for (let actionIndex = 0; actionIndex < INTERACTION_ACTION_COUNT; actionIndex += 1) weightTotal += actionWeights[actionIndex] ?? 0;
-    let expectedRaw = 0;
-    if (weightTotal > 0) {
-      for (let actionIndex = 0; actionIndex < INTERACTION_ACTION_COUNT; actionIndex += 1) {
-        expectedRaw += ((actionWeights[actionIndex] ?? 0) / weightTotal) * (rawRisks[actionIndex] ?? 0);
-      }
-    }
-    const share = clamp(tuner.actionRiskShare * (0.6 + 0.4 * passingWeakness), 0.16, 0.55);
-    const actionAllocation = Math.min(totalBudget * 0.85, totalBudget * share);
-    const targetConditional = actionAllocation / ACTION_REACH_SHARE;
-    const securityProb = clamp((totalBudget - actionAllocation) / Math.max(1e-9, 1 - actionAllocation), 0.005, totalBudget);
-    securityScale[i] = securityProb / totalBudget;
-    const scale = expectedRaw > 1e-9 ? targetConditional / expectedRaw : 0;
-    const riskBase = i * INTERACTION_ACTION_COUNT;
-    for (let actionIndex = 0; actionIndex < INTERACTION_ACTION_COUNT; actionIndex += 1) {
-      const risk = (rawRisks[actionIndex] ?? 0) * scale;
-      actionRisk[riskBase + actionIndex] = risk < 0 ? 0 : risk > 0.3 ? 0.3 : risk;
-    }
-  }
-
-  // Rim deterrence from the actual defensive lineup's rim protection. The
-  // primary protector carries two-thirds of the strength and the rest of the
-  // lineup shares the remaining third, so overlapping interior defenders
-  // add less and less rather than stacking linearly.
-  const rimRatings = defense.map((defender) => rimRatingOf(defender));
-  const defenderRim = rimRatings.map((rating) => clamp((rating - tuner.defenderRimPivot) / tuner.defenderRimRange, 0, 1));
-  const rimSorted = [...rimRatings].sort((a, b) => b - a);
-  const rimTop = rimSorted[0] ?? 70;
-  const rimRest = rimSorted.slice(1);
-  const rimStrength = rimRest.length === 0 ? rimTop : (2 * rimTop) / 3 + mean(rimRest) / 3;
-
-  // Defensive positioning availability: each defender matched against a
-  // credible perimeter shooter (especially a stretch five) is pulled away
-  // from help, contests, blocks, and the glass. Mobile defenders recover more
-  // often than rim-bound anchors.
-  let protectorIndex = 0;
-  for (let index = 1; index < rimRatings.length; index += 1) {
-    if ((rimRatings[index] ?? 0) > (rimRatings[protectorIndex] ?? 0)) protectorIndex = index;
-  }
-  const offenseRanks = offense.map((player) => positionRankOf(player));
-  const offenseHeights = offense.map((player) => player.heightInches ?? 0);
-  const defenderMatchups = defense.map((defender) => {
-    const defenderRank = positionRankOf(defender);
-    let best = 0;
-    let bestDistance = Number.POSITIVE_INFINITY;
-    let bestHeight = -1;
-    for (let index = 0; index < offense.length; index += 1) {
-      const distance = Math.abs((offenseRanks[index] ?? 3) - defenderRank);
-      const height = offenseHeights[index] ?? 0;
-      if (distance < bestDistance || (distance === bestDistance && height > bestHeight)) {
-        best = index;
-        bestDistance = distance;
-        bestHeight = height;
-      }
-    }
-    return best;
-  });
-  const offenseThreats = offense.map((player) => shootingThreat(player));
-  const defenderHelpAvailability = defense.map((defender, defenderIndex) => {
-    const threat = offenseThreats[defenderMatchups[defenderIndex] ?? 0] ?? 0;
-    const pull = clamp((threat - tuner.stretchPullThreshold) / tuner.stretchPullRange, 0, 1);
-    const mobility = clamp((defender.ratings.perimeterDefense - 50) / 40, 0, 1);
-    const displacement = pull * (1 - tuner.stretchMobilityRecovery * mobility);
-    return clamp(1 - (1 - tuner.rimAvailabilityMin) * displacement, tuner.rimAvailabilityMin, 1);
-  });
-  const rimAvailability = defenderHelpAvailability[protectorIndex] ?? 1;
-  const deterrenceBase =
-    clamp((rimStrength - tuner.rimDeterrencePivot) / tuner.rimDeterrenceRange, 0, 1) * tuner.rimDeterrenceMax * rimAvailability;
-
-  const defenderAvailability = new Array<number>(count * defenseCount * INTERACTION_ZONE_COUNT);
-  const helpAvailabilityByZone: number[][] = [];
-  for (let defenderIndex = 0; defenderIndex < defenseCount; defenderIndex += 1) {
-    const help = defenderHelpAvailability[defenderIndex] ?? 1;
-    const row = new Array<number>(INTERACTION_ZONE_COUNT);
-    for (let zoneIndex = 0; zoneIndex < INTERACTION_ZONE_COUNT; zoneIndex += 1) {
-      const available = 1 - (1 - help) * (DEFENDER_ZONE_AVAIL_WEIGHTS[zoneIndex] ?? 0);
-      row[zoneIndex] = available < 0.35 ? 0.35 : available > 1 ? 1 : available;
-    }
-    helpAvailabilityByZone.push(row);
-  }
-  for (let shooterIndex = 0; shooterIndex < count; shooterIndex += 1) {
-    for (let defenderIndex = 0; defenderIndex < defenseCount; defenderIndex += 1) {
-      const onBall = defenderMatchups[defenderIndex] === shooterIndex;
-      const base = (shooterIndex * defenseCount + defenderIndex) * INTERACTION_ZONE_COUNT;
-      if (onBall) {
-        for (let zoneIndex = 0; zoneIndex < INTERACTION_ZONE_COUNT; zoneIndex += 1) defenderAvailability[base + zoneIndex] = 1;
-      } else {
-        const row = helpAvailabilityByZone[defenderIndex];
-        for (let zoneIndex = 0; zoneIndex < INTERACTION_ZONE_COUNT; zoneIndex += 1) {
-          defenderAvailability[base + zoneIndex] = row?.[zoneIndex] ?? 1;
-        }
-      }
-    }
-  }
-  const defenderReboundAvailability = new Array<number>(defenseCount);
-  for (let defenderIndex = 0; defenderIndex < defenseCount; defenderIndex += 1) {
-    const help = defenderHelpAvailability[defenderIndex] ?? 1;
-    const value = 0.5 + 0.5 * help;
-    defenderReboundAvailability[defenderIndex] = value < 0.5 ? 0.5 : value > 1 ? 1 : value;
-  }
-  const rimDeterrence = new Array<number>(count * INTERACTION_ACTION_COUNT);
-  for (let i = 0; i < count; i += 1) {
-    const player = offense[i];
-    const drive = 0.65 + (player?.tendencies.driveRate ?? 0) / 60;
-    const driveFactor = drive < 0.65 ? 0.65 : drive > 1.3 ? 1.3 : drive;
-    const base = i * INTERACTION_ACTION_COUNT;
-    for (let actionIndex = 0; actionIndex < INTERACTION_ACTION_COUNT; actionIndex += 1) {
-      const value =
-        deterrenceBase *
-        (ACTION_DRIVE_VALUES[actionIndex] ?? 1) *
-        driveFactor *
-        (1 + tuner.workloadDeterrenceScale * (player === undefined ? 0 : workloadExcessOf(offensePrep, i, player)));
-      rimDeterrence[base + actionIndex] = value < 0 ? 0 : value > 0.6 ? 0.6 : value;
-    }
-  }
-
-  // Shooting-foul adjustments depend on the actual contesting defender's rim
-  // involvement, action, and shot zone. Rim protectors pay for contesting
-  // drives and, to a lesser degree, floaters; perimeter contests stay
-  // neutral unless a rim-bound defender is actually mismatched closing out
-  // on a perimeter shooter.
-  const foulScale = new Array<number>(count * defenseCount * INTERACTION_CELLS);
-  const rimFoulBaseByDefenderAction = new Array<number[]>(defenseCount);
-  for (let defenderIndex = 0; defenderIndex < defenseCount; defenderIndex += 1) {
-    const rimInvolvement = defenderRim[defenderIndex] ?? 0;
-    const row = new Array<number>(INTERACTION_ACTION_COUNT);
-    for (let actionIndex = 0; actionIndex < INTERACTION_ACTION_COUNT; actionIndex += 1) {
-      row[actionIndex] = rimInvolvement * tuner.rimFoulScale * (ACTION_DRIVE_VALUES[actionIndex] ?? 1);
-    }
-    rimFoulBaseByDefenderAction[defenderIndex] = row;
-  }
-  for (let shooterIndex = 0; shooterIndex < count; shooterIndex += 1) {
-    const shooter = offense[shooterIndex];
-    const rawThreat = ((shooter?.ratings.threePoint ?? 68) - 68) / 24;
-    const shooterThreat = rawThreat < 0 ? 0 : rawThreat > 1 ? 1 : rawThreat;
-    for (let defenderIndex = 0; defenderIndex < defenseCount; defenderIndex += 1) {
-      const defender = defense[defenderIndex];
-      const rimInvolvement = defenderRim[defenderIndex] ?? 0;
-      const rawCloseout = (78 - (defender?.ratings.perimeterDefense ?? 78)) / 22;
-      const closeoutClosing = rawCloseout < 0 ? 0 : rawCloseout > 1 ? 1 : rawCloseout;
-      const closeout = rimInvolvement * shooterThreat * closeoutClosing * tuner.closeoutFoulScale;
-      const defenderBase = (shooterIndex * defenseCount + defenderIndex) * INTERACTION_CELLS;
-      const rimRow = rimFoulBaseByDefenderAction[defenderIndex];
-      for (let actionIndex = 0; actionIndex < INTERACTION_ACTION_COUNT; actionIndex += 1) {
-        const closeoutAction = CLOSEOUT_ACTION_VALUES[actionIndex] ?? 1;
-        const rimFoulBase = rimRow?.[actionIndex] ?? 0;
-        const actionBase = defenderBase + actionIndex * INTERACTION_ZONE_COUNT;
-        for (let zoneIndex = 0; zoneIndex < INTERACTION_ZONE_COUNT; zoneIndex += 1) {
-          const zoneWeight = FOUL_ZONE_WEIGHT_VALUES[zoneIndex] ?? 0;
-          const scale = zoneIndex < 3 ? 1 + rimFoulBase * zoneWeight : 1 + closeout * closeoutAction;
-          foulScale[actionBase + zoneIndex] = scale < 1 ? 1 : scale > 1.6 ? 1.6 : scale;
-        }
-      }
-    }
-  }
-
-  cachedBaselineBlock ??= baselineBlockTable();
-  const baselineBlock = [...cachedBaselineBlock];
-
-  const ratio = clamp((offensePrep.offensiveReboundMean - defensePrep.defensiveReboundMean) / 50, -1.3, 1.3);
-  const defRebWeights = defensePrep.rebounderWeights[1] ?? [];
-  const defRebWeightTotal = defRebWeights.reduce((sum, value) => sum + value, 0);
-  const teamReboundAvailability =
-    defRebWeightTotal > 0
-      ? defense.reduce((sum, _defender, index) => sum + (defRebWeights[index] ?? 0) * (defenderReboundAvailability[index] ?? 1), 0) /
-        defRebWeightTotal
-      : mean(defenderReboundAvailability);
-  const reboundAvailabilityPenalty = (1 - teamReboundAvailability) * tuner.reboundAvailabilityScale;
-  const reboundDelta = SHOT_ZONES.map((_zone, zoneIndex) => {
-    const zoneExtra = zoneIndex < 2 ? tuner.reboundExtraScale * 0.22 : -tuner.reboundExtraScale * 0.18;
-    const availabilityExtra = reboundAvailabilityPenalty * (REBOUND_AVAILABILITY_ZONE_WEIGHTS[zoneIndex] ?? 0);
-    return clamp(ratio * tuner.reboundExtraScale + zoneExtra + availabilityExtra, -0.045, 0.075);
-  });
-
-  const selfVolumePenalty = offense.map((player) => offensePrep.selfVolumePenalty.get(offensePrep.keyOf(player)) ?? 0);
-  const assistedVolumePenalty = offense.map((player) => offensePrep.assistedVolumePenalty.get(offensePrep.keyOf(player)) ?? 0);
-
-  const paceFactor = teamPaceFactor(offense, pressure);
-
-  const block = [
-    ...creationPassed,
-    ...creationSelf,
-    ...actionRisk,
-    ...rimDeterrence,
-    ...baselineBlock,
-    ...reboundDelta,
-    ...selfVolumePenalty,
-    ...assistedVolumePenalty,
-    paceFactor,
-    ...INTERACTION_START_FACTORS,
-    count === 5 && defense.length === 5
-      ? tuner.adaptationStrength *
-        eraAdaptationScale(offensePrep.profile?.targets.threePointRate.value ?? MODERN_3P_RATE) *
-        (offensePrep.adaptationScale ?? 1)
-      : 0,
-    ...defenderRim,
-    ...foulScale,
-    ...defenderAvailability,
-    ...defenderReboundAvailability,
-    1,
-  ];
-  const tables: InteractionTables = {
-    creationPassed,
-    creationSelf,
-    actionRisk,
-    rimDeterrence,
-    baselineBlock,
-    reboundDelta,
-    selfVolumePenalty,
-    assistedVolumePenalty,
-    paceFactor,
-    securityScale,
-    burden,
-    pressureVsSlot: pressure,
-    defenderRim,
-    foulScale,
-    defenderAvailability,
-    defenderReboundAvailability,
-    defenderHelpAvailability,
-    interactionActive: true,
-    rimAvailability,
-  };
-  return { block, tables };
+  const size = interactionBlockOffsets(input.offense.length, input.defense.length).size;
+  const target = new Float64Array(size);
+  const written = writeInteractionBlockInto({ ...input, collectTables: true }, target, 0);
+  const block = new Array<number>(written.length);
+  for (let index = 0; index < written.length; index += 1) block[index] = target[index]!;
+  return { block, tables: written.tables as InteractionTables };
 }
 
 export interface InteractionBlockWriteResult {
   readonly length: number;
   readonly securityScale: number[];
+  readonly tables?: InteractionTables;
 }
 
 interface InteractionScratch {
@@ -813,6 +528,8 @@ export function writeInteractionBlockInto(
     readonly turnoverBase: readonly number[];
     readonly pressureVsSlot?: readonly number[];
     readonly burden?: readonly number[];
+    /** Populate the decoded tables view for tests/analysis; hot paths omit it. */
+    readonly collectTables?: boolean;
   },
   target: Float64Array,
   offset: number,
@@ -1108,7 +825,35 @@ export function writeInteractionBlockInto(
         (offensePrep.adaptationScale ?? 1)
       : 0;
   target[interactionActiveIndex] = 1;
-  return { length: cursor - offset, securityScale };
+  const length = cursor - offset;
+  if (input.collectTables !== true) return { length, securityScale };
+  const slice = (start: number, count: number): number[] => {
+    const result = new Array<number>(count);
+    for (let index = 0; index < count; index += 1) result[index] = target[start + index]!;
+    return result;
+  };
+  const tables: InteractionTables = {
+    creationPassed: slice(passedStart, count * cells),
+    creationSelf: slice(selfStart, count * cells),
+    actionRisk: slice(actionRiskStart, count * INTERACTION_ACTION_COUNT),
+    rimDeterrence: slice(rimDeterrenceStart, count * INTERACTION_ACTION_COUNT),
+    baselineBlock: slice(baselineStart, INTERACTION_CELLS),
+    reboundDelta: slice(reboundStart, INTERACTION_ZONE_COUNT),
+    selfVolumePenalty: slice(selfVolumeStart, count),
+    assistedVolumePenalty: slice(assistedVolumeStart, count),
+    paceFactor: target[paceIndex]!,
+    securityScale,
+    burden: input.burden !== undefined ? [...input.burden] : creationBurdenExtrPressure(offense, offensePrep.offense.creatorShares),
+    pressureVsSlot: input.pressureVsSlot !== undefined ? [...input.pressureVsSlot] : [...pressure],
+    defenderRim: slice(defenderRimStart, defenseCount),
+    foulScale: slice(foulScaleStart, count * defenseCount * INTERACTION_CELLS),
+    defenderAvailability: slice(defenderAvailabilityStart, count * defenseCount * INTERACTION_ZONE_COUNT),
+    defenderReboundAvailability: slice(defenderReboundAvailabilityStart, defenseCount),
+    defenderHelpAvailability: defenderHelpAvailability.slice(0, defenseCount),
+    interactionActive: true,
+    rimAvailability,
+  };
+  return { length, securityScale, tables };
 }
 
 export function teamPaceFactor(players: readonly SimulationPlayer[], pressureVsSlot?: readonly number[]): number {

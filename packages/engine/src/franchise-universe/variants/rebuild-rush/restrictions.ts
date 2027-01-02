@@ -15,7 +15,6 @@ import {
 import { tradeIncomingRefs } from '../../../trade/legality.ts';
 import { rebuildRushDefinitionForState } from './catalog.ts';
 import { rebuildRushPlayerId } from './players.ts';
-import { rebuildRushProtectedPlayers } from './protection.ts';
 
 export interface RebuildRushRestrictionViolation {
   readonly code: string;
@@ -786,11 +785,4 @@ export function rebuildRushRosterIsLegal(state: Pick<UniverseState, 'players' | 
 /** Active-attempt scenario resolver used by restriction callers. */
 export function activeRebuildRushDefinitionForState(state: Pick<UniverseState, 'challenge'>): RebuildRushScenarioDefinition | null {
   return activeDefinitionForState(state);
-}
-
-/** Resolve a protected restriction (for UI/diagnostics). */
-export function rebuildRushRestrictionProtectedPlayers(
-  state: Pick<UniverseState, 'challenge'>,
-): ReturnType<typeof rebuildRushProtectedPlayers> {
-  return rebuildRushProtectedPlayers(state);
 }

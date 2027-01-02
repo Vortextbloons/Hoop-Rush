@@ -248,6 +248,8 @@ export class RotationRuntime {
   lineup: LineupState;
   private stint: StintRecord;
   private readonly profile: EraSimulationProfile;
+  private readonly profileContentId: number;
+  private readonly playerContentIds = new WeakMap<SimulationPlayer, number>();
   readonly tactics: FullCourtTactics;
   private readonly opponentDefense: FullCourtTactics['defense'];
   private readonly hierarchy: FullCourtOffensiveHierarchy | undefined;
@@ -277,6 +279,7 @@ export class RotationRuntime {
     this.displayName = displayName;
     this.pressureEnergyScale = fullCourtPressureEnergyScale(tactics);
     this.profile = profile;
+    this.profileContentId = eraProfileContentId(profile);
     this.tactics = tactics;
     this.opponentDefense = opponentDefense;
     this.hierarchy = hierarchy;
@@ -367,6 +370,17 @@ export class RotationRuntime {
     return key;
   }
 
+  private playerContentIdFor(player: SimulationPlayer): number {
+    // A player object at a fixed fatigue bucket is immutable during a game;
+    // reuse its content id across lineup builds instead of re-validating the
+    // full content snapshot for every lineup change.
+    const cached = this.playerContentIds.get(player);
+    if (cached !== undefined) return cached;
+    const id = simulationPlayerContentId(player);
+    this.playerContentIds.set(player, id);
+    return id;
+  }
+
   private buildLineup(key: number | string): LineupState {
     const cached = this.prepCache.get(key);
     if (cached !== undefined) {
@@ -376,12 +390,13 @@ export class RotationRuntime {
     const players = indices.map((index) => fatiguedPlayer(this.playerAt(index), this.levelOf(index), this.playerCache[index]));
     const team: SimulationTeam = { teamId: this.teamId, displayName: this.displayName, players };
     const tacticsKey = this.tacticsCacheKey;
-    let sharedKey = `${String(eraProfileContentId(this.profile))}|${tacticsKey}|${this.interactionPass ? 'i1' : 'i0'}|a${String(this.adaptationScale)}|`;
+    let playerIdsKey = '';
     for (let i = 0; i < players.length; i += 1) {
       const player = players[i];
-      if (i > 0) sharedKey += ',';
-      sharedKey += player === undefined ? '' : String(simulationPlayerContentId(player));
+      if (i > 0) playerIdsKey += ',';
+      playerIdsKey += player === undefined ? '' : String(this.playerContentIdFor(player));
     }
+    const sharedKey = `${String(this.profileContentId)}|${tacticsKey}|${this.interactionPass ? 'i1' : 'i0'}|a${String(this.adaptationScale)}|${playerIdsKey}`;
     let prep = SHARED_PREP_CACHE.get(sharedKey);
     if (prep !== undefined) {
       SHARED_PREP_CACHE.delete(sharedKey);
@@ -394,7 +409,15 @@ export class RotationRuntime {
         adaptationScale: this.adaptationScale,
       });
       prep = applyFullCourtTacticsToPrep(rawPrep, players, this.profile, this.tactics, this.opponentDefense, this.hierarchy);
-      markTeamPrepContentStable(prep, prep === rawPrep ? '' : tacticsKey);
+      let slotsKey = '';
+      for (let i = 0; i < players.length; i += 1) {
+        if (i > 0) slotsKey += ',';
+        slotsKey += String(prep.responsibilitySlots[i] ?? i);
+      }
+      markTeamPrepContentStable(prep, prep === rawPrep ? '' : tacticsKey, {
+        profileId: this.profileContentId,
+        rosterKey: `${String(players.length)}|${slotsKey}|${playerIdsKey}`,
+      });
       SHARED_PREP_CACHE.set(sharedKey, prep);
       if (SHARED_PREP_CACHE.size > SHARED_PREP_CACHE_LIMIT) {
         const oldest = SHARED_PREP_CACHE.keys().next().value;

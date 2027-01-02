@@ -47,38 +47,47 @@ export const _teamTablesCache = new WeakMap<TeamPrep, _CachedTeamTables>();
 export const _TEAM_TABLES_CONTENT_LIMIT = 512;
 export const _teamTablesContentCache = new Map<string, _CachedTeamTables>();
 export const _contentStablePreps = new WeakMap<TeamPrep, string>();
-const profileContentIds = new WeakMap<EraSimulationProfile, Map<string, _ContentSnapshotEntry>>();
-const playerContentIds = new WeakMap<SimulationPlayer, Map<string, _ContentSnapshotEntry>>();
-
+export interface _TeamTablesContentParts {
+  readonly profileId: number;
+  /** `${players.length}|${responsibilitySlots}|${playerContentIds}` */
+  readonly rosterKey: string;
+}
+const teamTablesContentParts = new WeakMap<TeamPrep, _TeamTablesContentParts>();
 interface _ContentSnapshotEntry {
-  readonly key: string;
   readonly id: number;
   readonly snapshot: _ContentSnapshot;
 }
 
 interface _ContentSnapshot {
   readonly isArray: boolean;
-  readonly entries: ReadonlyArray<{ readonly key: string; readonly value: unknown; readonly child: _ContentSnapshot | null }>;
+  /** Own keys in serialization order for objects; null for arrays (indexed). */
+  readonly keys: readonly string[] | null;
+  /** Snapshot primitives, or the original reference for child objects. */
+  readonly values: readonly unknown[];
+  readonly children: readonly (_ContentSnapshot | null)[];
 }
+
+interface _ContentRegistry {
+  readonly primary: WeakMap<object, _ContentSnapshotEntry>;
+  readonly bySuffix: WeakMap<object, Map<string, _ContentSnapshotEntry>>;
+  readonly interned: Map<string, number>;
+}
+
+function createContentRegistry(): _ContentRegistry {
+  return { primary: new WeakMap(), bySuffix: new WeakMap(), interned: new Map() };
+}
+
+const profileContentIds = createContentRegistry();
+const playerContentIds = createContentRegistry();
 
 class _UncacheableContent extends Error {}
 
-function _contentFingerprint(value: unknown, visiting: ReadonlySet<object>): string {
-  if (value === null) return 'n';
-  switch (typeof value) {
-    case 'number':
-      return `#${String(value)}`;
-    case 'string':
-      return `s${JSON.stringify(value)}`;
-    case 'boolean':
-      return value ? 'b1' : 'b0';
-    case 'undefined':
-      return 'u';
-    case 'object':
-      break;
-    default:
-      throw new _UncacheableContent('non-JSON content');
-  }
+/**
+ * Serialize a value into the historical content fingerprint while building
+ * the reference snapshot in the same pass. Combining the two avoids walking
+ * an object graph twice on every uncached identity mint.
+ */
+function _contentFingerprintAndSnapshot(value: object, visiting: Set<object>, parts: string[]): _ContentSnapshot {
   if (visiting.has(value)) {
     throw new TypeError('Converting circular structure to JSON');
   }
@@ -87,61 +96,134 @@ function _contentFingerprint(value: unknown, visiting: ReadonlySet<object>): str
   if (!isArray && proto !== Object.prototype && proto !== null) {
     throw new _UncacheableContent('non-plain object');
   }
-  const next = new Set(visiting);
-  next.add(value);
-  if (isArray) {
-    const parts: string[] = [];
-    for (const item of value as readonly unknown[]) parts.push(_contentFingerprint(item, next));
-    return `[${parts.join(',')}]`;
-  }
-  const record = value as Record<string, unknown>;
-  const parts: string[] = [];
-  for (const key of Object.keys(record)) {
-    parts.push(`${JSON.stringify(key)}:${_contentFingerprint(record[key], next)}`);
-  }
-  return `{${parts.join(',')}}`;
-}
-
-function _contentSnapshot(value: unknown, visiting: ReadonlySet<object>): _ContentSnapshot {
-  const isArray = Array.isArray(value);
-  const record = value as Record<string, unknown>;
-  const keys = isArray ? (value as readonly unknown[]).map((_, index) => String(index)) : Object.keys(record);
-  const next = new Set(visiting);
-  next.add(value as object);
-  const entries = keys.map((key) => {
-    const childValue = record[key];
-    const child = typeof childValue === 'object' && childValue !== null ? _contentSnapshot(childValue, next) : null;
-    return { key, value: childValue, child };
-  });
-  return { isArray, entries };
-}
-
-function _contentSnapshotMatches(snapshot: _ContentSnapshot, value: unknown, path: Set<object>): boolean {
-  if (typeof value !== 'object' || value === null) return false;
-  if (Array.isArray(value) !== snapshot.isArray) return false;
-  if (path.has(value)) return false;
-  const record = value as Record<string, unknown>;
-  const keys = snapshot.isArray ? (value as readonly unknown[]).map((_, index) => String(index)) : Object.keys(record);
-  if (keys.length !== snapshot.entries.length) return false;
-  path.add(value);
+  visiting.add(value);
   try {
-    for (let index = 0; index < snapshot.entries.length; index += 1) {
-      const entry = snapshot.entries[index];
-      if (entry === undefined || keys[index] !== entry.key) return false;
-      const current = record[entry.key];
-      if (entry.child === null) {
-        if (!Object.is(current, entry.value)) return false;
-      } else if (current !== entry.value || !_contentSnapshotMatches(entry.child, current, path)) {
+    if (isArray) {
+      const length = value.length;
+      const values = new Array<unknown>(length);
+      const children = new Array<_ContentSnapshot | null>(length);
+      parts.push('[');
+      for (let index = 0; index < length; index += 1) {
+        if (index > 0) parts.push(',');
+        const childValue = value[index] as unknown;
+        if (typeof childValue === 'object' && childValue !== null) {
+          values[index] = childValue;
+          children[index] = _contentFingerprintAndSnapshot(childValue, visiting, parts);
+        } else {
+          _pushPrimitiveFingerprint(childValue, parts);
+          values[index] = childValue;
+          children[index] = null;
+        }
+      }
+      parts.push(']');
+      return { isArray: true, keys: null, values, children };
+    }
+    const record = value as Record<string, unknown>;
+    const keys = Object.keys(record);
+    const values = new Array<unknown>(keys.length);
+    const children = new Array<_ContentSnapshot | null>(keys.length);
+    parts.push('{');
+    for (let index = 0; index < keys.length; index += 1) {
+      if (index > 0) parts.push(',');
+      const key = keys[index]!;
+      parts.push(_quoteJsonString(key), ':');
+      const childValue = record[key];
+      if (typeof childValue === 'object' && childValue !== null) {
+        values[index] = childValue;
+        children[index] = _contentFingerprintAndSnapshot(childValue, visiting, parts);
+      } else {
+        _pushPrimitiveFingerprint(childValue, parts);
+        values[index] = childValue;
+        children[index] = null;
+      }
+    }
+    parts.push('}');
+    return { isArray: false, keys, values, children };
+  } finally {
+    visiting.delete(value);
+  }
+}
+
+const quotedStringCache = new Map<string, string>();
+const QUOTED_STRING_CACHE_LIMIT = 8192;
+
+function _quoteJsonString(value: string): string {
+  const cached = quotedStringCache.get(value);
+  if (cached !== undefined) return cached;
+  const quoted = JSON.stringify(value);
+  if (quotedStringCache.size >= QUOTED_STRING_CACHE_LIMIT) quotedStringCache.clear();
+  quotedStringCache.set(value, quoted);
+  return quoted;
+}
+
+function _pushPrimitiveFingerprint(value: unknown, parts: string[]): void {
+  if (value === null) {
+    parts.push('n');
+    return;
+  }
+  switch (typeof value) {
+    case 'number':
+      parts.push(`#${String(value)}`);
+      return;
+    case 'string':
+      parts.push(`s${_quoteJsonString(value)}`);
+      return;
+    case 'boolean':
+      parts.push(value ? 'b1' : 'b0');
+      return;
+    case 'undefined':
+      parts.push('u');
+      return;
+    default:
+      throw new _UncacheableContent('non-JSON content');
+  }
+}
+
+/**
+ * Validate a snapshot against the current graph. Child entries require the
+ * original object reference, so recursion only ever follows snapshot nodes
+ * built from an acyclic graph (fingerprint construction already rejected
+ * cycles); no per-call path Set is needed. Arrays compare by index and length
+ * instead of synthesizing string keys on every check.
+ */
+function _contentSnapshotMatches(snapshot: _ContentSnapshot, value: unknown): boolean {
+  if (typeof value !== 'object' || value === null) return false;
+  const values = snapshot.values;
+  const children = snapshot.children;
+  const length = values.length;
+  if (snapshot.isArray) {
+    if (!Array.isArray(value) || value.length !== length) return false;
+    for (let index = 0; index < length; index += 1) {
+      const expected = values[index];
+      const current = value[index] as unknown;
+      const child = children[index];
+      if (child === null || child === undefined) {
+        if (!Object.is(current, expected)) return false;
+      } else if (current !== expected || !_contentSnapshotMatches(child, current)) {
         return false;
       }
     }
     return true;
-  } finally {
-    path.delete(value);
   }
+  if (Array.isArray(value)) return false;
+  const record = value as Record<string, unknown>;
+  const keys = snapshot.keys;
+  let index = 0;
+  for (const key in record) {
+    if (!Object.hasOwn(record, key)) continue;
+    if (index >= length || keys?.[index] !== key) return false;
+    const expected = values[index];
+    const current = record[key];
+    const child = children[index];
+    if (child === null || child === undefined) {
+      if (!Object.is(current, expected)) return false;
+    } else if (current !== expected || !_contentSnapshotMatches(child, current)) {
+      return false;
+    }
+    index += 1;
+  }
+  return index === length;
 }
-const internedProfileIds = new Map<string, number>();
-const internedPlayerIds = new Map<string, number>();
 const INTERNED_ID_LIMIT = 4096;
 const playerBlockCache = new WeakMap<SimulationPlayer, { readonly value: Float64Array; readonly max: Float64Array }>();
 const playerShotBaseCache = new WeakMap<
@@ -156,12 +238,7 @@ const assistZoneFactors = new Float64Array(SHOT_ZONES.map(assistZoneFactor));
 const assistActionFactors = new Float64Array(ACTION_TYPES.map(assistActionFactor));
 let nextContentId = 1;
 
-function semanticContentId(
-  ids: WeakMap<object, Map<string, _ContentSnapshotEntry>>,
-  interned: Map<string, number>,
-  value: object,
-  suffix = '',
-): number {
+function semanticContentId(registry: _ContentRegistry, value: object, suffix = ''): number {
   // Fast path: a per-object snapshot (primitive values + child object
   // references, validated recursively) proves the content is unchanged
   // without re-serializing the whole object on every call — the audit
@@ -171,17 +248,25 @@ function semanticContentId(
   // removed key, swapped array element) fails validation and remints,
   // so identities stay exact. A suffix change (fatigue registration
   // after an earlier id) remints via its own cache slot instead of
-  // serving the stale identity.
-  let bySuffix = ids.get(value);
-  const cached = bySuffix?.get(suffix);
-  if (cached !== undefined && _contentSnapshotMatches(cached.snapshot, value, new Set())) {
+  // serving the stale identity. The common empty suffix uses a direct
+  // WeakMap entry; suffixed identities use a per-object map.
+  let cached: _ContentSnapshotEntry | undefined;
+  let bySuffix: Map<string, _ContentSnapshotEntry> | undefined;
+  if (suffix === '') {
+    cached = registry.primary.get(value);
+  } else {
+    bySuffix = registry.bySuffix.get(value);
+    cached = bySuffix?.get(suffix);
+  }
+  if (cached !== undefined && _contentSnapshotMatches(cached.snapshot, value)) {
     return cached.id;
   }
   let internKey: string;
   let snapshot: _ContentSnapshot | null;
   try {
-    internKey = `${_contentFingerprint(value, new Set())}\u0000${suffix}`;
-    snapshot = _contentSnapshot(value, new Set());
+    const parts: string[] = [];
+    snapshot = _contentFingerprintAndSnapshot(value, new Set(), parts);
+    internKey = `${parts.join('')}\u0000${suffix}`;
   } catch (error) {
     if (error instanceof _UncacheableContent) {
       // Non-plain or non-JSON content keeps the historical JSON identity.
@@ -191,19 +276,24 @@ function semanticContentId(
       throw error;
     }
   }
-  let id = interned.get(internKey);
+  let id = registry.interned.get(internKey);
   if (id === undefined) {
     id = nextContentId;
     nextContentId += 1;
-    if (interned.size >= INTERNED_ID_LIMIT) interned.clear();
-    interned.set(internKey, id);
+    if (registry.interned.size >= INTERNED_ID_LIMIT) registry.interned.clear();
+    registry.interned.set(internKey, id);
   }
   if (snapshot !== null) {
-    if (bySuffix === undefined) {
-      bySuffix = new Map();
-      ids.set(value, bySuffix);
+    const entry: _ContentSnapshotEntry = { id, snapshot };
+    if (suffix === '') {
+      registry.primary.set(value, entry);
+    } else {
+      if (bySuffix === undefined) {
+        bySuffix = new Map();
+        registry.bySuffix.set(value, bySuffix);
+      }
+      bySuffix.set(suffix, entry);
     }
-    bySuffix.set(suffix, { key: internKey, id, snapshot });
   }
   return id;
 }
@@ -216,15 +306,16 @@ export function simulationPlayerContentId(player: SimulationPlayer): number {
   // tables built for a differently-fatigued twin. Fresh players (fraction
   // 0) keep their historical ids.
   const fraction = shootingFatigueFractionOf(player);
-  return semanticContentId(playerContentIds, internedPlayerIds, player, fraction > 0 ? `|fatigue=${fraction}` : '');
+  return semanticContentId(playerContentIds, player, fraction > 0 ? `|fatigue=${fraction}` : '');
 }
 
 export function eraProfileContentId(profile: EraSimulationProfile): number {
-  return semanticContentId(profileContentIds, internedProfileIds, profile);
+  return semanticContentId(profileContentIds, profile);
 }
 
-export function markTeamPrepContentStable(prep: TeamPrep, extraKey = ''): void {
+export function markTeamPrepContentStable(prep: TeamPrep, extraKey = '', parts?: _TeamTablesContentParts): void {
   _contentStablePreps.set(prep, extraKey);
+  if (parts !== undefined) teamTablesContentParts.set(prep, parts);
 }
 
 export function _teamTablesContentKey(
@@ -234,8 +325,12 @@ export function _teamTablesContentKey(
   passingAnchorFactor: number,
   extraKey: string,
 ): string {
-  const players = team.players;
   const interaction = prep.interactionPass ? `i1:${String(prep.makeOffset ?? C.interaction.leagueMakeOffset)}` : 'i0';
+  const parts = teamTablesContentParts.get(prep);
+  if (parts !== undefined && prep.profile === profile) {
+    return `${String(parts.profileId)}|${String(passingAnchorFactor)}|${String(prep.spacing)}|${interaction}|${extraKey}|${parts.rosterKey}`;
+  }
+  const players = team.players;
   let key = `${String(eraProfileContentId(profile))}|${String(passingAnchorFactor)}|${String(prep.spacing)}|${interaction}|${extraKey}|${String(players.length)}|`;
   for (let i = 0; i < players.length; i += 1) {
     if (i > 0) key += ',';
@@ -418,9 +513,6 @@ export class Float64Writer {
     return this.buffer.slice(0, this.length);
   }
 }
-
-export const _pickScratchWriter = new Float64Writer(256);
-export const _restScratchWriter = new Float64Writer(8192);
 
 export interface _StaticLayout {
   readonly prep: readonly [TeamPrep, TeamPrep];

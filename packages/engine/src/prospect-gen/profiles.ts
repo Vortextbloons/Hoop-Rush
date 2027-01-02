@@ -28,7 +28,6 @@ import {
   ratingPositionGroupFor,
 } from '../skill-splits.ts';
 import {
-  BLOODLINE_TRAITS,
   CLASS_THEME_DEFINITIONS,
   ORIGIN_PATH_DEFINITIONS,
   POSITIONS_ORDER,
@@ -749,4 +748,3 @@ export function generateProspectCore(input: GenerateProspectCoreInput): Prospect
 }
 
 export const POSITION_ORDER = POSITIONS_ORDER;
-export const BLOODLINE_TRAIT_COUNT = BLOODLINE_TRAITS.length;

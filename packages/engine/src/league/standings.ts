@@ -171,44 +171,6 @@ export function compareSimpleStandings(left: SimpleStandingLine, right: SimpleSt
   );
 }
 
-export interface TeamGameLine {
-  readonly phase: string;
-  readonly homeTeamId: string;
-  readonly awayTeamId: string;
-  readonly homePoints: number;
-  readonly awayPoints: number;
-}
-
-export interface TeamRecord {
-  readonly wins: number;
-  readonly losses: number;
-  readonly gamesPlayed: number;
-  readonly pointDifferential: number;
-}
-
-export function teamRecordOfGames(
-  games: readonly TeamGameLine[],
-  teamId: string,
-  options?: { readonly phase?: string; readonly last?: number },
-): TeamRecord {
-  let wins = 0;
-  let losses = 0;
-  let pointDifferential = 0;
-  const matching = games.filter(
-    (game) => (options?.phase === undefined || game.phase === options.phase) && (game.homeTeamId === teamId || game.awayTeamId === teamId),
-  );
-  const selected = options?.last === undefined ? matching : matching.slice(-Math.max(0, options.last));
-  for (const game of selected) {
-    const isHome = game.homeTeamId === teamId;
-    const teamPoints = isHome ? game.homePoints : game.awayPoints;
-    const opponentPoints = isHome ? game.awayPoints : game.homePoints;
-    pointDifferential += teamPoints - opponentPoints;
-    if (teamPoints > opponentPoints) wins += 1;
-    else losses += 1;
-  }
-  return { wins, losses, gamesPlayed: wins + losses, pointDifferential };
-}
-
 type StandingTeamTotals = TeamTotals<CapRushConference, CapRushDivision>;
 type StandingRow = LeagueStanding<CapRushConference, CapRushDivision>;
 

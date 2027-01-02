@@ -45,6 +45,7 @@ import { _offerEvaluationCandidate, _tradePlayerFromEntry } from './offseason-of
 import { evaluateUniverseFreeAgentOffer } from './offseason-user-offer.ts';
 import { _computeSignedPlayer, _processedIdsOf } from './offseason-signing.ts';
 import { rebuildRushSigningRestrictionRejection } from './variants/rebuild-rush/restrictions.ts';
+import { cloneUniverseState } from './clone-state.ts';
 
 export interface UniverseSignAndTradeInput {
   readonly playerId: string;
@@ -259,7 +260,7 @@ export function evaluateUniverseSignAndTrade(state: UniverseState, input: Univer
       );
     }
 
-    const clone = structuredClone(state);
+    const clone = cloneUniverseState(state);
     clone.players.push(_computeSignedPlayer(fa, incumbentTeamId, incumbentOffer, _nextSeasonKeyOf(state)));
     const proposal: TradeProposal = {
       sides: [
