@@ -1,12 +1,5 @@
 import type { UniverseGameBoxScoreLine, UniverseGameSummary, UniverseState } from '@hoop-rush/data-contracts';
-import {
-  LEADER_BOARD_LIMIT,
-  fallbackAbbreviation,
-  finalizeEntries,
-  sortLeaderDrafts,
-  teamMaps,
-  type LeaderDraft,
-} from './universe-leaders-core.ts';
+import { emptyLeaderBoard, fallbackAbbreviation, finishLeaderBoard, teamMaps, type LeaderDraft } from './universe-leaders-core.ts';
 import type { LeaderBoardView, LeaderCategory, LeaderCategoryMeta } from './universe-leaders-meta.ts';
 
 function gameHighValue(line: UniverseGameBoxScoreLine, category: LeaderCategory): number | null {
@@ -34,16 +27,13 @@ export function buildGameHighLeaderBoard(state: UniverseState, category: LeaderC
       game.boxScore !== undefined && game.boxScore.length > 0,
   );
   if (gamesWithBox.length === 0) {
-    return {
+    return emptyLeaderBoard({
       scope: 'games',
       category,
       mode: 'per-game',
-      entries: [],
-      userBest: null,
       note: 'No recorded box scores',
       emptyMessage: 'No recorded box scores yet. Sim a single game or a playoff game to store one — multi-game sims only keep team scores.',
-      totalCount: 0,
-    };
+    });
   }
 
   const { playerById, teamById } = teamMaps(state);
@@ -81,17 +71,14 @@ export function buildGameHighLeaderBoard(state: UniverseState, category: LeaderC
     }
   }
 
-  sortLeaderDrafts(drafts, meta);
-  const entries = finalizeEntries(drafts, meta, 'per-game', 'games');
   const note = `${String(gamesWithBox.length)} recorded game${gamesWithBox.length === 1 ? '' : 's'} · single-game box scores`;
-  return {
+  return finishLeaderBoard({
     scope: 'games',
     category,
     mode: 'per-game',
-    entries: entries.slice(0, LEADER_BOARD_LIMIT),
-    userBest: entries.find((entry) => entry.isUserTeam) ?? null,
+    drafts,
+    meta,
     note,
-    emptyMessage: entries.length === 0 ? `No recorded single-game ${meta.label} yet.` : null,
-    totalCount: entries.length,
-  };
+    emptyMessage: `No recorded single-game ${meta.label} yet.`,
+  });
 }

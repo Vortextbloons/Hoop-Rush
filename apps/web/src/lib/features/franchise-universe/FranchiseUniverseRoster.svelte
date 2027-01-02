@@ -2,7 +2,8 @@
   import { tick } from 'svelte';
   import type { UniversePlayer, UniverseState } from '@hoop-rush/data-contracts';
   import { UNIVERSE_MAX_ROSTER_SIZE, UNIVERSE_MIN_ROSTER_SIZE } from '@hoop-rush/data-contracts';
-  import { universeRotationProjection, rosterCountsForTeam } from '@hoop-rush/engine';
+  import { rosterCountsForTeam } from '@hoop-rush/engine';
+  import { rotationProjectionOf } from './universe-snapshot-cache.ts';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
@@ -33,7 +34,7 @@
   );
   const patienceBoard = $derived(controller.patienceBoard);
   const healthPlayers = $derived(run.season.health[run.userTeamId]?.players ?? {});
-  const projection = $derived(universeRotationProjection(run));
+  const projection = $derived(rotationProjectionOf(run));
   const projectionByPlayerId = $derived(
     new Map(projection.players.map((player) => [player.playerId, { starter: player.starter, projectedMinutes: player.projectedMinutes }])),
   );

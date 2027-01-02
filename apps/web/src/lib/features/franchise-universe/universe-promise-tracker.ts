@@ -1,5 +1,6 @@
 import type { UniverseRoleExpectation, UniverseRolePromise, UniverseState } from '@hoop-rush/data-contracts';
-import { evaluateUniverseMorale, ROLE_PROMISE_TEMPLATES } from '@hoop-rush/engine';
+import { ROLE_PROMISE_TEMPLATES } from '@hoop-rush/engine';
+import { moraleBoardOf } from './universe-snapshot-cache.ts';
 
 /**
  * Role-promise tracking for the rotation-facing surfaces. Status comes
@@ -32,7 +33,7 @@ function isPromiseLapsed(run: UniverseState, promise: UniverseRolePromise): bool
 
 export function promiseTrackerForRun(run: UniverseState): PromiseTrackerRow[] {
   const promises = run.rolePromises ?? {};
-  const assessments = new Map(evaluateUniverseMorale(run, run.userTeamId).players.map((assessment) => [assessment.playerId, assessment]));
+  const assessments = new Map(moraleBoardOf(run, run.userTeamId).players.map((assessment) => [assessment.playerId, assessment]));
   const rows: PromiseTrackerRow[] = [];
   for (const [playerId, promise] of Object.entries(promises)) {
     if (String(promise.teamId) !== String(run.userTeamId)) continue;

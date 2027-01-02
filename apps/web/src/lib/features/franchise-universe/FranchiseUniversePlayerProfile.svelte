@@ -3,7 +3,8 @@
   import Button from '#lib/components/ui/Button.svelte';
   import './styles/player-profile.css';
   import type { UniverseCareerStatLine, UniverseGameSummary, UniversePlayer, UniverseState } from '@hoop-rush/data-contracts';
-  import { PROMISE_OPPORTUNITY_GAMES, evaluateUniverseMorale, universeRotationProjection } from '@hoop-rush/engine';
+  import { PROMISE_OPPORTUNITY_GAMES } from '@hoop-rush/engine';
+  import { moraleBoardOf, rotationProjectionOf } from './universe-snapshot-cache.ts';
   import { leagueImpactOf } from './universe-league-impact.ts';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import DialogShell from '#lib/components/DialogShell.svelte';
@@ -100,15 +101,13 @@
   const isUserPlayer = $derived(player.teamId === run.userTeamId);
   const projectionEntry = $derived.by(() => {
     if (!isUserPlayer) return null;
-    return universeRotationProjection(run).players.find((entry) => entry.playerId === player.playerId) ?? null;
+    return rotationProjectionOf(run).players.find((entry) => entry.playerId === player.playerId) ?? null;
   });
   const resolvedStarter = $derived(starter ?? projectionEntry?.starter ?? null);
   const resolvedProjectedMinutes = $derived(projectedMinutes ?? projectionEntry?.projectedMinutes ?? null);
   const developmentFocus = $derived(run.coaching.developmentPlayerId === player.playerId);
   const resolvedPatience = $derived(isUserPlayer ? (patienceValue ?? player.starPatience) : null);
-  const moraleAssessment = $derived(
-    evaluateUniverseMorale(run, player.teamId).players.find((entry) => entry.playerId === player.playerId) ?? null,
-  );
+  const moraleAssessment = $derived(moraleBoardOf(run, player.teamId).players.find((entry) => entry.playerId === player.playerId) ?? null);
   const displayMorale = $derived(player.persistedMood ?? moraleAssessment?.morale ?? 0);
   const demandStageLine = $derived(playerProfileDemandStageLine(player.demandStage));
   const healthEntry = $derived(run.season.health[player.teamId]?.players[player.playerId] ?? null);

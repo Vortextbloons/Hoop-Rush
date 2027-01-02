@@ -1,6 +1,6 @@
 import type { UniverseState, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
 import { universeRegularStatsRows } from '@hoop-rush/engine';
-import { LEADER_BOARD_LIMIT, fallbackAbbreviation, finalizeEntries, sortLeaderDrafts, type LeaderDraft } from './universe-leaders-core.ts';
+import { emptyLeaderBoard, fallbackAbbreviation, finishLeaderBoard, type LeaderDraft } from './universe-leaders-core.ts';
 import type { LeaderBoardView, LeaderCategory, LeaderCategoryMeta, LeaderValueMode } from './universe-leaders-meta.ts';
 
 interface TeamAggregate {
@@ -101,16 +101,13 @@ export function buildTeamLeaderBoard(
   }
 
   if (aggregates.size === 0) {
-    return {
+    return emptyLeaderBoard({
       scope: 'teams',
       category,
       mode,
-      entries: [],
-      userBest: null,
       note: 'No team games recorded',
       emptyMessage: 'Sim regular-season games to populate team rankings.',
-      totalCount: 0,
-    };
+    });
   }
 
   for (const row of universeRegularStatsRows(state)) {
@@ -153,19 +150,13 @@ export function buildTeamLeaderBoard(
     });
   }
 
-  sortLeaderDrafts(drafts, meta);
-  const entries = finalizeEntries(drafts, meta, mode, 'teams');
-  const note = `${String(entries.length)} teams · ${
-    meta.lowerIsBetter ? 'lower is better' : mode === 'totals' ? 'season totals' : 'per game'
-  }`;
-  return {
+  return finishLeaderBoard({
     scope: 'teams',
     category,
     mode,
-    entries: entries.slice(0, LEADER_BOARD_LIMIT),
-    userBest: entries.find((entry) => entry.isUserTeam) ?? null,
-    note,
-    emptyMessage: entries.length === 0 ? `No qualified ${meta.label} team rankings yet.` : null,
-    totalCount: entries.length,
-  };
+    drafts,
+    meta,
+    note: `${String(drafts.length)} teams · ${meta.lowerIsBetter ? 'lower is better' : mode === 'totals' ? 'season totals' : 'per game'}`,
+    emptyMessage: `No qualified ${meta.label} team rankings yet.`,
+  });
 }

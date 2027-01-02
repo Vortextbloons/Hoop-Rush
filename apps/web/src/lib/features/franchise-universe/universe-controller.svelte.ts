@@ -50,6 +50,7 @@ import { createBrowserUniverseSession } from './universe-session.js';
 import type { BrowserUniverseSession } from './universe-session.js';
 import { assetShortLabel, canOpenFrozenReport, deadlineStatusOf, friendlyErrorMessage } from './universe-presentation.js';
 import { shopPackageLabelOf } from './universe-trade-pieces.ts';
+import { UniverseRequestSlot } from './universe-request-slot.ts';
 import type { UniverseFrontOfficeSection, UniverseHubTab, UniverseTeamSection } from './universe-presentation.js';
 import {
   _initialViewModeFor,
@@ -80,11 +81,29 @@ export class UniverseController {
   private noticeHoldMs: number | null = null;
   private noticeRemainingMs: number | null = null;
   private batchActive = false;
-  private pendingShopTarget: UniverseTradeShopTarget | null = null;
-  private pendingTradePartnerId: string | null = null;
-  private consumedTradePartnerRequest = 0;
   private shopFetchToken = 0;
-  private pendingTradeProposal: { readonly proposal: TradeProposal; readonly offerId: string | null } | null = null;
+  // Deep-link request slots (pending payload); each post bumps the matching
+  // $state counter below so $effect watchers wake. See universe-request-slot.ts.
+  private readonly statsSectionSlot = new UniverseRequestSlot<{ readonly section: string; readonly category: string | null }>(() => {
+    this.statsSectionRequest += 1;
+  });
+  private readonly teamSheetSlot = new UniverseRequestSlot<string>(() => {
+    this.teamSheetRequest += 1;
+  });
+  private readonly leagueSectionSlot = new UniverseRequestSlot<string>(() => {
+    this.leagueSectionRequest += 1;
+  });
+  private readonly tradePartnerSlot = new UniverseRequestSlot<string>(() => {
+    this.tradePartnerRequest += 1;
+  });
+  private readonly shopTargetSlot = new UniverseRequestSlot<UniverseTradeShopTarget>(() => {
+    this.shopTargetRequest += 1;
+  });
+  private readonly tradeProposalSlot = new UniverseRequestSlot<{ readonly proposal: TradeProposal; readonly offerId: string | null }>(
+    () => {
+      this.tradeProposalRequest += 1;
+    },
+  );
 
   private isDisposed(): boolean {
     return this.disposed;
@@ -134,16 +153,10 @@ export class UniverseController {
   inspectedRetiredPlayerId = $state<string | null>(null);
   /** Monotonic request to open a Stats section (Record Watch deep links). */
   statsSectionRequest = $state(0);
-  private pendingStatsSection: { readonly section: string; readonly category: string | null } | null = null;
-  private consumedStatsSectionRequest = 0;
   /** Monotonic request for the League screen to open a team's sheet. */
   teamSheetRequest = $state(0);
   /** Monotonic request to open a specific League section (e.g. directory). */
   leagueSectionRequest = $state(0);
-  private pendingLeagueSection: string | null = null;
-  private consumedLeagueSectionRequest = 0;
-  private pendingTeamSheetId: string | null = null;
-  private consumedTeamSheetRequest = 0;
   /** Wire spark ids already displayed to the player, per run (see storage). */
   wireSeenSparkIds = $state.raw<ReadonlySet<string>>(new Set());
   /** Staff & trade policy dialog visibility (per session, not persisted). */
@@ -269,59 +282,38 @@ export class UniverseController {
   }
 
   requestStatsSection(section: string, category: string | null = null): void {
-    this.pendingStatsSection = { section, category };
-    this.statsSectionRequest += 1;
+    this.statsSectionSlot.post({ section, category });
     this.activeTab = 'stats';
     this.error = null;
     void this.loadVisibleQueries();
   }
 
   consumeStatsSectionRequest(): { readonly section: string; readonly category: string | null } | null {
-    if (this.statsSectionRequest > this.consumedStatsSectionRequest) {
-      this.consumedStatsSectionRequest = this.statsSectionRequest;
-      const pending = this.pendingStatsSection;
-      this.pendingStatsSection = null;
-      return pending;
-    }
-    return null;
+    return this.statsSectionSlot.consumeOnce();
   }
 
   /** Opens the League team sheet for a team from anywhere (search, wire). */
   requestTeamSheet(teamId: string): void {
-    this.pendingTeamSheetId = teamId;
-    this.teamSheetRequest += 1;
+    this.teamSheetSlot.post(teamId);
     this.activeTab = 'league';
     this.error = null;
     void this.loadVisibleQueries();
   }
 
   requestLeagueSection(section: string): void {
-    this.pendingLeagueSection = section;
-    this.leagueSectionRequest += 1;
+    this.leagueSectionSlot.post(section);
     this.activeTab = 'league';
     this.error = null;
     void this.loadVisibleQueries();
   }
 
   consumeLeagueSectionRequest(): string | null {
-    if (this.leagueSectionRequest > this.consumedLeagueSectionRequest) {
-      this.consumedLeagueSectionRequest = this.leagueSectionRequest;
-      const section = this.pendingLeagueSection;
-      this.pendingLeagueSection = null;
-      return section;
-    }
-    return null;
+    return this.leagueSectionSlot.consumeOnce();
   }
 
   /** True exactly once per `requestTeamSheet()` call; returns the team id. */
   consumeTeamSheetRequest(): string | null {
-    if (this.teamSheetRequest > this.consumedTeamSheetRequest) {
-      this.consumedTeamSheetRequest = this.teamSheetRequest;
-      const teamId = this.pendingTeamSheetId;
-      this.pendingTeamSheetId = null;
-      return teamId;
-    }
-    return null;
+    return this.teamSheetSlot.consumeOnce();
   }
 
   setPausePreset(preset: Exclude<UniversePausePresetId, 'custom'>): void {
@@ -836,8 +828,7 @@ export class UniverseController {
    * they accept an offer in the deck (which still asks to confirm).
    */
   openShopTarget(target: UniverseTradeShopTarget): void {
-    this.pendingShopTarget = target;
-    this.shopTargetRequest += 1;
+    this.shopTargetSlot.post(target);
   }
 
   setShopDialogOpen(open: boolean): void {
@@ -902,8 +893,7 @@ export class UniverseController {
    * builder" from an offer deck loads the proposal into the Trade Room.
    */
   openTradeProposal(proposal: TradeProposal, offerId: string | null = null): void {
-    this.pendingTradeProposal = { proposal, offerId };
-    this.tradeProposalRequest += 1;
+    this.tradeProposalSlot.post({ proposal, offerId });
     this.incomingOffersOpen = false;
     this.shopDialogOpen = false;
     this.activeTab = 'trades';
@@ -913,9 +903,7 @@ export class UniverseController {
   }
 
   consumePendingTradeProposal(): { readonly proposal: TradeProposal; readonly offerId: string | null } | null {
-    const pending = this.pendingTradeProposal;
-    this.pendingTradeProposal = null;
-    return pending;
+    return this.tradeProposalSlot.take();
   }
 
   /**
@@ -948,8 +936,7 @@ export class UniverseController {
 
   /** Opens the Trade Room builder with `teamId` preselected as the partner. */
   openTradeWithTeam(teamId: string): void {
-    this.pendingTradePartnerId = teamId;
-    this.tradePartnerRequest += 1;
+    this.tradePartnerSlot.post(teamId);
     this.activeTab = 'trades';
     this.frontOfficeSection = 'trade';
     this.error = null;
@@ -958,19 +945,11 @@ export class UniverseController {
 
   /** True exactly once per `openTradeWithTeam()` request; returns the partner team id. */
   consumeTradePartnerRequest(): string | null {
-    if (this.tradePartnerRequest > this.consumedTradePartnerRequest) {
-      this.consumedTradePartnerRequest = this.tradePartnerRequest;
-      const teamId = this.pendingTradePartnerId;
-      this.pendingTradePartnerId = null;
-      return teamId;
-    }
-    return null;
+    return this.tradePartnerSlot.consumeOnce();
   }
 
   consumePendingShopTarget(): UniverseTradeShopTarget | null {
-    const target = this.pendingShopTarget;
-    this.pendingShopTarget = null;
-    return target;
+    return this.shopTargetSlot.take();
   }
 
   async advanceRegularGame(): Promise<boolean> {

@@ -4,6 +4,7 @@ import { isRookiePlayer, isSophomorePlayer } from './universe-classes.ts';
 import {
   LEADER_CATEGORIES_BY_SCOPE,
   type LeaderBoardEntry,
+  type LeaderBoardView,
   type LeaderCategory,
   type LeaderCategoryMeta,
   type LeaderScope,
@@ -155,6 +156,50 @@ export function finalizeEntries(
     displayValue: draft.displayValueOverride ?? formatLeaderValue(draft.value, meta, mode, scope),
     barPercent: barPercentFor(draft.value, leaderValue, meta),
   }));
+}
+
+/** The empty board every scope returns before any qualifying rows exist. */
+export function emptyLeaderBoard(input: {
+  readonly scope: LeaderScope;
+  readonly category: LeaderCategory;
+  readonly mode: LeaderValueMode;
+  readonly note: string;
+  readonly emptyMessage: string;
+}): LeaderBoardView {
+  return {
+    scope: input.scope,
+    category: input.category,
+    mode: input.mode,
+    entries: [],
+    userBest: null,
+    note: input.note,
+    emptyMessage: input.emptyMessage,
+    totalCount: 0,
+  };
+}
+
+/** Shared board tail: rank-sort the drafts, cap the page, surface the user's best row. */
+export function finishLeaderBoard(input: {
+  readonly scope: LeaderScope;
+  readonly category: LeaderCategory;
+  readonly mode: LeaderValueMode;
+  readonly drafts: LeaderDraft[];
+  readonly meta: LeaderCategoryMeta;
+  readonly note: string;
+  readonly emptyMessage: string | null;
+}): LeaderBoardView {
+  sortLeaderDrafts(input.drafts, input.meta);
+  const entries = finalizeEntries(input.drafts, input.meta, input.mode, input.scope);
+  return {
+    scope: input.scope,
+    category: input.category,
+    mode: input.mode,
+    entries: entries.slice(0, LEADER_BOARD_LIMIT),
+    userBest: entries.find((entry) => entry.isUserTeam) ?? null,
+    note: input.note,
+    emptyMessage: entries.length === 0 ? input.emptyMessage : null,
+    totalCount: entries.length,
+  };
 }
 
 export function classFilterForScope(state: UniverseState, scope: LeaderScope): ((player: UniversePlayer) => boolean) | null {

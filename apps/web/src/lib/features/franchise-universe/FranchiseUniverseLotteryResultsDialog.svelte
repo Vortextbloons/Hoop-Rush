@@ -1,5 +1,5 @@
 ﻿<script lang="ts">
-  import type { UniverseLotteryRevealView, UniverseState } from '@hoop-rush/data-contracts';
+  import type { UniverseLotteryRevealView, UniverseLotteryRevealedPick, UniverseState } from '@hoop-rush/data-contracts';
   import './styles/lottery-stage.css';
   import { ArrowRight, Sparkles } from '@lucide/svelte';
   import { Dialog } from 'bits-ui';
@@ -7,7 +7,7 @@
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import FranchiseUniverseLotteryOrderList from './FranchiseUniverseLotteryOrderList.svelte';
-  import { movementLabel, ownerAbbrOf, teamMetaFromList } from './universe-presentation-teams.js';
+  import { movementLabel, ownerAbbrOf, teamMapOf, teamMetaFromMap } from './universe-presentation-teams.js';
 
   let {
     open,
@@ -25,19 +25,16 @@
     oncontinue: () => void;
   } = $props();
 
-  const orderedPicks = $derived(lottery === null ? [] : [...lottery.picks].sort((left, right) => left.finalPick - right.finalPick));
-  const winner = $derived(orderedPicks[0] ?? null);
-
-  function teamMeta(teamId: string, fallbackName: string) {
-    return teamMetaFromList(run.teams, teamId, fallbackName);
-  }
-
-  function ownerAbbr(teamId: string): string {
-    return ownerAbbrOf(
-      teamId,
-      run.teams.find((team) => team.teamId === teamId),
-    );
-  }
+  // The order list sorts its own copy; the winner is just the smallest final pick.
+  const winner = $derived(
+    lottery === null
+      ? null
+      : lottery.picks.reduce(
+          (best, pick) => (best === null || pick.finalPick < best.finalPick ? pick : best),
+          null as UniverseLotteryRevealedPick | null,
+        ),
+  );
+  const teamById = $derived(teamMapOf(run.teams));
 </script>
 
 <DialogShell
@@ -66,7 +63,7 @@
 
   {#if lottery !== null}
     {#if winner !== null}
-      {@const meta = teamMeta(winner.teamId, winner.displayName)}
+      {@const meta = teamMetaFromMap(teamById, winner.teamId, winner.displayName)}
       {@const isUser = winner.ownerTeamId === run.userTeamId || winner.teamId === run.userTeamId}
       <div
         class="hs-lot-winner"
@@ -85,7 +82,7 @@
           <span class="hs-lot-winner-meta text-[var(--hs-muted)] font-mono hs-type-label">
             Entered at #{winner.preLotterySlot} Â· {movementLabel(winner.movement)}
             {#if winner.ownerTeamId !== winner.teamId}
-              Â· Pick owned by {ownerAbbr(winner.ownerTeamId)}
+              Â· Pick owned by {ownerAbbrOf(winner.ownerTeamId, teamById.get(winner.ownerTeamId))}
             {/if}
             {#if winner.protectedRetained}
               Â· Protected
@@ -106,7 +103,7 @@
         <span>Order set for the {draftYear} draft</span>
       </div>
 
-      <FranchiseUniverseLotteryOrderList {run} picks={orderedPicks} />
+      <FranchiseUniverseLotteryOrderList {run} picks={lottery.picks} />
     </div>
   {/if}
 

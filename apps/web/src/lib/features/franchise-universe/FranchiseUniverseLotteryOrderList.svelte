@@ -2,7 +2,7 @@
   import type { UniverseLotteryRevealedPick, UniverseState } from '@hoop-rush/data-contracts';
   import { ArrowDownRight, ArrowUpRight, Minus } from '@lucide/svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
-  import { movementDir, movementLabel, ownerAbbrOf, teamMetaFromList } from './universe-presentation-teams.js';
+  import { movementDir, movementLabel, ownerAbbrOf, teamMapOf, teamMetaFromMap } from './universe-presentation-teams.js';
 
   let {
     run,
@@ -11,11 +11,12 @@
   }: { run: UniverseState; picks: readonly UniverseLotteryRevealedPick[]; label?: string } = $props();
 
   const orderedPicks = $derived([...picks].sort((left, right) => left.finalPick - right.finalPick));
+  const teamById = $derived(teamMapOf(run.teams));
 </script>
 
 <ol class="hs-lot-results-grid" aria-label={label}>
   {#each orderedPicks as pick (pick.finalPick)}
-    {@const meta = teamMetaFromList(run.teams, pick.teamId, pick.displayName)}
+    {@const meta = teamMetaFromMap(teamById, pick.teamId, pick.displayName)}
     {@const conveyed = pick.ownerTeamId !== pick.teamId}
     {@const isUser = pick.ownerTeamId === run.userTeamId || pick.teamId === run.userTeamId}
     <li
@@ -35,10 +36,7 @@
         <strong>{meta.name}</strong>
         <span>
           {#if conveyed}
-            To {ownerAbbrOf(
-              pick.ownerTeamId,
-              run.teams.find((team) => team.teamId === pick.ownerTeamId),
-            )} ·
+            To {ownerAbbrOf(pick.ownerTeamId, teamById.get(pick.ownerTeamId))} ·
           {/if}
           {pick.preLotterySlot === pick.finalPick ? `Held at #${pick.preLotterySlot}` : `From #${pick.preLotterySlot}`}
           {#if pick.protectedRetained}· Protected{/if}
